@@ -328,7 +328,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   if (!c) return notFound(res);
   require('../services/scope').assert(req, c.project_id); // de outro projeto de que a pessoa não participa: 404
   const [covers, pubs, episodes, ep] = await Promise.all([
-    db.query('SELECT id, kind, position, label, lint, approved, auto, updated_at, model FROM episode_covers WHERE clip_id = $1 ORDER BY position', [c.id]),
+    db.query("SELECT id, kind, position, label, lint, approved, auto, updated_at, model, coalesce((spec->>'uploaded')::boolean, false) AS uploaded FROM episode_covers WHERE clip_id = $1 AND kind IN ('reel_cover', 'youtube_thumb') ORDER BY position, id", [c.id]),
     db.query('SELECT * FROM episode_publications WHERE clip_id = $1 ORDER BY created_at DESC, id DESC', [c.id]),
     eligibleEpisodes(),
     c.episode_id ? db.query('SELECT e.id, e.number, e.title, g.name AS guest_name, g.instagram AS guest_instagram FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id WHERE e.id = $1', [c.episode_id]) : { rows: [] },
@@ -349,7 +349,10 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
     pubs.rows.length ? require('../services/postMetrics').forClips([c.id]).then((m) => m[c.id] || null) : null,
   ]);
   await require('../services/catalog').refresh();
+  const vf = require('../services/videoFormats');
+  const formats = { sizes: vf.sizesFor(c), label: vf.LABELS[vf.clipFormat(c)] || null, format: vf.clipFormat(c), mismatch: vf.mismatch(c), networks: vf.networksFor(c), ruled: vf.rulesOf(c.video_type).networks.length > 0, wideCover: covers.rows.some((cv) => cv.kind === 'youtube_thumb' && (cv.id === c.cover_id || cv.id === c.cover_alt_id)), KIND_SIZE: vf.KIND_SIZE, SIZE_LABELS: vf.SIZE_LABELS, SIZE_HINT: vf.SIZE_HINT };
   res.render('content/clip', {
+    formats,
     videoTypes: require('../services/catalog').videoOptions(c.video_type), K: require('../services/contentRequests').KINDS,
     ctas: require('../services/socialCopy').forClip(c), autoDefaults, autoOf, nums,
     comments: thread, request, versions, replace, light, coverModels: require('../public/design/models').MODELS,
@@ -452,11 +455,24 @@ router.post('/cortes/:id/capa', requirePerm('episodes.read'), wrap(async (req, r
   if (!canCover(req.user.role)) return deny(req, res);
   const c = await findClip(req); if (!c) return notFound(res);
   if (!isIntId(req.body.cover_id)) return notFound(res);
-  const { rows: [cv] } = await db.query("SELECT id FROM episode_covers WHERE id = $1 AND clip_id = $2 AND kind = 'reel_cover'", [req.body.cover_id, c.id]);
-  if (!cv) return notFound(res);
-  await db.query('UPDATE episode_clips SET cover_id = $2, updated_at = now() WHERE id = $1', [c.id, cv.id]);
-  await db.query('UPDATE episode_covers SET approved = (id = $2) WHERE clip_id = $1', [c.id, cv.id]);
+  if (!(await clips.chooseCover(c.id, Number(req.body.cover_id)))) return notFound(res);
   res.redirect(`/cortes/${c.id}`);
+}));
+
+// Capa pronta, feita fora do sistema: nasce escolhida no tamanho dela (em pé 9:16 ou deitada 16:9). Corpo = a imagem.
+router.post('/cortes/:id/capa/enviar', requirePerm('episodes.read'), express.raw({ type: () => true, limit: 12 * 1024 * 1024 }), wrap(async (req, res) => {
+  if (!canCover(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não mexe nas capas.' });
+  const c = await findClip(req); if (!c) return res.status(404).json({ ok: false, error: 'Corte não encontrado.' });
+  const vf = require('../services/videoFormats');
+  const size = vf.SIZES.includes(req.query.tamanho) ? req.query.tamanho : vf.naturalSize(c);
+  if (!req.body || !req.body.length) return res.status(400).json({ ok: false, error: 'Escolha uma imagem.' });
+  const { rows: [{ n }] } = await db.query('SELECT coalesce(max(position), -1) + 1 AS n FROM episode_covers WHERE clip_id = $1', [c.id]);
+  const out = await require('../services/coverStore').uploadedCover(c.episode_id, { buffer: req.body, kind: vf.SIZE_KIND[size], clipId: c.id, userId: req.user.id, label: `Capa enviada (${vf.SIZE_LABELS[size].toLowerCase()})`, position: n });
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  await clips.chooseCover(c.id, out.row.id);
+  await audit(req, 'capa.enviada', 'clip', c.id, { capa: out.row.id, tamanho: size });
+  await req.flash('ok', `Capa ${vf.SIZE_LABELS[size].toLowerCase()} enviada e escolhida.${out.cropped ? ' A imagem não tinha essa proporção: foi recortada no centro. Use Editar capa para reposicionar.' : ''}`);
+  res.json({ ok: true, back: `/cortes/${c.id}` });
 }));
 
 // ---------------------------------------------------------------- publicação

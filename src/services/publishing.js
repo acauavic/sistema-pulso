@@ -73,7 +73,7 @@ async function loadTarget({ episodeId, clipId, media = 'video', coverIds = [] })
       if (r?.status !== 'aprovado' && r?.kind !== 'cortes') throw targetError('recusado', 'A entrega deste pedido ainda não foi aprovada.'); // cortes do episódio saem um a um
     } else if (!clip.episode_id) throw targetError('recusado', 'Atribua o corte a um episódio antes de publicar.');
     const { rows: [episode] } = clip.episode_id ? await db.query('SELECT * FROM episodes WHERE id = $1', [clip.episode_id]) : { rows: [null] };
-    return { kind: 'clip', episode, clip, videoKey: clip.storage_key, coverId: clip.cover_id, size: clip.size_bytes, durationMs: clip.duration_ms, mime: clip.content_type || 'video/mp4' };
+    return { kind: 'clip', episode, clip, videoKey: clip.storage_key, coverId: clip.cover_id, coverAltId: clip.cover_alt_id, size: clip.size_bytes, durationMs: clip.duration_ms, mime: clip.content_type || 'video/mp4' };
   }
   const { rows: [episode] } = await db.query('SELECT * FROM episodes WHERE id = $1', [episodeId]);
   if (!episode) throw targetError('removido', 'Episódio não encontrado.');
@@ -86,6 +86,17 @@ async function loadTarget({ episodeId, clipId, media = 'video', coverIds = [] })
 
 // Cria a publicação (já conferida) e envia na hora, ou deixa agendada.
 // review = true: quem pediu não publica direto (produtora); fica "em revisão" até a gestão aprovar ou recusar.
+// As capas do corte por rede: a em pé (Reels, TikTok) e a 16:9 (miniatura do YouTube no corte horizontal). { reel, wide }
+async function clipCovers(target) {
+  const ids = [target.coverId, target.coverAltId].filter(Boolean);
+  if (!ids.length) return { reel: null, wide: null };
+  const { rows } = await db.query('SELECT id, kind FROM episode_covers WHERE id = ANY($1)', [ids]);
+  const of = (kind) => ids.find((id) => rows.some((r) => r.id === id && r.kind === kind)) || null;
+  return { reel: of('reel_cover'), wide: of('youtube_thumb') };
+}
+// Corte horizontal: no YouTube vai como vídeo normal (não Short, com miniatura) e no Facebook como vídeo (não Reel).
+const isWide = (target) => target?.kind === 'clip' && require('./videoFormats').clipFormat(target.clip) === 'horizontal';
+
 async function create({ episodeId, clipId = null, media = 'video', coverIds = [], platforms, title, description = '', scheduledAt = null, tags = [], userId = null, review = false, instagram = null, ctas = null }) {
   const target = await loadTarget({ episodeId, clipId, media, coverIds });
   const list = [...new Set(platforms || [])];
@@ -93,7 +104,7 @@ async function create({ episodeId, clipId = null, media = 'video', coverIds = []
     ? up.validatePhotos({ media, platforms: list, title, description, scheduledAt, count: target.covers.length })
     : up.validate({ kind: target.kind, platforms: list, title, description, scheduledAt });
   if (target.kind === 'clip') { // fora da duração de uma rede, a Outstand recusa o post inteiro: melhor dizer agora
-    const d = L.checkClipDuration(list, target.durationMs, (p) => up.PLATFORMS[p]?.clipLabel || labelOf(p));
+    const d = L.checkClipDuration(list, target.durationMs, (p) => (isWide(target) ? labelOf(p) : up.PLATFORMS[p]?.clipLabel || labelOf(p)), { wide: isWide(target) });
     check.issues.push(...d.issues); check.warnings.push(...d.warnings);
     if (d.issues.length) check.ok = false;
   }
@@ -104,7 +115,12 @@ async function create({ episodeId, clipId = null, media = 'video', coverIds = []
     const n = caption && list.includes(net) && media !== 'story' ? L.textLength(net, caption) : 0;
     if (n > L.TEXT_MAX[net]) check.warnings.push(`${labelOf(net)}: a legenda tem ${n} caracteres e a rede aceita ${L.TEXT_MAX[net]}; lá vai a versão curta, até onde cabe sem cortar palavra.`);
   }
+  if (target.kind === 'clip') { // formato fora da regra da categoria: publica, mas fica registrado (e a tela já avisou)
+    const vf = require('./videoFormats'); await vf.ready();
+    const why = vf.mismatch(target.clip); if (why) check.warnings.push(why);
+  }
   if (!check.ok) { const err = new Error(check.issues[0]); err.issues = check.issues; throw err; }
+  const clipCv = target.kind === 'clip' ? await clipCovers(target) : null;
   const groups = await social.plan(list); // cada rede sai pelo provedor dela (padrão ou rota); pode haver mais de um provedor
   const profile = social.profileFor(projectOf(target)); // as contas são as do projeto do corte/episódio
   if (!review) {
@@ -139,7 +155,7 @@ async function create({ episodeId, clipId = null, media = 'video', coverIds = []
       ({ rows: [pub] } = await client.query(
         `INSERT INTO episode_publications (episode_id, clip_id, platforms, title, description, options, cover_id, scheduled_at, status, created_by, media, cover_ids, provider)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-        [row.episodeId, row.clipId, list, row.title, description ? L.tidy(description) : null, JSON.stringify({ tags, warnings: check.warnings, ...(row.clipId ? { clip: row.clipId } : {}), ...(routesMap ? { routes: routesMap } : {}), ...(instagram && list.includes('instagram') && media !== 'story' ? { instagram } : {}), ...(Object.keys(chamadas).length ? { ctas: chamadas } : {}) }),
+        [row.episodeId, row.clipId, list, row.title, description ? L.tidy(description) : null, JSON.stringify({ tags, warnings: check.warnings, ...(row.clipId ? { clip: row.clipId } : {}), ...(routesMap ? { routes: routesMap } : {}), ...(instagram && list.includes('instagram') && media !== 'story' ? { instagram } : {}), ...(Object.keys(chamadas).length ? { ctas: chamadas } : {}), ...(clipCv ? { covers: clipCv } : {}) }),
           target.kind === 'photo' ? target.covers[0].id : target.coverId, scheduledAt || null, review ? 'revisao' : (scheduledAt ? 'agendado' : 'enviando'), userId, media, row.coverIds, provider.id]));
     }
     await client.query('COMMIT');
@@ -246,7 +262,7 @@ async function dispatch(pubId, { only = null, keep = [], trigger = 'agora' } = {
           ? await g.provider.sendPhotos({ id: pub.id, media: pub.media, platforms: g.platforms, title: g.title, description: g.description, photoUrls: media.photosFor(g), accounts: conn.platforms, instagram: pub.options?.instagram || null, idempotencyKey: key, ...profile })
           : await g.provider.sendVideo({
             id: pub.id, kind: target.kind, platforms: g.platforms, title: g.title, description: g.description, videoUrl: media.videoFor(g),
-            coverUrl: target.kind === 'clip' ? media.coverFor(g) : null, thumbnailUrl: target.kind === 'episode' ? media.coverFor(g) : null, tags: pub.options?.tags || [], accounts: conn.platforms,
+            coverUrl: target.kind === 'clip' ? media.coverFor(g) : null, thumbnailUrl: target.kind === 'episode' ? media.coverFor(g) : (isWide(target) ? media.thumbFor(g) : null), wide: isWide(target), tags: pub.options?.tags || [], accounts: conn.platforms,
             instagram: pub.options?.instagram || null, durationSec: target.durationMs ? target.durationMs / 1000 : null, idempotencyKey: key,
             sizeBytes: target.size || null, ...profile,
           });
@@ -295,18 +311,23 @@ async function prepareMedia(pub, target, groups) {
     return { info, photosFor: (g) => files.map((f) => pick(f)(g)) };
   }
   const video = await one(target.videoKey, { size: target.size, partSize: target.partSize, mime: target.mime || 'video/mp4', label: target.kind === 'episode' ? 'episódio' : 'vídeo', host: target.kind === 'clip' });
-  let cover = null;
-  if (pub.cover_id) { // capa ilegível não segura o vídeo: sai sem ela (a rede usa um quadro do vídeo) e fica registrado
-    const { rows: [cv] } = await db.query('SELECT storage_key, mime FROM episode_covers WHERE id = $1', [pub.cover_id]);
-    if (cv) {
-      try { cover = await one(cv.storage_key, { mime: cv.mime || 'image/jpeg', label: 'capa', host: true }); } catch (err) {
-        if (err.code !== 'arquivo_indisponivel' && err.code !== 'arquivo_sumiu' && err.code !== 'arquivo_incompleto') throw err;
-        info.files.push({ arquivo: 'capa', erro: String(err.message).slice(0, 200) });
-        console.warn(`[publicação ${pub.id}] capa ilegível, sai sem ela: ${err.message}`);
-      }
+  // capa ilegível não segura o vídeo: sai sem ela (a rede usa um quadro do vídeo) e fica registrado
+  async function coverFile(id, label) {
+    if (!id) return null;
+    const { rows: [cv] } = await db.query('SELECT storage_key, mime FROM episode_covers WHERE id = $1', [id]);
+    if (!cv) return null;
+    try { return await one(cv.storage_key, { mime: cv.mime || 'image/jpeg', label, host: true }); } catch (err) {
+      if (err.code !== 'arquivo_indisponivel' && err.code !== 'arquivo_sumiu' && err.code !== 'arquivo_incompleto') throw err;
+      info.files.push({ arquivo: label, erro: String(err.message).slice(0, 200) });
+      console.warn(`[publicação ${pub.id}] ${label} ilegível, sai sem ela: ${err.message}`);
+      return null;
     }
   }
-  return { info, videoFor: pick(video), coverFor: pick(cover) };
+  // corte: a em pé vai para Reels e TikTok e a 16:9 é a miniatura do YouTube (corte horizontal); publicação antiga: a capa de sempre
+  const ids = target.kind === 'clip' && pub.options?.covers ? pub.options.covers : { reel: pub.cover_id, wide: null };
+  const cover = await coverFile(ids.reel, 'capa');
+  const wide = isWide(target) ? await coverFile(ids.wide, 'capa 16:9') : null;
+  return { info, videoFor: pick(video), coverFor: pick(cover), thumbFor: pick(wide) };
 }
 
 // ---------------------------------------------------------------- resultado de cada tentativa
@@ -746,7 +767,7 @@ async function resend(pubId, { platforms = [], title, description, instagram } =
   const check = target.kind === 'photo'
     ? up.validatePhotos({ media: cur.media, platforms: targets, title: nt, description: nd, scheduledAt: null, count: target.covers.length })
     : up.validate({ kind: target.kind, platforms: targets, title: nt, description: nd, scheduledAt: null });
-  if (target.kind === 'clip') check.issues.push(...L.checkClipDuration(targets, target.durationMs, (p) => up.PLATFORMS[p]?.clipLabel || labelOf(p)).issues);
+  if (target.kind === 'clip') check.issues.push(...L.checkClipDuration(targets, target.durationMs, (p) => (isWide(target) ? labelOf(p) : up.PLATFORMS[p]?.clipLabel || labelOf(p)), { wide: isWide(target) }).issues);
   if (check.issues.length) return { error: check.issues[0] };
   const texts = { ...(cur.options?.texts || {}) };
   const t = String(title ?? '').trim(); const d = String(description ?? '').replace(/\r/g, '').trim();
@@ -899,4 +920,4 @@ async function resubmit(pubId, user) {
   return pub || null;
 }
 
-module.exports = { resumeAfterOutage, stallCheck, orphanClip, networkOf, parseLinks, markManual, createManual, loadTarget, create, dispatch, refresh, tick, retry, resend, textOf, retryDue, stopRetries, recoverInterrupted, precheckScheduled, fillLinks, attemptsOf, cancel, approve, reject, resubmit, finalState, MEDIA_LABEL };
+module.exports = { clipCovers, isWide, resumeAfterOutage, stallCheck, orphanClip, networkOf, parseLinks, markManual, createManual, loadTarget, create, dispatch, refresh, tick, retry, resend, textOf, retryDue, stopRetries, recoverInterrupted, precheckScheduled, fillLinks, attemptsOf, cancel, approve, reject, resubmit, finalState, MEDIA_LABEL };

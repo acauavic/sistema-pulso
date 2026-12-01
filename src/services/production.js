@@ -94,7 +94,7 @@ const gates = {
     const st = L.checkSpotifyTitle(m?.sp_title); if (!st.ok) missing.push('título do Spotify válido');
     const sd = L.checkSpotifyDescription(m?.sp_description); if (!sd.ok) missing.push('descrição do Spotify válida');
     if (!String(m?.thumb_text || '').trim()) missing.push('texto da thumbnail');
-    const { rows: [th] } = await db.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE approved)::int AS ok FROM episode_covers WHERE episode_id = $1 AND kind = 'youtube_thumb'", [ep.id]);
+    const { rows: [th] } = await db.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE approved)::int AS ok FROM episode_covers WHERE episode_id = $1 AND clip_id IS NULL AND kind = 'youtube_thumb'", [ep.id]);
     if (th.n > 0 && th.ok === 0) missing.push('thumbnail aprovada (aba Finalização)');
     return missing;
   },

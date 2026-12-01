@@ -73,7 +73,7 @@ async function episodios() {
        LEFT JOIN guests g ON g.id = e.guest_id
        LEFT JOIN episode_metadata m ON m.episode_id = e.id
        LEFT JOIN episode_covers c ON c.id = coalesce(m.thumb_cover_id,
-            (SELECT t.id FROM episode_covers t WHERE t.episode_id = e.id AND t.kind = 'youtube_thumb' ORDER BY t.approved DESC, t.updated_at DESC, t.id DESC LIMIT 1))
+            (SELECT t.id FROM episode_covers t WHERE t.episode_id = e.id AND t.clip_id IS NULL AND t.kind = 'youtube_thumb' ORDER BY t.approved DESC, t.updated_at DESC, t.id DESC LIMIT 1))
       WHERE e.status = 'publicado' AND (coalesce(e.youtube_url, '') <> '' OR coalesce(e.spotify_url, '') <> '')
       ORDER BY coalesce(e.aired_on, (e.published_at AT TIME ZONE '${TZ}')::date) DESC NULLS LAST, e.number DESC NULLS LAST, e.id DESC`);
   // o filtro do link (só http/https) vem antes do corte em 24: um link quebrado não tira um episódio bom da lista

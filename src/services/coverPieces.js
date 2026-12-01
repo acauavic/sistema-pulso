@@ -222,14 +222,14 @@ function clipBase({ episode = null, guest = null, epSheet = null } = {}) {
 // O texto da capa de corte por modelo (para as listas e para o campo "Texto da capa").
 function clipText(spec) {
   if (spec?.edited) return textOfLayers(spec); // mexida no editor completo: o texto é o da imagem
-  const s = spec?.sheet || {};
-  return M.tidy(spec?.model === 'RL-C' ? [s.pre, s.hl, s.post].filter(Boolean).join(' ') : spec?.model === 'RL-B' ? s.quote : s.hook);
+  const s = spec?.sheet || {}; const f = M.MODELS[spec?.model]?.fields || [];
+  return M.tidy(f.includes('pre') ? [s.pre, s.hl, s.post].filter(Boolean).join(' ') : f.includes('quote') ? s.quote : s.hook);
 }
 // Os campos de um modelo de corte a partir de um texto só (o campo "Texto da capa"): gancho, tarja ou frase.
 function clipDataFor(model, text, base, keep = {}) {
-  const t = sheets.clean(text);
-  if (model === 'RL-C') return { ...base, ...sheets.splitText(t) };
-  if (model === 'RL-B') return { ...base, quote: t };
+  const t = sheets.clean(text); const f = M.MODELS[model]?.fields || [];
+  if (f.includes('pre')) return { ...base, ...sheets.splitText(t) };
+  if (f.includes('quote')) return { ...base, quote: t };
   const hl = keep.hl && M.hookMarks(t, keep.hl).words.length ? keep.hl : sheets.splitText(t).hl;
   return { ...base, hook: t, hl, sub: keep.sub || '' };
 }
@@ -251,9 +251,26 @@ function clipOptions(clip, base) {
   return out.slice(0, 3);
 }
 
+// Capas 16:9 do corte horizontal (miniatura do YouTube), com os modelos do guia do YouTube: a tarja (YT-B), o painel lateral (YT-A) e a
+// frase literal (YT-F). O texto é o gancho do corte dividido em antes, destaque e depois; só entra o que cabe (até 6 palavras).
+function wideOptions(clip, base) {
+  const cs = clip.cover_sheet || {}; const texts = (clip.cover_texts || []).map(sheets.clean).filter(Boolean);
+  const hook = sheets.clean(cs.hook) || texts[0] || sheets.clean(clip.post_title);
+  const tries = [hook, ...texts].filter(Boolean);
+  const out = [];
+  const push = (model, data) => {
+    if (!M.tidy(clipText({ model, sheet: data })) || M.problems(model, data).length) return false;
+    out.push({ model, data }); return true;
+  };
+  for (const model of ['YT-B', 'YT-A']) for (const t of tries) if (push(model, clipDataFor(model, t, base))) break;
+  if (cs.quote) push('YT-F', clipDataFor('YT-F', cs.quote, base));
+  return out.slice(0, 3);
+}
+
 // Refaz a capa de um corte com o que veio da janela Ajustar (ou das capas em lote). Guarda os textos na ficha do corte.
 async function adjustClip(cover, input, userId = null) {
-  const model = M.MODELS[input.model]?.kind === 'reel_cover' ? input.model : (cover.model || 'RL-A');
+  const kind = cover.kind === 'youtube_thumb' ? 'youtube_thumb' : 'reel_cover'; // corte horizontal: a capa 16:9 usa os modelos do YouTube
+  const model = M.MODELS[input.model]?.kind === kind ? input.model : (M.MODELS[cover.model]?.kind === kind ? cover.model : (kind === 'youtube_thumb' ? 'YT-B' : 'RL-A'));
   const { rows: [clip] } = await db.query('SELECT * FROM episode_clips WHERE id = $1', [cover.clip_id]);
   if (!clip) return { error: ['Corte não encontrado.'] };
   const ctx = clip.episode_id ? await sheets.context(clip.episode_id) : { episode: null, meta: null };
@@ -267,13 +284,13 @@ async function adjustClip(cover, input, userId = null) {
   const frame = all.find((f) => f.ref === ref) || store.pickFrames(all, 1, clip.duration_ms || 60_000)[0];
   if (!frame) return { error: ['Este corte ainda não tem quadros lidos: use "Ler de novo" no corte.'] };
   const face = cleanFace(input.face) || (ref === cover.spec?.photo?.ref ? cover.spec?.photo?.face : null) || null;
-  const pick = await best(model, data, frame, await store.imageBuffers(all, [frame.ref]), { face, flip: false });
+  const pick = await best(model, data, frame, await store.imageBuffers(all, [frame.ref]), { face, flip: kind === 'youtube_thumb' ? undefined : false });
   if (pick.error) return { error: pick.error };
   const sheet = { ...(clip.cover_sheet || {}), ...Object.fromEntries(['hook', 'hl', 'sub', 'quote'].filter((k) => fields[k] !== undefined).map((k) => [k, fields[k]])), by: 'equipe', updated_at: new Date().toISOString() };
   await db.query('UPDATE episode_clips SET cover_sheet = $2, updated_at = now() WHERE id = $1', [clip.id, JSON.stringify(sheet)]);
   if (!cover.id) { // capa nova (capas em lote): fica escolhida e aprovada
     const { rows: [{ n }] } = await db.query('SELECT coalesce(max(position), -1) + 1 AS n FROM episode_covers WHERE clip_id = $1', [clip.id]);
-    return { row: await insert(clip.episode_id, pick, { kind: 'reel_cover', position: n, userId, clipId: clip.id, auto: false, group: `clip-${clip.id}`, label: `Capa: ${clipText(pick.built.spec)}` }) };
+    return { row: await insert(clip.episode_id, pick, { kind, position: n, userId, clipId: clip.id, auto: false, group: `clip-${clip.id}`, label: `Capa: ${clipText(pick.built.spec)}` }) };
   }
   const row = await replace(cover, pick, userId);
   await db.query('UPDATE episode_covers SET label = $2 WHERE id = $1', [row.id, `Capa: ${clipText(pick.built.spec)}`.slice(0, 160)]);
@@ -323,4 +340,4 @@ async function download(cover, episode) {
   return { buffer: Buffer.from(await obj.arrayBuffer()), mime: 'image/jpeg', name: pieceName(episode, cover, 'jpg') };
 }
 
-module.exports = { YT_MAX, SP_MAX, LETTERS, photoOf, build, render, best, insert, generate, adjust, replace, refresh, missing, download, pieceName, labelOf, textOfLayers, clipBase, clipText, clipDataFor, clipOptions, adjustClip, saveEdited };
+module.exports = { YT_MAX, SP_MAX, LETTERS, photoOf, build, render, best, insert, generate, adjust, replace, refresh, missing, download, pieceName, labelOf, textOfLayers, clipBase, clipText, clipDataFor, clipOptions, wideOptions, adjustClip, saveEdited };

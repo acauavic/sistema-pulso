@@ -12,7 +12,13 @@ const back = (slug) => `${PATH}#${slug}`;
 
 router.get(PATH, requirePerm('catalog.manage'), wrap(async (req, res) => {
   const [videos, tasks, vUse, tUse] = await Promise.all([catalog.list('video'), catalog.list('task'), catalog.usage('video'), catalog.usage('task')]);
-  res.render('gestao/categorias', { title: 'Categorias', videos, tasks, vUse, tUse });
+  await catalog.refresh();
+  const vf = require('../services/videoFormats'); const UP = require('../services/uploadPost').PLATFORMS;
+  res.render('gestao/categorias', {
+    title: 'Categorias', videos, tasks, vUse, tUse,
+    rules: { summary: (k) => vf.summary(k), of: (k) => vf.rulesOf(k), FORMATS: vf.FORMATS, LABELS: vf.LABELS, SIZES: vf.SIZES, SIZE_LABELS: vf.SIZE_LABELS, SIZE_HINT: vf.SIZE_HINT,
+      networks: Object.keys(UP).filter((p) => UP[p].clip).map((p) => ({ key: p, label: UP[p].label })), defaults: require('../services/uploadPost').DEFAULTS.clip },
+  });
 }));
 
 router.post(`${PATH}/:slug`, requirePerm('catalog.manage'), wrap(async (req, res) => {
@@ -25,6 +31,19 @@ router.post(`${PATH}/:slug`, requirePerm('catalog.manage'), wrap(async (req, res
     await req.flash('ok', `"${r.label}" criado. Já aparece nas listas de escolha.`);
   }
   return res.redirect(back(req.params.slug));
+}));
+
+// Regras do tipo de vídeo: formatos aceitos, capas que nascem e redes já marcadas ao publicar (services/videoFormats).
+router.post(`${PATH}/video/:key/regras`, requirePerm('catalog.manage'), wrap(async (req, res) => {
+  if (!/^[a-z0-9_]{1,50}$/.test(req.params.key)) return res.redirect(PATH);
+  const list = (v) => [].concat(v || []).map(String);
+  const r = await catalog.setRules(req.params.key, { formats: list(req.body.formatos), sizes: list(req.body.capas), networks: list(req.body.redes) });
+  if (r.error) await req.flash('error', r.error);
+  else {
+    await audit(req, 'categoria.regras', 'catalog', req.params.key, { formatos: list(req.body.formatos), capas: list(req.body.capas), redes: list(req.body.redes) });
+    await req.flash('ok', 'Regras salvas. Valem para os próximos cortes e para a janela de publicar; as capas que já existem continuam.');
+  }
+  return res.redirect(back('video'));
 }));
 
 router.post(`${PATH}/:slug/:key`, requirePerm('catalog.manage'), wrap(async (req, res) => {

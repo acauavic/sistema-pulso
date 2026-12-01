@@ -147,14 +147,14 @@ const videoTagNote = (ig) => (ig?.tags?.length
 // e o envio parado ligavam, e a Outstand cobra US$ 0,05 a cada 10 s por versão refeita). Os cortes saem do editor em 1080p, até 10 Mbps.
 
 // Opções de cada rede (o bloco com o nome da rede). Devolve { instagram?, youtube?, tiktok?, facebook? }.
-function networkBlocks(platforms, { kind, media, title, description, coverUrl, thumbnailUrl, tags, instagram, tiktokPostMode }) {
+function networkBlocks(platforms, { kind, media, title, description, coverUrl, thumbnailUrl, tags, instagram, tiktokPostMode, wide = false }) {
   const out = {}; const caption = description || title;
   const photo = kind === 'photo';
   if (platforms.includes('youtube')) {
     out.youtube = clean({
       title: L.fitWords(title, L.LIMITS.youtube.title.max), content: caption, privacyStatus: 'public', madeForKids: false, categoryId: '22',
-      isShort: kind === 'clip' || undefined, tags: (tags || []).slice(0, 30),
-      thumbnailUrl: kind === 'episode' ? thumbnailUrl : undefined, // capa do vídeo longo; Shorts não pegam pela API
+      isShort: (kind === 'clip' && !wide) || undefined, tags: (tags || []).slice(0, 30), // corte horizontal: vídeo normal, não Short
+      thumbnailUrl: kind === 'episode' || wide ? thumbnailUrl : undefined, // capa do vídeo longo (e do corte horizontal); Shorts não pegam pela API
     });
   }
   if (platforms.includes('instagram')) {
@@ -166,7 +166,7 @@ function networkBlocks(platforms, { kind, media, title, description, coverUrl, t
       ? clean({ postMode: tiktokPostMode, title: L.fitWords(title || caption, 90), description: caption, disableComment: false })
       : clean({ postMode: tiktokPostMode, content: caption, disableComment: false });
   }
-  if (platforms.includes('facebook') && kind === 'clip') out.facebook = { publishAsReel: true };
+  if (platforms.includes('facebook') && kind === 'clip' && !wide) out.facebook = { publishAsReel: true }; // horizontal vai como vídeo
   if (platforms.includes('facebook') && media === 'story') out.facebook = { publishAsStory: true };
   // X (280) e Threads (500) recebem a versão que cabe; no Threads, texto maior faria a Outstand recusar o post inteiro (400)
   for (const net of ['x', 'threads']) {
@@ -182,7 +182,7 @@ const accountMap = (platforms, accounts) => Object.fromEntries(platforms.filter(
 const fileOf = (url, fallback) => { try { const n = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); return /\.[A-Za-z0-9]{2,4}$/.test(n) ? n : fallback; } catch { return fallback; } };
 
 // Corpo do POST /v1/posts para um vídeo (episódio ou corte). idempotencyKey: a chave de um envio anterior sem resposta (repete sem duplicar).
-function buildPost({ id, kind, platforms, title, description, videoUrl, coverUrl, thumbnailUrl, tags = [], accounts = {}, instagram = null, tiktokMode: mode = 'direto', scheduledAt = null, processMedia: process = false, idempotencyKey: key = null }) {
+function buildPost({ id, kind, platforms, title, description, videoUrl, coverUrl, thumbnailUrl, wide = false, tags = [], accounts = {}, instagram = null, tiktokMode: mode = 'direto', scheduledAt = null, processMedia: process = false, idempotencyKey: key = null }) {
   const caption = description || title;
   const tiktokPostMode = mode === 'rascunho' ? 'MEDIA_UPLOAD' : 'DIRECT_POST';
   return {
@@ -190,7 +190,7 @@ function buildPost({ id, kind, platforms, title, description, videoUrl, coverUrl
     containers: [{ content: caption, media: [{ url: videoUrl, filename: fileOf(videoUrl, kind === 'episode' ? 'episodio.mp4' : `corte-${id}.mp4`) }] }],
     ...(process ? { processMedia: true } : {}),
     ...(scheduledAt ? { scheduledAt } : {}), // só para testes: o agendamento do painel é nosso e o envio é imediato
-    ...networkBlocks(platforms, { kind, media: 'video', title, description, coverUrl, thumbnailUrl, tags, instagram, tiktokPostMode }),
+    ...networkBlocks(platforms, { kind, media: 'video', title, description, coverUrl, thumbnailUrl, tags, instagram, tiktokPostMode, wide }),
     _missing: missingOf(platforms, accounts), _networks: platforms, _accountOf: accountMap(platforms, accounts), _tiktok: accounts.tiktok?.accountId, idempotency: key || idempotencyKey(id),
     _notes: platforms.includes('instagram') ? videoTagNote(instagram) : [],
   };

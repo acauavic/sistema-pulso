@@ -11,6 +11,7 @@ const TTL = 30_000;
 let loadedAt = 0; let loading = null;
 const off = { task: new Set(), video: new Set() };
 const order = { task: [], video: [] };
+const rules = {}; // tipo de vídeo -> { formats, sizes, networks } (services/videoFormats)
 
 async function refresh(force = false) {
   if (!force && Date.now() - loadedAt < TTL) return undefined;
@@ -29,6 +30,8 @@ async function refresh(force = false) {
     for (const t of types) K[t.key] = { ...(K[t.key] || { media: 'video', publish: 'video' }), label: t.label, active: t.active, custom: !t.builtin };
     off.video = new Set(types.filter((t) => !t.active).map((t) => t.key));
     order.video = types.map((t) => t.key);
+    for (const k of Object.keys(rules)) delete rules[k];
+    for (const t of types) rules[t.key] = { formats: t.formats || [], sizes: t.cover_sizes || [], networks: t.networks || [] };
     loadedAt = Date.now();
   })().finally(() => { loading = null; });
   return loading;
@@ -83,4 +86,18 @@ async function usage(type) {
   return Object.fromEntries(rows.map((r) => [r.key, r.n]));
 }
 
-module.exports = { refresh, taskOptions, videoOptions, isTaskKind, isVideoType, list, create, update, usage, TABLES };
+// Regras de um tipo de vídeo (formatos aceitos, capas que nascem, redes já marcadas). Listas vazias = sem regra.
+const LISTS = { formats: ['vertical', 'quadrado', 'horizontal'], sizes: ['vertical', 'horizontal'] };
+async function setRules(key, { formats = [], sizes = [], networks = [] } = {}) {
+  const pick = (list, ok) => [...new Set([].concat(list || []).map(String).filter(ok))];
+  const nets = Object.keys(require('./uploadPost').PLATFORMS);
+  const f = pick(formats, (x) => LISTS.formats.includes(x)); const s = pick(sizes, (x) => LISTS.sizes.includes(x)); const n = pick(networks, (x) => nets.includes(x));
+  const { rowCount } = await db.query('UPDATE video_types SET formats = $2, cover_sizes = $3, networks = $4 WHERE key = $1',
+    [key, f.length ? f : null, s.length ? s : null, n.length ? n : null]);
+  if (!rowCount) return { error: 'Não encontrado.' };
+  await refresh(true);
+  return { ok: true };
+}
+const rulesOf = (key) => rules[key] || { formats: [], sizes: [], networks: [] };
+
+module.exports = { setRules, rulesOf, refresh, taskOptions, videoOptions, isTaskKind, isVideoType, list, create, update, usage, TABLES };

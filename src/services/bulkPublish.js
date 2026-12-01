@@ -63,9 +63,11 @@ function plan(clipIds, { start, from, to, perDay, trialPerDay }, now = new Date(
 }
 
 // Cortes que podem entrar: prontos, com episódio (ou de um pedido) e que ainda não saíram nem estão na fila. Mantém a ordem pedida.
-async function eligible(ids) {
+// platforms: as redes escolhidas. Cada corte sai nas que a categoria dele marca (services/videoFormats); sem nenhuma em comum, fica de fora.
+async function eligible(ids, platforms = null) {
+  const vf = require('./videoFormats'); await vf.ready();
   const { rows } = await db.query(
-    `SELECT c.id, c.title, c.post_title, c.caption, c.ctas, c.status, c.episode_id, c.request_id, c.cover_id, c.duration_ms, c.project_id, e.number AS ep_number, g.name AS guest_name,
+    `SELECT c.id, c.title, c.post_title, c.caption, c.ctas, c.status, c.episode_id, c.request_id, c.cover_id, c.duration_ms, c.project_id, c.video_type, c.width, c.height, e.number AS ep_number, g.name AS guest_name,
             (SELECT p.status FROM episode_publications p WHERE p.clip_id = c.id AND p.status = ANY($2) ORDER BY p.id DESC LIMIT 1) AS queued
        FROM episode_clips c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN guests g ON g.id = e.guest_id WHERE c.id = ANY($1)`, [ids, QUEUED]);
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -76,7 +78,8 @@ async function eligible(ids) {
     if (c.status !== 'pronto') skipped.push({ clip: c, why: 'ainda não está pronto' });
     else if (!c.episode_id && !c.request_id) skipped.push({ clip: c, why: 'sem episódio' });
     else if (c.queued) skipped.push({ clip: c, why: c.queued === 'publicado' || c.queued === 'parcial' ? 'já publicado' : 'já está na fila' });
-    else ok.push(c);
+    else if (platforms && !vf.allowedOf(c, platforms).length) skipped.push({ clip: c, why: `a categoria ${require('./contentRequests').KINDS[c.video_type]?.label || c.video_type} não sai em nenhuma das redes escolhidas` });
+    else ok.push(platforms ? { ...c, nets: vf.allowedOf(c, platforms) } : c);
   }
   return { ok, skipped };
 }
@@ -87,20 +90,21 @@ async function eligible(ids) {
 async function schedule(items, { platforms, trialMode = 'auto', userId, review = false, auto = null }) {
   const publishing = require('./publishing');
   const automation = require('./commentAutomation');
-  const { ok } = await eligible(items.map((i) => i.clipId));
+  const { ok, skipped } = await eligible(items.map((i) => i.clipId), platforms);
   const byId = new Map(ok.map((c) => [c.id, c]));
   const created = []; const failed = [];
   for (const it of items) {
     const c = byId.get(it.clipId);
-    if (!c) { failed.push({ clipId: it.clipId, why: 'não pode mais ser publicado (já saiu, está na fila ou mudou)' }); continue; }
-    const trial = it.trial && platforms.includes('instagram');
+    if (!c) { const sk = skipped.find((x) => x.clip.id === it.clipId); failed.push({ clipId: it.clipId, why: sk ? sk.why : 'não pode mais ser publicado (já saiu, está na fila ou mudou)' }); continue; }
+    const nets = c.nets || platforms; // só as redes que a categoria do corte marca
+    const trial = it.trial && nets.includes('instagram');
     try {
-      const prep = await automation.prepare(auto, { platforms, ctas: SC.forClip(c, platforms), guestName: c.guest_name || 'Episódio' });
+      const prep = await automation.prepare(nets.includes('instagram') ? auto : null, { platforms: nets, ctas: SC.forClip(c, nets), guestName: c.guest_name || 'Episódio' });
       const pub = await publishing.create({
-        episodeId: c.episode_id, clipId: c.id, platforms, title: c.post_title || c.title, description: c.caption || '', scheduledAt: it.at, userId, review,
+        episodeId: c.episode_id, clipId: c.id, platforms: nets, title: c.post_title || c.title, description: c.caption || '', scheduledAt: it.at, userId, review,
         instagram: trial ? { collaborators: [], tags: [], trial: trialMode } : null, ctas: prep.ctas,
       });
-      const rule = auto ? await automation.attach(pub, auto, { keyword: prep.keyword, userId }) : null;
+      const rule = auto && nets.includes('instagram') ? await automation.attach(pub, auto, { keyword: prep.keyword, userId }) : null;
       created.push({ clip: c, pub, trial, keyword: rule ? prep.keyword : null });
     } catch (err) { failed.push({ clipId: c.id, title: c.post_title || c.title, why: err.message }); }
   }

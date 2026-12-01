@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.14.0', date: '2026-12-01', title: 'Capa enviada à mão, corte horizontal com capa 16:9 e regras por categoria de vídeo',
+    items: [
+      { kind: 'novo', text: '"Enviar capa pronta" no corte (uma por tamanho) e nas abas YouTube e Spotify do episódio: a capa feita fora do sistema (Canva, Photoshop) entra no lugar da que a IA monta, também quando a IA não funcionar. Imagem fora da proporção é recortada no centro, e o editor completo reposiciona. No corte, ela já nasce escolhida.' },
+      { kind: 'novo', text: 'O sistema reconhece o formato de cada corte (vertical 9:16, quadrado ou 4:5, horizontal 16:9) e mostra no topo da página. Corte horizontal ganha capas 16:9 nos modelos do YouTube (tarja, painel lateral e frase), vai para o YouTube como vídeo normal, com a capa 16:9 de miniatura, e para o Facebook como vídeo, não Reel.' },
+      { kind: 'novo', text: 'Gestão > Categorias > Tipos de vídeo > Regras: em que formatos o vídeo pode vir (fora deles, o corte e a janela de publicar avisam), que capas nascem (em pé, deitada ou as duas) e que redes já vêm marcadas ao publicar. No Publicar em massa e na agenda da semana, cada corte sai só nas redes da categoria dele. Sem regra, tudo segue como antes.' },
+    ],
+  },
+  {
     version: '2.13.0', date: '2026-11-27', title: 'Corte em 4K sai em todas as redes; respostas no ritmo pedido e "Tentar de novo" em massa',
     items: [
       { kind: 'correcao', text: 'Corte pesado (4K ou acima de 12 Mbps) ganha sozinho uma versão em 1080p, até 10 Mbps, feita no servidor, e é ela que vai para as redes. O Instagram não terminava de processar 4K de meio giga, o Threads recusava e o X travava ("sem espaço em disco"). O original continua sendo o que se baixa. Se o post sair antes de a versão ficar pronta, ele espera alguns minutos.' },

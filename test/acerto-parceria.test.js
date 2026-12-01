@@ -97,6 +97,8 @@ describe('acerto da parceria', () => {
   });
 
   it('mês fechado: o que foi pago nele não muda; reabrir pede o motivo', async () => {
+    // pago "hoje" na criação: fixa em novembro, para o teste não depender do dia em que roda
+    await h.db.query("UPDATE fin_entries SET paid_on = '2026-11-21' WHERE description = 'Uber do Pedro'");
     const paid = await one("SELECT id FROM fin_entries WHERE description = 'Uber do Pedro'");
     const open = await one(`INSERT INTO fin_entries (direction, category, description, amount_cents, due_on, status, project_id) VALUES ('saida', 'outros', 'Aberta', 1000, '2026-11-15', 'previsto', 2) RETURNING id`);
     await gestao.act('/financeiro/parceria/meses/2026-11/fechar', { projeto: 2 }, { from: '/financeiro/parceria?projeto=2' });

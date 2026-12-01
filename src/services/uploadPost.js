@@ -86,7 +86,7 @@ function validate({ kind, platforms, title, description, scheduledAt }) {
 }
 
 // Campos do formulário enviado ao Upload-Post (lista de pares, porque platform[] se repete).
-function buildFields({ id, kind, platforms, title, description, videoUrl, coverUrl, thumbnailUrl, tags = [], accounts = {}, instagram = null, uploadPostUser = null }) {
+function buildFields({ id, kind, platforms, title, description, videoUrl, coverUrl, thumbnailUrl, wide = false, tags = [], accounts = {}, instagram = null, uploadPostUser = null }) {
   const f = [['user', whoFor(uploadPostUser)], ['title', title], ['async_upload', 'true'], ['request_id', `pulso-${id}-${crypto.randomBytes(4).toString('hex')}`], ['external_id', `pulso-pub-${id}`], ['video', videoUrl]];
   if (description) f.push(['description', description]);
   for (const p of platforms) f.push(['platform[]', p]);
@@ -95,7 +95,7 @@ function buildFields({ id, kind, platforms, title, description, videoUrl, coverU
     if (description) f.push(['youtube_description', description]);
     f.push(['privacyStatus', 'public'], ['categoryId', '22'], ['selfDeclaredMadeForKids', 'false'], ['defaultLanguage', 'pt'], ['defaultAudioLanguage', 'pt-BR']);
     for (const t of tags.slice(0, 30)) f.push(['tags[]', t]);
-    if (kind === 'episode' && thumbnailUrl) f.push(['thumbnail_url', thumbnailUrl]); // Shorts não aceitam thumbnail personalizada
+    if ((kind === 'episode' || wide) && thumbnailUrl) f.push(['thumbnail_url', thumbnailUrl]); // Shorts não aceitam thumbnail personalizada
   }
   if (platforms.includes('instagram')) {
     f.push(['instagram_title', description || title], ['media_type', 'REELS']);
@@ -107,7 +107,7 @@ function buildFields({ id, kind, platforms, title, description, videoUrl, coverU
     f.push(['tiktok_title', description || title]);
     if (coverUrl && (accounts.tiktok?.capabilities || []).includes('cover_image')) f.push(['tiktok_cover_image_url', coverUrl]);
   }
-  if (platforms.includes('facebook')) f.push(['facebook_title', title], ['facebook_description', description || title], ['facebook_media_type', 'REELS']);
+  if (platforms.includes('facebook')) f.push(['facebook_title', title], ['facebook_description', description || title], ['facebook_media_type', wide ? 'VIDEO' : 'REELS']);
   return f;
 }
 

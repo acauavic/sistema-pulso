@@ -155,6 +155,22 @@ router.post(['/episodios/:id/capas/imagem', '/capas/imagem'], requirePerm('episo
   res.json({ ok: true, frame: { id: frame.id, ref: `f${frame.id}`, width: frame.width, height: frame.height, at_ms: frame.at_ms, score: frame.score, analysis: frame.analysis } });
 }));
 
+// Capa pronta, feita fora do sistema, no episódio (abas YouTube e Spotify). Nasce como as outras: aprovar é o passo de sempre.
+router.post('/episodios/:id/capas/enviar', requirePerm('episodes.read'), express.raw({ type: () => true, limit: MAX_IMAGE }), wrap(async (req, res) => {
+  if (!canDesign(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
+  if (!isIntId(req.params.id)) return res.status(404).json({ ok: false });
+  const kind = EP_PIECES.includes(req.query.tipo) ? req.query.tipo : 'youtube_thumb';
+  const { rows: [ep] } = await db.query('SELECT 1 FROM episodes WHERE id = $1', [req.params.id]);
+  if (!ep) return res.status(404).json({ ok: false, error: 'Episódio não encontrado.' });
+  if (!req.body || !req.body.length) return res.status(400).json({ ok: false, error: 'Escolha uma imagem.' });
+  const { rows: [{ n }] } = await db.query('SELECT coalesce(max(position), -1) + 1 AS n FROM episode_covers WHERE episode_id = $1 AND clip_id IS NULL AND kind = $2', [req.params.id, kind]);
+  const out = await store.uploadedCover(Number(req.params.id), { buffer: req.body, kind, userId: req.user.id, label: 'Capa enviada', position: n });
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  await prod.addEvent(req.params.id, req.user.id, 'capas', `Capa enviada: ${KINDS[kind]}`);
+  await req.flash('ok', `Capa enviada.${out.cropped ? ' A imagem não tinha a proporção da capa: foi recortada no centro. Use Editar para reposicionar.' : ''} Aprove quando estiver certa.`);
+  res.json({ ok: true, back: homeOf(out.row) });
+}));
+
 // Fotografia do episódio (material bruto) como fundo: vira um "quadro" da capa (em pé, rostos conferidos pela IA).
 // A mesma foto usada de novo é reaproveitada, sem baixar e analisar outra vez.
 router.post(both('/foto'), requirePerm('episodes.read'), wrap(async (req, res) => {
@@ -211,9 +227,9 @@ router.post(both('/aprovar'), requirePerm('episodes.read'), wrap(async (req, res
   const c = await findCover(req);
   if (!c) return notFound(res);
   const approve = req.body.aprovar !== '0';
-  if (c.clip_id) { // a capa escolhida do corte é uma só
-    await db.query('UPDATE episode_covers SET approved = (id = $2 AND $3) WHERE clip_id = $1', [c.clip_id, c.id, approve]);
-    if (approve) await db.query('UPDATE episode_clips SET cover_id = $2, updated_at = now() WHERE id = $1', [c.clip_id, c.id]);
+  if (c.clip_id) { // a capa escolhida do corte é uma por tamanho (em pé e deitada)
+    if (approve) await require('../services/clips').chooseCover(c.clip_id, c.id);
+    else await db.query('UPDATE episode_covers SET approved = false WHERE id = $1', [c.id]);
     return res.redirect(homeOf(c));
   }
   if (c.kind === 'youtube_thumb') {

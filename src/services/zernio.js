@@ -82,7 +82,7 @@ async function connected({ force = false, fresh = false, zernioProfileId = null 
 const resetCache = () => caches.clear();
 
 // Opções de cada rede (platformSpecificData) e o texto de cada uma.
-function platformEntry(p, { kind, media, title, description, coverUrl, accounts, instagram = null }) {
+function platformEntry(p, { kind, media, title, description, coverUrl, accounts, instagram = null, wide = false }) {
   const entry = { platform: TO_ZERNIO[p], accountId: accounts[p]?.accountId || null };
   const caption = description || title;
   const psd = {};
@@ -99,7 +99,7 @@ function platformEntry(p, { kind, media, title, description, coverUrl, accounts,
     if (kind !== 'photo' && coverUrl) psd.videoCoverImageUrl = coverUrl;
     entry.customContent = caption;
   } else if (p === 'facebook') {
-    if (kind !== 'photo') psd.contentType = 'reel';
+    if (kind !== 'photo' && !wide) psd.contentType = 'reel'; // corte horizontal vai como vídeo
     entry.customContent = caption;
   } else entry.customContent = L.fitText(caption, p); // X (280) e Threads (500): a versão que cabe, sem cortar palavra
   if (Object.keys(psd).length) entry.platformSpecificData = psd;
@@ -107,12 +107,12 @@ function platformEntry(p, { kind, media, title, description, coverUrl, accounts,
 }
 
 // Corpo do POST /v1/posts para um vídeo (episódio ou corte). idempotencyKey: a de um envio anterior sem resposta (repete sem duplicar).
-function buildPost({ id, kind, platforms, title, description, videoUrl, coverUrl, thumbnailUrl, tags = [], accounts = {}, instagram = null, idempotencyKey = null }) {
+function buildPost({ id, kind, platforms, title, description, videoUrl, coverUrl, thumbnailUrl, wide = false, tags = [], accounts = {}, instagram = null, idempotencyKey = null }) {
   const video = { type: 'video', url: videoUrl };
-  if (kind === 'episode' && thumbnailUrl) video.thumbnail = thumbnailUrl; // capa do YouTube (vídeo longo); Shorts não aceitam
+  if ((kind === 'episode' || wide) && thumbnailUrl) video.thumbnail = thumbnailUrl; // capa do YouTube (vídeo longo e corte horizontal); Shorts não aceitam
   return {
     title, content: description || title, mediaItems: [video],
-    platforms: platforms.map((p) => platformEntry(p, { kind, title, description, coverUrl: kind === 'clip' ? coverUrl : null, accounts, instagram })),
+    platforms: platforms.map((p) => platformEntry(p, { kind, title, description, coverUrl: kind === 'clip' ? coverUrl : null, accounts, instagram, wide })),
     scheduledFor: new Date(Date.now() + 60_000).toISOString(), timezone: 'America/Sao_Paulo',
     tags: tags.slice(0, 30), metadata: { pulso_publicacao: String(id) },
     idempotency: idempotencyKey || `pulso-${id}-${crypto.randomBytes(4).toString('hex')}`,

@@ -209,14 +209,16 @@ function fitText(text, network) {
 // LinkedIn 3 s a 10 min (conservador). O X aceita 2 min e 20 s em conta comum: é só aviso (pode ser conta Premium).
 const CLIP_SECONDS = { instagram: [3, 900], facebook: [3, 90], threads: [1, 300], youtube: [1, 180], tiktok: [3, 600], linkedin: [3, 600] };
 const X_SECONDS = 140;
-function checkClipDuration(platforms, durationMs, labelOf = (p) => p) {
+// Corte horizontal (wide): no YouTube e no Facebook vai como vídeo normal (até 12 h no YouTube e 4 h no Facebook), não como Short/Reel.
+const WIDE_SECONDS = { youtube: [1, 12 * 3600], facebook: [1, 4 * 3600] };
+function checkClipDuration(platforms, durationMs, labelOf = (p) => p, { wide = false } = {}) {
   const issues = []; const warnings = [];
   const s = Number(durationMs) / 1000;
   if (!Number.isFinite(s) || s <= 0) return { issues, warnings };
   const clock = (n) => (n >= 60 ? `${Math.floor(n / 60)} min${n % 60 ? ` ${Math.round(n % 60)} s` : ''}` : `${Math.round(n)} s`);
   for (const p of platforms) {
     if (p === 'x') { if (s > X_SECONDS) warnings.push(`X: o vídeo tem ${clock(s)}; conta comum aceita até ${clock(X_SECONDS)}.`); continue; }
-    const lim = CLIP_SECONDS[p]; if (!lim) continue;
+    const lim = (wide && WIDE_SECONDS[p]) || CLIP_SECONDS[p]; if (!lim) continue;
     if (s < lim[0]) issues.push(`${labelOf(p)}: o vídeo tem ${clock(s)} e a rede pede pelo menos ${clock(lim[0])}.`);
     if (s > lim[1]) issues.push(`${labelOf(p)}: o vídeo tem ${clock(s)} e a rede aceita até ${clock(lim[1])}. Tire esta rede ou use um corte mais curto.`);
   }

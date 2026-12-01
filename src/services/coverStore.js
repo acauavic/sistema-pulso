@@ -125,7 +125,7 @@ async function updateCover(cover, spec, ctx, userId) {
 // Imagem enviada pela equipe para ser o fundo de uma capa. Reduz para no máximo 2400 px, guarda como JPEG e tenta ler os rostos
 // com a IA; se a IA não estiver disponível, a imagem é aceita mas marcada como "não conferida" (o editor avisa).
 // fromFile: id da fotografia do episódio de onde a imagem veio (para reaproveitar se usarem a mesma foto de novo).
-async function addCustomImage(episodeId, { buffer, clipId = null, fromFile = null }) {
+async function addCustomImage(episodeId, { buffer, clipId = null, fromFile = null, analyze = true }) {
   const { loadImage } = require('@napi-rs/canvas');
   const previews = require('./previews');
   const raw = Buffer.from(buffer);
@@ -137,7 +137,7 @@ async function addCustomImage(episodeId, { buffer, clipId = null, fromFile = nul
   const dims = await loadImage(jpeg);
   const big = { width: dims.width, height: dims.height };
   let analysis = { rostos: [], caixas_de_texto: [], custom: true, unchecked: true, ...(fromFile ? { from_file: Number(fromFile) } : {}) };
-  if (config.geminiConfigured) {
+  if (analyze && config.geminiConfigured) {
     const dir = await media.tempDir('pulso-img-');
     try {
       const small = path.join(dir, 'small.jpg');
@@ -154,6 +154,33 @@ async function addCustomImage(episodeId, { buffer, clipId = null, fromFile = nul
     'INSERT INTO episode_frames (episode_id, clip_id, at_ms, storage_key, width, height, analysis, score) VALUES ($1,$2,0,$3,$4,$5,$6,NULL) RETURNING *',
     [episodeId, clipId, key, big.width, big.height, JSON.stringify(analysis)]);
   return { ...r, analysis: { ...analysis, rostos: normalizeBoxes(analysis.rostos, r), caixas_de_texto: normalizeBoxes(analysis.caixas_de_texto, r) } };
+}
+
+// Capa pronta, feita fora do sistema (Canva, Photoshop): a imagem vira um quadro enviado (sem a leitura da IA: não depende dela) e a
+// capa é um desenho com uma camada de foto que ocupa tudo, no tamanho da peça (9:16 do corte, 16:9 do YouTube, 1:1 do Spotify). Fora
+// da proporção, a imagem é recortada no centro (o editor completo reposiciona). Passa pelo mesmo motor e pelos limites de arquivo do
+// YouTube (2 MB) e do Spotify (512 KB). Devolve { row, cropped } ou { error }.
+const UPLOAD_MAX = { youtube_thumb: MAX_THUMB_BYTES, spotify_cover: 500 * 1024 };
+async function uploadedCover(episodeId, { buffer, kind, clipId = null, userId = null, label = null, position = 0 }) {
+  const F = covers.engine.FORMATS[kind];
+  if (!F) return { error: 'Tipo de capa desconhecido.' };
+  const frame = await addCustomImage(episodeId, { buffer, clipId, analyze: false });
+  if (frame.error) return frame;
+  const ref = `f${frame.id}`; const W = F.w; const H = F.h;
+  const r = Math.max(W / frame.width, H / frame.height); const iw = frame.width * r; const ih = frame.height * r;
+  const cropped = Math.abs(frame.width / frame.height - W / H) > 0.02;
+  const spec = {
+    format: kind, width: W, height: H, ...(kind === 'spotify_cover' ? { scale: 3 } : {}), uploaded: true,
+    bg: { kind: 'solid', color: '#0A0A0A' }, scrims: [],
+    layers: [{ id: 'foto', type: 'photo', ref, x: 0, y: 0, w: W, h: H, img: { x: Math.round((W - iw) / 2), y: Math.round((H - ih) / 2), w: Math.round(iw), h: Math.round(ih) } }],
+  };
+  const buffers = await imageBuffers([{ ...frame, ref }], [ref]);
+  let quality = 0.93; const limit = UPLOAD_MAX[kind] || Infinity;
+  let res = await covers.renderSpec(spec, buffers, {}, { type: 'image/jpeg', quality });
+  while (res.buffer.length > limit && quality > 0.5) { quality -= 0.06; res = await covers.renderSpec(spec, buffers, {}, { type: 'image/jpeg', quality }); }
+  const row = await insertCover(episodeId, { kind, spec, ctx: {}, lint: { ...res.lint, issues: [], warnings: cropped ? ['A imagem foi recortada no centro para caber no tamanho da capa.'] : [] }, label: label || 'Capa enviada', group: clipId ? `clip-${clipId}` : null, position, clipId }, res, userId);
+  const { rows: [out] } = await db.query('UPDATE episode_covers SET auto = false WHERE id = $1 RETURNING *', [row.id]);
+  return { row: out, cropped };
 }
 
 // Escolhe até n quadros bons e espaçados no tempo.
@@ -246,4 +273,4 @@ async function generateForEpisode(episodeId, { kinds = ['youtube_thumb', 'post_q
   return created;
 }
 
-module.exports = { THUMB_SIDE, prewarm, ownerKey, addCustomImage, loadFrames, imageBuffers, refsOf, render, insertCover, updateCover, generateForEpisode, pickFrames, nearest };
+module.exports = { THUMB_SIDE, prewarm, ownerKey, addCustomImage, uploadedCover, loadFrames, imageBuffers, refsOf, render, insertCover, updateCover, generateForEpisode, pickFrames, nearest };

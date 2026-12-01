@@ -616,6 +616,13 @@ dialog.modal.modal-adjust { width: min(1080px, calc(100vw - 32px)); max-height: 
 .clip-covers { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .cover-pick { display: grid; gap: 4px; justify-items: center; padding: 4px; background: var(--surface); border: 2px solid var(--line); border-radius: 8px; cursor: pointer; color: var(--text-2); }
 .cover-pick.on { border-color: var(--text); } .cover-pick img { width: 108px; height: 192px; object-fit: cover; border-radius: var(--r-card); display: block; }
+.cover-pick.wide img { width: 192px; height: 108px; }
+.clip-cover-groups { display: grid; gap: 16px; }
+.clip-cover-group + .clip-cover-group { border-top: 1px solid var(--line); padding-top: 16px; }
+.clip-cover-group .kicker .mono { letter-spacing: .08em; }
+.cover-upload-busy { opacity: .7; pointer-events: none; }
+.rules-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.cat-rules { display: block; }
 .channels { border: 1px solid var(--line); border-radius: var(--r-field); padding: 8px 12px; display: grid; gap: 4px; } .channels legend { font: 500 11px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0 6px; }
 label.check.off { color: var(--muted); }
 .pubs { display: grid; gap: 10px; margin-top: 12px; list-style: none; padding: 0; } .pubs li { padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); } .pubs p { margin: 4px 0; }

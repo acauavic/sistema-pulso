@@ -22,6 +22,17 @@ const TOPICS = [
       'Para criar: "Novo tipo de vídeo" ou "Nova categoria", com o nome. Já aparece nas listas: o tipo de vídeo em Pedir conteúdo, nas rotinas e nas metas; a categoria na tarefa nova e nas rotinas.',
       'Renomear muda o nome em todo o sistema. Para tirar de uso, desative pelo interruptor: some das listas de escolha, mas o que já existe continua com o nome (nada se apaga).',
       'A meta "Vídeos entregues" (Gestão > Metas) conta, por tipo de vídeo, os vídeos que a pessoa enviou para revisão; cada vídeo conta uma vez, mesmo se voltar com ajustes.',
+      'Cada tipo de vídeo tem "Regras": formatos aceitos (vertical 9:16, quadrado ou 4:5, horizontal 16:9; fora deles, o corte e a janela de publicar avisam), capas que nascem (em pé, deitada ou as duas; sem marcar, a do formato do vídeo) e redes já marcadas ao publicar (no Publicar em massa e na agenda da semana, o corte sai só nelas). Sem regra, tudo segue como antes.',
+    ],
+  },
+  {
+    key: 'capa_enviada', title: 'Capa feita fora do sistema e corte horizontal', words: ['enviar capa', 'capa pronta', 'capa manual', 'subir capa', 'capa do canva', 'capa horizontal', 'corte horizontal', 'capa 16:9', 'vídeo horizontal', 'formato do vídeo'],
+    where: 'Página do corte > Vídeo e capa; episódio > Capas e vídeos', perm: 'covers.edit',
+    steps: [
+      'No corte, cada tamanho de capa (em pé 9:16 e deitada 16:9) tem "Enviar capa pronta": escolha a imagem (JPG ou PNG) e ela entra escolhida no lugar da que a IA montou. Serve também quando a IA não funcionar.',
+      'No episódio, as abas YouTube e Spotify têm o mesmo botão; a capa enviada aparece como as outras e precisa ser aprovada.',
+      'Imagem fora da proporção é recortada no centro; para reposicionar, use Editar capa (editor completo).',
+      'O topo do corte mostra o formato (vertical, quadrado ou horizontal). Corte horizontal ganha capas 16:9, vai para o YouTube como vídeo normal (com a capa 16:9) e para o Facebook como vídeo, não Reel.',
     ],
   },
   {

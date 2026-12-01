@@ -19,14 +19,14 @@
     if (!UP[key].clip) return;
     var acc = social && social.platforms[key];
     var linked = !social || (acc ? !acc.reauth : !social.ok); // reconectar também bloqueia: o envio falharia
-    boxes.push({ key: key, label: UP[key].clipLabel || UP[key].label, linked: linked, live: Boolean(liveNets[key]), reauth: Boolean(acc && acc.reauth), checked: uploadPost.DEFAULTS.clip.indexOf(key) >= 0 && linked && !liveNets[key], handle: acc ? acc.handle : '' });
+    boxes.push({ key: key, label: formats.format === 'horizontal' ? UP[key].label : (UP[key].clipLabel || UP[key].label), linked: linked, live: Boolean(liveNets[key]), reauth: Boolean(acc && acc.reauth), checked: formats.networks.indexOf(key) >= 0 && linked && !liveNets[key], handle: acc ? acc.handle : '' });
   });
 %>
 <div class="page-head" data-cortes data-single="<%= clip.id %>" data-running="<%= running ? '1' : '0' %>" data-url="/cortes/status">
   <div>
     <span class="kicker"><%= clip.title %> · <%= episode ? epLabel(episode) : 'sem episódio ainda' %></span>
     <h1><%= clip.post_title || clip.title %> <span class="badge <%= ST[0] %>" data-clip-badge><%= ST[1] %></span> <%- include('../partials/project-tag', { id: clip.project_id }) %></h1>
-    <p class="handle muted"><%= clip.duration_ms ? fmt.formatClock(clip.duration_ms) : '—' %><%= clip.width ? ' · ' + clip.width + '×' + clip.height : '' %><%= clip.size_bytes ? ' · ' + fmt.formatBytes(clip.size_bytes) : '' %><%= clip.filename ? ' · ' + clip.filename : '' %></p>
+    <p class="handle muted"><%= clip.duration_ms ? fmt.formatClock(clip.duration_ms) : '—' %><%= formats.label ? ' · ' + formats.label.toUpperCase() : '' %><%= clip.width ? ' · ' + clip.width + '×' + clip.height : '' %><%= clip.size_bytes ? ' · ' + fmt.formatBytes(clip.size_bytes) : '' %><%= clip.filename ? ' · ' + clip.filename : '' %></p>
     <p class="clip-category small"><span class="mono muted">CATEGORIA</span> <span class="badge b-gray"><%= (K[clip.video_type] && K[clip.video_type].label) || clip.video_type %></span><% if (perm.cut) { %> <button class="link small" type="button" data-modal-open="modal-categoria">mudar</button><% } %></p>
   </div>
   <div class="row">
@@ -41,6 +41,7 @@
 <% } %>
 <% if (clip.status === 'erro') { %><section class="card"><p class="err"><%= clip.error %></p><% if (perm.cut && replace.allowed) { %><p><button class="btn sm" type="button" data-modal-open="modal-trocar"><%- icon('upload', 14) %> Enviar outro vídeo</button></p><% } %></section><% } %>
 <% if (clip.note) { %><p class="notice small"><%= clip.note %></p><% } %>
+<% if (formats.mismatch) { %><p class="notice small" data-format-notice><%= formats.mismatch %> Confira a categoria ou troque o vídeo.</p><% } %>
 
 <div class="grid-2 align-start top-gap" data-clip="<%= clip.id %>">
   <div class="stack-lg">
@@ -53,23 +54,39 @@
       <div class="clip-media">
         <div class="clip-player"><%- include('../partials/video-poster', { src: '/cortes/' + clip.id + '/video' + (clip.version > 1 ? '?v=' + clip.version : ''), id: 'clip-video', poster: chosen ? '/capas/' + chosen.id + '/imagem?v=' + new Date(chosen.updated_at).getTime() + '&w=640' : null, duration: clip.duration_ms, label: clip.post_title || clip.title }) %>
         <% if (light) { %><p class="video-quality small muted"><span class="mono" data-video-label>Versão leve · 720p</span> <button type="button" class="link small" data-video-swap="clip-video">Ver no original</button></p><% } %></div>
-        <div>
-          <p class="kicker">Capa<%= covers.length ? '' : ' (ainda sem sugestões)' %></p>
-          <div class="clip-covers">
-            <% covers.forEach(function (cv) { %>
-            <form method="post" action="/cortes/<%= clip.id %>/capa" class="inline">
-              <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="cover_id" value="<%= cv.id %>">
-              <button type="<%= perm.cover ? 'submit' : 'button' %>" class="cover-pick <%= cv.id === clip.cover_id ? 'on' : '' %>" title="<%= cv.label %>" <%= perm.cover ? '' : 'disabled' %>>
-                <img src="/capas/<%= cv.id %>/imagem?v=<%= new Date(cv.updated_at).getTime() %>&w=640" alt="<%= cv.label %>" loading="lazy" width="108" height="192">
-                <span class="handle"><%= cv.id === clip.cover_id ? 'escolhida' : 'usar' %></span>
-                <% if (cv.model && coverModels[cv.model]) { %><span class="mono small muted cover-model"><%= coverModels[cv.model].name %></span><% } %>
-              </button>
-            </form>
-            <% }) %>
+        <div class="clip-cover-groups">
+          <% var KS = formats.KIND_SIZE; var shownSizes = formats.sizes.slice(); covers.forEach(function (cv) { var sz = KS[cv.kind]; if (sz && shownSizes.indexOf(sz) < 0) shownSizes.push(sz); }); %>
+          <% shownSizes.forEach(function (size) {
+               var mine = covers.filter(function (cv) { return KS[cv.kind] === size; });
+               var pick = mine.find(function (cv) { return cv.id === clip.cover_id || cv.id === clip.cover_alt_id; });
+               var wide = size === 'horizontal'; %>
+          <div class="clip-cover-group" data-cover-group="<%= size %>">
+            <p class="kicker">Capa <%= formats.SIZE_LABELS[size].toLowerCase() %> <span class="mono small muted">· <%= formats.SIZE_HINT[size] %></span></p>
+            <% if (mine.length) { %>
+            <div class="clip-covers<%= wide ? ' is-wide' : '' %>">
+              <% mine.forEach(function (cv) { var on = cv.id === clip.cover_id || cv.id === clip.cover_alt_id; %>
+              <form method="post" action="/cortes/<%= clip.id %>/capa" class="inline">
+                <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="cover_id" value="<%= cv.id %>">
+                <button type="<%= perm.cover ? 'submit' : 'button' %>" class="cover-pick<%= wide ? ' wide' : '' %> <%= on ? 'on' : '' %>" title="<%= cv.label %>" <%= perm.cover ? '' : 'disabled' %>>
+                  <img src="/capas/<%= cv.id %>/imagem?v=<%= new Date(cv.updated_at).getTime() %>&w=640" alt="<%= cv.label %>" loading="lazy" width="<%= wide ? 192 : 108 %>" height="<%= wide ? 108 : 192 %>">
+                  <span class="handle"><%= on ? 'escolhida' : 'usar' %></span>
+                  <% if (cv.model && coverModels[cv.model]) { %><span class="mono small muted cover-model"><%= coverModels[cv.model].name %></span><% } else if (cv.uploaded) { %><span class="mono small muted cover-model">enviada</span><% } %>
+                </button>
+              </form>
+              <% }) %>
+            </div>
+            <% } else { %><p class="small muted m-0">Nenhuma capa deste tamanho ainda.<%= perm.cover ? ' Envie uma pronta, feita fora do sistema.' : '' %></p><% } %>
+            <% if (perm.cover) { %>
+            <p class="row small">
+              <% if (pick && pick.model) { %><%- include('../partials/cover-edit-menu', { cover: pick, editHref: '/capas/' + pick.id + '/editar', label: 'Editar capa' }) %>
+              <% } else if (pick) { %><a class="btn sm" href="/capas/<%= pick.id %>/editar">Editar capa</a><% } %>
+              <button class="btn sm<%= pick ? ' ghost' : '' %>" type="button" data-cover-upload="/cortes/<%= clip.id %>/capa/enviar?tamanho=<%= size %>"><%- icon('upload', 14) %> Enviar capa pronta</button>
+              <span class="muted" data-cover-upload-msg><%= pick ? '' : (wide ? '1280×720 (16:9), JPG ou PNG.' : '1080×1920 (9:16), JPG ou PNG.') %></span>
+            </p>
+            <% } %>
+            <% var badCover = pick && pick.lint && (pick.lint.issues || [])[0]; if (badCover) { %><p class="small bad-text m-0"><%= badCover %></p><% } %>
           </div>
-          <% if (chosen && perm.cover && chosen.model) { %><p class="row small"><%- include('../partials/cover-edit-menu', { cover: chosen, editHref: '/capas/' + chosen.id + '/editar', label: 'Editar capa' }) %><span class="muted">Mude o gancho, o modelo, a foto ou cada detalhe.</span></p>
-          <% } else if (chosen && perm.cover) { %><p class="row small"><a class="btn sm" href="/capas/<%= chosen.id %>/editar">Editar capa</a><span class="muted">Troque o quadro ou envie uma imagem sua.</span></p><% } %>
-          <% var badCover = chosen && chosen.lint && (chosen.lint.issues || [])[0]; if (badCover) { %><p class="small bad-text m-0"><%= badCover %></p><% } %>
+          <% }) %>
         </div>
       </div>
       <% if (versions.length) { %>
@@ -160,7 +177,9 @@
           <% boxes.forEach(function (p) { %>
           <label class="check <%= p.linked && !p.live ? '' : 'off' %>"><input type="checkbox" name="platforms" value="<%= p.key %>" <%= p.checked ? 'checked' : '' %> <%= p.linked && !p.live ? '' : 'disabled' %>> <%= p.label %><% if (p.live) { %> <span class="badge b-st-publicado">no ar</span><% } else if (p.handle) { %> <span class="handle muted"><%= p.handle %></span><% } %><% if (!p.linked && !p.live) { %> <span class="handle <%= p.reauth ? 'bad-text' : 'muted' %>"><%= p.reauth ? 'reconectar' : 'não conectado' %></span><% } %></label>
           <% }) %>
+          <p class="field-help m-0"><%= formats.ruled ? 'Já marcadas pela regra da categoria ' + ((K[clip.video_type] && K[clip.video_type].label) || '') + '. As outras continuam disponíveis.' : 'As de sempre. A gestão define as redes de cada categoria em Gestão > Categorias.' %><%= formats.format === 'horizontal' ? ' Corte horizontal: no YouTube vai como vídeo normal' + (formats.wideCover ? ', com a capa 16:9' : '') + '; no Facebook, como vídeo.' : '' %></p>
         </fieldset>
+        <% if (formats.mismatch) { %><p class="notice small m-0"><%= formats.mismatch %> Dá para publicar mesmo assim.</p><% } %>
         <%- include('../partials/ig-people', { episodeId: clip.episode_id, photo: false, videoTags }) %>
         <label>Título <small class="counter" data-counter-for="pub_title" data-max="<%= L.LIMITS.shorts.title.max %>" data-ideal="<%= L.LIMITS.shorts.title.ideal %>"></small><input type="text" id="pub_title" name="title" data-ai="titulo" data-ai-clip="<%= clip.id %>" value="<%= clip.post_title || '' %>" maxlength="100" required placeholder="O gancho do corte (use Sugerir com IA)"></label>
         <label>Legenda <small class="counter" data-counter-for="pub_desc" data-max="<%= L.LIMITS.instagram.caption %>"></small><textarea id="pub_desc" name="description" data-ai="descricao" data-ai-clip="<%= clip.id %>" rows="5"><%= clip.caption || '' %></textarea></label>
@@ -248,6 +267,7 @@
 <script src="/static/design/engine.js?v=<%= assetV %>" defer></script>
 <script src="/static/design/models.js?v=<%= assetV %>" defer></script>
 <script src="/static/capas.js?v=<%= assetV %>" defer></script>
+<script src="/static/capa-enviar.js?v=<%= assetV %>" defer></script>
 <script src="/static/autocta.js?v=<%= assetV %>" defer></script>
 <% if (perm.cut) { %>
 <dialog class="modal" id="modal-categoria" aria-labelledby="mcat-h">

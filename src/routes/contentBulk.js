@@ -180,7 +180,7 @@ const canPublishNow = (role) => can(role, 'production.review');
 const canAskPublish = (role) => canPublishNow(role) || can(role, 'social.request');
 const canCover = (role) => can(role, 'covers.edit');
 const platformsOf = (body) => [...new Set([].concat(body.platforms || []).map(String).filter((p) => up.PLATFORMS[p]?.clip))];
-const coverList = (ids) => db.query('SELECT id, clip_id, label, spec, updated_at, approved FROM episode_covers WHERE clip_id = ANY($1) AND kind = \'reel_cover\' ORDER BY clip_id, position, id', [ids]).then((r) => r.rows);
+const coverList = (ids, kinds = ['reel_cover']) => db.query('SELECT id, clip_id, kind, label, spec, updated_at, approved FROM episode_covers WHERE clip_id = ANY($1) AND kind = ANY($2) ORDER BY clip_id, position, id', [ids, kinds]).then((r) => r.rows);
 
 // 1) Agenda para conferir: horários distribuídos, quais vão como Reel de teste e o que ficou de fora (e por quê).
 router.post('/conteudo/em-massa/publicar/previa', requirePerm('episodes.read'), wrap(async (req, res) => {
@@ -191,10 +191,10 @@ router.post('/conteudo/em-massa/publicar/previa', requirePerm('episodes.read'), 
   if (!platforms.length) { await req.flash('error', 'Escolha pelo menos uma rede.'); return res.redirect(to); }
   const opts = bulk.readOptions(req.body);
   if (opts.error) { await req.flash('error', opts.error); return res.redirect(to); }
-  const { ok, skipped } = await bulk.eligible(ids);
+  const { ok, skipped } = await bulk.eligible(ids, platforms);
   const slots = bulk.plan(ok.map((c) => c.id), opts);
   const byId = new Map(ok.map((c) => [c.id, c]));
-  const covers = await coverList(ok.map((c) => c.id));
+  const covers = await coverList(ok.map((c) => c.id), ['reel_cover', 'youtube_thumb']);
   const rows = slots.map((s) => ({ ...s, clip: byId.get(s.clipId), cover: covers.find((v) => v.id === byId.get(s.clipId).cover_id) || covers.find((v) => v.clip_id === s.clipId) || null }));
   const days = [...new Set(rows.map((r) => fmt.formatDateTime(r.at).slice(0, 5)))];
   const auto = platforms.includes('instagram') ? require('../services/commentAutomation').readForm(req.body) : null;
@@ -236,10 +236,10 @@ router.get('/conteudo/semana', requirePerm('episodes.read'), wrap(async (req, re
   const st = await bulk.pilotSettings();
   const opts = bulk.readOptions({ inicio: bulk.nextMonday(), de: st.from, ate: st.to, por_dia: String(st.perDay), teste_por_dia: String(st.trialPerDay), teste_modo: st.trialMode });
   const picks = await bulk.weekPicks(opts.perDay * 7, require('../services/scope').idsOf(req));
-  const { ok, skipped } = await bulk.eligible(picks);
+  const { ok, skipped } = await bulk.eligible(picks, st.platforms);
   const slots = bulk.plan(ok.map((c) => c.id), opts);
   const byId = new Map(ok.map((c) => [c.id, c]));
-  const covers = await coverList(ok.map((c) => c.id));
+  const covers = await coverList(ok.map((c) => c.id), ['reel_cover', 'youtube_thumb']);
   const rows = slots.map((s) => ({ ...s, clip: byId.get(s.clipId), cover: covers.find((v) => v.id === byId.get(s.clipId).cover_id) || covers.find((v) => v.clip_id === s.clipId) || null }));
   const days = [...new Set(rows.map((r) => fmt.formatDateTime(r.at).slice(0, 5)))];
   const automation = require('../services/commentAutomation');
@@ -267,14 +267,14 @@ router.get('/conteudo/capas-em-lote', requirePerm('episodes.read'), wrap(async (
   const ids = idsOf({ ids: req.query.ids });
   if (!ids.length) return res.redirect('/conteudo?vista=cortes');
   const { rows: list } = await db.query(
-    `SELECT c.id, c.title, c.post_title, c.cover_id, c.cover_texts, c.status, c.project_id, e.number AS ep_number, g.name AS guest_name,
+    `SELECT c.id, c.title, c.post_title, c.cover_id, c.cover_alt_id, c.cover_texts, c.status, c.project_id, e.number AS ep_number, g.name AS guest_name,
             EXISTS (SELECT 1 FROM episode_frames f WHERE f.clip_id = c.id) AS has_frames
        FROM episode_clips c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN guests g ON g.id = e.guest_id WHERE c.id = ANY($1)`, [ids]);
   const covers = await coverList(ids);
   const order = new Map(ids.map((id, i) => [id, i]));
   const rows = list.sort((a, b) => order.get(a.id) - order.get(b.id)).map((c) => {
     const mine = covers.filter((v) => v.clip_id === c.id);
-    const chosen = mine.find((v) => v.id === c.cover_id) || mine[0] || null;
+    const chosen = mine.find((v) => v.id === c.cover_id || v.id === c.cover_alt_id) || mine[0] || null;
     return { ...c, covers: mine, chosen, text: clips.coverTextOf(chosen) };
   });
   res.render('content/bulk-covers', { title: 'Capas em lote', coverModels: require('../public/design/models').MODELS, rows, episodio: isIntId(req.query.episodio) ? req.query.episodio : '', aiOn: require('../config').geminiConfigured });
@@ -312,12 +312,8 @@ router.post('/conteudo/capas-em-lote', requirePerm('episodes.read'), wrap(async 
       const out = await clips.coverWithText(id, { baseCoverId: pick?.id || null, text, userId: req.user.id });
       if (out.error) errors.push(`corte ${id}: ${out.error}`); else made += 1;
     } else if (pick) {
-      const { rows: [cur] } = await db.query('SELECT cover_id FROM episode_clips WHERE id = $1', [id]);
-      if (cur && cur.cover_id !== pick.id) {
-        await db.query('UPDATE episode_clips SET cover_id = $2, updated_at = now() WHERE id = $1', [id, pick.id]);
-        await db.query('UPDATE episode_covers SET approved = (id = $2) WHERE clip_id = $1', [id, pick.id]);
-        chosen += 1;
-      }
+      const { rows: [cur] } = await db.query('SELECT cover_id, cover_alt_id FROM episode_clips WHERE id = $1', [id]);
+      if (cur && cur.cover_id !== pick.id && cur.cover_alt_id !== pick.id) { await clips.chooseCover(id, pick.id); chosen += 1; }
     }
   }
   await audit(req, 'capas.em_lote', 'clip', null, { ids, novas: made, trocadas: chosen });

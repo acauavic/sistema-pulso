@@ -252,8 +252,11 @@ async function episodeContext(episodeId) {
   return { episode: episode || null, guest: guest || null };
 }
 
-// Monta as 3 capas do corte a partir dos quadros já lidos (não chama a IA). Troca só o que o sistema gerou e ninguém aprovou.
+// Monta as capas do corte a partir dos quadros já lidos (não chama a IA). Troca só o que o sistema gerou e ninguém aprovou.
+// Os tamanhos vêm da categoria (services/videoFormats): em pé 9:16 (até 3 opções: gancho, tarja central e frase literal) e/ou
+// deitada 16:9 (corte horizontal: tarja, painel lateral e frase, nos modelos do YouTube). Sem regra, o tamanho do próprio vídeo.
 async function buildCovers(clipId, userId = null) {
+  const vf = require('./videoFormats'); await vf.ready();
   const { rows: [clip] } = await db.query('SELECT * FROM episode_clips WHERE id = $1', [clipId]);
   const frames = await store.loadFrames(null, { clipId });
   if (!frames.length) return [];
@@ -263,36 +266,72 @@ async function buildCovers(clipId, userId = null) {
   const buffers = await store.imageBuffers(frames, picks.map((f) => f.ref));
   const texts = (clip.cover_texts || []).filter(Boolean);
   const epLabel = episode?.number ? `EP.${String(episode.number).padStart(3, '0')}` : '';
+  const sizes = vf.sizesFor(clip);
   const made = [];
-  // Pelo guia de peças: até 3 opções em modelos diferentes (gancho, tarja central e frase literal), cada uma num quadro.
   const pieces = require('./coverPieces');
   const { rows: [epMeta] } = clip.episode_id ? await db.query('SELECT cover_sheet FROM episode_metadata WHERE episode_id = $1', [clip.episode_id]) : { rows: [] };
-  const options = picks.length ? pieces.clipOptions(clip, pieces.clipBase({ episode, guest, epSheet: epMeta?.cover_sheet })) : [];
-  for (const [i, o] of options.entries()) {
-    const frame = picks[i % picks.length];
-    const pick = await pieces.best(o.model, o.data, frame, { [frame.ref]: buffers[frame.ref] }, { flip: false });
-    if (!pick.error) made.push({ pick, text: pieces.clipText(pick.built.spec), i: made.length });
-  }
-  // textos que não cabem em nenhum modelo (corte antigo, sem IA): a capa de antes, com o texto onde há espaço
-  for (let i = 0; !made.length && i < picks.length; i += 1) {
-    const text = texts[i] || texts[0] || L.fitWords(clip.post_title || clip.title, L.LIMITS.thumbnailText.maxChars);
-    const built = designs.buildReelCover({ frame: picks[i], text, label: guest?.name || '', epLabel });
-    const res = await store.render(built.spec, { [picks[i].ref]: buffers[picks[i].ref] }, built.ctxData);
-    made.push({ built, res, text, i });
+  const base = pieces.clipBase({ episode, guest, epSheet: epMeta?.cover_sheet });
+  for (const size of sizes) {
+    const kind = vf.SIZE_KIND[size]; const before = made.length;
+    const options = !picks.length ? [] : size === 'horizontal' ? pieces.wideOptions(clip, base) : pieces.clipOptions(clip, base);
+    for (const [i, o] of options.entries()) {
+      const frame = picks[i % picks.length];
+      const pick = await pieces.best(o.model, o.data, frame, { [frame.ref]: buffers[frame.ref] }, size === 'horizontal' ? {} : { flip: false });
+      if (!pick.error) made.push({ pick, kind, text: pieces.clipText(pick.built.spec), i: made.length - before });
+    }
+    // textos que não cabem em nenhum modelo (corte antigo, sem IA): a capa em pé de antes, com o texto onde há espaço
+    for (let i = 0; size === 'vertical' && made.length === before && i < picks.length; i += 1) {
+      const text = texts[i] || texts[0] || L.fitWords(clip.post_title || clip.title, L.LIMITS.thumbnailText.maxChars);
+      const built = designs.buildReelCover({ frame: picks[i], text, label: guest?.name || '', epLabel });
+      const res = await store.render(built.spec, { [picks[i].ref]: buffers[picks[i].ref] }, built.ctxData);
+      made.push({ built, res, kind, text, i });
+    }
   }
   // capa que uma publicação já usa fica: apagar deixaria o post agendado sem capa
-  const { rows: old } = await db.query('DELETE FROM episode_covers WHERE clip_id = $1 AND auto AND NOT approved AND id NOT IN (SELECT cover_id FROM episode_publications WHERE clip_id = $1 AND cover_id IS NOT NULL) RETURNING storage_key', [clipId]);
+  const { rows: old } = await db.query(
+    `DELETE FROM episode_covers WHERE clip_id = $1 AND auto AND NOT approved AND kind IN ('reel_cover', 'youtube_thumb')
+        AND id NOT IN (SELECT cover_id FROM episode_publications WHERE clip_id = $1 AND cover_id IS NOT NULL)
+        AND id NOT IN (SELECT (options->'covers'->>'wide')::int FROM episode_publications WHERE clip_id = $1 AND options->'covers'->>'wide' IS NOT NULL) RETURNING storage_key`, [clipId]);
   for (const o of old) await b2.deleteObject(o.storage_key).catch(() => {});
   const rows = [];
   for (const m of made) {
-    if (m.pick) { rows.push(await pieces.insert(clip.episode_id, m.pick, { kind: 'reel_cover', position: m.i, userId, clipId, group: `clip-${clipId}`, label: `Capa ${m.i + 1}: ${m.text}`.slice(0, 160) })); continue; }
-    rows.push(await store.insertCover(clip.episode_id, { kind: 'reel_cover', spec: m.built.spec, ctx: m.built.ctxData, lint: m.res.lint, label: `Capa ${m.i + 1}: ${m.text}`, group: `clip-${clipId}`, position: m.i, clipId }, m.res, userId));
+    const label = `${m.kind === 'youtube_thumb' ? 'Capa 16:9' : 'Capa'} ${m.i + 1}: ${m.text}`.slice(0, 160);
+    if (m.pick) { rows.push(await pieces.insert(clip.episode_id, m.pick, { kind: m.kind, position: m.i, userId, clipId, group: `clip-${clipId}`, label })); continue; }
+    rows.push(await store.insertCover(clip.episode_id, { kind: m.kind, spec: m.built.spec, ctx: m.built.ctxData, lint: m.res.lint, label, group: `clip-${clipId}`, position: m.i, clipId }, m.res, userId));
   }
-  const { rows: [cur] } = await db.query('SELECT cover_id FROM episode_clips WHERE id = $1', [clipId]);
-  const keep = cur.cover_id && (await db.query('SELECT 1 FROM episode_covers WHERE id = $1', [cur.cover_id])).rows.length;
-  // duas refações ao mesmo tempo (atribuir em massa): a outra pode ter apagado estas capas; liga a primeira que ainda existe
-  if (!keep && rows[0]) await db.query('UPDATE episode_clips SET cover_id = (SELECT id FROM episode_covers WHERE clip_id = $1 ORDER BY (id = $2) DESC, position, id DESC LIMIT 1), updated_at = now() WHERE id = $1', [clipId, rows[0].id]);
+  await chooseSlots(clipId);
   return rows;
+}
+
+// Liga a capa principal (cover_id, a que aparece em toda parte) e a do outro tamanho (cover_alt_id) pelos tamanhos da categoria. Mantém
+// a escolhida de cada tamanho; sem escolhida, a aprovada ou a primeira. Sem capa do tamanho principal, a do outro faz as vezes.
+async function chooseSlots(clipId) {
+  const vf = require('./videoFormats'); await vf.ready();
+  const { rows: [clip] } = await db.query('SELECT * FROM episode_clips WHERE id = $1', [clipId]);
+  if (!clip) return null;
+  const { rows: all } = await db.query("SELECT id, kind, approved FROM episode_covers WHERE clip_id = $1 AND kind IN ('reel_cover', 'youtube_thumb') ORDER BY position, id", [clipId]);
+  const cur = [clip.cover_id, clip.cover_alt_id].map((id) => all.find((c) => c.id === id)).filter(Boolean);
+  const pickFor = (kind) => (kind ? cur.find((c) => c.kind === kind) || all.find((c) => c.kind === kind && c.approved) || all.find((c) => c.kind === kind) || null : null);
+  const [k1, k2] = vf.sizesFor(clip).map((s) => vf.SIZE_KIND[s]);
+  let main = pickFor(k1); let alt = pickFor(k2);
+  if (!main) { main = alt || cur[0] || all[0] || null; alt = null; }
+  const ids = [main?.id || null, alt && alt.id !== main?.id ? alt.id : null];
+  // duas refações ao mesmo tempo (atribuir em massa): grava só se mudou
+  await db.query('UPDATE episode_clips SET cover_id = $2, cover_alt_id = $3, updated_at = now() WHERE id = $1 AND (cover_id IS DISTINCT FROM $2 OR cover_alt_id IS DISTINCT FROM $3)', [clipId, ...ids]);
+  return { cover_id: ids[0], cover_alt_id: ids[1] };
+}
+
+// Escolhe uma capa do corte (página do corte, capas em lote, capa enviada): vai para a coluna do tamanho dela e fica aprovada no tamanho.
+async function chooseCover(clipId, coverId) {
+  const vf = require('./videoFormats'); await vf.ready();
+  const { rows: [clip] } = await db.query('SELECT * FROM episode_clips WHERE id = $1', [clipId]);
+  const { rows: [cv] } = await db.query("SELECT id, kind FROM episode_covers WHERE id = $1 AND clip_id = $2 AND kind IN ('reel_cover', 'youtube_thumb')", [coverId, clipId]);
+  if (!clip || !cv) return null;
+  let slot = vf.slotFor(clip, cv.kind);
+  if (slot === 'cover_alt_id' && !vf.sizesFor(clip).includes(vf.KIND_SIZE[cv.kind]) && !clip.cover_id) slot = 'cover_id';
+  await db.query(`UPDATE episode_clips SET ${slot === 'cover_id' ? 'cover_id' : 'cover_alt_id'} = $2, updated_at = now() WHERE id = $1`, [clipId, cv.id]);
+  await db.query('UPDATE episode_covers SET approved = (id = $2) WHERE clip_id = $1 AND kind = $3', [clipId, cv.id, cv.kind]);
+  return slot;
 }
 
 // Texto principal de uma capa de corte (capa gerada pelo sistema ou editada). Capa do Drive é imagem pronta: sem texto editável.
@@ -325,12 +364,25 @@ async function coverWithText(clipId, { baseCoverId = null, text, userId = null }
     { model, fields: { hook: data.hook, hl: data.hl, sub: data.sub, quote: data.quote, pre: data.pre, post: data.post }, frame: base?.spec?.photo?.ref || base?.spec?.bg?.ref || null }, userId);
   if (out.error) return { error: out.error[0] };
   const row = out.row;
-  await db.query('UPDATE episode_covers SET approved = (id = $2) WHERE clip_id = $1', [clipId, row.id]);
-  await db.query("UPDATE episode_clips SET cover_id = $2, cover_texts = jsonb_build_array($3::text) || coalesce(cover_texts, '[]'::jsonb), updated_at = now() WHERE id = $1", [clipId, row.id, t]);
+  await chooseCover(clipId, row.id);
+  await db.query("UPDATE episode_clips SET cover_texts = jsonb_build_array($2::text) || coalesce(cover_texts, '[]'::jsonb), updated_at = now() WHERE id = $1", [clipId, t]);
   return { ...row, approved: true };
 }
 
 // Categoria (tipo de vídeo de Gestão > Categorias) de um ou mais vídeos. Só tipos ativos; devolve { n, label } ou { error }.
+// A categoria mudou: as capas seguem a regra nova. Liga as colunas de novo e, se falta algum tamanho que a regra pede, monta as capas
+// (trabalho em segundo plano; só troca o que o sistema gerou e ninguém aprovou).
+async function coversForRules(clipId, userId = null) {
+  const vf = require('./videoFormats');
+  const { rows: [clip] } = await db.query('SELECT * FROM episode_clips WHERE id = $1', [clipId]);
+  if (!clip || clip.status !== 'pronto') return;
+  await chooseSlots(clipId);
+  const { rows: kinds } = await db.query("SELECT DISTINCT kind FROM episode_covers WHERE clip_id = $1 AND kind IN ('reel_cover', 'youtube_thumb')", [clipId]);
+  const missing = vf.sizesFor(clip).some((s) => !kinds.some((k) => k.kind === vf.SIZE_KIND[s]));
+  const { rows: [fr] } = await db.query('SELECT 1 FROM episode_frames WHERE clip_id = $1 LIMIT 1', [clipId]);
+  if (missing && fr) await jobs.enqueue('capas_corte', { refId: Number(clipId), payload: { userId } });
+}
+
 async function setCategory(ids, type, user = null) {
   const catalog = require('./catalog');
   await catalog.refresh();
@@ -341,7 +393,7 @@ async function setCategory(ids, type, user = null) {
   for (const id of ids) {
     const before = await recordChanges.snapshot('clip', id);
     const { rowCount } = await db.query('UPDATE episode_clips SET video_type = $2, updated_at = now() WHERE id = $1 AND video_type <> $2', [id, key]);
-    if (rowCount) { n += 1; if (before && user) await recordChanges.updated({ type: 'clip', before, actor: user }); }
+    if (rowCount) { n += 1; if (before && user) await recordChanges.updated({ type: 'clip', before, actor: user }); await coversForRules(id, user?.id || null); }
   }
   return { n, label: require('./contentRequests').KINDS[key]?.label || key };
 }
@@ -508,4 +560,4 @@ async function announceToReview(clip, covers) {
 
 jobs.register('corte', runProcess);
 jobs.register('capas_corte', async (job) => ({ covers: (await buildCovers(job.ref_id, job.payload?.userId || null)).length }));
-module.exports = { VIDEO_EXT, MAX_BYTES, ELIGIBLE_STATUSES, setCategory, startUpload, receivePart, registerPart, finishUpload, cancelUpload, replaceState, pendingReplacement, cancelReplacement, startReplacement, finishReplacement, versionsOf, writeTexts, textsPrompt, buildCovers, coverTextOf, coverWithText, assign, runProcess, removeClip, momentsFor, cleanCoverText };
+module.exports = { VIDEO_EXT, MAX_BYTES, ELIGIBLE_STATUSES, setCategory, startUpload, receivePart, registerPart, finishUpload, cancelUpload, replaceState, pendingReplacement, cancelReplacement, startReplacement, finishReplacement, versionsOf, writeTexts, textsPrompt, buildCovers, chooseSlots, chooseCover, coverTextOf, coverWithText, assign, runProcess, removeClip, momentsFor, cleanCoverText };
