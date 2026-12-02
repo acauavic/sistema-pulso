@@ -604,9 +604,9 @@ async function resumeAfterOutage({ now = Date.now(), force = false } = {}) {
   const { rows } = await db.query(
     `SELECT p.*, coalesce(c.project_id, e.project_id) AS project_id FROM episode_publications p
        LEFT JOIN episode_clips c ON c.id = p.clip_id LEFT JOIN episodes e ON e.id = p.episode_id
-      WHERE p.status IN ('erro','parcial') AND p.retry_at IS NULL AND p.updated_at > now() - interval '3 days'
+      WHERE p.status IN ('erro','parcial') AND p.updated_at > now() - interval '3 days'
         AND coalesce((p.options->>'resumed')::int, 0) < 2
-        AND jsonb_path_exists(p.results, '$[*] ? (@.ok == false && (@.code == "provedor_chave" || @.code == "sem_conta"))')
+        AND jsonb_path_exists(p.results, '$[*] ? (@.ok == false && (@.code == "provedor_chave" || @.code == "sem_conta") && !exists(@.retry_at ? (@ != null)))')
       ORDER BY coalesce(p.scheduled_at, p.created_at), p.id LIMIT 40`);
   if (!rows.length) return [];
   const map = await social.routeMap();
@@ -630,7 +630,8 @@ async function resumeAfterOutage({ now = Date.now(), force = false } = {}) {
   const when = (iso) => require('../utils/format').formatSoon(iso);
   const back = [];
   for (const pub of rows) {
-    const nets = (pub.results || []).filter((r) => !r.ok && !r.skipped && RESUME_CODES.includes(r.code)).map((r) => r.platform);
+    // rede por rede: outra rede do mesmo post com nova tentativa marcada (ex.: TikTok na cota) não segura esta
+    const nets = (pub.results || []).filter((r) => !r.ok && !r.skipped && RESUME_CODES.includes(r.code) && !r.retry_at).map((r) => r.platform);
     let ready = nets.length > 0;
     for (const net of nets) {
       const acc = (await accountsOf(map[net], pub.project_id))?.[net];
@@ -640,8 +641,9 @@ async function resumeAfterOutage({ now = Date.now(), force = false } = {}) {
     const at = new Date(nextSlot()).toISOString();
     const tries = { ...(pub.options?.tries || {}) }; for (const n of nets) tries[n] = 0;
     const results = pub.results.map((r) => (nets.includes(r.platform) && !r.ok ? { ...r, retry_at: at, action: false, hint: `O provedor voltou: sai de novo ${when(at)}.` } : r));
-    const { rowCount } = await db.query("UPDATE episode_publications SET results = $2, retry_at = $3, error = NULL, options = options || $4, updated_at = now() WHERE id = $1 AND status IN ('erro','parcial') AND retry_at IS NULL",
-      [pub.id, JSON.stringify(results), at, JSON.stringify({ tries, resumed: (Number(pub.options?.resumed) || 0) + 1 })]);
+    const first = pub.retry_at && Date.parse(pub.retry_at) < Date.parse(at) ? new Date(pub.retry_at).toISOString() : at; // a vez do post é a mais cedo
+    const { rowCount } = await db.query("UPDATE episode_publications SET results = $2, retry_at = $3, error = NULL, options = options || $4, updated_at = now() WHERE id = $1 AND status IN ('erro','parcial') AND retry_at IS NOT DISTINCT FROM $5",
+      [pub.id, JSON.stringify(results), first, JSON.stringify({ tries, resumed: (Number(pub.options?.resumed) || 0) + 1 }), pub.retry_at]);
     if (!rowCount) continue;
     await addEvent(pub.episode_id, null, `O provedor voltou: ${pub.title} sai de novo ${when(at)}.`);
     back.push({ id: pub.id, at, nets });

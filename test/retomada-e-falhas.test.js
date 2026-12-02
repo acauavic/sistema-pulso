@@ -22,9 +22,9 @@ describe('O provedor voltou: o que falhou por assinatura ou conta volta sozinho 
   const q = (sql, p) => h.db.query(sql, p).then((r) => r.rows);
   const realGet = social.get; const realRoutes = social.routeMap;
   let accounts = null; // null = o provedor ainda não responde
-  const pubWith = async (status, results, extra = '') => (await q(
+  const pubWith = async (status, results, extra = '', clipId = null) => (await q(
     `INSERT INTO episode_publications (episode_id, clip_id, media, platforms, title, status, results, provider${extra ? ', options' : ''}) VALUES ($1, $2, 'video', $3, 'Um corte', $4, $5, 'outstand'${extra ? ', $6' : ''}) RETURNING *`,
-    [ep.id, clip.id, results.map((r) => r.platform), status, JSON.stringify(results), ...(extra ? [extra] : [])]))[0];
+    [ep.id, clipId || clip.id, results.map((r) => r.platform), status, JSON.stringify(results), ...(extra ? [extra] : [])]))[0];
 
   before(async () => {
     await h.resetDb(); app = await h.startServer();
@@ -61,6 +61,23 @@ describe('O provedor voltou: o que falhou por assinatura ou conta volta sozinho 
     assert.deepEqual(await publishing.resumeAfterOutage({ force: true }), [], 'quem já voltou não volta de novo');
     const events = await q("SELECT message FROM episode_events WHERE episode_id = $1 AND message LIKE 'O provedor voltou%'", [ep.id]);
     assert.equal(events.length, 2);
+  });
+
+  it('outra rede do mesmo post com nova tentativa marcada (TikTok na cota) não segura o YouTube quando a Zernio volta', async () => {
+    const later = new Date(Date.now() + 3 * 3600_000).toISOString();
+    const [other] = await q("INSERT INTO episode_clips (title, source, status, episode_id, storage_key, size_bytes, content_type, width, height, duration_ms) VALUES ('Corte Z', 'upload', 'pronto', $1, 'pp/cz.mp4', 10, 'video/mp4', 1080, 1920, 30000) RETURNING *", [ep.id]);
+    const p = await pubWith('parcial', [ok('instagram'), fail('tiktok', 'tiktok_cota', { retry_at: later, action: false }), fail('youtube', 'sem_conta', { provider: 'zernio' })], '', other.id);
+    await q('UPDATE episode_publications SET retry_at = $2 WHERE id = $1', [p.id, later]);
+    accounts = { youtube: { handle: 'podcastpulsobr' } };
+    const back = await publishing.resumeAfterOutage({ force: true });
+    const mine = back.find((x) => x.id === p.id);
+    assert.ok(mine, 'o post volta'); assert.deepEqual(mine.nets, ['youtube']);
+    const [now] = await q('SELECT retry_at, results FROM episode_publications WHERE id = $1', [p.id]);
+    const yt = now.results.find((r) => r.platform === 'youtube'); const tt = now.results.find((r) => r.platform === 'tiktok');
+    assert.ok(yt.retry_at && Date.parse(yt.retry_at) < Date.parse(later), 'o YouTube sai antes');
+    assert.equal(tt.retry_at, later, 'o TikTok continua com a vez dele');
+    assert.equal(new Date(now.retry_at).toISOString(), yt.retry_at, 'a vez do post é a mais cedo');
+    await q('DELETE FROM episode_publications WHERE id = $1', [p.id]); await q('DELETE FROM episode_clips WHERE id = $1', [other.id]); // não mexe nos próximos testes
   });
 
   it('Conteúdo: o cartão diz que falhou, o filtro "Falha ao publicar" acha, e "Reler com IA" põe vários cortes na fila', async () => {

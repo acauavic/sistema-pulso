@@ -4,6 +4,12 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.14.1', date: '2026-12-02', title: 'Post que falhou numa rede volta quando o provedor volta, mesmo com outra rede esperando',
+    items: [
+      { kind: 'correcao', text: 'Quando a Zernio (ou outro provedor) volta, a rede que tinha falhado por conta ou assinatura volta sozinha para a fila, também quando outra rede do mesmo post está esperando a vez dela (como o TikTok na cota diária). Antes, o post inteiro ficava de fora e o YouTube não saía.' },
+    ],
+  },
+  {
     version: '2.14.0', date: '2026-12-01', title: 'Capa enviada à mão, corte horizontal com capa 16:9 e regras por categoria de vídeo',
     items: [
       { kind: 'novo', text: '"Enviar capa pronta" no corte (uma por tamanho) e nas abas YouTube e Spotify do episódio: a capa feita fora do sistema (Canva, Photoshop) entra no lugar da que a IA monta, também quando a IA não funcionar. Imagem fora da proporção é recortada no centro, e o editor completo reposiciona. No corte, ela já nasce escolhida.' },
