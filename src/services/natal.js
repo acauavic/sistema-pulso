@@ -329,16 +329,10 @@ const SETTINGS = {
   aberta: ['natal_aberta', 'true'],
   ingressoEstudio: ['natal_ingresso_estudio', ''],
   ingressoSocial: ['natal_ingresso_social', ''],
-  local: ['natal_local', 'Estúdio Black House'],
   endereco: ['natal_endereco', ''],
-  programacao: ['natal_programacao', ''],
   pixNome: ['natal_pix_nome', 'CEPAC BARUERI'],
   pixCidade: ['natal_pix_cidade', 'BARUERI'],
-  logoCepac: ['natal_logo_cepac', ''],
-  logoHealthscale: ['natal_logo_healthscale', ''],
-  logoBlackhouse: ['natal_logo_blackhouse', ''],
 };
-const LOGO_SLOTS = { cepac: 'logoCepac', healthscale: 'logoHealthscale', blackhouse: 'logoBlackhouse' };
 const PIX_KEY = '65698052000129';
 
 async function settings() {
@@ -378,7 +372,7 @@ async function summary() {
 }
 
 module.exports = {
-  NOMES, PRESENTE_PADRAO, RESERVA_MIN, PIX_MIN, PIX_MAX, PIX_KEY, LOGO_SLOTS,
+  NOMES, PRESENTE_PADRAO, RESERVA_MIN, PIX_MIN, PIX_MAX, PIX_KEY,
   createCartinha, parseLote, createMany, generate, updateCartinha, removeCartinha, releaseCartinha,
   draw, current, another, availableCount, listCartinhas,
   createDonation, donationFor, informPaid, confirm, cancel, renameDonor, markEmailed, listDonations,

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title><%= title %></title>
+  <meta name="description" content="Natal que Pulsa: adote uma cartinha ou doe via PIX, direto para o CEPAC Barueri. Uma campanha do Pulso Podcast, de 01 a 15/12.">
+  <meta name="theme-color" content="#0A0A0A">
+  <meta property="og:title" content="Natal que Pulsa · Pulso Podcast em prol do CEPAC Barueri">
+  <meta property="og:description" content="Uma cartinha, um PIX, um nome a mais na nossa linha de batimento. Tudo vai direto para as crianças e adolescentes do CEPAC Barueri.">
+  <meta property="og:url" content="https://podcastpulso.com/natal">
+  <meta property="og:type" content="website">
+  <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex"><% } %>
+  <link rel="icon" href="<%= base %>/a/brand/pulso/favicon.svg?v=<%= assetV %>" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="<%= base %>/a/brand/pulso/apple-touch-icon.png?v=<%= assetV %>">
+  <link rel="preload" href="<%= base %>/a/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="<%= base %>/a/natal/natal.css?v=<%= assetV %>">
+  <script src="<%= base %>/a/natal/natal.js?v=<%= assetV %>" defer></script>
+  <% if (typeof turnstileKey !== 'undefined' && turnstileKey) { %><script src="<%= base %>/a/turnstile.js?v=<%= assetV %>" defer></script><% } %>
+</head>

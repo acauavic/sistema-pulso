@@ -1,0 +1,253 @@
+// Natal que Pulsa: os fluxos de doação numa camada por cima da página (cartinha e PIX), o copiar do PIX, o vídeo que carrega
+// no clique e a linha de batimento que se atualiza sozinha. Sem JavaScript, os links e formulários levam às páginas dos passos.
+(function () {
+  'use strict';
+  const BASE = '/natal';
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? 0 : ms));
+  const FALHA = 'Não conseguimos falar com o site agora. Confira a internet e tente de novo.';
+
+  async function post(path, body) {
+    let res;
+    try {
+      res = await fetch(BASE + path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body || {}) });
+    } catch { return { ok: false, error: FALHA }; }
+    try { return await res.json(); } catch { return { ok: false, error: FALHA }; }
+  }
+
+  // ---------------------------------------------------------------- copiar o PIX (camada e página do passo)
+  document.addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('[data-copy]');
+    if (!btn) return;
+    const input = btn.parentElement.querySelector('[data-pix-code]');
+    if (!input || !input.value) return;
+    let ok = false;
+    try { await navigator.clipboard.writeText(input.value); ok = true; } catch {
+      input.select(); try { ok = document.execCommand('copy'); } catch { ok = false; }
+    }
+    btn.textContent = ok ? 'Copiado' : 'Selecione e copie';
+    setTimeout(() => { btn.textContent = 'Copiar'; }, 2500);
+  });
+
+  // ---------------------------------------------------------------- vídeo do CEPAC: a capa vira o player no clique
+  const video = $('[data-video]');
+  if (video) {
+    $('[data-video-play]', video).addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const iframe = document.createElement('iframe');
+      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.dataset.video)}?autoplay=1&rel=0`;
+      iframe.title = 'Vídeo institucional do CEPAC Barueri';
+      iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      iframe.allowFullscreen = true;
+      video.replaceChildren(iframe);
+    });
+  }
+
+  // ---------------------------------------------------------------- linha de batimento: nomes novos a cada minuto
+  const line = $('[data-line]');
+  if (line && line.firstElementChild) {
+    const template = line.firstElementChild.cloneNode(true);
+    let current = '';
+    const render = (names) => {
+      const base = names.concat(['o seu nome aqui']);
+      const ten = [];
+      while (ten.length < Math.max(10, base.length)) base.forEach((n) => { if (ten.length < Math.max(10, base.length)) ten.push(n); });
+      const items = ten.concat(ten).map((n, i) => {
+        const li = template.cloneNode(true);
+        li.querySelector('.np-hand').textContent = n;
+        const dot = li.querySelector('circle');
+        if (dot) dot.setAttribute('class', `np-dot-${i % 3}`);
+        if (i >= ten.length) li.setAttribute('aria-hidden', 'true'); else li.removeAttribute('aria-hidden');
+        return li;
+      });
+      line.replaceChildren(...items);
+    };
+    const refresh = async () => {
+      try {
+        const res = await fetch(`${BASE}/linha.json`, { headers: { Accept: 'application/json' } });
+        const { nomes } = await res.json();
+        const key = JSON.stringify(nomes);
+        if (current && key !== current) render(nomes);
+        current = key;
+      } catch { /* tenta de novo no próximo minuto */ }
+    };
+    refresh();
+    setInterval(refresh, 60_000);
+  }
+
+  // ---------------------------------------------------------------- fluxos na camada
+  const dialog = $('[data-flow-dialog]');
+  if (!dialog || typeof dialog.showModal !== 'function') return; // sem <dialog>: os links levam às páginas dos passos
+  const form = $('[data-donate-form]', dialog);
+  const state = { mode: 'cartinha', cartinha: null, valor: '100', token: null };
+  const STEP = { envelope: 1, carta: 1, esgotou: 1, valor: 1, dados: 2, pix: 3, feito: 3 };
+
+  function show(screen) {
+    $$('[data-screen]', dialog).forEach((s) => { s.hidden = s.dataset.screen !== screen; });
+    const n = STEP[screen];
+    $$('[data-step]', dialog).forEach((li) => li.classList.toggle('is-on', Number(li.dataset.step) <= n));
+    $('[data-step1-label]', dialog).textContent = state.mode === 'cartinha' ? '01 CARTINHA' : '01 VALOR';
+    dialog.scrollTop = 0;
+    const focus = $(`[data-screen="${screen}"] h2:not([hidden])`, dialog);
+    if (focus) { focus.setAttribute('tabindex', '-1'); focus.focus({ preventScroll: true }); }
+  }
+  function fillCarta(c) {
+    state.cartinha = c;
+    $$('[data-c]', dialog).forEach((el) => { el.textContent = c[el.dataset.c] || ''; });
+    const card = $('.np-carta', dialog);
+    if (card) { card.style.animation = 'none'; void card.offsetWidth; card.style.animation = ''; }
+  }
+  function setError(el, msg) { if (!el) return; el.textContent = msg || ''; el.hidden = !msg; }
+
+  function open(mode) {
+    state.mode = mode; state.token = null;
+    setError($('[data-draw-error]', dialog)); setError($('[data-form-error]', dialog)); setError($('[data-paid-error]', dialog));
+    const env = $('[data-envelope]', dialog); if (env) env.classList.remove('is-opening');
+    if (!dialog.open) { dialog.showModal(); document.body.classList.add('np-flow-open'); }
+    show(mode === 'cartinha' ? 'envelope' : 'valor');
+    if (mode === 'pix') updateValor();
+  }
+  dialog.addEventListener('close', () => document.body.classList.remove('np-flow-open'));
+  $('[data-flow-close]', dialog).addEventListener('click', () => dialog.close());
+
+  document.addEventListener('click', (ev) => {
+    const link = ev.target.closest('[data-flow]');
+    if (!link) return;
+    ev.preventDefault();
+    open(link.dataset.flow === 'pix' ? 'pix' : 'cartinha');
+  });
+  dialog.addEventListener('click', (ev) => {
+    const again = ev.target.closest('[data-again]');
+    if (again) { ev.preventDefault(); open('cartinha'); return; }
+    const sw = ev.target.closest('[data-switch]');
+    if (sw) open(sw.dataset.switch);
+  });
+
+  // cartinha: sorteia, abre o envelope e mostra o pedido
+  async function draw(path) {
+    const btn = path === 'pegar' ? $('[data-draw]', dialog) : $('[data-another]', dialog);
+    btn.disabled = true;
+    const r = await post(`/cartinha/${path}`);
+    btn.disabled = false;
+    if (r.esgotou) { show('esgotou'); return; }
+    if (!r.ok) { setError($('[data-draw-error]', dialog), r.error || FALHA); if (path === 'outra') show('envelope'); return; }
+    if (path === 'pegar') {
+      const env = $('[data-envelope]', dialog);
+      env.classList.add('is-opening');
+      await wait(1500);
+    }
+    fillCarta(r.cartinha);
+    show('carta');
+  }
+  $('[data-draw]', dialog).addEventListener('click', () => draw('pegar'));
+  $('[data-another]', dialog).addEventListener('click', () => draw('outra'));
+
+  // PIX livre: valor escolhido ou digitado
+  function valorAtual() {
+    const checked = $('[data-valores] input[name="valor"]:checked', dialog);
+    if (!checked) return '';
+    return checked.value === 'outro' ? ($('[data-outro]', dialog).value || '').trim() : checked.value;
+  }
+  function updateValor() {
+    const v = valorAtual();
+    $('[data-valor-label]', dialog).textContent = v || '…';
+  }
+  $$('[data-valores] input[name="valor"]', dialog).forEach((r) => r.addEventListener('change', () => {
+    updateValor();
+    if (r.value === 'outro') $('[data-outro]', dialog).focus();
+  }));
+  $('[data-outro]', dialog).addEventListener('input', (ev) => {
+    ev.target.value = ev.target.value.replace(/[^0-9.,]/g, '');
+    const outro = $('[data-valores] input[value="outro"]', dialog); outro.checked = true;
+    updateValor();
+  });
+  const toCents = (s) => {
+    const raw = String(s || '').replace(/[R$\s]/g, '');
+    const n = /,/.test(raw) ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(/\.(?=\d{3}(\D|$))/g, '');
+    return /^\d+(\.\d{1,2})?$/.test(n) ? Math.round(Number(n) * 100) : NaN;
+  };
+
+  $$('[data-go="dados"]', dialog).forEach((btn) => btn.addEventListener('click', () => {
+    const tipo = form.querySelector('[name="tipo"]');
+    if (state.mode === 'cartinha') {
+      tipo.value = 'cartinha';
+      $('[data-dados-label]', dialog).textContent = `CARTINHA•${state.cartinha.numero} · R$ ${state.cartinha.valor}`;
+    } else {
+      const v = valorAtual(); const c = toCents(v);
+      if (!(c >= 1000 && c <= 5000000)) { setError($('[data-valor-error]', dialog), 'Escolha um valor entre R$ 10 e R$ 50.000.'); return; }
+      setError($('[data-valor-error]', dialog));
+      tipo.value = 'pix';
+      const checked = $('[data-valores] input[name="valor"]:checked', dialog);
+      $('[data-valor-hidden]', form).value = checked.value;
+      $('[data-outro-hidden]', form).value = checked.value === 'outro' ? v : '';
+      state.valor = v;
+      $('[data-dados-label]', dialog).textContent = `DOAÇÃO DE R$ ${v}`;
+    }
+    show('dados');
+    const first = form.querySelector('input[name="nome"]'); if (first) first.focus();
+  }));
+
+  // dados → PIX
+  function parseSvg(text) {
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const svg = doc.documentElement;
+    if (!svg || svg.nodeName.toLowerCase() !== 'svg' || svg.querySelector('script, foreignObject')) return null;
+    return document.importNode(svg, true);
+  }
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const err = $('[data-form-error]', form);
+    $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
+    const data = Object.fromEntries(new FormData(form).entries());
+    data.aparecer = form.querySelector('[name="aparecer"]').checked ? '1' : '';
+    data.lgpd = form.querySelector('[name="lgpd"]').checked ? '1' : '';
+    const btn = form.querySelector('[type="submit"]');
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = btn.dataset.busyLabel || 'Enviando…';
+    const box = form.querySelector('[data-turnstile]');
+    if (box && window.PulsoTurnstile) {
+      try { data['cf-turnstile-response'] = await window.PulsoTurnstile.token(box); } catch { /* o servidor responde com a frase */ }
+    }
+    const r = await post('/doacao', data);
+    btn.disabled = false; btn.textContent = label;
+    if (box && window.PulsoTurnstile) window.PulsoTurnstile.reset(box);
+    if (!r.ok) {
+      setError(err, r.error || FALHA);
+      const field = r.field && form.querySelector(`[name="${r.field}"]`);
+      if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
+      if (r.field === 'cartinha') { setTimeout(() => open('cartinha'), 1800); }
+      return;
+    }
+    setError(err);
+    state.token = r.token; state.nome = data.aparecer ? data.nome : '';
+    $('[data-pix-valor]', dialog).textContent = r.valor;
+    $('[data-pix-label]', dialog).textContent = state.mode === 'cartinha' ? `CARTINHA•${state.cartinha.numero}` : 'ÚLTIMO PASSO';
+    $('[data-pix-code]', dialog).value = r.copiaECola;
+    $('[data-pix-txid]', dialog).textContent = r.txid;
+    const svg = parseSvg(r.qrSvg);
+    const qr = $('[data-pix-qr]', dialog);
+    qr.replaceChildren(...(svg ? [svg] : []));
+    if (svg) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `QR Code do PIX de R$ ${r.valor}`); }
+    state.valorFmt = r.valor;
+    show('pix');
+  });
+
+  // "Já fiz o PIX" → obrigado
+  $('[data-paid]', dialog).addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    const r = await post(`/doacao/${encodeURIComponent(state.token)}/feito`);
+    btn.disabled = false;
+    if (!r.ok) { setError($('[data-paid-error]', dialog), r.error || FALHA); return; }
+    const cartinha = state.mode === 'cartinha';
+    $('[data-thanks-label]', dialog).textContent = cartinha ? `CARTINHA•${state.cartinha.numero} ADOTADA` : `DOAÇÃO DE R$ ${state.valorFmt}`;
+    $$('[data-thanks-title]', dialog).forEach((h) => { h.hidden = h.dataset.thanksTitle !== (cartinha ? 'cartinha' : 'pix'); });
+    $('[data-thanks-name]', dialog).textContent = r.nome || 'o seu nome';
+    const again = $('[data-again]', dialog);
+    if (again) again.textContent = cartinha ? 'Adotar outra cartinha' : 'Adotar uma cartinha também';
+    form.reset();
+    show('feito');
+  });
+}());

@@ -1,0 +1,239 @@
+<%- include('_head', { title: 'Natal que Pulsa · Pulso Podcast em prol do CEPAC Barueri' }) %>
+<%
+  const icon = (name, size) => include('_icons', { name, size });
+  const cartaHref = livres > 0 ? `${base}/cartinha` : `${base}/pix`;
+  const cartaFlow = livres > 0 ? 'cartinha' : 'pix';
+  const base10 = [];
+  const fonte = nomes.concat(['o seu nome aqui']);
+  while (base10.length < 10) fonte.forEach((n) => { if (base10.length < Math.max(10, fonte.length)) base10.push(n); });
+  const loop = base10.concat(base10);
+%>
+<body class="np">
+<a class="np-skip" href="#topo">Pular para o conteúdo</a>
+
+<header class="np-header">
+  <div class="np-wrap np-header-in">
+    <a class="np-brand" href="#topo"><%- icon('batimento') %><%- include('_wordmark') %></a>
+    <nav class="np-nav" aria-label="Seções">
+      <a href="#participar">Como participar</a>
+      <a href="#cepac">Para quem vai</a>
+      <a href="#encontro">O encontro</a>
+      <a href="#empresas">Empresas</a>
+    </nav>
+    <% if (s.aberta) { %><a class="np-btn np-btn-lime np-btn-sm" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>">Faça um Natal pulsar</a><% } %>
+  </div>
+</header>
+
+<main>
+<section id="topo" class="np-wrap np-hero">
+  <div class="np-hero-main">
+    <span class="np-mono np-soft">PULSO PODCAST · EM PROL DO CEPAC BARUERI · 01 A 15/12</span>
+    <h1 class="np-display np-h1">Faça um<br>Natal <em>pulsar.</em></h1>
+    <p class="np-lede">Uma cartinha, um PIX, um nome a mais na nossa linha de batimento. Tudo vai direto para as crianças e adolescentes do CEPAC Barueri. A gente é só o canal.</p>
+    <% if (s.aberta) { %>
+    <div class="np-actions">
+      <a class="np-btn np-btn-lime np-btn-lg" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><% if (livres > 0) { %><%- icon('envelope') %>Adote uma cartinha<% } else { %><%- icon('arvore') %>Todas as cartinhas foram adotadas<% } %></a>
+      <a class="np-btn np-btn-ghost np-btn-lg" href="<%= base %>/pix" data-flow="pix">Doe qualquer valor via PIX</a>
+    </div>
+    <% } else { %>
+    <p class="np-closed">A campanha está encerrada. Obrigado a todo mundo que fez um Natal pulsar.</p>
+    <% } %>
+  </div>
+  <aside class="np-countdown">
+    <span class="np-mono np-accent">A CAMPANHA FECHA EM</span>
+    <div class="np-count"><span class="np-count-n" data-dias><%= dias %></span><span class="np-count-l"><%= dias === 1 ? 'dia' : 'dias' %></span></div>
+    <svg class="np-count-beat" viewBox="0 0 620 140" fill="none" aria-hidden="true" preserveAspectRatio="none"><path d="M8 100 H176 L200 80 L224 112 L310 30 L396 112 L420 80 L444 100 H612" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="np-star" d="M310 2 L313.2 10.6 L322.4 11 L315.2 16.7 L317.6 25.5 L310 20.5 L302.4 25.5 L304.8 16.7 L297.6 11 L306.8 10.6 Z"/></svg>
+    <p>Encerramento ao vivo em <b>15/12, em Barueri</b>, com Elainne Ourives e Dr. Juan Lambert.</p>
+    <a class="np-link" href="#encontro">Conhecer o encontro →</a>
+  </aside>
+</section>
+
+<section class="np-line" aria-label="Quem já fez o Natal pulsar">
+  <div class="np-wrap np-line-head">
+    <span class="np-mono np-accent">LINHA DE BATIMENTO · QUEM JÁ FEZ PULSAR</span>
+    <span class="np-voice">Sem ranking. Só gente.</span>
+  </div>
+  <div class="np-line-track">
+    <ul class="np-line-loop" data-line>
+      <% loop.forEach((n, i) => { %>
+      <li class="np-line-item"<%= i >= base10.length ? ' aria-hidden="true"' : '' %>>
+        <svg viewBox="0 0 240 120" fill="none" aria-hidden="true"><path d="M0 84 H70 L88 64 L104 98 L122 40 L140 98 L156 70 L170 84 H240" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle class="np-dot-<%= i % 3 %>" cx="122" cy="40" r="6"/></svg>
+        <span class="np-hand"><%= n %></span>
+      </li>
+      <% }) %>
+    </ul>
+  </div>
+  <div class="np-wrap np-line-foot">Doou? Seu nome entra aqui.</div>
+</section>
+
+<section id="participar" class="np-bone">
+  <div class="np-wrap np-section">
+    <div class="np-section-head">
+      <span class="np-mono np-red">COMO PARTICIPAR</span>
+      <h2 class="np-display np-h2">Dois jeitos. <em class="np-red">Escolha o seu.</em></h2>
+    </div>
+    <div class="np-ways">
+      <div class="np-way np-way-dark">
+        <div class="np-way-top"><span class="np-mono np-accent">O MAIS ESPECIAL</span><span class="np-accent"><%- icon('envelope', 48) %></span></div>
+        <h3 class="np-display np-h3">Adote uma <em>cartinha.</em></h3>
+        <p>Cada cartinha é de uma criança que está pedindo um presente. Sua missão: doar o valor desse presente, que chega até a mão dela.</p>
+        <ol class="np-steps">
+          <li><span class="np-mono np-accent">01</span><span>Pegue uma cartinha e veja o pedido</span></li>
+          <li><span class="np-mono np-accent">02</span><span>Doe o valor do presente via PIX</span></li>
+          <li><span class="np-mono np-accent">03</span><span>O presente chega até a criança</span></li>
+        </ol>
+        <% if (s.aberta) { %><a class="np-btn np-btn-lime" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><% if (livres > 0) { %>Pegar uma cartinha<% } else { %><%- icon('arvore') %>Todas as cartinhas foram adotadas<% } %></a><% } %>
+      </div>
+      <div class="np-way np-way-light">
+        <div class="np-way-top"><span class="np-mono np-red">O MAIS RÁPIDO</span><span class="np-red"><%- icon('pulso', 48) %></span></div>
+        <h3 class="np-display np-h3">Doe via <em class="np-red">PIX.</em></h3>
+        <p>Qualquer valor, direto na conta do CEPAC Barueri. Sem intermediário: o Pulso não recebe nada.</p>
+        <div class="np-chips"><span>R$ 50</span><span>R$ 100</span><span>R$ 200</span><span>Outro valor</span></div>
+        <% if (s.aberta) { %><a class="np-btn np-btn-dark np-push" href="<%= base %>/pix" data-flow="pix">Doar agora</a><% } %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cepac" class="np-wrap np-section">
+  <div class="np-cepac">
+    <div class="np-cepac-text">
+      <div class="np-cepac-tag"><span class="np-logo-plate"><img src="<%= base %>/a/natal/img/cepac.webp?v=<%= assetV %>" alt="CEPAC Barueri" width="91" height="72"></span><span class="np-mono np-accent">PARA QUEM VAI</span></div>
+      <h2 class="np-display np-h2">CEPAC <em>Barueri.</em></h2>
+      <p class="np-voice np-voice-lg">Há 33 anos protegendo crianças e adolescentes dos riscos sociais.</p>
+      <p>A Associação para Proteção das Crianças e Adolescentes nasceu em 1993, no Parque Imperial. Hoje cuida de crianças e adolescentes em situação de vulnerabilidade com acolhimento, convivência, educação e preparo para o primeiro emprego.</p>
+      <div class="np-seals"><span>SELO DOAR 2024</span><span>100 MELHORES ONGS PARA DOAR</span><span>CEBAS</span></div>
+    </div>
+    <div class="np-video" data-video="AsPbgbMiDzw">
+      <a class="np-video-cover" href="https://youtu.be/AsPbgbMiDzw" target="_blank" rel="noopener" aria-label="Assistir ao vídeo institucional do CEPAC" data-video-play>
+        <svg class="np-video-beat" viewBox="0 0 620 140" fill="none" aria-hidden="true" preserveAspectRatio="none"><path d="M0 100 H176 L200 80 L224 112 L310 30 L396 112 L420 80 L444 100 H620" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="np-play"><%- icon('play', 34) %></span>
+        <span class="np-video-title">Conheça o CEPAC</span>
+        <span class="np-mono">VÍDEO INSTITUCIONAL</span>
+      </a>
+    </div>
+  </div>
+  <div class="np-stats">
+    <div><span class="np-stat">33 anos</span><span>de trabalho em Barueri, desde 1993</span></div>
+    <div><span class="np-stat">220</span><span>crianças e adolescentes de 6 a 17 anos nos serviços de convivência</span></div>
+    <div><span class="np-stat">100%</span><span>das crianças atendidas matriculadas no ensino regular</span></div>
+    <div><span class="np-stat">91%</span><span>dos jovens aprendizes têm ali o primeiro emprego</span></div>
+  </div>
+  <div class="np-channel">
+    <span class="np-voice np-accent">A gente é só o canal.</span>
+    <span>Toda doação cai direto na conta do CEPAC · CNPJ 65.698.052/0001-29</span>
+  </div>
+</section>
+
+<section id="encontro" class="np-plum">
+  <div class="np-wrap np-section">
+    <div class="np-event-head">
+      <div><span class="np-mono np-accent">O ENCONTRO DE ENCERRAMENTO</span><span class="np-display np-event-date">15.12</span></div>
+      <div class="np-mono np-event-when"><span>TERÇA-FEIRA</span><span>09H ÀS 17H</span><span>BARUERI · SP</span><% if (s.endereco) { %><span class="np-event-addr"><%= s.endereco %></span><% } %></div>
+    </div>
+    <p class="np-voice np-accent np-event-lede">Um dia inteiro pra fechar o Natal que Pulsa, com duas gravações do Pulso ao vivo, na plateia.</p>
+    <div class="np-event-grid">
+      <figure class="np-guest"><img src="<%= base %>/a/natal/img/elainne-ourives.webp?v=<%= assetV %>" alt="Elainne Ourives" loading="lazy" decoding="async" class="np-guest-elainne"><figcaption><span class="np-display">Elainne Ourives</span><span class="np-mono">ESCRITORA, PALESTRANTE E EMPRESÁRIA</span></figcaption></figure>
+      <figure class="np-guest"><img src="<%= base %>/a/natal/img/juan-lambert.webp?v=<%= assetV %>" alt="Dr. Juan Lambert" loading="lazy" decoding="async" class="np-guest-juan"><figcaption><span class="np-display">Dr. Juan Lambert</span><span class="np-mono">MÉDICO E EMPRESÁRIO</span></figcaption></figure>
+      <div class="np-day">
+        <span class="np-mono np-accent">O DIA</span>
+        <div><b>Gravações ao vivo</b><span>Dois episódios do Pulso, com você na plateia</span></div>
+        <div><b>Networking</b><span>Empresários, médicos e ex-convidados</span></div>
+        <div><b>Entrega das doações</b><span>Com um momento rápido com o CEPAC</span></div>
+        <div><b>Confraternização</b><span>O fim de ano do Pulso, com a comunidade</span></div>
+      </div>
+    </div>
+    <div class="np-tickets-head">
+      <h3 class="np-display np-h3s">Garanta seu lugar</h3>
+      <span>O valor do seu ingresso é <b class="np-accent">revertido para o CEPAC</b>.</span>
+    </div>
+    <div class="np-tickets">
+      <div class="np-ticket np-ticket-lime">
+        <span class="np-mono">INGRESSO ESTÚDIO</span>
+        <span class="np-display np-price">R$ 997</span>
+        <span>Plateia das duas gravações, networking e confraternização. 100% revertido em doação.</span>
+        <% if (s.ingressoEstudio) { %><a class="np-btn np-btn-dark-lime" href="<%= s.ingressoEstudio %>" target="_blank" rel="noopener">Quero o Estúdio</a><% } else { %><span class="np-soon">Ingressos em breve</span><% } %>
+      </div>
+      <div class="np-ticket np-ticket-line">
+        <span class="np-mono np-soft-plum">INGRESSO SOCIAL</span>
+        <span class="np-display np-price">R$ 197</span>
+        <span class="np-soft-plum">Mesma experiência, com um presente para uma cartinha entregue no dia.</span>
+        <% if (s.ingressoSocial) { %><a class="np-btn np-btn-bone" href="<%= s.ingressoSocial %>" target="_blank" rel="noopener">Quero o Social</a><% } else { %><span class="np-soon">Ingressos em breve</span><% } %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="empresas" class="np-bone">
+  <div class="np-wrap np-section np-biz">
+    <div class="np-biz-text">
+      <span class="np-mono np-red">PARA EMPRESAS</span>
+      <h2 class="np-display np-h2">Sua empresa fazendo o Natal <em class="np-red">pulsar.</em></h2>
+      <p>Escolha uma cota, faça a doação direto ao CEPAC e apareça como apoiadora em toda a campanha.</p>
+      <ul class="np-perks">
+        <li><span class="np-red"><%- icon('check') %></span><span><b>Sua marca nos materiais</b> da campanha</span></li>
+        <li><span class="np-red"><%- icon('check') %></span><span><b>Post no Instagram do Pulso</b> como empresa apoiadora</span></li>
+        <li><span class="np-red"><%- icon('check') %></span><span><b>Logo neste site</b>, na seção de apoiadores</span></li>
+        <li><span class="np-red"><%- icon('check') %></span><span><b>Apoiadora no encontro de 15/12</b>, no palco e nos materiais do dia</span></li>
+        <li><span class="np-red"><%- icon('check') %></span><span><b>Espaço para ativação no evento</b>, se quiser: panfletos, brindes, stand</span></li>
+      </ul>
+    </div>
+    <div class="np-quotas">
+      <div class="np-quota"><div><span class="np-mono np-red">COTA BATIMENTO</span><span class="np-muted">Para entrar na linha</span></div><span class="np-display np-quota-v">R$ 1.000</span></div>
+      <div class="np-quota np-quota-dark"><div><span class="np-mono np-accent">COTA PULSO FORTE</span><span>Para quem quer ir além</span></div><span class="np-display np-quota-v">R$ 2.500<small>+</small></span></div>
+      <div class="np-quota"><div><span class="np-mono np-red">COTA DO SEU JEITO</span><span class="np-muted">Você define o valor</span></div><span class="np-voice np-quota-free">valor livre</span></div>
+      <% if (empresaWa) { %><a class="np-btn np-btn-dark np-btn-wide" href="<%= empresaWa %>" target="_blank" rel="noopener"><span class="np-accent"><%- icon('whatsapp', 24) %></span>Falar com a produtora no WhatsApp</a><% } %>
+      <span class="np-muted np-center">A doação da cota vai direto ao CEPAC.</span>
+    </div>
+  </div>
+</section>
+
+<section id="apoiadoras" class="np-wrap np-section" aria-label="Empresas apoiadoras">
+  <div class="np-supp-head">
+    <div><span class="np-mono np-accent">EMPRESAS APOIADORAS</span><h2 class="np-display np-h2s">Quem faz o Natal <em>pulsar com a gente.</em></h2></div>
+    <a class="np-link" href="#empresas">Quero minha empresa aqui →</a>
+  </div>
+  <div class="np-supp-grid">
+    <% apoiadoras.forEach((a) => { %>
+    <% if (a.link) { %><a class="np-supp" href="<%= a.link %>" target="_blank" rel="noopener"><% } else { %><div class="np-supp"><% } %>
+      <img src="<%= base %>/apoiadora/<%= a.id %>/logo?v=<%= encodeURIComponent(a.logo_key) %>" alt="<%= a.nome %>" loading="lazy" decoding="async">
+    <% if (a.link) { %></a><% } else { %></div><% } %>
+    <% }) %>
+    <% for (let i = 0; i < Math.max(4, 8 - apoiadoras.length); i++) { %>
+    <a class="np-supp np-supp-empty" href="#empresas"><%- icon('mais') %>sua marca aqui</a>
+    <% } %>
+  </div>
+</section>
+
+<section class="np-faq" aria-labelledby="duvidas">
+  <h2 id="duvidas" class="np-display np-h2s">Dúvidas</h2>
+  <div>
+    <details><summary>O dinheiro passa pelo Pulso?</summary><p>Não. O PIX cai direto na conta do CEPAC Barueri. O Pulso Podcast é só o canal da campanha.</p></details>
+    <details><summary>Como sei que o CEPAC é sério?</summary><p>São 33 anos de trabalho, com certificação CEBAS, registro nos conselhos municipais e o Selo Doar de Gestão e Transparência 2024. Assista ao vídeo institucional e conheça a instituição em cepacbarueri.org.br.</p></details>
+    <details><summary>Como a criança recebe o presente da cartinha?</summary><p>O CEPAC usa o valor doado para comprar o presente pedido e entrega para a criança. As cartinhas são preparadas junto com a instituição.</p></details>
+    <details><summary>Posso adotar mais de uma cartinha?</summary><p>Pode. Depois de doar, é só pegar outra.</p></details>
+    <details><summary>Como meu nome entra na linha de batimento?</summary><p>Com o nome que você informar antes de doar, assim que o CEPAC confirmar o PIX. Se preferir ficar anônimo, é só desmarcar a opção no formulário.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="np-footer">
+  <div class="np-wrap">
+    <div class="np-final">
+      <h2 class="np-display np-h1s">Faça um Natal <em>pulsar.</em></h2>
+      <% if (s.aberta) { %><div class="np-actions">
+        <a class="np-btn np-btn-lime" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><%= livres > 0 ? 'Adote uma cartinha' : 'Todas as cartinhas foram adotadas' %></a>
+        <a class="np-btn np-btn-ghost" href="<%= base %>/pix" data-flow="pix">Doe via PIX</a>
+      </div><% } %>
+    </div>
+    <div class="np-credits">
+      <div><span class="np-mono np-dim">REALIZAÇÃO</span><div class="np-credits-logos"><img src="<%= base %>/a/natal/img/healthscale.svg?v=<%= assetV %>" alt="HealthScale" class="np-logo-hs" loading="lazy"><img src="<%= base %>/a/natal/img/black-house.webp?v=<%= assetV %>" alt="Estúdio Black House" class="np-logo-bh" loading="lazy"></div></div>
+      <div><span class="np-mono np-dim">EM PROL DE</span><span class="np-logo-plate np-logo-plate-sm"><img src="<%= base %>/a/natal/img/cepac.webp?v=<%= assetV %>" alt="CEPAC Barueri" width="66" height="52" loading="lazy"></span></div>
+    </div>
+    <div class="np-mono np-dim np-foot-line"><span>UMA CAMPANHA DO <a href="https://instagram.com/pulsopodcast" target="_blank" rel="noopener">@PULSOPODCAST</a></span><span>#NATALQUEPULSA · 2026</span></div>
+  </div>
+</footer>
+
+<%- include('_flow') %>
+</body>
+</html>

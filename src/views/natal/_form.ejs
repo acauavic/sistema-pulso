@@ -1,0 +1,14 @@
+<%# Formulário de doação (nome, WhatsApp, e-mail, linha, LGPD). tipo: 'cartinha' | 'pix'; comValor: mostra a escolha do valor (sem JavaScript). %>
+<form class="np-form" method="post" action="<%= base %>/doacao" data-donate-form novalidate>
+  <input type="hidden" name="tipo" value="<%= tipo %>">
+  <% if (typeof comValor !== 'undefined' && comValor) { %><%- include('_valores', { inForm: true }) %><% } else if (tipo === 'pix') { %><input type="hidden" name="valor" value="" data-valor-hidden><input type="hidden" name="outro" value="" data-outro-hidden><% } %>
+  <label class="np-field">Nome<input type="text" name="nome" maxlength="60" autocomplete="name" placeholder="Como quer aparecer na linha" required></label>
+  <label class="np-field">WhatsApp<input type="tel" name="whatsapp" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="(11) 90000-0000" required></label>
+  <label class="np-field">E-mail<input type="email" name="email" maxlength="120" autocomplete="email" placeholder="voce@email.com" required></label>
+  <label class="np-check"><input type="checkbox" name="aparecer" value="1" checked> Quero meu nome na linha de batimento</label>
+  <label class="np-check"><input type="checkbox" name="lgpd" value="1" required> Concordo com o uso dos meus dados pelo Pulso Podcast para confirmar esta doação e falar comigo sobre ela.</label>
+  <label class="np-isca" aria-hidden="true">Site<input type="text" name="site" tabindex="-1" autocomplete="off"></label>
+  <% if (typeof turnstileKey !== 'undefined' && turnstileKey) { %><div class="ts-box" data-turnstile="<%= turnstileKey %>" data-ts-manual></div><% } %>
+  <p class="np-error" data-form-error role="alert"<% if (!(typeof erroMsg !== 'undefined' && erroMsg)) { %> hidden<% } %>><%= typeof erroMsg !== 'undefined' ? erroMsg : '' %></p>
+  <button class="np-btn np-btn-main" type="submit" data-busy-label="Gerando o PIX…">Ir para o PIX</button>
+</form>

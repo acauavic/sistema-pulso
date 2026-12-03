@@ -1,0 +1,83 @@
+<%# Camada dos fluxos (com JavaScript). Uma tela por vez: [data-screen]. O natal.js liga os botões e preenche os dados. %>
+<dialog class="np-flow" data-flow-dialog aria-label="Faça um Natal pulsar">
+  <div class="np-flow-in">
+    <div class="np-flow-top">
+      <button class="np-flow-back" type="button" data-flow-close><%- include('_icons', { name: 'x', size: 18 }) %>Voltar ao site</button>
+      <ol class="np-mono np-flow-steps" data-steps>
+        <li data-step="1"><span data-step1-label>01 CARTINHA</span></li>
+        <li data-step="2">02 SEUS DADOS</li>
+        <li data-step="3">03 PIX</li>
+      </ol>
+      <%- include('_wordmark') %>
+    </div>
+
+    <section class="np-screen np-screen-split" data-screen="envelope" hidden>
+      <div class="np-screen-text">
+        <span class="np-mono np-accent">ADOTE UMA CARTINHA</span>
+        <h2 class="np-display np-flow-h">Tem uma criança <em>esperando a sua.</em></h2>
+        <p class="np-lede">Cada cartinha é o pedido de presente de uma criança do CEPAC Barueri. Sua missão é doar o valor desse presente. Ele chega até a mão dela.</p>
+        <p class="np-error" data-draw-error role="alert" hidden></p>
+        <button class="np-btn np-btn-lime np-btn-lg" type="button" data-draw>Pegar uma cartinha</button>
+      </div>
+      <div class="np-screen-art"><%- include('_envelope') %></div>
+    </section>
+
+    <section class="np-screen np-screen-split" data-screen="carta" hidden>
+      <div class="np-carta-wrap"><%- include('_carta') %></div>
+      <div class="np-screen-text">
+        <span class="np-mono np-accent">SUA CARTINHA</span>
+        <h2 class="np-display np-flow-h">Você pode realizar <em>esse Natal.</em></h2>
+        <p class="np-lede">Doe R$ <span data-c="valor"></span> via PIX, direto ao CEPAC. Com esse valor, o presente chega até a criança.</p>
+        <p class="np-help">A cartinha fica guardada para você por 30 minutos.</p>
+        <button class="np-btn np-btn-lime np-btn-lg" type="button" data-go="dados"><span>Quero realizar · doar R$ <span data-c="valor"></span></span></button>
+        <button class="np-btn-text" type="button" data-another>Pegar outra cartinha</button>
+      </div>
+    </section>
+
+    <section class="np-screen np-screen-split" data-screen="esgotou" hidden>
+      <div class="np-screen-text">
+        <span class="np-mono np-accent">CARTINHAS</span>
+        <h2 class="np-display np-flow-h">Todas as cartinhas <em>foram adotadas.</em></h2>
+        <p class="np-lede">Ainda dá para fazer um Natal pulsar: doe qualquer valor via PIX, direto para o CEPAC Barueri.</p>
+        <button class="np-btn np-btn-lime np-btn-lg" type="button" data-switch="pix"><%- include('_icons', { name: 'arvore' }) %>Doar via PIX</button>
+      </div>
+    </section>
+
+    <section class="np-screen np-screen-split" data-screen="valor" hidden>
+      <div class="np-screen-text">
+        <span class="np-mono np-accent">DOE VIA PIX</span>
+        <h2 class="np-display np-flow-h">Qualquer valor <em>faz pulsar.</em></h2>
+        <p class="np-lede">Direto na conta do CEPAC Barueri, sem intermediário. O Pulso Podcast não recebe nada.</p>
+      </div>
+      <div class="np-panel">
+        <%- include('_valores') %>
+        <p class="np-error" data-valor-error role="alert" hidden></p>
+        <button class="np-btn np-btn-lime np-btn-wide" type="button" data-go="dados"><span>Continuar com R$ <span data-valor-label>100</span></span></button>
+      </div>
+    </section>
+
+    <section class="np-screen np-screen-split" data-screen="dados" hidden>
+      <div class="np-screen-text">
+        <span class="np-mono np-accent" data-dados-label></span>
+        <h2 class="np-display np-flow-h">Antes do PIX, <em>quem é você?</em></h2>
+        <p class="np-lede">A gente usa esses dados para te mandar a confirmação e colocar o seu nome na linha de batimento.</p>
+      </div>
+      <div class="np-panel"><%- include('_form', { tipo: 'pix' }) %></div>
+    </section>
+
+    <section class="np-screen np-screen-split" data-screen="pix" hidden>
+      <div class="np-screen-text">
+        <span class="np-mono np-accent" data-pix-label>ÚLTIMO PASSO</span>
+        <h2 class="np-display np-flow-h">Faça o PIX de <em>R$ <span data-pix-valor></span></em></h2>
+        <p class="np-lede">Direto na conta do CEPAC Barueri · CNPJ 65.698.052/0001-29. Abra o app do seu banco e escaneie o código ou copie o PIX copia e cola.</p>
+        <p class="np-error" data-paid-error role="alert" hidden></p>
+        <button class="np-btn np-btn-lime np-btn-lg" type="button" data-paid>Já fiz o PIX</button>
+      </div>
+      <div class="np-panel np-panel-bone"><%- include('_pix') %></div>
+    </section>
+
+    <section class="np-screen" data-screen="feito" hidden>
+      <%- include('_obrigado', { tipo: 'cartinha' }) %>
+    </section>
+  </div>
+</dialog>

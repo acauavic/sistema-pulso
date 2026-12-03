@@ -56,6 +56,7 @@ function createApp() {
   app.use(require('./routes/partnershipPublic')); // extrato da parceria por link (só leitura, para o parceiro)
   app.use(require('./routes/approvalPublic')); // aprovação por link: pauta, roteiro, vídeo e capas para quem está fora do sistema
   app.use(require('./routes/studioUpload')); // link do estúdio: envio do material da gravação (token na URL, sem login)
+  app.use(require('./routes/natal')); // Natal que Pulsa (podcastpulso.com/natal): página da campanha, cartinhas e PIX (sem login)
   app.use(require('./routes/siteApi')); // API pública do site (podcastpulso.com): imagens assinadas; dados e formulários entram aqui
   app.use(require('./routes/siteApi').formErrors); // erro nos formulários do site responde ao site (JSON ou 303), não com a página do painel
 

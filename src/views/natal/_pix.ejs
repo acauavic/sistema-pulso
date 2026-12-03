@@ -1,0 +1,13 @@
+<%# QR Code e copia e cola. Sem `pix`, o JS preenche. %>
+<% const p = typeof pix !== 'undefined' && pix ? pix : null; %>
+<div class="np-pixbox">
+  <div class="np-qr" data-pix-qr><% if (p) { %><%- p.qrSvg %><% } %></div>
+  <div class="np-copy">
+    <span class="np-mono np-label">PIX COPIA E COLA</span>
+    <div class="np-copy-row">
+      <input class="np-copy-code" type="text" readonly aria-label="Código PIX copia e cola" value="<%= p ? p.copiaECola : '' %>" data-pix-code>
+      <button class="np-btn np-btn-copy" type="button" data-copy>Copiar</button>
+    </div>
+    <span class="np-mono np-txid">IDENTIFICADOR <span data-pix-txid><%= typeof doacao !== 'undefined' && doacao ? doacao.pix_txid : '' %></span></span>
+  </div>
+</div>
