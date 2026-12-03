@@ -37,7 +37,7 @@
     <section class="np-screen np-screen-split" data-screen="esgotou" hidden>
       <div class="np-screen-text">
         <span class="np-mono np-accent">CARTINHAS</span>
-        <h2 class="np-display np-flow-h">Todas as cartinhas <em>foram adotadas.</em></h2>
+        <% if (totalCartinhas > 0) { %><h2 class="np-display np-flow-h">Todas as cartinhas <em>foram adotadas.</em></h2><% } else { %><h2 class="np-display np-flow-h">As cartinhas <em>chegam em breve.</em></h2><% } %>
         <p class="np-lede">Ainda dá para fazer um Natal pulsar: doe qualquer valor via PIX, direto para o CEPAC Barueri.</p>
         <button class="np-btn np-btn-lime np-btn-lg" type="button" data-switch="pix"><%- include('_icons', { name: 'arvore' }) %>Doar via PIX</button>
       </div>
@@ -62,18 +62,24 @@
         <h2 class="np-display np-flow-h">Antes do PIX, <em>quem é você?</em></h2>
         <p class="np-lede">A gente usa esses dados para te mandar a confirmação e colocar o seu nome na linha de batimento.</p>
       </div>
-      <div class="np-panel"><%- include('_form', { tipo: 'pix' }) %></div>
+      <div class="np-panel"><%- include('_form', { tipo: 'pix', lazyTs: true }) %></div>
     </section>
 
-    <section class="np-screen np-screen-split" data-screen="pix" hidden>
-      <div class="np-screen-text">
+    <%# PIX: no celular, a ordem é a do pagamento (o código para copiar, depois "Já fiz o PIX"); no computador, o texto e o
+        botão ficam à esquerda e o QR à direita. %>
+    <section class="np-screen np-pay" data-screen="pix" hidden>
+      <div class="np-pay-text">
         <span class="np-mono np-accent" data-pix-label>ÚLTIMO PASSO</span>
         <h2 class="np-display np-flow-h">Faça o PIX de <em>R$ <span data-pix-valor></span></em></h2>
-        <p class="np-lede">Direto na conta do CEPAC Barueri · CNPJ 65.698.052/0001-29. Abra o app do seu banco e escaneie o código ou copie o PIX copia e cola.</p>
+        <p class="np-lede">Direto na conta do CEPAC Barueri · CNPJ 65.698.052/0001-29. Copie o código e cole no app do seu banco, na opção PIX Copia e Cola. De outro aparelho, dá para escanear o QR Code.</p>
+      </div>
+      <div class="np-panel np-panel-bone np-pay-box"><%- include('_pix') %></div>
+      <div class="np-pay-done">
         <p class="np-error" data-paid-error role="alert" hidden></p>
         <button class="np-btn np-btn-lime np-btn-lg" type="button" data-paid>Já fiz o PIX</button>
+        <p class="np-help">Clique depois de pagar. A confirmação chega por e-mail quando o CEPAC confirmar o PIX.</p>
+        <button class="np-btn-text" type="button" data-change-value hidden>Mudar o valor</button>
       </div>
-      <div class="np-panel np-panel-bone"><%- include('_pix') %></div>
     </section>
 
     <section class="np-screen" data-screen="feito" hidden>

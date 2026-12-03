@@ -14,7 +14,10 @@ const fmt = require('../utils/format');
 
 const router = express.Router();
 const BASE = '/campanhas/natal';
-const PERM = requirePerm('natal.manage');
+// A campanha é do Pulso (projeto 1): quem só trabalha em outro projeto não vê o painel, mesmo com a permissão.
+const inPulso = (req) => !req.scope || (req.scope.ids || []).map(Number).includes(1);
+const PERM = [requirePerm('natal.manage'), (req, res, next) => (inPulso(req) ? next() : next(Object.assign(new Error('fora do Pulso'), { status: 404 })))];
+const PAGE_URL = config.isProd ? `${config.siteBaseUrl}/natal` : '/natal';
 const MAX_IMG = 3 * 1024 * 1024;
 const back = (res, aba) => res.redirect(`${BASE}#${aba}`);
 const brl = (c) => (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -35,7 +38,7 @@ router.get(BASE, PERM, wrap(async (req, res) => {
   const [summary, doacoes, cartinhas, linha, apoiadoras, s] = await Promise.all([
     natal.summary(), natal.listDonations(), natal.listCartinhas(), natal.lineEntries(), natal.apoiadoras(), natal.settings()]);
   res.render('natal/admin', {
-    title: 'Natal que Pulsa', summary, doacoes, cartinhas, linha, apoiadoras, s, brl, waConfirm, fmt,
+    title: 'Natal que Pulsa', summary, doacoes, cartinhas, linha, apoiadoras, s, brl, waConfirm, fmt, pageUrl: PAGE_URL,
     PRESENTE_PADRAO: natal.PRESENTE_PADRAO, storageReady: config.storageConfigured,
   });
 }));

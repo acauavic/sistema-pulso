@@ -39,7 +39,7 @@ function checkCartinha({ genero, faixa, presente, valorCents }) {
   return { genero, faixa: f, presente: String(presente || '').trim().slice(0, 80) || PRESENTE_PADRAO, valorCents: v };
 }
 
-async function createCartinha(input, client = db) {
+async function insertCartinha(client, input) {
   const c = checkCartinha(input);
   const nome = String(input.nome || '').trim().slice(0, 40) || randomName(c.genero);
   const { rows: [row] } = await client.query(
@@ -47,6 +47,23 @@ async function createCartinha(input, client = db) {
      VALUES ((SELECT coalesce(max(numero), 0) + 1 FROM natal_cartinhas), $1, $2, $3, $4, $5) RETURNING *`,
     [c.genero, c.faixa, c.presente, c.valorCents, nome]);
   return row;
+}
+
+// Numeração sem repetir: a tabela fica travada para escrita enquanto as cartinhas entram (milissegundos).
+async function withNumbering(fn) {
+  const client = await db.getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('LOCK TABLE natal_cartinhas IN SHARE ROW EXCLUSIVE MODE');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
+}
+
+async function createCartinha(input) {
+  checkCartinha(input); // recusa antes de travar a tabela
+  return withNumbering((client) => insertCartinha(client, input));
 }
 
 // Uma cartinha por linha: "faixa; menino|menina; presente; valor" (presente vazio = o padrão).
@@ -64,14 +81,10 @@ function parseLote(text) {
 }
 
 async function createMany(items) {
-  const client = await db.getPool().connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('LOCK TABLE natal_cartinhas IN SHARE ROW EXCLUSIVE MODE'); // numeração sem repetir
-    for (const it of items) await createCartinha(it, client);
-    await client.query('COMMIT');
+  return withNumbering(async (client) => {
+    for (const it of items) await insertCartinha(client, it);
     return items.length;
-  } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
+  });
 }
 
 async function generate({ grupos, presente, valorCents }) {
@@ -110,7 +123,7 @@ const FREE = "(status = 'disponivel' OR (status = 'reservada' AND reservada_ate 
 
 // Sorteia uma cartinha livre (a reserva vencida conta como livre) e reserva para o token. Atômico: duas pessoas nunca levam a mesma.
 // Por IP, no máximo RESERVAS_POR_IP ao mesmo tempo (fora as do próprio token): um script não segura todas as cartinhas.
-const RESERVAS_POR_IP = 3;
+const RESERVAS_POR_IP = 5; // celular costuma dividir o IP com outros (CGNAT da operadora): folga para gente de verdade
 async function draw(token, { exceptId = null, ip = null } = {}) {
   if (ip) {
     const { rows: [n] } = await db.query(
@@ -144,6 +157,12 @@ async function another(token, { ip = null } = {}) {
 async function availableCount() {
   const { rows: [r] } = await db.query(`SELECT count(*)::int AS n FROM natal_cartinhas WHERE ${FREE}`);
   return r.n;
+}
+
+// Para a página: quantas existem e quantas estão livres (nenhuma cadastrada não é "todas adotadas").
+async function cartinhaCounts() {
+  const { rows: [r] } = await db.query(`SELECT count(*)::int AS total, count(*) FILTER (WHERE ${FREE})::int AS livres FROM natal_cartinhas`);
+  return r;
 }
 
 async function listCartinhas() {
@@ -389,7 +408,7 @@ async function summary() {
 module.exports = {
   NOMES, PRESENTE_PADRAO, RESERVA_MIN, PIX_MIN, PIX_MAX, PIX_KEY,
   createCartinha, parseLote, createMany, generate, updateCartinha, removeCartinha, releaseCartinha,
-  draw, current, another, availableCount, listCartinhas,
+  draw, current, another, availableCount, cartinhaCounts, listCartinhas,
   createDonation, donationFor, informPaid, confirm, cancel, renameDonor, markEmailed, listDonations,
   lineEntries, lineNames, addLineNames, removeLineName,
   apoiadoras, saveApoiadora, setApoiadoraLogo, removeApoiadora, moveApoiadora,

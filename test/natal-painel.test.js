@@ -34,6 +34,20 @@ describe('Natal que Pulsa: painel da equipe', () => {
     assert.ok(!(await editor.get('/')).text.includes('href="/campanhas/natal"'));
   });
 
+  it('quem não participa do Pulso não vê o item nem entra no painel', async () => {
+    await h.createUser({ name: 'Pri Projeto 100', email: 'p100@t.com', role: 'produtora', projects: [2] });
+    const p100 = h.client(app.base); await p100.login('p100@t.com');
+    assert.ok(!(await p100.get('/')).text.includes('href="/campanhas/natal"'));
+    assert.equal((await p100.get(PAINEL)).status, 404);
+  });
+
+  it('as formas de criar cartinha ficam num botão só', async () => {
+    const r = await prod.get(PAINEL);
+    assert.ok(r.text.includes('Nova cartinha'));
+    for (const m of ['natal-gerar', 'natal-lote', 'natal-cartinha-nova']) assert.ok(r.text.includes(`data-modal-open="${m}"`), m);
+    assert.ok(!r.text.includes('class="card-head"'));
+  });
+
   it('confirmar fecha a cartinha, põe o nome na linha e manda o e-mail', async () => {
     await natal.createCartinha({ genero: 'menina', faixa: '6 a 8 anos', presente: 'Boneca', valorCents: 12000 });
     await natal.draw('tok');

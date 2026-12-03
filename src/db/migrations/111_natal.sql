@@ -61,3 +61,6 @@ CREATE TABLE IF NOT EXISTS natal_apoiadoras (
   ativa BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- quem rodou uma versão anterior desta migração (só desenvolvimento) ganha a coluna do limite por IP
+ALTER TABLE natal_cartinhas ADD COLUMN IF NOT EXISTS reserva_ip TEXT;

@@ -1,8 +1,11 @@
 <%- include('_head', { title: 'Natal que Pulsa · Pulso Podcast em prol do CEPAC Barueri' }) %>
 <%
   const icon = (name, size) => include('_icons', { name, size });
-  const cartaHref = livres > 0 ? `${base}/cartinha` : `${base}/pix`;
-  const cartaFlow = livres > 0 ? 'cartinha' : 'pix';
+  // três momentos: há cartinha livre; todas foram adotadas; nenhuma foi cadastrada ainda (não é "todas adotadas")
+  const temCartinha = livres > 0;
+  const semCadastro = totalCartinhas === 0;
+  const cartaHref = temCartinha ? `${base}/cartinha` : `${base}/pix`;
+  const cartaFlow = temCartinha ? 'cartinha' : 'pix';
   const base10 = [];
   const fonte = nomes.concat(['o seu nome aqui']);
   while (base10.length < 10) fonte.forEach((n) => { if (base10.length < Math.max(10, fonte.length)) base10.push(n); });
@@ -20,7 +23,7 @@
       <a href="#encontro">O encontro</a>
       <a href="#empresas">Empresas</a>
     </nav>
-    <% if (s.aberta) { %><a class="np-btn np-btn-lime np-btn-sm" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>">Faça um Natal pulsar</a><% } %>
+    <% if (s.aberta) { %><a class="np-btn np-btn-lime np-btn-sm np-head-cta" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><span class="np-cta-long">Faça um Natal pulsar</span><span class="np-cta-short">Doar</span></a><% } %>
   </div>
 </header>
 
@@ -32,18 +35,30 @@
     <p class="np-lede">Uma cartinha, um PIX, um nome a mais na nossa linha de batimento. Tudo vai direto para as crianças e adolescentes do CEPAC Barueri. A gente é só o canal.</p>
     <% if (s.aberta) { %>
     <div class="np-actions">
-      <a class="np-btn np-btn-lime np-btn-lg" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><% if (livres > 0) { %><%- icon('envelope') %>Adote uma cartinha<% } else { %><%- icon('arvore') %>Todas as cartinhas foram adotadas<% } %></a>
+      <% if (semCadastro) { %>
+      <a class="np-btn np-btn-lime np-btn-lg" href="<%= base %>/pix" data-flow="pix">Doe qualquer valor via PIX</a>
+      <% } else { %>
+      <a class="np-btn np-btn-lime np-btn-lg" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><% if (temCartinha) { %><%- icon('envelope') %>Adote uma cartinha<% } else { %><%- icon('arvore') %>Todas as cartinhas foram adotadas<% } %></a>
       <a class="np-btn np-btn-ghost np-btn-lg" href="<%= base %>/pix" data-flow="pix">Doe qualquer valor via PIX</a>
+      <% } %>
     </div>
+    <% if (semCadastro) { %><p class="np-soon-note"><%- icon('envelope', 18) %>As cartinhas chegam em breve.</p><% } %>
     <% } else { %>
     <p class="np-closed">A campanha está encerrada. Obrigado a todo mundo que fez um Natal pulsar.</p>
     <% } %>
   </div>
   <aside class="np-countdown">
+    <% if (dias > 0) { %>
     <span class="np-mono np-accent">A CAMPANHA FECHA EM</span>
-    <div class="np-count"><span class="np-count-n" data-dias><%= dias %></span><span class="np-count-l"><%= dias === 1 ? 'dia' : 'dias' %></span></div>
+    <div class="np-count"><span class="np-count-n"><%= dias %></span><span class="np-count-l"><%= dias === 1 ? 'dia' : 'dias' %></span></div>
+    <% } else if (dias === 0) { %>
+    <span class="np-mono np-accent">A CAMPANHA FECHA</span>
+    <div class="np-count"><span class="np-count-l np-count-today">hoje</span></div>
+    <% } else { %>
+    <span class="np-mono np-accent">A CAMPANHA FECHOU EM 15/12</span>
+    <% } %>
     <svg class="np-count-beat" viewBox="0 0 620 140" fill="none" aria-hidden="true" preserveAspectRatio="none"><path d="M8 100 H176 L200 80 L224 112 L310 30 L396 112 L420 80 L444 100 H612" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="np-star" d="M310 2 L313.2 10.6 L322.4 11 L315.2 16.7 L317.6 25.5 L310 20.5 L302.4 25.5 L304.8 16.7 L297.6 11 L306.8 10.6 Z"/></svg>
-    <p>Encerramento ao vivo em <b>15/12, em Barueri</b>, com Elainne Ourives e Dr. Juan Lambert.</p>
+    <% if (dias >= 0) { %><p>Encerramento ao vivo em <b>15/12, em Barueri</b>, com Elainne Ourives e Dr. Juan Lambert.</p><% } else { %><p>Obrigado a todo mundo que fez um Natal pulsar.</p><% } %>
     <a class="np-link" href="#encontro">Conhecer o encontro →</a>
   </aside>
 </section>
@@ -51,7 +66,7 @@
 <section class="np-line" aria-label="Quem já fez o Natal pulsar">
   <div class="np-wrap np-line-head">
     <span class="np-mono np-accent">LINHA DE BATIMENTO · QUEM JÁ FEZ PULSAR</span>
-    <span class="np-voice">Sem ranking. Só gente.</span>
+    <span class="np-line-aside"><span class="np-voice">Sem ranking. Só gente.</span><button class="np-line-pause" type="button" data-line-pause aria-pressed="false" hidden>Pausar</button></span>
   </div>
   <div class="np-line-track">
     <ul class="np-line-loop" data-line>
@@ -82,13 +97,16 @@
           <li><span class="np-mono np-accent">02</span><span>Doe o valor do presente via PIX</span></li>
           <li><span class="np-mono np-accent">03</span><span>O presente chega até a criança</span></li>
         </ol>
-        <% if (s.aberta) { %><a class="np-btn np-btn-lime" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><% if (livres > 0) { %>Pegar uma cartinha<% } else { %><%- icon('arvore') %>Todas as cartinhas foram adotadas<% } %></a><% } %>
+        <% if (s.aberta && semCadastro) { %><span class="np-mono np-accent np-soon-tag">AS CARTINHAS CHEGAM EM BREVE</span><% } else if (s.aberta) { %><a class="np-btn np-btn-lime" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><% if (temCartinha) { %>Pegar uma cartinha<% } else { %><%- icon('arvore') %>Todas as cartinhas foram adotadas<% } %></a><% } %>
       </div>
       <div class="np-way np-way-light">
         <div class="np-way-top"><span class="np-mono np-red">O MAIS RÁPIDO</span><span class="np-red"><%- icon('pulso', 48) %></span></div>
         <h3 class="np-display np-h3">Doe via <em class="np-red">PIX.</em></h3>
         <p>Qualquer valor, direto na conta do CEPAC Barueri. Sem intermediário: o Pulso não recebe nada.</p>
-        <div class="np-chips"><span>R$ 50</span><span>R$ 100</span><span>R$ 200</span><span>Outro valor</span></div>
+        <% if (s.aberta) { %><div class="np-chips" aria-label="Escolha um valor para doar">
+          <% ['50', '100', '200'].forEach((v) => { %><a class="np-chip" href="<%= base %>/pix?valor=<%= v %>" data-flow="pix" data-valor="<%= v %>">R$ <%= v %></a><% }) %>
+          <a class="np-chip" href="<%= base %>/pix?valor=outro" data-flow="pix" data-valor="outro">Outro valor</a>
+        </div><% } %>
         <% if (s.aberta) { %><a class="np-btn np-btn-dark np-push" href="<%= base %>/pix" data-flow="pix">Doar agora</a><% } %>
       </div>
     </div>
@@ -222,8 +240,9 @@
     <div class="np-final">
       <h2 class="np-display np-h1s">Faça um Natal <em>pulsar.</em></h2>
       <% if (s.aberta) { %><div class="np-actions">
-        <a class="np-btn np-btn-lime" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><%= livres > 0 ? 'Adote uma cartinha' : 'Todas as cartinhas foram adotadas' %></a>
-        <a class="np-btn np-btn-ghost" href="<%= base %>/pix" data-flow="pix">Doe via PIX</a>
+        <% if (semCadastro) { %><a class="np-btn np-btn-lime" href="<%= base %>/pix" data-flow="pix">Doe via PIX</a><% } else { %>
+        <a class="np-btn np-btn-lime" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><%= temCartinha ? 'Adote uma cartinha' : 'Todas as cartinhas foram adotadas' %></a>
+        <a class="np-btn np-btn-ghost" href="<%= base %>/pix" data-flow="pix">Doe via PIX</a><% } %>
       </div><% } %>
     </div>
     <div class="np-credits">

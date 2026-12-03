@@ -2573,3 +2573,22 @@ input[type=date], input[type=time], input[type=datetime-local] { min-width: 0; }
 .guest-photo-line { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .guest-photo-txt { display: grid; gap: 8px; justify-items: start; min-width: 0; }
 .guest-photo-empty { display: grid; place-items: center; color: var(--muted); flex: none; }
+/* Natal que Pulsa (painel /campanhas/natal): linhas que se arrumam no celular, a janela de gerar cartinhas e a página em pé */
+.natal-list > li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.natal-list .natal-amt { justify-content: flex-end; }
+@media (max-width: 700px) {
+  .natal-list > li { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "amt" "tools"; row-gap: 8px; }
+  .natal-list > li > .plan-list-main { grid-area: main; }
+  .natal-list > li > .natal-amt { grid-area: amt; justify-content: flex-start; }
+  .natal-list > li > .plan-list-tools { grid-area: tools; justify-self: start; flex-wrap: wrap; }
+  .natal-list > li > .plan-list-tools:empty { display: none; }
+}
+.natal-gen { display: grid; gap: 8px; }
+.natal-gen-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 8px; align-items: center; }
+.natal-gen-head { letter-spacing: .12em; }
+.natal-gen-head span:not(:first-child) { text-align: center; }
+dl.kv.natal-kv dd { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  dl.kv.natal-kv { grid-template-columns: 1fr; gap: 2px 0; }
+  dl.kv.natal-kv dd { margin: 0 0 12px; }
+}

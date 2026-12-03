@@ -70,11 +70,73 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     assert.ok(['120', '130,50'].includes(outra.data.cartinha.valor));
   });
 
-  it('sem cartinhas: avisa que esgotou e a página leva ao PIX', async () => {
+  it('todas doadas: o botão diz que foram adotadas e leva ao PIX', async () => {
+    const c = await natal.createCartinha({ genero: 'menina', faixa: '6 a 8 anos', presente: 'Boneca', valorCents: 12000 });
+    await q("UPDATE natal_cartinhas SET status = 'doada' WHERE id = $1", [c.id]);
     const r = await cli().postJson('/natal/cartinha/pegar');
     assert.equal(r.data.ok, false); assert.equal(r.data.esgotou, true);
     const page = await h.client(app.base).get('/natal');
     assert.ok(page.text.includes('Todas as cartinhas foram adotadas'));
+    assert.ok(!page.text.includes('As cartinhas chegam em breve'));
+  });
+
+  it('nenhuma cartinha cadastrada: não diz que foram adotadas; a página leva ao PIX', async () => {
+    const page = await h.client(app.base).get('/natal');
+    assert.ok(page.text.includes('As cartinhas chegam em breve'));
+    assert.ok(!page.text.includes('Todas as cartinhas foram adotadas'));
+    assert.ok(!/href="\/natal\/cartinha"/.test(page.text));
+  });
+
+  it('a contagem segue o calendário de Brasília e para depois de 15/12', () => {
+    const { diasRestantes } = require('../src/routes/natal');
+    assert.equal(diasRestantes(new Date('2026-12-03T10:00:00-03:00')), 12);
+    assert.equal(diasRestantes(new Date('2026-12-14T23:30:00-03:00')), 1);
+    assert.equal(diasRestantes(new Date('2026-12-15T22:00:00-03:00')), 0);
+    assert.equal(diasRestantes(new Date('2026-12-16T00:30:00-03:00')), -1);
+  });
+
+  it('endereço que não existe dentro de /natal responde 404 da campanha, sem mandar ao login', async () => {
+    const g = await h.client(app.base).get('/natal/qualquer-coisa');
+    assert.equal(g.status, 404); assert.ok(g.text.includes('Voltar ao site'));
+    const p = await cli().postJson('/natal/nada', {});
+    assert.equal(p.status, 404);
+  });
+
+  it('a origem da visita (UTM) é guardada só com as chaves utm_ e com tamanho limitado', async () => {
+    const r = await cli().postJson('/natal/doacao', { tipo: 'pix', valor: '100', ...dados, utm: { utm_source: 'instagram', utm_campaign: 'x'.repeat(300), outra: 'nada' } });
+    assert.equal(r.data.ok, true, r.text);
+    const { rows: [d] } = await q('SELECT utm FROM natal_doacoes');
+    assert.deepEqual(Object.keys(d.utm).sort(), ['utm_campaign', 'utm_source']);
+    assert.equal(d.utm.utm_campaign.length, 100);
+  });
+
+  it('os valores do cartão do PIX abrem o fluxo com o valor já escolhido', async () => {
+    const page = await h.client(app.base).get('/natal');
+    assert.ok(page.text.includes('href="/natal/pix?valor=200"'));
+    const pix = await h.client(app.base).get('/natal/pix?valor=200');
+    assert.match(pix.text, /value="200" checked/);
+  });
+
+  it('com o "não sou robô" ligado: o formulário da página comum espera o token; o da camada é manual e só nasce ao abrir', async () => {
+    const config = require('../src/config');
+    const antes = { ...config.turnstile };
+    config.turnstile.siteKey = 'chave-publica-teste'; config.turnstile.secret = 'segredo-teste';
+    try {
+      const pix = await h.client(app.base).get('/natal/pix');
+      const caixaPix = pix.text.match(/<div class="ts-box"[^>]*>/)[0];
+      assert.ok(!caixaPix.includes('data-ts-manual'), caixaPix);
+      assert.ok(pix.headers.get('content-security-policy').includes('https://challenges.cloudflare.com'));
+      const page = await h.client(app.base).get('/natal');
+      const caixaCamada = page.text.match(/<div class="ts-box"[^>]*>/)[0];
+      assert.ok(caixaCamada.includes('data-ts-manual') && caixaCamada.includes('data-ts-lazy'), caixaCamada);
+    } finally { Object.assign(config.turnstile, antes); }
+  });
+
+  it('a página tem a imagem de compartilhamento e o endereço canônico', async () => {
+    const page = await h.client(app.base).get('/natal');
+    assert.ok(page.text.includes('property="og:image" content="https://podcastpulso.com/natal/a/natal/img/og.jpg'));
+    assert.ok(page.text.includes('rel="canonical" href="https://podcastpulso.com/natal"'));
+    assert.equal((await h.client(app.base).get('/natal/a/natal/img/og.jpg')).status, 200);
   });
 
   it('doação de cartinha: valor da cartinha no PIX, QR em SVG, txid e "Já fiz o PIX"', async () => {

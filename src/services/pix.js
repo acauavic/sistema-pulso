@@ -14,8 +14,8 @@ function crc16(str) {
 
 const field = (id, value) => `${id}${String(value.length).padStart(2, '0')}${value}`;
 // Nome e cidade: só ASCII (sem acento), maiúsculas, no limite do padrão.
-const ascii = (text, max) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, ' ')
-  .replace(/\s+/g, ' ').trim().toUpperCase().slice(0, max);
+const ascii = (text, max) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, ' ')
+  .replace(/\s+/g, ' ').trim().toUpperCase().slice(0, max).trimEnd();
 
 function payload({ key, name, city, amountCents, txid }) {
   const id = String(txid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***';

@@ -8,8 +8,16 @@
   <meta name="theme-color" content="#0A0A0A">
   <meta property="og:title" content="Natal que Pulsa · Pulso Podcast em prol do CEPAC Barueri">
   <meta property="og:description" content="Uma cartinha, um PIX, um nome a mais na nossa linha de batimento. Tudo vai direto para as crianças e adolescentes do CEPAC Barueri.">
-  <meta property="og:url" content="https://podcastpulso.com/natal">
+  <meta property="og:url" content="<%= pageUrl %>">
   <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Pulso Podcast">
+  <meta property="og:image" content="<%= ogImage %>?v=<%= assetV %>">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Natal que Pulsa: faça um Natal pulsar. Pulso Podcast em prol do CEPAC Barueri.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="<%= pageUrl %>">
   <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex"><% } %>
   <link rel="icon" href="<%= base %>/a/brand/pulso/favicon.svg?v=<%= assetV %>" type="image/svg+xml">
   <link rel="apple-touch-icon" href="<%= base %>/a/brand/pulso/apple-touch-icon.png?v=<%= assetV %>">

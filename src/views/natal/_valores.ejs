@@ -1,12 +1,13 @@
 <%# Escolha do valor do PIX livre: atalhos + outro valor. %>
-<fieldset class="np-valores" data-valores>
+<fieldset class="np-valores<%= typeof valorEscolhido !== 'undefined' && valorEscolhido === 'outro' ? ' is-outro' : '' %>" data-valores>
   <legend class="np-mono np-label">ESCOLHA O VALOR</legend>
   <div class="np-valores-grid">
-    <% [50, 100, 200, 500].forEach((v) => { %>
-    <label class="np-valor"><input type="radio" name="valor" value="<%= v %>"<%= v === 100 ? ' checked' : '' %>><span>R$ <%= v %></span></label>
+    <% const escolhido = typeof valorEscolhido !== 'undefined' && valorEscolhido ? String(valorEscolhido) : '100'; %>
+    <% ['50', '100', '200', '500'].forEach((v) => { %>
+    <label class="np-valor"><input type="radio" name="valor" value="<%= v %>"<%= v === escolhido ? ' checked' : '' %>><span>R$ <%= v %></span></label>
     <% }) %>
   </div>
-  <label class="np-valor np-valor-outro"><input type="radio" name="valor" value="outro"><span>Outro valor</span></label>
-  <label class="np-field np-outro-field">Outro valor<input type="text" name="outro" inputmode="decimal" maxlength="12" placeholder="ex.: 75,00" data-outro></label>
+  <label class="np-valor np-valor-outro"><input type="radio" name="valor" value="outro"<%= escolhido === 'outro' ? ' checked' : '' %>><span>Outro valor</span></label>
+  <label class="np-field np-outro-field">Quanto quer doar<input type="text" name="outro" inputmode="decimal" maxlength="12" placeholder="ex.: 75,00" data-outro></label>
   <p class="np-help">De R$ 10 a R$ 50.000.</p>
 </fieldset>

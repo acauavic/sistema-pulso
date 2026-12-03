@@ -8,7 +8,7 @@
     cartinha: 'Sua cartinha não está mais reservada. Pegue uma cartinha de novo.', limite: 'Muitos envios seguidos. Espere alguns minutos e tente de novo.',
   };
   const erroMsg = typeof erro !== 'undefined' && erro ? (ERROS[erro] || ERROS.limite) : '';
-  const etapa = { cartinha: typeof cartinha !== 'undefined' && cartinha ? 2 : 1, pix: 1, pagar: 3, obrigado: 3, perdido: 0 }[passo];
+  const etapa = { cartinha: typeof cartinha !== 'undefined' && cartinha ? 2 : 1, pix: 1, pagar: 3, obrigado: 3, perdido: 0, naoexiste: 0 }[passo];
 %>
 <body class="np np-step-page">
 <div class="np-flow-in np-flow-page">
@@ -58,25 +58,35 @@
     <div class="np-screen-text">
       <span class="np-mono np-accent">DOE VIA PIX</span>
       <h1 class="np-display np-flow-h">Qualquer valor <em>faz pulsar.</em></h1>
-      <% if (esgotou) { %><p class="np-notice">Todas as cartinhas foram adotadas. Ainda dá para doar qualquer valor via PIX.</p><% } %>
+      <% if (esgotou) { %><p class="np-notice"><%= totalCartinhas > 0 ? 'Todas as cartinhas foram adotadas.' : 'As cartinhas chegam em breve.' %> Ainda dá para doar qualquer valor via PIX.</p><% } %>
       <p class="np-lede">Direto na conta do CEPAC Barueri, sem intermediário. O Pulso Podcast não recebe nada.</p>
     </div>
     <div class="np-panel"><%- include('_form', { tipo: 'pix', comValor: true, erroMsg }) %></div>
   </section>
 
   <% } else if (passo === 'pagar') { %>
-  <section class="np-screen np-screen-split">
-    <div class="np-screen-text">
+  <section class="np-screen np-pay">
+    <div class="np-pay-text">
       <span class="np-mono np-accent"><%= cartinha ? `CARTINHA•${cartinha.numero}` : 'ÚLTIMO PASSO' %></span>
       <h1 class="np-display np-flow-h">Faça o PIX de <em>R$ <%= valor %></em></h1>
-      <p class="np-lede">Direto na conta do CEPAC Barueri · CNPJ 65.698.052/0001-29. Abra o app do seu banco e escaneie o código ou copie o PIX copia e cola.</p>
-      <form method="post" action="<%= base %>/doacao/<%= doacao.token %>/feito"><button class="np-btn np-btn-lime np-btn-lg" type="submit">Já fiz o PIX</button></form>
+      <p class="np-lede">Direto na conta do CEPAC Barueri · CNPJ 65.698.052/0001-29. Copie o código e cole no app do seu banco, na opção PIX Copia e Cola. De outro aparelho, dá para escanear o QR Code.</p>
     </div>
-    <div class="np-panel np-panel-bone"><%- include('_pix', { pix, doacao }) %></div>
+    <div class="np-panel np-panel-bone np-pay-box"><%- include('_pix', { pix, doacao }) %></div>
+    <div class="np-pay-done">
+      <form method="post" action="<%= base %>/doacao/<%= doacao.token %>/feito"><button class="np-btn np-btn-lime np-btn-lg" type="submit">Já fiz o PIX</button></form>
+      <p class="np-help">Clique depois de pagar. A confirmação chega por e-mail quando o CEPAC confirmar o PIX.</p>
+    </div>
   </section>
 
   <% } else if (passo === 'obrigado') { %>
   <section class="np-screen"><%- include('_obrigado', { tipo: doacao.tipo, nome: doacao.aparecer_na_linha ? doacao.nome : '' }) %></section>
+
+  <% } else if (passo === 'naoexiste') { %>
+  <section class="np-screen"><div class="np-screen-text">
+    <h1 class="np-display np-flow-h">Esta página <em>não existe.</em></h1>
+    <p class="np-lede">O endereço pode ter mudado. A campanha continua no site, com a cartinha e o PIX.</p>
+    <a class="np-btn np-btn-lime" href="<%= base %>">Voltar ao site</a>
+  </div></section>
 
   <% } else { %>
   <section class="np-screen"><div class="np-screen-text">

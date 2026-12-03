@@ -7,8 +7,11 @@
   <label class="np-field">E-mail<input type="email" name="email" maxlength="120" autocomplete="email" placeholder="voce@email.com" required></label>
   <label class="np-check"><input type="checkbox" name="aparecer" value="1" checked> Quero meu nome na linha de batimento</label>
   <label class="np-check"><input type="checkbox" name="lgpd" value="1" required> Concordo com o uso dos meus dados pelo Pulso Podcast para confirmar esta doação e falar comigo sobre ela.</label>
+  <p class="np-help np-privacy">Seu WhatsApp e seu e-mail não aparecem no site. Na linha de batimento entra só o nome, e só se você marcar.</p>
   <label class="np-isca" aria-hidden="true">Site<input type="text" name="site" tabindex="-1" autocomplete="off"></label>
-  <% if (typeof turnstileKey !== 'undefined' && turnstileKey) { %><div class="ts-box" data-turnstile="<%= turnstileKey %>" data-ts-manual></div><% } %>
+  <%# "Não sou robô": na camada, o natal.js pede o token (manual) e o widget só nasce quando a tela dos dados aparece (lazy);
+      na página comum, o turnstile.js segura o envio até a confirmação chegar. %>
+  <% if (typeof turnstileKey !== 'undefined' && turnstileKey) { const naCamada = typeof lazyTs !== 'undefined' && lazyTs; %><div class="ts-box" data-turnstile="<%= turnstileKey %>"<%= naCamada ? ' data-ts-manual data-ts-lazy' : '' %>></div><% } %>
   <p class="np-error" data-form-error role="alert"<% if (!(typeof erroMsg !== 'undefined' && erroMsg)) { %> hidden<% } %>><%= typeof erroMsg !== 'undefined' ? erroMsg : '' %></p>
   <button class="np-btn np-btn-main" type="submit" data-busy-label="Gerando o PIX…">Ir para o PIX</button>
 </form>

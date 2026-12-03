@@ -53,7 +53,7 @@
     <% if (can('episodes.read') && hasModule('producao')) { %><%- navItem('/conteudo', 'film', 'Conteúdo', currentPath.startsWith('/conteudo') || currentPath.startsWith('/cortes') || currentPath.startsWith('/capas')) %><% } %>
     <% if (can('social.read') && hasModule('redes')) { %><a href="<%= navCounts && navCounts.reviews ? '/social/publicacoes?status=revisao' : '/social' %>" class="<%= currentPath.startsWith('/social') ? 'active' : '' %>"><%- icon('share-2') %><span>Social</span><% if (navCounts && navCounts.reviews) { %><span class="nav-count" title="Posts esperando sua aprovação"><%= navCounts.reviews %></span><% } %></a><% } %>
     <% if (can('audience.read') && hasModule('plateia')) { %><%- navItem('/plateia/painel', 'users', 'Plateia', currentPath.startsWith('/plateia')) %><% } %>
-    <% if (can('natal.manage')) { %><%- navItem('/campanhas/natal', 'gift', 'Natal que Pulsa', currentPath.startsWith('/campanhas/natal')) %><% } %>
+    <% if (can('natal.manage') && (!projectScope || (projectScope.ids || []).map(Number).includes(1))) { %><%- navItem('/campanhas/natal', 'gift', 'Natal que Pulsa', currentPath.startsWith('/campanhas/natal')) %><% } %>
     <% if ((can('finance.read') || can('stock.read')) && hasModule('financeiro')) { %><%- navItem(can('finance.read') ? '/financeiro' : '/financeiro/estoque', 'wallet', 'Financeiro', currentPath.startsWith('/financeiro')) %><% } %>
     <% if (adminOpen) { %><span class="kicker nav-group">Gestão</span>
     <%- navItem('/gestao', 'settings', 'Painel de gestão', currentPath.startsWith('/gestao') || currentPath.startsWith('/usuarios') || currentPath.startsWith('/auditoria') || currentPath.startsWith('/integracoes')) %><% } %>

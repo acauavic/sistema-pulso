@@ -38,6 +38,7 @@
 	# A CSP e o resto dos cabeçalhos vêm do próprio sistema (src/routes/natal.js).
 	@natal path /natal /natal/*
 	handle @natal {
+		header -Server
 		reverse_proxy {
 			dynamic a {
 				name web

@@ -36,6 +36,11 @@ describe('PIX: BR Code (copia e cola) e QR Code', () => {
     assert.equal(p.slice(-4), pix.crc16(p.slice(0, -4)));
   });
 
+  it('nome cortado num espaço não deixa espaço no fim', () => {
+    const p = pix.payload({ key: 'k', name: 'ABCDEFGHIJKLMNOPQRSTUVWX YZ', city: 'Y', amountCents: 100, txid: 'A' });
+    assert.ok(p.includes('5924ABCDEFGHIJKLMNOPQRSTUVWX6001Y'));
+  });
+
   it('txid vazio vira ***', () => {
     const p = pix.payload({ key: 'k', name: 'X', city: 'Y', amountCents: 100, txid: '' });
     assert.ok(p.includes('62070503***'));

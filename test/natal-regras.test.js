@@ -21,6 +21,11 @@ describe('Natal que Pulsa: cartinhas, doações e linha de batimento', () => {
     assert.equal(a.status, 'disponivel');
   });
 
+  it('cartinhas cadastradas ao mesmo tempo não repetem número', async () => {
+    const rows = await Promise.all(Array.from({ length: 6 }, () => natal.createCartinha({ genero: 'menino', faixa: '6 a 8', presente: '', valorCents: 1000 })));
+    assert.deepEqual(rows.map((r) => r.numero).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6]);
+  });
+
   it('lote: uma por linha, mostra a linha com erro', () => {
     const r = natal.parseLote('6 a 8 anos; menina; ; 120\n9 a 11 anos; menino; Bola de futebol; 110,50\nsem campos\n12 a 14; outro; X; 10');
     assert.equal(r.items.length, 2);
@@ -147,9 +152,9 @@ describe('Natal que Pulsa: cartinhas, doações e linha de batimento', () => {
     assert.equal(await natal.availableCount(), 1);
   });
 
-  it('revisão: o mesmo IP segura no máximo 3 cartinhas ao mesmo tempo', async () => {
-    for (let i = 0; i < 5; i++) await natal.createCartinha({ genero: 'menina', faixa: '6 a 8', presente: 'Boneca', valorCents: 9000 });
-    for (let i = 0; i < 3; i++) assert.ok(await natal.draw(`t${i}`, { ip: '9.9.9.9' }));
+  it('revisão: o mesmo IP segura no máximo 5 cartinhas ao mesmo tempo', async () => {
+    for (let i = 0; i < 8; i++) await natal.createCartinha({ genero: 'menina', faixa: '6 a 8', presente: 'Boneca', valorCents: 9000 });
+    for (let i = 0; i < 5; i++) assert.ok(await natal.draw(`t${i}`, { ip: '9.9.9.9' }));
     await assert.rejects(natal.draw('t9', { ip: '9.9.9.9' }), /reservadas/);
     assert.ok(await natal.draw('outro', { ip: '8.8.8.8' }));
     assert.ok(await natal.draw('t0', { ip: '9.9.9.9' })); // quem já tem a sua continua com ela

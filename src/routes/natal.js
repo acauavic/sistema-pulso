@@ -19,10 +19,12 @@ const router = express.Router();
 const BASE = '/natal';
 const COOKIE = 'natal_r';
 const PAGE_URL = 'https://podcastpulso.com/natal';
-const FIM = new Date('2026-12-15T09:00:00-03:00');
+const ENCERRAMENTO = Date.UTC(2026, 11, 15); // 15/12/2026, o dia do encontro de encerramento
+const OG_IMAGE = `${PAGE_URL}/a/natal/img/og.jpg`;
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 const sorteioLimiter = createLimiter({ name: 'natal_sorteio', max: 30, windowMs: 10 * 60_000 });
 const doacaoLimiter = createLimiter({ name: 'natal_doacao', max: 12, windowMs: 10 * 60_000 });
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://i.ytimg.com; font-src 'self'; "
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
   + "connect-src 'self'; frame-src https://www.youtube-nocookie.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const HEADERS = { 'Content-Security-Policy': CSP, 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
 const SHARE_TEXT = `Eu fiz um Natal pulsar. Faz o seu também: ${PAGE_URL}`;
@@ -47,15 +49,28 @@ function tokenOf(req, res) {
 // ---- formato do que a página mostra ----
 const money = (c) => { const v = Number(c) / 100; return Number.isInteger(v) ? v.toLocaleString('pt-BR') : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 const cardOf = (c) => c && ({ numero: String(c.numero).padStart(3, '0'), genero: c.genero === 'menina' ? 'Menina' : 'Menino', nome: c.nome, faixa: c.faixa_etaria, presente: c.presente, valor: money(c.valor) });
-const diasRestantes = (now = new Date()) => Math.max(0, Math.ceil((FIM - now) / 86_400_000));
+// Dias até 15/12 pelo calendário de Brasília: 0 no próprio dia, negativo depois dele.
+const brDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+function diasRestantes(now = new Date()) {
+  const [y, m, d] = brDay.format(now).split('-').map(Number);
+  return Math.round((ENCERRAMENTO - Date.UTC(y, m - 1, d)) / 86_400_000);
+}
+// Origem da visita (link do Instagram com UTM): só as chaves utm_, cada uma com até 100 caracteres.
+function utmOf(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  for (const k of UTM_KEYS) if (typeof raw[k] === 'string' && raw[k].trim()) out[k] = raw[k].trim().slice(0, 100);
+  return Object.keys(out).length ? out : null;
+}
 const wantsJson = (req) => req.is('application/json') || /json/.test(req.get('accept') || '');
 const bodyOf = (req) => (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {});
 
 async function common() {
-  const [s, nomes, apoiadoras, livres, cts] = await Promise.all([natal.settings(), natal.lineNames(), natal.apoiadoras({ ativas: true }), natal.availableCount(), contacts.current()]);
+  const [s, nomes, apoiadoras, counts, cts] = await Promise.all([natal.settings(), natal.lineNames(), natal.apoiadoras({ ativas: true }), natal.cartinhaCounts(), contacts.current()]);
   const empresaNumero = cts.patrocinio && cts.patrocinio.number;
   return {
-    s, nomes, apoiadoras, livres, dias: diasRestantes(), money, assetV: mw.ASSET_VERSION, base: BASE,
+    s, nomes, apoiadoras, livres: counts.livres, totalCartinhas: counts.total, dias: diasRestantes(), money, assetV: mw.ASSET_VERSION, base: BASE,
+    pageUrl: PAGE_URL, ogImage: OG_IMAGE,
     shareUrl: `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`,
     empresaWa: empresaNumero ? `https://wa.me/${empresaNumero}?text=${encodeURIComponent('Quero apoiar o Natal que Pulsa')}` : null,
     pixMin: natal.PIX_MIN, pixMax: natal.PIX_MAX,
@@ -117,7 +132,9 @@ router.get(`${BASE}/cartinha`, turnstile.page, wrap(async (req, res) => {
 }));
 
 router.get(`${BASE}/pix`, turnstile.page, wrap(async (req, res) => {
-  res.set(HEADERS).render('natal/passo', { ...(await common()), passo: 'pix', esgotou: req.query.esgotou === '1', erro: String(req.query.erro || ''), turnstileKey: res.locals.turnstileKey });
+  const pedido = String(req.query.valor || '');
+  const valorEscolhido = ['50', '100', '200', '500', 'outro'].includes(pedido) ? pedido : '100';
+  res.set(HEADERS).render('natal/passo', { ...(await common()), passo: 'pix', esgotou: req.query.esgotou === '1', valorEscolhido, erro: String(req.query.erro || ''), turnstileKey: res.locals.turnstileKey });
 }));
 
 // ---- doação ----
@@ -138,7 +155,7 @@ router.post(`${BASE}/doacao`, wrap(async (req, res) => {
     d = await natal.createDonation({
       tipo, token: tokenOf(req, res), valorCents: valor, nome: body.nome, whatsapp: body.whatsapp, email: body.email,
       aparecer: [].concat(body.aparecer).some((v) => v === '1' || v === true || v === 'on'), ip: req.ip,
-      utm: typeof body.utm === 'object' && body.utm ? body.utm : null,
+      utm: utmOf(body.utm),
     });
   } catch (err) {
     if (err.expose) return no(400, err.field, err.message);
@@ -166,5 +183,12 @@ router.post(`${BASE}/doacao/:token/feito`, wrap(async (req, res) => {
   return res.redirect(303, `${BASE}/doacao/${d.token}?feito=1`);
 }));
 
+// Endereço que não existe dentro de /natal: a página da campanha, e não o login do painel (que o site não tem).
+router.use(BASE, wrap(async (req, res) => {
+  if (wantsJson(req) && req.method !== 'GET') return res.status(404).json({ ok: false, error: 'Não encontramos este endereço.' });
+  return res.status(404).set(HEADERS).render('natal/passo', { ...(await common()), passo: 'naoexiste' });
+}));
+
 module.exports = router;
 module.exports.diasRestantes = diasRestantes;
+module.exports.utmOf = utmOf;

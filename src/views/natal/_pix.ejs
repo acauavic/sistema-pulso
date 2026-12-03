@@ -1,13 +1,18 @@
-<%# QR Code e copia e cola. Sem `pix`, o JS preenche. %>
+<%# QR Code e copia e cola. Sem `pix`, o JS preenche. No celular o código para copiar vem primeiro (não dá para escanear a
+    própria tela); no computador, o QR vem em cima. %>
 <% const p = typeof pix !== 'undefined' && pix ? pix : null; %>
 <div class="np-pixbox">
-  <div class="np-qr" data-pix-qr><% if (p) { %><%- p.qrSvg %><% } %></div>
   <div class="np-copy">
     <span class="np-mono np-label">PIX COPIA E COLA</span>
     <div class="np-copy-row">
       <input class="np-copy-code" type="text" readonly aria-label="Código PIX copia e cola" value="<%= p ? p.copiaECola : '' %>" data-pix-code>
-      <button class="np-btn np-btn-copy" type="button" data-copy>Copiar</button>
+      <button class="np-btn np-btn-copy" type="button" data-copy>Copiar código</button>
     </div>
-    <span class="np-mono np-txid">IDENTIFICADOR <span data-pix-txid><%= typeof doacao !== 'undefined' && doacao ? doacao.pix_txid : '' %></span></span>
+    <p class="np-copy-status" data-copy-status role="status" aria-live="polite"></p>
   </div>
+  <figure class="np-qr-wrap">
+    <div class="np-qr" data-pix-qr><% if (p) { %><%- p.qrSvg %><% } %></div>
+    <figcaption class="np-mono np-label">ESCANEIE DE OUTRO APARELHO</figcaption>
+  </figure>
+  <span class="np-mono np-txid">IDENTIFICADOR <span data-pix-txid><%= typeof doacao !== 'undefined' && doacao ? doacao.pix_txid : '' %></span></span>
 </div>

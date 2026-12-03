@@ -698,6 +698,9 @@ Campanha beneficente do Pulso para o CEPAC Barueri (01 a 15/12/2026). A página 
   mensagem pronta), Cartinhas (gerar por faixa etária e sexo, colar uma lista ou uma por vez; presente padrão "Kit de Material
   Escolar"; nomes inventados), Linha de batimento (nomes à mão), Apoiadoras (logo, link e ordem) e Página (links dos ingressos,
   endereço do encontro, nome e cidade do PIX, encerrar a campanha). O WhatsApp de empresas é o de patrocínio (Gestão > WhatsApp dos convites).
+  O painel só aparece para quem participa do Pulso.
+- **Sem cartinhas cadastradas**, a página não diz "todas foram adotadas": leva todo mundo ao PIX e avisa que as cartinhas chegam em breve.
+  Cada conexão segura no máximo 5 cartinhas ao mesmo tempo, e a origem da visita (`utm_*` do link) vai junto com a doação.
 
 ## Cadência de abordagem
 

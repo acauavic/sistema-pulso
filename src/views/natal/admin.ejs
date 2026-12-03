@@ -10,7 +10,7 @@
    var ST = { disponivel: ['disponível', 'b-gray'], reservada: ['reservada', 'b-st-agendado'], aguardando: ['aguardando PIX', 'b-amber'], doada: ['doada', 'b-green'] }; %>
 <div class="page-head">
   <div><span class="kicker">Campanha · 01 a 15/12</span><h1>Natal que Pulsa</h1></div>
-  <a class="btn ghost sm" href="/natal" target="_blank" rel="noopener"><%- icon('external-link', 14) %> Abrir a página</a>
+  <a class="btn ghost sm" href="<%= pageUrl %>" target="_blank" rel="noopener"><%- icon('external-link', 14) %> Abrir a página</a>
 </div>
 <p class="lead">O PIX cai direto na conta do CEPAC. Confira o extrato com eles e confirme cada doação aqui: o nome entra na linha de batimento e o doador recebe o e-mail de agradecimento.</p>
 <% if (!s.aberta) { %><div class="notice notice-info">Campanha encerrada: a página não recebe doações. Reabra em Página.</div><% } %>
@@ -34,11 +34,11 @@
   <%# ------------------------------------------------------------ DOAÇÕES %>
   <div class="pane" id="pane-doacoes" data-pane-id="doacoes">
     <section class="card">
-      <div class="card-head"><h2>Para confirmar</h2><span class="mono small muted">QUEM CLICOU EM "JÁ FIZ O PIX" VEM PRIMEIRO</span></div>
+      <div class="row spread"><div><h2>Para confirmar</h2><p class="small muted m-0">Quem clicou em "Já fiz o PIX" vem primeiro. Confira no extrato pelo valor e pelo identificador.</p></div></div>
       <% if (!pendentes.length) { %>
       <div class="empty"><%- include('../partials/signal') %><h3>Nada para confirmar</h3><p>Quando alguém gerar um PIX na página, a doação aparece aqui. Confira no extrato do CEPAC pelo valor e pelo identificador (NATAL0001).</p></div>
       <% } else { %>
-      <ul class="plain plan-list">
+      <ul class="plain plan-list natal-list">
         <% pendentes.forEach(function (d) { %>
         <li>
           <div class="plan-list-main">
@@ -46,7 +46,7 @@
             <span class="mono small muted"><%= d.pix_txid %><%= d.numero ? ' · CARTINHA•' + num(d.numero) : ' · PIX LIVRE' %> · <%= fmt.formatDateTime(d.criado_em) %></span>
             <span class="small muted"><%= fmt.phone(d.whatsapp) %> · <%= d.email %><%= d.aparecer_na_linha ? '' : ' · não quer aparecer na linha' %></span>
           </div>
-          <span class="row"><span class="mono"><%= brl(d.valor) %></span><% if (d.informou_pix_em) { %><span class="badge b-amber">disse que pagou</span><% } else { %><span class="badge b-gray">gerou o PIX</span><% } %></span>
+          <span class="row natal-amt"><span class="mono"><%= brl(d.valor) %></span><% if (d.informou_pix_em) { %><span class="badge b-amber">disse que pagou</span><% } else { %><span class="badge b-gray">gerou o PIX</span><% } %></span>
           <span class="plan-list-tools">
             <form method="post" action="/campanhas/natal/doacoes/<%= d.id %>/confirmar" class="inline" data-confirm="Confirmar a doação de <%= d.nome %> (<%= brl(d.valor) %>)? Confira antes no extrato do CEPAC. O nome entra na linha e o e-mail de agradecimento sai na hora."><%- csrfField %><button class="btn sm <%= d === firstGreen ? 'primary' : '' %>" type="submit">Confirmar</button></form>
             <details class="row-menu">
@@ -74,7 +74,7 @@
             <strong><%= d.nome %></strong>
             <span class="mono small muted"><%= d.pix_txid %><%= d.numero ? ' · CARTINHA•' + num(d.numero) : ' · PIX LIVRE' %><% if (d.confirmada_em) { %> · CONFIRMADA <%= fmt.formatDateTime(d.confirmada_em) %><%= d.confirmada_por_nome ? ' POR ' + d.confirmada_por_nome.toUpperCase() : '' %><% } %></span>
           </div>
-          <span class="row"><span class="mono"><%= brl(d.valor) %></span><span class="badge <%= d.status === 'confirmada' ? 'b-green' : 'b-red' %>"><%= d.status === 'confirmada' ? 'confirmada' : 'cancelada' %></span></span>
+          <span class="row natal-amt"><span class="mono"><%= brl(d.valor) %></span><span class="badge <%= d.status === 'confirmada' ? 'b-green' : 'b-red' %>"><%= d.status === 'confirmada' ? 'confirmada' : 'cancelada' %></span></span>
           <span class="plan-list-tools"><% if (d.status === 'confirmada') { %><a class="btn sm ghost" href="<%= waConfirm(d) %>" target="_blank" rel="noopener"><%- icon('message-circle', 14) %> Avisar no WhatsApp</a><% } %></span>
         </li>
         <% }) %>
@@ -86,18 +86,21 @@
   <%# ------------------------------------------------------------ CARTINHAS %>
   <div class="pane" id="pane-cartinhas" data-pane-id="cartinhas">
     <section class="card">
-      <div class="card-head">
-        <h2>Cartinhas</h2>
-        <span class="row">
-          <button class="btn sm ghost" type="button" data-modal-open="natal-cartinha-nova"><%- icon('plus', 14) %> Uma cartinha</button>
-          <button class="btn sm" type="button" data-modal-open="natal-lote">Colar uma lista</button>
-          <button class="btn sm primary" type="button" data-modal-open="natal-gerar"><%- icon('gift', 14) %> Gerar cartinhas</button>
-        </span>
+      <div class="row spread">
+        <div><h2>Cartinhas</h2><p class="small muted m-0">Cada uma é sorteada na página e fica reservada por 30 minutos para quem pegou.</p></div>
+        <details class="row-menu new-menu">
+          <summary class="btn primary"><%- icon('plus') %> Nova cartinha <%- icon('chevron-down', 14) %></summary>
+          <div class="row-menu-list">
+            <button class="link" type="button" data-modal-open="natal-gerar"><b>Gerar várias</b><span class="small muted">Por faixa etária e sexo, com nomes inventados</span></button>
+            <button class="link" type="button" data-modal-open="natal-lote"><b>Colar uma lista</b><span class="small muted">Uma por linha: faixa; menino ou menina; presente; valor</span></button>
+            <button class="link" type="button" data-modal-open="natal-cartinha-nova"><b>Uma cartinha</b><span class="small muted">Com presente e valor próprios</span></button>
+          </div>
+        </details>
       </div>
       <% if (!cartinhas.length) { %>
-      <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma cartinha ainda</h3><p>Use Gerar cartinhas para criar várias de uma vez por faixa etária e sexo. O sistema numera e inventa os primeiros nomes.</p></div>
+      <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma cartinha ainda</h3><p>Use Nova cartinha &gt; Gerar várias para criar de uma vez, por faixa etária e sexo. O sistema numera e inventa os primeiros nomes. Enquanto não há cartinhas, a página leva todo mundo ao PIX.</p></div>
       <% } else { %>
-      <ul class="plain plan-list">
+      <ul class="plain plan-list natal-list">
         <% cartinhas.forEach(function (c) { var st = ST[c.status] || ST.disponivel; %>
         <li>
           <div class="plan-list-main">
@@ -105,7 +108,7 @@
             <strong><%= c.presente %></strong>
             <span class="small muted"><%= c.nome %> · <%= c.genero %> · <%= c.faixa_etaria %><%= c.doador ? ' · doada por ' + c.doador : '' %></span>
           </div>
-          <span class="row"><span class="mono"><%= brl(c.valor) %></span><span class="badge <%= st[1] %>"><%= st[0] %></span></span>
+          <span class="row natal-amt"><span class="mono"><%= brl(c.valor) %></span><span class="badge <%= st[1] %>"><%= st[0] %></span></span>
           <span class="plan-list-tools">
             <% if (c.status === 'disponivel') { %>
             <button class="btn sm ghost" type="button" data-fill-modal="natal-cartinha-editar" data-fill-action="/campanhas/natal/cartinhas/<%= c.id %>" data-fill="<%= JSON.stringify({ genero: c.genero, faixa: c.faixa_etaria, presente: c.presente, valor: (c.valor / 100).toFixed(2).replace('.', ','), nome: c.nome }) %>"><%- icon('pencil', 14) %> Editar</button>
@@ -124,16 +127,16 @@
   <%# ------------------------------------------------------------ LINHA %>
   <div class="pane" id="pane-linha" data-pane-id="linha">
     <section class="card">
-      <div class="card-head"><h2>Linha de batimento</h2><button class="btn sm primary" type="button" data-modal-open="natal-linha"><%- icon('plus', 14) %> Adicionar nomes</button></div>
+      <div class="row spread"><div><h2>Linha de batimento</h2></div><button class="btn primary" type="button" data-modal-open="natal-linha"><%- icon('plus') %> Adicionar nomes</button></div>
       <p class="small muted">Mostra só o nome, na ordem em que entrou: nunca valor nem ranking. Os nomes das doações confirmadas entram sozinhos; aqui você acrescenta quem doou por fora.</p>
       <% if (!linha.length) { %>
       <div class="empty"><%- include('../partials/signal') %><h3>Linha vazia</h3><p>Enquanto não há nomes, a página mostra "o seu nome aqui". Use Adicionar nomes para começar com quem já apoiou.</p></div>
       <% } else { %>
-      <ul class="plain plan-list">
+      <ul class="plain plan-list natal-list">
         <% linha.forEach(function (l) { %>
         <li>
           <div class="plan-list-main"><strong><%= l.nome %></strong></div>
-          <span class="mono small muted"><%= l.origem === 'doacao' ? 'DOAÇÃO' : 'À MÃO' %></span>
+          <span class="mono small muted natal-amt"><%= l.origem === 'doacao' ? 'DOAÇÃO' : 'À MÃO' %></span>
           <span class="plan-list-tools"><% if (l.origem === 'manual') { %><form method="post" action="/campanhas/natal/linha/<%= l.id %>/tirar" class="inline" data-confirm="Tirar <%= l.nome %> da linha de batimento?"><%- csrfField %><button class="icon-btn row-del" type="submit" aria-label="Tirar <%= l.nome %>"><%- icon('trash-2', 14) %></button></form><% } %></span>
         </li>
         <% }) %>
@@ -145,16 +148,16 @@
   <%# ------------------------------------------------------------ APOIADORAS %>
   <div class="pane" id="pane-apoiadoras" data-pane-id="apoiadoras">
     <section class="card">
-      <div class="card-head"><h2>Empresas apoiadoras</h2><button class="btn sm primary" type="button" data-modal-open="natal-apoiadora-nova"><%- icon('plus', 14) %> Nova apoiadora</button></div>
+      <div class="row spread"><div><h2>Empresas apoiadoras</h2></div><button class="btn primary" type="button" data-modal-open="natal-apoiadora-nova"><%- icon('plus') %> Nova apoiadora</button></div>
       <p class="small muted">A logo aparece na grade da página, toda do mesmo tamanho e sem deformar. Prefira PNG com fundo transparente.</p>
       <% if (!apoiadoras.length) { %>
       <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma apoiadora ainda</h3><p>Use Nova apoiadora quando uma empresa fechar a cota. Enquanto não há logos, a página mostra "sua marca aqui".</p></div>
       <% } else { %>
-      <ul class="plain plan-list">
+      <ul class="plain plan-list natal-list">
         <% apoiadoras.forEach(function (a, i) { %>
         <li>
           <div class="plan-list-main"><strong><%= a.nome %></strong><span class="mono small muted"><%= a.link ? a.link.replace(/^https?:\/\//, '') : 'SEM LINK' %></span></div>
-          <span class="row"><% if (!a.logo_key) { %><span class="badge b-amber">sem logo</span><% } else if (!a.ativa) { %><span class="badge b-gray">escondida</span><% } else { %><span class="badge b-green">na página</span><% } %></span>
+          <span class="row natal-amt"><% if (!a.logo_key) { %><span class="badge b-amber">sem logo</span><% } else if (!a.ativa) { %><span class="badge b-gray">escondida</span><% } else { %><span class="badge b-green">na página</span><% } %></span>
           <span class="plan-list-tools">
             <button class="btn sm" type="button" data-image-pick="<%= a.id %>/logo" <%= storageReady ? '' : 'disabled' %>><%- icon('image', 14) %> <%= a.logo_key ? 'Trocar logo' : 'Enviar logo' %></button>
             <button class="btn sm ghost" type="button" data-fill-modal="natal-apoiadora-editar" data-fill-action="/campanhas/natal/apoiadoras/<%= a.id %>" data-fill="<%= JSON.stringify({ nome: a.nome, link: a.link || '', ativa: a.ativa ? 'true' : 'false' }) %>"><%- icon('pencil', 14) %> Editar</button>
@@ -178,18 +181,18 @@
   <%# ------------------------------------------------------------ PÁGINA %>
   <div class="pane" id="pane-pagina" data-pane-id="pagina">
     <section class="card">
-      <div class="card-head"><h2>Página</h2><button class="btn sm ghost" type="button" data-modal-open="natal-pagina"><%- icon('pencil', 14) %> Editar</button></div>
-      <dl class="kv">
+      <div class="row spread"><div><h2>Página</h2></div><button class="btn ghost" type="button" data-modal-open="natal-pagina"><%- icon('pencil') %> Editar</button></div>
+      <dl class="kv natal-kv">
         <dt>Endereço</dt><dd class="mono">podcastpulso.com/natal</dd>
         <dt>Ingresso Estúdio</dt><dd><%= s.ingressoEstudio || 'sem link: a página mostra "Ingressos em breve"' %></dd>
         <dt>Ingresso Social</dt><dd><%= s.ingressoSocial || 'sem link: a página mostra "Ingressos em breve"' %></dd>
         <dt>Endereço do encontro</dt><dd><%= s.endereco || 'em branco: a página mostra só "Barueri · SP"' %></dd>
-        <dt>PIX</dt><dd class="mono">CHAVE 65.698.052/0001-29 · <%= s.pixNome %> · <%= s.pixCidade %></dd>
+        <dt>PIX</dt><dd><span class="mono">CNPJ 65.698.052/0001-29</span><br><span class="small muted"><%= s.pixNome %> · <%= s.pixCidade %></span></dd>
       </dl>
       <p class="small muted">O WhatsApp de "Falar com a produtora" é o de patrocínio, em Gestão &gt; WhatsApp dos convites.</p>
     </section>
     <section class="card">
-      <div class="card-head"><h2>Campanha</h2></div>
+      <div class="row spread"><div><h2>Campanha</h2><p class="small muted m-0">Encerrada, a página continua no ar, sem receber doações.</p></div></div>
       <form method="post" action="/campanhas/natal/pagina/aberta" class="row" data-confirm="<%= s.aberta ? 'Encerrar a campanha? A página para de receber doações (dá para reabrir depois).' : 'Reabrir a campanha? A página volta a receber doações.' %>"><%- csrfField %>
         <input type="hidden" name="aberta" value="<%= s.aberta ? 'false' : 'true' %>">
         <span class="switch-state mono small"><%= s.aberta ? 'ABERTA' : 'ENCERRADA' %></span>
@@ -239,13 +242,16 @@
   <form method="post" action="/campanhas/natal/cartinhas/gerar" class="stack" data-busy="Criando…"><%- csrfField %>
     <h2 id="natal-gerar-h">Gerar cartinhas</h2>
     <p class="small muted m-0">Quantas cartinhas por faixa etária e sexo. O sistema numera e inventa os primeiros nomes.</p>
-    <% ['6 a 8 anos', '9 a 11 anos', '12 a 14 anos', '15 a 17 anos'].forEach(function (f) { %>
-    <div class="grid-3">
-      <label>Faixa etária<input type="text" name="faixa" value="<%= f %>" maxlength="40"></label>
-      <label>Meninos<input type="number" name="qtd_menino" min="0" max="200" value="0" inputmode="numeric"></label>
-      <label>Meninas<input type="number" name="qtd_menina" min="0" max="200" value="0" inputmode="numeric"></label>
+    <div class="natal-gen" role="group" aria-label="Quantidade por faixa etária">
+      <div class="natal-gen-row natal-gen-head mono small muted" aria-hidden="true"><span>FAIXA ETÁRIA</span><span>MENINOS</span><span>MENINAS</span></div>
+      <% ['6 a 8 anos', '9 a 11 anos', '12 a 14 anos', '15 a 17 anos'].forEach(function (f, i) { %>
+      <div class="natal-gen-row">
+        <input type="text" name="faixa" value="<%= f %>" maxlength="40" aria-label="Faixa etária <%= i + 1 %>">
+        <input type="number" name="qtd_menino" min="0" max="200" value="0" inputmode="numeric" aria-label="Meninos de <%= f %>">
+        <input type="number" name="qtd_menina" min="0" max="200" value="0" inputmode="numeric" aria-label="Meninas de <%= f %>">
+      </div>
+      <% }) %>
     </div>
-    <% }) %>
     <div class="grid-2">
       <label>Presente<input type="text" name="presente" maxlength="80" value="<%= PRESENTE_PADRAO %>" required></label>
       <label>Valor de cada uma<input type="text" name="valor" inputmode="decimal" maxlength="12" required placeholder="ex.: 120,00"></label>

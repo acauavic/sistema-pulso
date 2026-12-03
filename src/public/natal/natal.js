@@ -9,6 +9,16 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? 0 : ms));
   const FALHA = 'Não conseguimos falar com o site agora. Confira a internet e tente de novo.';
 
+  // Origem da visita (o link do Instagram leva utm_source etc.): vai junto com a doação, só as chaves utm_.
+  const UTM = (() => {
+    const out = {};
+    try {
+      const q = new URLSearchParams(window.location.search);
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach((k) => { const v = q.get(k); if (v) out[k] = v.slice(0, 100); });
+    } catch { /* sem origem */ }
+    return Object.keys(out).length ? out : null;
+  })();
+
   async function post(path, body) {
     let res;
     try {
@@ -21,14 +31,20 @@
   document.addEventListener('click', async (ev) => {
     const btn = ev.target.closest('[data-copy]');
     if (!btn) return;
-    const input = btn.parentElement.querySelector('[data-pix-code]');
+    const box = btn.closest('.np-pixbox');
+    const input = box && box.querySelector('[data-pix-code]');
+    const status = box && box.querySelector('[data-copy-status]');
     if (!input || !input.value) return;
     let ok = false;
     try { await navigator.clipboard.writeText(input.value); ok = true; } catch {
-      input.select(); try { ok = document.execCommand('copy'); } catch { ok = false; }
+      input.focus(); input.select(); try { ok = document.execCommand('copy'); } catch { ok = false; }
     }
-    btn.textContent = ok ? 'Copiado' : 'Selecione e copie';
-    setTimeout(() => { btn.textContent = 'Copiar'; }, 2500);
+    if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+    btn.textContent = ok ? 'Código copiado' : 'Copie o código acima';
+    if (status) status.textContent = ok ? 'Agora abra o app do seu banco e cole na opção PIX Copia e Cola.' : 'Não deu para copiar sozinho: toque no código, selecione tudo e copie.';
+    if (!ok) { input.focus(); input.select(); }
+    clearTimeout(btn.copyTimer);
+    btn.copyTimer = setTimeout(() => { btn.textContent = btn.dataset.label; }, 4000);
   });
 
   // ---------------------------------------------------------------- vídeo do CEPAC: a capa vira o player no clique
@@ -42,11 +58,23 @@
       iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
       iframe.allowFullscreen = true;
       video.replaceChildren(iframe);
+      iframe.focus();
     });
   }
 
-  // ---------------------------------------------------------------- linha de batimento: nomes novos a cada minuto
+  // ---------------------------------------------------------------- linha de batimento: nomes novos a cada minuto, com pausa
   const line = $('[data-line]');
+  const pause = $('[data-line-pause]');
+  if (pause && line) {
+    const track = line.closest('.np-line-track');
+    pause.hidden = false;
+    pause.addEventListener('click', () => {
+      const paused = !track.classList.contains('is-paused');
+      track.classList.toggle('is-paused', paused);
+      pause.setAttribute('aria-pressed', String(paused));
+      pause.textContent = paused ? 'Continuar' : 'Pausar';
+    });
+  }
   if (line && line.firstElementChild) {
     const template = line.firstElementChild.cloneNode(true);
     let current = '';
@@ -65,6 +93,7 @@
       line.replaceChildren(...items);
     };
     const refresh = async () => {
+      if (document.hidden) return;
       try {
         const res = await fetch(`${BASE}/linha.json`, { headers: { Accept: 'application/json' } });
         const { nomes } = await res.json();
@@ -81,13 +110,18 @@
   const dialog = $('[data-flow-dialog]');
   if (!dialog || typeof dialog.showModal !== 'function') return; // sem <dialog>: os links levam às páginas dos passos
   const form = $('[data-donate-form]', dialog);
-  const state = { mode: 'cartinha', cartinha: null, valor: '100', token: null };
+  const valores = $('[data-valores]', dialog);
+  const outroInput = $('[data-outro]', dialog);
+  const state = { mode: 'cartinha', cartinha: null, token: null, pending: null };
   const STEP = { envelope: 1, carta: 1, esgotou: 1, valor: 1, dados: 2, pix: 3, feito: 3 };
 
   function show(screen) {
     $$('[data-screen]', dialog).forEach((s) => { s.hidden = s.dataset.screen !== screen; });
     const n = STEP[screen];
-    $$('[data-step]', dialog).forEach((li) => li.classList.toggle('is-on', Number(li.dataset.step) <= n));
+    $$('[data-step]', dialog).forEach((li) => {
+      li.classList.toggle('is-on', Number(li.dataset.step) <= n);
+      if (Number(li.dataset.step) === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
     $('[data-step1-label]', dialog).textContent = state.mode === 'cartinha' ? '01 CARTINHA' : '01 VALOR';
     dialog.scrollTop = 0;
     const focus = $(`[data-screen="${screen}"] h2:not([hidden])`, dialog);
@@ -101,29 +135,53 @@
   }
   function setError(el, msg) { if (!el) return; el.textContent = msg || ''; el.hidden = !msg; }
 
-  function open(mode) {
-    state.mode = mode; state.token = null;
+  // Botão voltar do celular (quem vem do Instagram usa muito): fecha a camada em vez de sair do site.
+  let viaHistory = false;
+  window.addEventListener('popstate', () => { if (dialog.open) { viaHistory = true; dialog.close(); } });
+  if (history.state && history.state.natalFlow) history.replaceState(null, '');
+  dialog.addEventListener('close', () => {
+    document.body.classList.remove('np-flow-open');
+    if (!viaHistory && history.state && history.state.natalFlow) history.back();
+    viaHistory = false;
+  });
+  $('[data-flow-close]', dialog).addEventListener('click', () => dialog.close());
+
+  function pickValor(v) {
+    const radio = $(`[data-valores] input[name="valor"][value="${v}"]`, dialog);
+    if (radio) radio.checked = true;
+    syncOutro();
+  }
+  function open(mode, opts = {}) {
+    // PIX gerado e não informado: voltar para ele (sem criar outra doação), a não ser que a pessoa tenha escolhido outro valor
+    const resume = state.pending && state.pending.mode === mode && !opts.valor;
+    state.mode = mode;
+    if (!resume) { state.token = null; state.pending = null; }
     setError($('[data-draw-error]', dialog)); setError($('[data-form-error]', dialog)); setError($('[data-paid-error]', dialog));
     const env = $('[data-envelope]', dialog); if (env) env.classList.remove('is-opening');
-    if (!dialog.open) { dialog.showModal(); document.body.classList.add('np-flow-open'); }
+    if (!dialog.open) {
+      dialog.showModal();
+      document.body.classList.add('np-flow-open');
+      history.pushState({ natalFlow: true }, '');
+    }
+    if (resume) { show('pix'); return; }
+    if (mode === 'pix') { if (opts.valor) pickValor(opts.valor); updateValor(); }
     show(mode === 'cartinha' ? 'envelope' : 'valor');
-    if (mode === 'pix') updateValor();
+    if (mode === 'pix' && opts.valor === 'outro') outroInput.focus();
   }
-  dialog.addEventListener('close', () => document.body.classList.remove('np-flow-open'));
-  $('[data-flow-close]', dialog).addEventListener('click', () => dialog.close());
 
   document.addEventListener('click', (ev) => {
     const link = ev.target.closest('[data-flow]');
     if (!link) return;
     ev.preventDefault();
-    open(link.dataset.flow === 'pix' ? 'pix' : 'cartinha');
+    open(link.dataset.flow === 'pix' ? 'pix' : 'cartinha', { valor: link.dataset.valor });
   });
   dialog.addEventListener('click', (ev) => {
     const again = ev.target.closest('[data-again]');
-    if (again) { ev.preventDefault(); open('cartinha'); return; }
+    if (again) { ev.preventDefault(); state.pending = null; open('cartinha'); return; }
     const sw = ev.target.closest('[data-switch]');
     if (sw) open(sw.dataset.switch);
   });
+  $('[data-change-value]', dialog).addEventListener('click', () => { state.pending = null; show('valor'); updateValor(); });
 
   // cartinha: sorteia, abre o envelope e mostra o pedido
   async function draw(path) {
@@ -133,9 +191,9 @@
     btn.disabled = false;
     if (r.esgotou) { show('esgotou'); return; }
     if (!r.ok) { setError($('[data-draw-error]', dialog), r.error || FALHA); if (path === 'outra') show('envelope'); return; }
+    setError($('[data-draw-error]', dialog));
     if (path === 'pegar') {
-      const env = $('[data-envelope]', dialog);
-      env.classList.add('is-opening');
+      $('[data-envelope]', dialog).classList.add('is-opening');
       await wait(1500);
     }
     fillCarta(r.cartinha);
@@ -145,23 +203,24 @@
   $('[data-another]', dialog).addEventListener('click', () => draw('outra'));
 
   // PIX livre: valor escolhido ou digitado
+  function syncOutro() {
+    const outro = $('[data-valores] input[value="outro"]', dialog);
+    valores.classList.toggle('is-outro', Boolean(outro && outro.checked)); // o campo aparece mesmo sem :has() (WebView antiga)
+  }
   function valorAtual() {
     const checked = $('[data-valores] input[name="valor"]:checked', dialog);
     if (!checked) return '';
-    return checked.value === 'outro' ? ($('[data-outro]', dialog).value || '').trim() : checked.value;
+    return checked.value === 'outro' ? (outroInput.value || '').trim() : checked.value;
   }
-  function updateValor() {
-    const v = valorAtual();
-    $('[data-valor-label]', dialog).textContent = v || '…';
-  }
+  function updateValor() { $('[data-valor-label]', dialog).textContent = valorAtual() || '…'; }
   $$('[data-valores] input[name="valor"]', dialog).forEach((r) => r.addEventListener('change', () => {
-    updateValor();
-    if (r.value === 'outro') $('[data-outro]', dialog).focus();
+    syncOutro(); updateValor();
+    if (r.value === 'outro') outroInput.focus();
   }));
-  $('[data-outro]', dialog).addEventListener('input', (ev) => {
-    ev.target.value = ev.target.value.replace(/[^0-9.,]/g, '');
-    const outro = $('[data-valores] input[value="outro"]', dialog); outro.checked = true;
-    updateValor();
+  outroInput.addEventListener('input', () => {
+    outroInput.value = outroInput.value.replace(/[^0-9.,]/g, '');
+    $('[data-valores] input[value="outro"]', dialog).checked = true;
+    syncOutro(); updateValor();
   });
   const toCents = (s) => {
     const raw = String(s || '').replace(/[R$\s]/g, '');
@@ -176,17 +235,18 @@
       $('[data-dados-label]', dialog).textContent = `CARTINHA•${state.cartinha.numero} · R$ ${state.cartinha.valor}`;
     } else {
       const v = valorAtual(); const c = toCents(v);
-      if (!(c >= 1000 && c <= 5000000)) { setError($('[data-valor-error]', dialog), 'Escolha um valor entre R$ 10 e R$ 50.000.'); return; }
+      if (!(c >= 1000 && c <= 5000000)) { setError($('[data-valor-error]', dialog), 'Escolha um valor entre R$ 10 e R$ 50.000.'); if ($('[data-valores] input[value="outro"]:checked', dialog)) outroInput.focus(); return; }
       setError($('[data-valor-error]', dialog));
       tipo.value = 'pix';
       const checked = $('[data-valores] input[name="valor"]:checked', dialog);
       $('[data-valor-hidden]', form).value = checked.value;
       $('[data-outro-hidden]', form).value = checked.value === 'outro' ? v : '';
-      state.valor = v;
       $('[data-dados-label]', dialog).textContent = `DOAÇÃO DE R$ ${v}`;
     }
     show('dados');
-    const first = form.querySelector('input[name="nome"]'); if (first) first.focus();
+    const tsBox = form.querySelector('[data-turnstile]');
+    if (tsBox && window.PulsoTurnstile) window.PulsoTurnstile.render(tsBox); // o widget nasce com a tela visível
+    const first = form.querySelector('input[name="nome"]'); if (first && !first.value) first.focus();
   }));
 
   // dados → PIX
@@ -203,6 +263,7 @@
     const data = Object.fromEntries(new FormData(form).entries());
     data.aparecer = form.querySelector('[name="aparecer"]').checked ? '1' : '';
     data.lgpd = form.querySelector('[name="lgpd"]').checked ? '1' : '';
+    if (UTM) data.utm = UTM;
     const btn = form.querySelector('[type="submit"]');
     const label = btn.textContent;
     btn.disabled = true; btn.textContent = btn.dataset.busyLabel || 'Enviando…';
@@ -221,16 +282,17 @@
       return;
     }
     setError(err);
-    state.token = r.token; state.nome = data.aparecer ? data.nome : '';
+    state.token = r.token;
+    state.pending = { mode: state.mode, nome: data.aparecer ? data.nome : '', valor: r.valor };
     $('[data-pix-valor]', dialog).textContent = r.valor;
     $('[data-pix-label]', dialog).textContent = state.mode === 'cartinha' ? `CARTINHA•${state.cartinha.numero}` : 'ÚLTIMO PASSO';
     $('[data-pix-code]', dialog).value = r.copiaECola;
     $('[data-pix-txid]', dialog).textContent = r.txid;
+    $('[data-copy-status]', dialog).textContent = '';
     const svg = parseSvg(r.qrSvg);
-    const qr = $('[data-pix-qr]', dialog);
-    qr.replaceChildren(...(svg ? [svg] : []));
+    $('[data-pix-qr]', dialog).replaceChildren(...(svg ? [svg] : []));
     if (svg) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `QR Code do PIX de R$ ${r.valor}`); }
-    state.valorFmt = r.valor;
+    $('[data-change-value]', dialog).hidden = state.mode !== 'pix';
     show('pix');
   });
 
@@ -242,11 +304,12 @@
     btn.disabled = false;
     if (!r.ok) { setError($('[data-paid-error]', dialog), r.error || FALHA); return; }
     const cartinha = state.mode === 'cartinha';
-    $('[data-thanks-label]', dialog).textContent = cartinha ? `CARTINHA•${state.cartinha.numero} ADOTADA` : `DOAÇÃO DE R$ ${state.valorFmt}`;
+    $('[data-thanks-label]', dialog).textContent = cartinha ? `CARTINHA•${state.cartinha.numero} ADOTADA` : `DOAÇÃO DE R$ ${state.pending ? state.pending.valor : ''}`;
     $$('[data-thanks-title]', dialog).forEach((h) => { h.hidden = h.dataset.thanksTitle !== (cartinha ? 'cartinha' : 'pix'); });
     $('[data-thanks-name]', dialog).textContent = r.nome || 'o seu nome';
     const again = $('[data-again]', dialog);
     if (again) again.textContent = cartinha ? 'Adotar outra cartinha' : 'Adotar uma cartinha também';
+    state.pending = null;
     form.reset();
     show('feito');
   });
