@@ -92,6 +92,7 @@ function createApp() {
   app.use(require('./routes/duplicates')); // duplicatas: comparar e juntar cadastros, Gestão > Duplicatas
   app.use(require('./routes/trash')); // Lixeira: o que foi apagado fica 15 dias e pode voltar
   app.use(require('./routes/plans')); // Gestão > Planos de patrocínio
+  app.use(require('./routes/natalAdmin')); // Natal que Pulsa: doações, cartinhas, linha de batimento, apoiadoras e a página
   app.use(require('./routes/plateiaAdmin')); // Plateia: inscrições, resultados e ajustes (e controles no convidado)
   app.use(require('./routes/finance')); // Financeiro: contas, estoque e custos automáticos (antes de episódios e patrocinadores)
   app.use(require('./routes/users'));

@@ -49,6 +49,8 @@ const PERMISSIONS = {
   // Pulso Podcast com Plateia (página pública de inscrição)
   'audience.read': ['superadmin', 'gestao', 'produtora'], // ver inscrições, resultados e atender
   'audience.manage': ['superadmin', 'gestao'],            // preço, WhatsApp, local, imagens e rastreamento da página
+  // Natal que Pulsa (campanha de dez/2026): confirmar doações, cartinhas, linha de batimento, apoiadoras e a página
+  'natal.manage': ['superadmin', 'gestao', 'produtora'],
   // tarefas e colaboração (todo mundo trabalha com as próprias; a gestão mexe nas de todos)
   // calendário: tudo que tem data (cada tipo de evento só aparece para quem tem a permissão do assunto)
   'calendar.read': ALL,
@@ -115,6 +117,7 @@ const AREAS = [
   { key: 'financeiro', label: 'Financeiro', read: ['finance.read'], edit: ['finance.write'], manage: [] },
   { key: 'estoque', label: 'Estoque', read: ['stock.read'], edit: ['stock.write'], manage: [] },
   { key: 'plateia', label: 'Plateia', read: ['audience.read'], edit: [], manage: ['audience.manage'] },
+  { key: 'natal', label: 'Natal que Pulsa', read: [], edit: [], manage: ['natal.manage'] },
   { key: 'tarefas', label: 'Tarefas e calendário', read: ['tasks.read', 'calendar.read'], edit: ['tasks.write', 'comments.write'], manage: ['tasks.manage', 'calendar.share', 'goals.manage'] },
   { key: 'mensagens', label: 'Mensagens', read: ['chat.use'], edit: [], manage: [] },
   { key: 'sistema', label: 'Sistema (só para a equipe da casa)', read: ['users.read', 'audit.read'], edit: ['users.write', 'notifications.manage', 'reminders.manage', 'contacts.manage', 'outreach.manage', 'routines.manage', 'catalog.manage'], manage: ['users.delete', 'roles.manage', 'projects.manage', 'integrations.manage', 'trash.manage'] },
@@ -131,6 +134,7 @@ const PERM_LABELS = {
   'finance.read': 'Ver contas, caixa e resultado', 'finance.write': 'Lançar, pagar, acertar e fechar o mês',
   'stock.read': 'Ver o estoque', 'stock.write': 'Cadastrar e ajustar o estoque',
   'audience.read': 'Ver inscrições da plateia', 'audience.manage': 'Ajustar a página da plateia',
+  'natal.manage': 'Cuidar da campanha de Natal (doações, cartinhas e página)',
   'tasks.read': 'Ver tarefas', 'calendar.read': 'Ver o calendário', 'tasks.write': 'Criar e mexer nas próprias tarefas', 'comments.write': 'Comentar',
   'tasks.manage': 'Mexer em qualquer tarefa e reatribuir', 'calendar.share': 'Compartilhar visualizações do calendário', 'goals.manage': 'Definir metas da equipe',
   'chat.use': 'Usar as mensagens da equipe',

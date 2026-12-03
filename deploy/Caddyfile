@@ -36,7 +36,8 @@
 	encode zstd gzip
 	# Natal que Pulsa (/natal): página da campanha servida pelo sistema (cartinhas, PIX e linha de batimento ao vivo).
 	# A CSP e o resto dos cabeçalhos vêm do próprio sistema (src/routes/natal.js).
-	handle /natal* {
+	@natal path /natal /natal/*
+	handle @natal {
 		reverse_proxy {
 			dynamic a {
 				name web

@@ -222,4 +222,25 @@ async function sendNotification({ to, title, text, url }) {
   });
 }
 
-module.exports = { sendGuestPortal, sendCalendarInvite, sendNotification, sendSponsorNotice, outbox, sendMail, verifyMail, sendUserInvite, sendPasswordReset, sendGuestInvite, sendRsvpNotice };
+// Natal que Pulsa: agradecimento quando a equipe confirma o PIX (o dinheiro foi direto ao CEPAC). Moldura do Pulso.
+async function sendNatalThanks({ to, nome, tipo, valorCents, cartinha, aparecer }) {
+  const first = String(nome || '').trim().split(/\s+/)[0] || '';
+  const valor = (Number(valorCents) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const pedido = tipo === 'cartinha' && cartinha
+    ? `Sua doação de ${valor} realiza a cartinha ${String(cartinha.numero).padStart(3, '0')}: ${cartinha.presente}. O CEPAC compra o presente e entrega para a criança.`
+    : `Sua doação de ${valor} chegou ao CEPAC Barueri e vai cuidar das crianças e adolescentes atendidos lá.`;
+  const linha = aparecer ? 'Seu nome já está na linha de batimento do site.' : 'Como você pediu, seu nome não aparece na linha de batimento.';
+  const { from } = sender(null);
+  return sendMail({
+    to, ...from,
+    subject: 'Recebemos sua doação ao CEPAC · Natal que Pulsa',
+    html: layout({
+      title: `Obrigado, ${first}. Você fez um Natal pulsar.`,
+      bodyHtml: paragraphs(`O CEPAC confirmou o seu PIX.\n\n${pedido}\n\n${linha}\n\nSe quiser, passe o pulso adiante: compartilhe a campanha com quem você gosta.`),
+      button: { label: 'Ver a campanha', url: 'https://podcastpulso.com/natal' },
+      footer: 'Natal que Pulsa · Pulso Podcast em prol do CEPAC Barueri',
+    }),
+  });
+}
+
+module.exports = { sendNatalThanks, sendGuestPortal, sendCalendarInvite, sendNotification, sendSponsorNotice, outbox, sendMail, verifyMail, sendUserInvite, sendPasswordReset, sendGuestInvite, sendRsvpNotice };
