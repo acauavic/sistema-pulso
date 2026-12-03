@@ -204,6 +204,9 @@ describe('Natal que Pulsa: cartinhas, doações e linha de batimento', () => {
     let s = await natal.settings();
     assert.equal(s.pixNome, 'CEPAC BARUERI'); assert.equal(s.pixCidade, 'BARUERI');
     assert.equal(s.linkCepac, 'https://www.cepacbarueri.org.br/'); assert.equal(s.aberta, true);
+    assert.equal(s.linkHealthscale, 'https://healthscale.com.br/');
+    assert.equal(s.linkIgreja640, 'https://igreja640.com.br/');
+    assert.equal(s.linkBlackhouse, 'https://www.instagram.com/estudioblackhouse.alpha/');
     await natal.saveSettings({ linkCepac: '' });
     s = await natal.settings();
     assert.equal(s.linkCepac, '');

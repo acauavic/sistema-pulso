@@ -146,9 +146,12 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     assert.ok(!page.text.includes('Conheça o CEPAC</span>'));
   });
 
-  it('a logo do CEPAC leva ao site dele; as da realização ganham link quando cadastrado', async () => {
+  it('as logos do CEPAC e da realização levam aos sites; o painel pode trocar os links', async () => {
     let page = await h.client(app.base).get('/natal');
     assert.ok(page.text.includes('href="https://www.cepacbarueri.org.br/"'));
+    for (const u of ['https://healthscale.com.br/', 'https://igreja640.com.br/', 'https://www.instagram.com/estudioblackhouse.alpha/']) {
+      assert.ok(page.text.includes(`<a class="np-logo-link" href="${u}" target="_blank" rel="noopener">`), u);
+    }
     assert.ok(!page.text.includes('href="https://healthscale.example"'));
     await natal.saveSettings({ linkHealthscale: 'https://healthscale.example', linkIgreja640: 'https://igreja640.example', linkBlackhouse: 'https://blackhouse.example' });
     page = await h.client(app.base).get('/natal');

@@ -370,11 +370,11 @@ const SETTINGS = {
   endereco: ['natal_endereco', ''],
   pixNome: ['natal_pix_nome', 'CEPAC BARUERI'],
   pixCidade: ['natal_pix_cidade', 'BARUERI'],
-  // links das logos (em branco, a logo aparece sem link)
+  // links das logos (o painel troca; salvo em branco, a logo aparece sem link)
   linkCepac: ['natal_link_cepac', 'https://www.cepacbarueri.org.br/'],
-  linkHealthscale: ['natal_link_healthscale', ''],
-  linkIgreja640: ['natal_link_igreja640', ''],
-  linkBlackhouse: ['natal_link_blackhouse', ''],
+  linkHealthscale: ['natal_link_healthscale', 'https://healthscale.com.br/'],
+  linkIgreja640: ['natal_link_igreja640', 'https://igreja640.com.br/'],
+  linkBlackhouse: ['natal_link_blackhouse', 'https://www.instagram.com/estudioblackhouse.alpha/'],
 };
 const PIX_KEY = '65698052000129';
 

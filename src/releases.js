@@ -9,7 +9,7 @@ module.exports = [
       { kind: 'ajuste', text: 'A página da campanha ficou clara (fundo bone, texto preto, vermelho de Natal nas ênfases e lilás nos momentos especiais), mais leve para quem chega pelo Instagram. O rodapé continua escuro, por causa das logos da realização.' },
       { kind: 'novo', text: 'Toda doação leva R$ 0,33 a mais: no extrato do CEPAC, os centavos mostram que o PIX veio da campanha (no painel, toda doação termina em ,33). A tela do PIX explica os centavos, e o "outro valor" aceita reais inteiros.' },
       { kind: 'novo', text: 'A caixa do PIX mostra também a chave CNPJ do CEPAC com "Copiar chave", para quando o QR Code ou o código não funcionarem.' },
-      { kind: 'novo', text: 'As logos da realização (HealthScale, Igreja 640, Estúdio Black House) e a do CEPAC levam ao site de cada um; os links se ajustam em Natal que Pulsa > Página > Editar. O vídeo do CEPAC passou a ser o player do YouTube, com o thumbnail dele.' },
+      { kind: 'novo', text: 'As logos da realização (HealthScale, Igreja 640, Estúdio Black House) e a do CEPAC levam ao site de cada um (o Estúdio Black House, ao Instagram); os links se ajustam em Natal que Pulsa > Página > Editar. O vídeo do CEPAC passou a ser o player do YouTube, com o thumbnail dele.' },
       { kind: 'correcao', text: 'O código PIX saía com o favorecido "RECEBEDOR" e a cidade "BRASIL" porque os ajustes nunca salvos não usavam o padrão; agora sai "CEPAC BARUERI" e "BARUERI".' },
       { kind: 'ajuste', text: 'O encontro de 15/12 fica com uma convidada só, a Elainne Ourives, e os textos não falam mais em duas gravações.' },
     ],
