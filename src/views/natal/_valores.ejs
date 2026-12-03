@@ -8,6 +8,6 @@
     <% }) %>
   </div>
   <label class="np-valor np-valor-outro"><input type="radio" name="valor" value="outro"<%= escolhido === 'outro' ? ' checked' : '' %>><span>Outro valor</span></label>
-  <label class="np-field np-outro-field">Quanto quer doar<input type="text" name="outro" inputmode="decimal" maxlength="12" placeholder="ex.: 75,00" data-outro></label>
-  <p class="np-help">De R$ 10 a R$ 50.000.</p>
+  <label class="np-field np-outro-field">Quanto quer doar, em reais<input type="text" name="outro" inputmode="numeric" maxlength="7" placeholder="ex.: 75" data-outro></label>
+  <p class="np-help">De R$ 10 a R$ 50.000. No PIX somamos R$ 0,33, que identificam a doação da campanha.</p>
 </fieldset>

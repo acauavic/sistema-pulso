@@ -83,7 +83,7 @@ describe('Natal que Pulsa: cartinhas, doações e linha de batimento', () => {
     const c = await natal.draw('tok-a');
     await q("UPDATE natal_cartinhas SET reservada_ate = now() + interval '1 minute'");
     const d = await natal.createDonation({ tipo: 'cartinha', token: 'tok-a', valorCents: 1, ...doador });
-    assert.equal(d.valor, 9000); assert.equal(d.cartinha_id, c.id); assert.equal(d.status, 'pendente');
+    assert.equal(d.valor, 9033); assert.equal(d.cartinha_id, c.id); assert.equal(d.status, 'pendente'); // + R$ 0,33 que identificam a campanha
     assert.equal(d.pix_txid, `NATAL${String(d.id).padStart(4, '0')}`);
     assert.ok(d.token && d.token.length >= 20);
     const { rows: [r] } = await q("SELECT reservada_ate > now() + interval '29 minutes' AS ok FROM natal_cartinhas");
@@ -94,7 +94,14 @@ describe('Natal que Pulsa: cartinhas, doações e linha de batimento', () => {
     await assert.rejects(natal.createDonation({ tipo: 'pix', token: 't', valorCents: 500, ...doador }), /valor/i);
     await assert.rejects(natal.createDonation({ tipo: 'pix', token: 't', valorCents: 5000001, ...doador }), /valor/i);
     const d = await natal.createDonation({ tipo: 'pix', token: 't', valorCents: 1000, ...doador });
-    assert.equal(d.tipo, 'pix'); assert.equal(d.cartinha_id, null);
+    assert.equal(d.tipo, 'pix'); assert.equal(d.cartinha_id, null); assert.equal(d.valor, 1033);
+  });
+
+  it('PIX livre aceita só reais inteiros: os centavos de identificação entram sozinhos', async () => {
+    await assert.rejects(natal.createDonation({ tipo: 'pix', token: 't', valorCents: 7550, ...doador }), /reais/i);
+    const d = await natal.createDonation({ tipo: 'pix', token: 't', valorCents: 7500, ...doador });
+    assert.equal(d.valor, 7533);
+    assert.equal(natal.CENTAVOS_CAMPANHA, 33);
   });
 
   it('"Já fiz o PIX" com token alheio não mexe; com o certo, a cartinha aguarda', async () => {
@@ -136,7 +143,7 @@ describe('Natal que Pulsa: cartinhas, doações e linha de batimento', () => {
     const d2 = await natal.createDonation({ tipo: 'cartinha', token: 'tok-b', ...doador, nome: 'Outra' });
     const r = await natal.confirm(d.id, null);
     assert.equal(r.virouLivre, true);
-    assert.equal(r.doacao.tipo, 'pix'); assert.equal(r.doacao.valor, 9000); assert.equal(r.doacao.cartinha_id, null);
+    assert.equal(r.doacao.tipo, 'pix'); assert.equal(r.doacao.valor, 9033); assert.equal(r.doacao.cartinha_id, null);
     const { rows: [c] } = await q('SELECT status, reserva_token FROM natal_cartinhas');
     assert.equal(c.reserva_token, 'tok-b'); assert.notEqual(c.status, 'doada');
     assert.ok(d2);
@@ -192,11 +199,22 @@ describe('Natal que Pulsa: cartinhas, doações e linha de batimento', () => {
     assert.ok(d1);
   });
 
+  it('ajustes nunca salvos usam o padrão; salvo em branco, fica em branco', async () => {
+    await q("DELETE FROM app_settings WHERE key LIKE 'natal_%'");
+    let s = await natal.settings();
+    assert.equal(s.pixNome, 'CEPAC BARUERI'); assert.equal(s.pixCidade, 'BARUERI');
+    assert.equal(s.linkCepac, 'https://www.cepacbarueri.org.br/'); assert.equal(s.aberta, true);
+    await natal.saveSettings({ linkCepac: '' });
+    s = await natal.settings();
+    assert.equal(s.linkCepac, '');
+    await q("DELETE FROM app_settings WHERE key LIKE 'natal_%'");
+  });
+
   it('resumo conta as doações e o total confirmado', async () => {
     const a = await natal.createDonation({ tipo: 'pix', token: 't', valorCents: 5000, ...doador });
     await natal.createDonation({ tipo: 'pix', token: 't', valorCents: 7000, ...doador });
     await natal.confirm(a.id, null);
     const s = await natal.summary();
-    assert.equal(s.confirmadas, 1); assert.equal(s.pendentes, 1); assert.equal(s.totalConfirmadoCents, 5000);
+    assert.equal(s.confirmadas, 1); assert.equal(s.pendentes, 1); assert.equal(s.totalConfirmadoCents, 5033);
   });
 });

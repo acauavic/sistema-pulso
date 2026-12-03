@@ -12,7 +12,7 @@
   <div><span class="kicker">Campanha · 01 a 15/12</span><h1>Natal que Pulsa</h1></div>
   <a class="btn ghost sm" href="<%= pageUrl %>" target="_blank" rel="noopener"><%- icon('external-link', 14) %> Abrir a página</a>
 </div>
-<p class="lead">O PIX cai direto na conta do CEPAC. Confira o extrato com eles e confirme cada doação aqui: o nome entra na linha de batimento e o doador recebe o e-mail de agradecimento.</p>
+<p class="lead">O PIX cai direto na conta do CEPAC. Confira o extrato com eles e confirme cada doação aqui: o nome entra na linha de batimento e o doador recebe o e-mail de agradecimento. Toda doação da campanha termina em <span class="mono">,33</span>: os centavos identificam o PIX no extrato.</p>
 <% if (!s.aberta) { %><div class="notice notice-info">Campanha encerrada: a página não recebe doações. Reabra em Página.</div><% } %>
 
 <section class="stat-grid" aria-label="Resumo da campanha">
@@ -187,7 +187,12 @@
         <dt>Ingresso Estúdio</dt><dd><%= s.ingressoEstudio || 'sem link: a página mostra "Ingressos em breve"' %></dd>
         <dt>Ingresso Social</dt><dd><%= s.ingressoSocial || 'sem link: a página mostra "Ingressos em breve"' %></dd>
         <dt>Endereço do encontro</dt><dd><%= s.endereco || 'em branco: a página mostra só "Barueri · SP"' %></dd>
-        <dt>PIX</dt><dd><span class="mono">CNPJ 65.698.052/0001-29</span><br><span class="small muted"><%= s.pixNome %> · <%= s.pixCidade %></span></dd>
+        <dt>PIX</dt><dd><span class="mono">CNPJ 65.698.052/0001-29</span><br><span class="small muted"><%= s.pixNome %> · <%= s.pixCidade %> · toda doação leva R$ 0,33 a mais</span></dd>
+        <dt>Links das logos</dt><dd>
+          <% [['CEPAC', s.linkCepac], ['HealthScale', s.linkHealthscale], ['Igreja 640', s.linkIgreja640], ['Estúdio Black House', s.linkBlackhouse]].forEach(function (l) { %>
+          <span class="small"><%= l[0] %>: <% if (l[1]) { %><a href="<%= l[1] %>" target="_blank" rel="noopener"><%= l[1].replace(/^https?:\/\//, '').replace(/\/$/, '') %></a><% } else { %><span class="muted">sem link</span><% } %></span><br>
+          <% }) %>
+        </dd>
       </dl>
       <p class="small muted">O WhatsApp de "Falar com a produtora" é o de patrocínio, em Gestão &gt; WhatsApp dos convites.</p>
     </section>
@@ -304,6 +309,18 @@
       <label>Link do ingresso Social<input type="url" name="ingressoSocial" value="<%= s.ingressoSocial %>" placeholder="ex.: https://…"></label>
     </div>
     <label>Endereço do encontro<input type="text" name="endereco" maxlength="200" value="<%= s.endereco %>" placeholder="ex.: Rua das Flores, 100 · Alphaville"></label>
+    <details class="more">
+      <summary>Links das logos: CEPAC e realização</summary>
+      <div class="stack top-gap">
+        <label>CEPAC<input type="url" name="linkCepac" value="<%= s.linkCepac %>" placeholder="ex.: https://www.cepacbarueri.org.br/"></label>
+        <div class="grid-3">
+          <label>HealthScale<input type="url" name="linkHealthscale" value="<%= s.linkHealthscale %>" placeholder="ex.: https://…"></label>
+          <label>Igreja 640<input type="url" name="linkIgreja640" value="<%= s.linkIgreja640 %>" placeholder="ex.: https://…"></label>
+          <label>Estúdio Black House<input type="url" name="linkBlackhouse" value="<%= s.linkBlackhouse %>" placeholder="ex.: https://…"></label>
+        </div>
+      </div>
+      <p class="field-help">Em branco, a logo aparece sem link.</p>
+    </details>
     <details class="more">
       <summary>PIX: nome e cidade de quem recebe</summary>
       <div class="grid-2 top-gap">

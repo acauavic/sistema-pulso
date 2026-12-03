@@ -132,6 +132,29 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     } finally { Object.assign(config.turnstile, antes); }
   });
 
+  it('a tela do PIX mostra a chave CNPJ e explica os 33 centavos', async () => {
+    const page = await h.client(app.base).get('/natal');
+    assert.ok(page.text.includes('CHAVE PIX (CNPJ)'));
+    assert.ok(page.text.includes('data-copy-value="65698052000129"'));
+    assert.match(page.text, /R\$ 0,33/);
+    assert.match(page.text, /identific/);
+  });
+
+  it('o vídeo do CEPAC é o player do YouTube, com o thumbnail dele', async () => {
+    const page = await h.client(app.base).get('/natal');
+    assert.ok(page.text.includes('src="https://www.youtube-nocookie.com/embed/AsPbgbMiDzw'));
+    assert.ok(!page.text.includes('Conheça o CEPAC</span>'));
+  });
+
+  it('a logo do CEPAC leva ao site dele; as da realização ganham link quando cadastrado', async () => {
+    let page = await h.client(app.base).get('/natal');
+    assert.ok(page.text.includes('href="https://www.cepacbarueri.org.br/"'));
+    assert.ok(!page.text.includes('href="https://healthscale.example"'));
+    await natal.saveSettings({ linkHealthscale: 'https://healthscale.example', linkIgreja640: 'https://igreja640.example', linkBlackhouse: 'https://blackhouse.example' });
+    page = await h.client(app.base).get('/natal');
+    for (const u of ['https://healthscale.example', 'https://igreja640.example', 'https://blackhouse.example']) assert.ok(page.text.includes(`href="${u}"`), u);
+  });
+
   it('a página tem a imagem de compartilhamento e o endereço canônico', async () => {
     const page = await h.client(app.base).get('/natal');
     assert.ok(page.text.includes('property="og:image" content="https://podcastpulso.com/natal/a/natal/img/og.jpg'));
@@ -145,8 +168,9 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     await c.postJson('/natal/cartinha/pegar');
     const r = await c.postJson('/natal/doacao', { tipo: 'cartinha', ...dados });
     assert.equal(r.status, 200, r.text);
-    assert.equal(r.data.valor, '120');
-    assert.ok(r.data.copiaECola.includes('5406120.00'));
+    assert.equal(r.data.valor, '120,33');
+    assert.ok(r.data.copiaECola.includes('5406120.33'));
+    assert.ok(r.data.copiaECola.includes('5913CEPAC BARUERI6007BARUERI'), 'favorecido e cidade padrão'); // nunca salvos: valem os padrões
     assert.ok(r.data.copiaECola.includes('011465698052000129'));
     assert.equal(r.data.copiaECola.slice(-4), pix.crc16(r.data.copiaECola.slice(0, -4)));
     assert.ok(r.data.qrSvg.startsWith('<svg'));
@@ -159,11 +183,14 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     assert.equal(cart.status, 'aguardando');
   });
 
-  it('PIX livre: "1.250,50" vale R$ 1.250,50; "5" é recusado; sem aceite, recusa', async () => {
+  it('PIX livre: "1.250" vira R$ 1.250,33; com centavos ou "5", recusa; sem aceite, recusa', async () => {
     const c = cli();
-    const ok = await c.postJson('/natal/doacao', { tipo: 'pix', valor: 'outro', outro: '1.250,50', ...dados });
+    const ok = await c.postJson('/natal/doacao', { tipo: 'pix', valor: 'outro', outro: '1.250', ...dados });
     assert.equal(ok.data.ok, true, ok.text);
-    assert.ok(ok.data.copiaECola.includes('54071250.50'));
+    assert.equal(ok.data.valor, '1.250,33');
+    assert.ok(ok.data.copiaECola.includes('54071250.33'));
+    const centavos = await c.postJson('/natal/doacao', { tipo: 'pix', valor: 'outro', outro: '1.250,50', ...dados });
+    assert.equal(centavos.data.field, 'valor');
     const pouco = await c.postJson('/natal/doacao', { tipo: 'pix', valor: 'outro', outro: '5', ...dados });
     assert.equal(pouco.data.field, 'valor');
     const semAceite = await c.postJson('/natal/doacao', { tipo: 'pix', valor: '100', ...dados, lgpd: '' });
@@ -201,7 +228,7 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     const r = await c.post('/natal/doacao', { tipo: 'pix', valor: '100', outro: '75,00', ...dados }, { headers: { origin: app.base } });
     assert.equal(r.status, 303);
     const { rows: [d] } = await q('SELECT valor FROM natal_doacoes');
-    assert.equal(d.valor, 7500);
+    assert.equal(d.valor, 7533);
   });
 
   it('a realização mostra HealthScale, Estúdio Black House e Igreja 640', async () => {

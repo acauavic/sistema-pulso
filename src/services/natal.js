@@ -10,6 +10,8 @@ const PRESENTE_PADRAO = 'Kit de Material Escolar';
 const RESERVA_MIN = 30;
 const PIX_MIN = 1000; // R$ 10
 const PIX_MAX = 5000000; // R$ 50.000
+// Toda doação leva R$ 0,33 a mais: no extrato do CEPAC, os centavos mostram que o PIX veio da campanha (pedido do dono).
+const CENTAVOS_CAMPANHA = 33;
 // Primeiros nomes inventados (nunca o de uma criança real), comuns no Brasil.
 const NOMES = {
   menino: ['Arthur', 'Bernardo', 'Davi', 'Enzo', 'Gael', 'Heitor', 'Theo', 'Gabriel', 'Miguel', 'Samuel', 'Pedro', 'Lucas', 'Benício',
@@ -192,7 +194,7 @@ async function createDonation({ tipo, token, valorCents, nome, whatsapp, email, 
       const { rows: [c] } = await client.query(
         "SELECT * FROM natal_cartinhas WHERE reserva_token = $1 AND status = 'reservada' AND reservada_ate > now() ORDER BY id DESC LIMIT 1 FOR UPDATE", [token]);
       if (!c) throw fail('Sua cartinha não está mais reservada. Pegue uma cartinha de novo.', 'cartinha');
-      valor = c.valor; cartinhaId = c.id;
+      valor = c.valor + CENTAVOS_CAMPANHA; cartinhaId = c.id;
       await client.query(`UPDATE natal_cartinhas SET reservada_ate = now() + interval '${RESERVA_MIN} minutes', updated_at = now() WHERE id = $1`, [c.id]);
       // Mandou o formulário de novo (fechou a tela do PIX e voltou): a mesma doação, com os dados novos, sem txid novo.
       const { rows: [again] } = await client.query(
@@ -200,8 +202,10 @@ async function createDonation({ tipo, token, valorCents, nome, whatsapp, email, 
         [c.id, token, donor.nome, donor.whatsapp, donor.email, aparecer !== false]);
       if (again) { await client.query('COMMIT'); return again; }
     } else if (tipo === 'pix') {
-      valor = cents(valorCents);
-      if (!Number.isInteger(valor) || valor < PIX_MIN || valor > PIX_MAX) throw fail('Escolha um valor entre R$ 10 e R$ 50.000.', 'valor');
+      const base = cents(valorCents);
+      if (!Number.isInteger(base) || base < PIX_MIN || base > PIX_MAX) throw fail('Escolha um valor entre R$ 10 e R$ 50.000.', 'valor');
+      if (base % 100 !== 0) throw fail('Use um valor em reais, sem centavos, como 75. Os R$ 0,33 que identificam a campanha entram sozinhos.', 'valor');
+      valor = base + CENTAVOS_CAMPANHA;
     } else throw fail('Escolha como quer doar.', 'tipo');
     const { rows: [d] } = await client.query(
       `INSERT INTO natal_doacoes (token, tipo, cartinha_id, reserva_token, valor, nome, whatsapp, email, aparecer_na_linha, ip, utm)
@@ -366,14 +370,22 @@ const SETTINGS = {
   endereco: ['natal_endereco', ''],
   pixNome: ['natal_pix_nome', 'CEPAC BARUERI'],
   pixCidade: ['natal_pix_cidade', 'BARUERI'],
+  // links das logos (em branco, a logo aparece sem link)
+  linkCepac: ['natal_link_cepac', 'https://www.cepacbarueri.org.br/'],
+  linkHealthscale: ['natal_link_healthscale', ''],
+  linkIgreja640: ['natal_link_igreja640', ''],
+  linkBlackhouse: ['natal_link_blackhouse', ''],
 };
 const PIX_KEY = '65698052000129';
 
+// Ajuste nunca salvo usa o padrão; salvo em branco fica em branco (a equipe pode tirar um link). O settings.getMany não
+// distingue os dois (devolve '' para o que falta), por isso a leitura é direta.
 async function settings() {
   const keys = Object.values(SETTINGS).map(([k]) => k);
-  const got = await settingsSvc.getMany(keys);
+  const { rows } = await db.query('SELECT key, value FROM app_settings WHERE key = ANY($1)', [keys]);
+  const saved = new Map(rows.map((r) => [r.key, r.value]));
   const out = {};
-  for (const [name, [key, def]] of Object.entries(SETTINGS)) out[name] = got[key] == null || got[key] === undefined ? def : got[key];
+  for (const [name, [key, def]] of Object.entries(SETTINGS)) out[name] = saved.has(key) ? saved.get(key) : def;
   out.aberta = out.aberta !== 'false';
   return out;
 }
@@ -406,7 +418,7 @@ async function summary() {
 }
 
 module.exports = {
-  NOMES, PRESENTE_PADRAO, RESERVA_MIN, PIX_MIN, PIX_MAX, PIX_KEY,
+  NOMES, PRESENTE_PADRAO, RESERVA_MIN, PIX_MIN, PIX_MAX, PIX_KEY, CENTAVOS_CAMPANHA,
   createCartinha, parseLote, createMany, generate, updateCartinha, removeCartinha, releaseCartinha,
   draw, current, another, availableCount, cartinhaCounts, listCartinhas,
   createDonation, donationFor, informPaid, confirm, cancel, renameDonor, markEmailed, listDonations,

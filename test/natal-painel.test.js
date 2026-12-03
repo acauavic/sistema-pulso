@@ -139,9 +139,12 @@ describe('Natal que Pulsa: painel da equipe', () => {
   });
 
   it('links dos ingressos e a campanha fechada saem do painel para a página', async () => {
-    await act(`${PAINEL}/pagina`, { ingressoEstudio: 'https://pay.exemplo.com/estudio', ingressoSocial: '', endereco: 'Rua das Flores, 100', pixNome: 'CEPAC BARUERI', pixCidade: 'BARUERI' });
+    await act(`${PAINEL}/pagina`, { ingressoEstudio: 'https://pay.exemplo.com/estudio', ingressoSocial: '', endereco: 'Rua das Flores, 100', pixNome: 'CEPAC BARUERI', pixCidade: 'BARUERI',
+      linkHealthscale: 'healthscale.example', linkIgreja640: '', linkBlackhouse: 'https://blackhouse.example', linkCepac: 'https://www.cepacbarueri.org.br/' });
     let page = await h.client(app.base).get('/natal');
     assert.ok(page.text.includes('https://pay.exemplo.com/estudio'));
+    assert.ok(page.text.includes('href="https://healthscale.example/"'));
+    assert.ok(page.text.includes('href="https://blackhouse.example/"'));
     assert.ok(page.text.includes('Rua das Flores, 100'));
     await act(`${PAINEL}/pagina/aberta`, { aberta: 'false' });
     page = await h.client(app.base).get('/natal');

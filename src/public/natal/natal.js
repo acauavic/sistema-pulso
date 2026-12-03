@@ -28,39 +28,33 @@
   }
 
   // ---------------------------------------------------------------- copiar o PIX (camada e página do passo)
+  // O código copia e cola e, como reserva, a chave CNPJ (sem pontuação, que é como os bancos aceitam).
   document.addEventListener('click', async (ev) => {
     const btn = ev.target.closest('[data-copy]');
     if (!btn) return;
     const box = btn.closest('.np-pixbox');
-    const input = box && box.querySelector('[data-pix-code]');
+    const row = btn.closest('.np-copy-row');
+    const input = row && row.querySelector('input');
     const status = box && box.querySelector('[data-copy-status]');
-    if (!input || !input.value) return;
+    const value = input && (input.dataset.copyValue || input.value);
+    if (!value) return;
+    const chave = btn.dataset.copy === 'chave';
     let ok = false;
-    try { await navigator.clipboard.writeText(input.value); ok = true; } catch {
+    try { await navigator.clipboard.writeText(value); ok = true; } catch {
       input.focus(); input.select(); try { ok = document.execCommand('copy'); } catch { ok = false; }
     }
     if (!btn.dataset.label) btn.dataset.label = btn.textContent;
-    btn.textContent = ok ? 'Código copiado' : 'Copie o código acima';
-    if (status) status.textContent = ok ? 'Agora abra o app do seu banco e cole na opção PIX Copia e Cola.' : 'Não deu para copiar sozinho: toque no código, selecione tudo e copie.';
+    btn.textContent = ok ? (chave ? 'Chave copiada' : 'Código copiado') : 'Selecione e copie';
+    const valorEl = box && box.querySelector('[data-pix-valor]');
+    const valor = valorEl ? valorEl.textContent : '';
+    if (status) {
+      if (!ok) status.textContent = 'Não deu para copiar sozinho: toque no campo, selecione tudo e copie.';
+      else status.textContent = chave ? `Chave copiada. No app do banco, escolha PIX com chave CNPJ e digite o valor exato: R$ ${valor}.` : 'Agora abra o app do seu banco e cole na opção PIX Copia e Cola.';
+    }
     if (!ok) { input.focus(); input.select(); }
     clearTimeout(btn.copyTimer);
     btn.copyTimer = setTimeout(() => { btn.textContent = btn.dataset.label; }, 4000);
   });
-
-  // ---------------------------------------------------------------- vídeo do CEPAC: a capa vira o player no clique
-  const video = $('[data-video]');
-  if (video) {
-    $('[data-video-play]', video).addEventListener('click', (ev) => {
-      ev.preventDefault();
-      const iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.dataset.video)}?autoplay=1&rel=0`;
-      iframe.title = 'Vídeo institucional do CEPAC Barueri';
-      iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      iframe.allowFullscreen = true;
-      video.replaceChildren(iframe);
-      iframe.focus();
-    });
-  }
 
   // ---------------------------------------------------------------- linha de batimento: nomes novos a cada minuto, com pausa
   const line = $('[data-line]');
@@ -218,7 +212,7 @@
     if (r.value === 'outro') outroInput.focus();
   }));
   outroInput.addEventListener('input', () => {
-    outroInput.value = outroInput.value.replace(/[^0-9.,]/g, '');
+    outroInput.value = outroInput.value.replace(/[^0-9]/g, ''); // reais inteiros: os centavos (R$ 0,33) entram sozinhos
     $('[data-valores] input[value="outro"]', dialog).checked = true;
     syncOutro(); updateValor();
   });
@@ -284,7 +278,7 @@
     setError(err);
     state.token = r.token;
     state.pending = { mode: state.mode, nome: data.aparecer ? data.nome : '', valor: r.valor };
-    $('[data-pix-valor]', dialog).textContent = r.valor;
+    $$('[data-pix-valor]', dialog).forEach((el) => { el.textContent = r.valor; });
     $('[data-pix-label]', dialog).textContent = state.mode === 'cartinha' ? `CARTINHA•${state.cartinha.numero}` : 'ÚLTIMO PASSO';
     $('[data-pix-code]', dialog).value = r.copiaECola;
     $('[data-pix-txid]', dialog).textContent = r.txid;

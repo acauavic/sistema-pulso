@@ -217,9 +217,17 @@ const cleanUrl = (v) => {
 router.post(`${BASE}/pagina`, PERM, wrap(async (req, res) => {
   const estudio = cleanUrl(req.body.ingressoEstudio); const social = cleanUrl(req.body.ingressoSocial);
   if (estudio === null || social === null) { await req.flash('error', 'Link do ingresso inválido. Cole o endereço completo, como https://…'); return back(res, 'pagina'); }
+  const links = {};
+  for (const k of ['linkCepac', 'linkHealthscale', 'linkIgreja640', 'linkBlackhouse']) {
+    if (req.body[k] === undefined) continue; // formulário antigo sem o campo: mantém
+    const v = cleanUrl(req.body[k]);
+    if (v === null) { await req.flash('error', 'Link de logo inválido. Cole o endereço completo, como https://…'); return back(res, 'pagina'); }
+    links[k] = v;
+  }
   await natal.saveSettings({
     ingressoEstudio: estudio, ingressoSocial: social, endereco: String(req.body.endereco || '').slice(0, 200),
     pixNome: String(req.body.pixNome || '').trim() || 'CEPAC BARUERI', pixCidade: String(req.body.pixCidade || '').trim() || 'BARUERI',
+    ...links,
   });
   await audit(req, 'natal.pagina', 'settings', null, null);
   await req.flash('ok', 'Página salva. O que mudou já aparece em podcastpulso.com/natal.');
