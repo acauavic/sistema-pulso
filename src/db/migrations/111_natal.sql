@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS natal_cartinhas (
   status TEXT NOT NULL DEFAULT 'disponivel' CHECK (status IN ('disponivel', 'reservada', 'aguardando', 'doada')),
   reservada_ate TIMESTAMPTZ,
   reserva_token TEXT,
+  reserva_ip TEXT,
   doacao_id INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()

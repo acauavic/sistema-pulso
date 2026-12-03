@@ -20,7 +20,7 @@ const BASE = '/natal';
 const COOKIE = 'natal_r';
 const PAGE_URL = 'https://podcastpulso.com/natal';
 const FIM = new Date('2026-12-15T09:00:00-03:00');
-const sorteioLimiter = createLimiter({ name: 'natal_sorteio', max: 60, windowMs: 10 * 60_000 });
+const sorteioLimiter = createLimiter({ name: 'natal_sorteio', max: 30, windowMs: 10 * 60_000 });
 const doacaoLimiter = createLimiter({ name: 'natal_doacao', max: 12, windowMs: 10 * 60_000 });
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://i.ytimg.com; font-src 'self'; "
   + "connect-src 'self'; frame-src https://www.youtube-nocookie.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
@@ -94,13 +94,17 @@ async function closed(req, res, back) {
   return true;
 }
 
-for (const [path, action] of [['pegar', (t) => natal.current(t).then((c) => c || natal.draw(t))], ['outra', (t) => natal.another(t)]]) {
+for (const [path, action] of [['pegar', (t, ip) => natal.current(t).then((c) => c || natal.draw(t, { ip }))], ['outra', (t, ip) => natal.another(t, { ip })]]) {
   router.post(`${BASE}/cartinha/${path}`, wrap(async (req, res) => {
     if (await closed(req, res, `${BASE}/cartinha`)) return;
     if (!await sorteioLimiter.hit(req.ip)) {
       return wantsJson(req) ? res.status(429).json({ ok: false, error: 'Muitas cartinhas seguidas. Espere alguns minutos e tente de novo.' }) : res.redirect(303, `${BASE}/cartinha?erro=limite`);
     }
-    const c = await action(tokenOf(req, res));
+    let c;
+    try { c = await action(tokenOf(req, res), req.ip); } catch (err) {
+      if (!err.expose) throw err;
+      return wantsJson(req) ? res.status(429).json({ ok: false, error: err.message }) : res.redirect(303, `${BASE}/cartinha?erro=limite`);
+    }
     if (wantsJson(req)) return c ? res.json({ ok: true, cartinha: cardOf(c) }) : res.json({ ok: false, esgotou: true });
     return res.redirect(303, c ? `${BASE}/cartinha` : `${BASE}/pix?esgotou=1`);
   }));
@@ -127,7 +131,8 @@ router.post(`${BASE}/doacao`, wrap(async (req, res) => {
   if (!await doacaoLimiter.hit(req.ip)) return no(429, 'limite', 'Muitos envios seguidos. Espere alguns minutos e tente de novo.');
   if (![].concat(body.lgpd).some((v) => v === '1' || v === true || v === 'on')) return no(400, 'lgpd', 'Para seguir, aceite o uso dos seus dados para a confirmação da doação.');
   if (!(await turnstile.verify(turnstile.tokenOf(body), req.ip)).ok) return no(400, 'robo', turnstile.MESSAGE);
-  const valor = body.valor === 'outro' || body.valor === '' ? body.outro : (body.valor ?? body.outro);
+  const outro = typeof body.outro === 'string' ? body.outro.trim() : '';
+  const valor = outro || body.valor; // digitou outro valor: é ele que vale, mesmo sem marcar a opção (formulário sem JavaScript)
   let d;
   try {
     d = await natal.createDonation({

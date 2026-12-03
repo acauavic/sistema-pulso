@@ -249,6 +249,7 @@ a:hover { color: var(--bone); }
 .np-credits-logos { display: flex; gap: 40px; align-items: center; flex-wrap: wrap; }
 .np-logo-hs { height: 34px; width: auto; }
 .np-logo-bh { height: 56px; width: auto; }
+.np-logo-640 { height: 48px; width: auto; }
 .np-foot-line { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; letter-spacing: .14em; }
 
 /* ---------------- fluxos (camada por cima e páginas dos passos) ---------------- */

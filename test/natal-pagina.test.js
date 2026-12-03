@@ -134,6 +134,21 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     assert.ok(obrigado.text.includes('Carla Dias'));
   });
 
+  it('revisão: sem JavaScript, o "outro valor" digitado vale mesmo sem marcar a opção', async () => {
+    const c = h.client(app.base);
+    const r = await c.post('/natal/doacao', { tipo: 'pix', valor: '100', outro: '75,00', ...dados }, { headers: { origin: app.base } });
+    assert.equal(r.status, 303);
+    const { rows: [d] } = await q('SELECT valor FROM natal_doacoes');
+    assert.equal(d.valor, 7500);
+  });
+
+  it('a realização mostra HealthScale, Estúdio Black House e Igreja 640', async () => {
+    const r = await h.client(app.base).get('/natal');
+    for (const alt of ['HealthScale', 'Estúdio Black House', 'Igreja 640']) assert.ok(r.text.includes(`alt="${alt}"`), alt);
+    assert.ok(r.text.includes('/natal/a/natal/img/igreja-640.webp'));
+    assert.equal((await h.client(app.base).get('/natal/a/natal/img/igreja-640.webp')).status, 200);
+  });
+
   it('campanha encerrada: os envios são recusados com uma frase', async () => {
     await natal.saveSettings({ aberta: false });
     const r = await cli().postJson('/natal/doacao', { tipo: 'pix', valor: '100', ...dados });

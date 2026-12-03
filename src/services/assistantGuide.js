@@ -36,6 +36,7 @@ const ACTIONS = {
   'stock.write': { text: 'cadastrar itens e ajustar o estoque', where: 'Financeiro > Estoque' },
   'audience.read': { text: 'ver os pedidos da plateia (lista e quadro), adicionar pessoas, editar, selecionar (com valor ou isenção) e atender', where: 'Plateia' },
   'audience.manage': { text: 'ajustar a página da plateia: preço, WhatsApp, local, imagens e rastreamento', where: 'Plateia > Ajustes' },
+  'natal.manage': { text: 'cuidar da campanha Natal que Pulsa: confirmar doações, cartinhas, linha de batimento, apoiadoras e a página', where: 'Menu > Natal que Pulsa' },
   'calendar.read': { text: 'ver o calendário com tudo que tem data (tarefas, gravações, lembretes, publicações, contas e parcerias, conforme o que o perfil enxerga) e salvar visualizações próprias', where: 'Calendário' },
   'calendar.share': { text: 'compartilhar uma visualização do calendário com a equipe e apagar as dos outros', where: 'Calendário > Salvar visualização' },
   'tasks.read': { text: 'ver tarefas', where: 'Tarefas' },

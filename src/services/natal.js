@@ -109,11 +109,18 @@ async function releaseCartinha(id) {
 const FREE = "(status = 'disponivel' OR (status = 'reservada' AND reservada_ate < now()))";
 
 // Sorteia uma cartinha livre (a reserva vencida conta como livre) e reserva para o token. Atômico: duas pessoas nunca levam a mesma.
-async function draw(token, { exceptId = null } = {}) {
+// Por IP, no máximo RESERVAS_POR_IP ao mesmo tempo (fora as do próprio token): um script não segura todas as cartinhas.
+const RESERVAS_POR_IP = 3;
+async function draw(token, { exceptId = null, ip = null } = {}) {
+  if (ip) {
+    const { rows: [n] } = await db.query(
+      "SELECT count(*)::int AS n FROM natal_cartinhas WHERE reserva_ip = $1 AND status = 'reservada' AND reservada_ate > now() AND reserva_token <> $2", [ip, token]);
+    if (n.n >= RESERVAS_POR_IP) throw fail('Muitas cartinhas reservadas desta conexão. Termine uma doação ou espere 30 minutos e tente de novo.', 'limite');
+  }
   const { rows: [row] } = await db.query(
-    `UPDATE natal_cartinhas SET status = 'reservada', reserva_token = $1, reservada_ate = now() + interval '${RESERVA_MIN} minutes', updated_at = now()
+    `UPDATE natal_cartinhas SET status = 'reservada', reserva_token = $1, reserva_ip = $3, reservada_ate = now() + interval '${RESERVA_MIN} minutes', updated_at = now()
      WHERE id = (SELECT id FROM natal_cartinhas WHERE ${FREE} AND ($2::int IS NULL OR id <> $2) ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED)
-     RETURNING *`, [token, exceptId]);
+     RETURNING *`, [token, exceptId, ip]);
   return row || null;
 }
 
@@ -123,12 +130,15 @@ async function current(token) {
 }
 
 // "Pegar outra": libera a atual e sorteia outra; se só sobrou ela, volta a mesma.
-async function another(token) {
-  const { rows: mine } = await db.query(
-    `UPDATE natal_cartinhas SET status = 'disponivel', reserva_token = NULL, reservada_ate = NULL, updated_at = now()
-     WHERE reserva_token = $1 AND status = 'reservada' RETURNING id`, [token]);
-  const exceptId = mine.length ? mine[0].id : null;
-  return (await draw(token, { exceptId })) || draw(token);
+// Cartinha com doação pendente não é solta: a pessoa pode ter feito o PIX sem clicar em "Já fiz o PIX".
+const NO_PENDING = (alias, exceptDonation = 'NULL') => `NOT EXISTS (SELECT 1 FROM natal_doacoes pd WHERE pd.cartinha_id = ${alias}.id AND pd.status = 'pendente' AND pd.id IS DISTINCT FROM ${exceptDonation})`;
+async function another(token, { ip = null } = {}) {
+  const { rows: [cur] } = await db.query("SELECT id FROM natal_cartinhas WHERE reserva_token = $1 AND status = 'reservada' ORDER BY id DESC LIMIT 1", [token]);
+  await db.query(
+    `UPDATE natal_cartinhas c SET status = 'disponivel', reserva_token = NULL, reserva_ip = NULL, reservada_ate = NULL, updated_at = now()
+     WHERE c.reserva_token = $1 AND c.status = 'reservada' AND ${NO_PENDING('c')}`, [token]);
+  const exceptId = cur ? cur.id : null;
+  return (await draw(token, { exceptId, ip })) || draw(token, { ip });
 }
 
 async function availableCount() {
@@ -165,6 +175,11 @@ async function createDonation({ tipo, token, valorCents, nome, whatsapp, email, 
       if (!c) throw fail('Sua cartinha não está mais reservada. Pegue uma cartinha de novo.', 'cartinha');
       valor = c.valor; cartinhaId = c.id;
       await client.query(`UPDATE natal_cartinhas SET reservada_ate = now() + interval '${RESERVA_MIN} minutes', updated_at = now() WHERE id = $1`, [c.id]);
+      // Mandou o formulário de novo (fechou a tela do PIX e voltou): a mesma doação, com os dados novos, sem txid novo.
+      const { rows: [again] } = await client.query(
+        "UPDATE natal_doacoes SET nome = $3, whatsapp = $4, email = $5, aparecer_na_linha = $6 WHERE cartinha_id = $1 AND reserva_token = $2 AND status = 'pendente' RETURNING *",
+        [c.id, token, donor.nome, donor.whatsapp, donor.email, aparecer !== false]);
+      if (again) { await client.query('COMMIT'); return again; }
     } else if (tipo === 'pix') {
       valor = cents(valorCents);
       if (!Number.isInteger(valor) || valor < PIX_MIN || valor > PIX_MAX) throw fail('Escolha um valor entre R$ 10 e R$ 50.000.', 'valor');
@@ -237,8 +252,8 @@ async function cancel(id) {
     const { rows: [d] } = await client.query("UPDATE natal_doacoes SET status = 'cancelada' WHERE id = $1 AND status <> 'cancelada' RETURNING *", [id]);
     if (d && d.cartinha_id) {
       await client.query(
-        `UPDATE natal_cartinhas SET status = 'disponivel', reserva_token = NULL, reservada_ate = NULL, doacao_id = NULL, updated_at = now()
-         WHERE id = $1 AND (doacao_id = $2 OR (reserva_token = $3 AND status IN ('reservada', 'aguardando')))`, [d.cartinha_id, d.id, d.reserva_token]);
+        `UPDATE natal_cartinhas SET status = 'disponivel', reserva_token = NULL, reserva_ip = NULL, reservada_ate = NULL, doacao_id = NULL, updated_at = now()
+         WHERE id = $1 AND (doacao_id = $2 OR (reserva_token = $3 AND status IN ('reservada', 'aguardando') AND ${NO_PENDING('natal_cartinhas', '$2')}))`, [d.cartinha_id, d.id, d.reserva_token]);
     }
     await client.query('COMMIT');
     return d || null;

@@ -147,6 +147,46 @@ describe('Natal que Pulsa: cartinhas, doações e linha de batimento', () => {
     assert.equal(await natal.availableCount(), 1);
   });
 
+  it('revisão: o mesmo IP segura no máximo 3 cartinhas ao mesmo tempo', async () => {
+    for (let i = 0; i < 5; i++) await natal.createCartinha({ genero: 'menina', faixa: '6 a 8', presente: 'Boneca', valorCents: 9000 });
+    for (let i = 0; i < 3; i++) assert.ok(await natal.draw(`t${i}`, { ip: '9.9.9.9' }));
+    await assert.rejects(natal.draw('t9', { ip: '9.9.9.9' }), /reservadas/);
+    assert.ok(await natal.draw('outro', { ip: '8.8.8.8' }));
+    assert.ok(await natal.draw('t0', { ip: '9.9.9.9' })); // quem já tem a sua continua com ela
+  });
+
+  it('revisão: enviar o formulário de novo para a mesma cartinha não cria outra doação', async () => {
+    await natal.createCartinha({ genero: 'menina', faixa: '6 a 8', presente: 'Boneca', valorCents: 9000 });
+    await natal.draw('tok-a');
+    const d1 = await natal.createDonation({ tipo: 'cartinha', token: 'tok-a', ...doador });
+    const d2 = await natal.createDonation({ tipo: 'cartinha', token: 'tok-a', ...doador, nome: 'Maria S.' });
+    assert.equal(d2.id, d1.id); assert.equal(d2.nome, 'Maria S.'); assert.equal(d2.pix_txid, d1.pix_txid);
+    assert.equal((await q('SELECT count(*)::int AS n FROM natal_doacoes')).rows[0].n, 1);
+  });
+
+  it('revisão: pegar outra não solta a cartinha que já tem doação pendente', async () => {
+    await natal.createCartinha({ genero: 'menina', faixa: '6 a 8', presente: 'Boneca', valorCents: 9000 });
+    await natal.createCartinha({ genero: 'menino', faixa: '6 a 8', presente: 'Bola', valorCents: 9000 });
+    const c1 = await natal.draw('tok-a');
+    await natal.createDonation({ tipo: 'cartinha', token: 'tok-a', ...doador });
+    const c2 = await natal.another('tok-a');
+    assert.notEqual(c2.id, c1.id);
+    const { rows: [r] } = await q('SELECT status, reserva_token FROM natal_cartinhas WHERE id = $1', [c1.id]);
+    assert.equal(r.status, 'reservada'); assert.equal(r.reserva_token, 'tok-a');
+  });
+
+  it('revisão: cancelar uma doação não solta a cartinha de outra doação pendente', async () => {
+    await natal.createCartinha({ genero: 'menina', faixa: '6 a 8', presente: 'Boneca', valorCents: 9000 });
+    const c = await natal.draw('tok-a');
+    const d1 = await natal.createDonation({ tipo: 'cartinha', token: 'tok-a', ...doador });
+    // segunda doação para a mesma cartinha (ex.: criada antes da correção, ou por outro caminho)
+    const { rows: [d2] } = await q("INSERT INTO natal_doacoes (token, tipo, cartinha_id, reserva_token, valor, nome, whatsapp, email) VALUES ('x2', 'cartinha', $1, 'tok-a', 9000, 'Dup', '11912345678', 'd@x.com') RETURNING id", [c.id]);
+    await natal.cancel(d2.id);
+    const { rows: [r] } = await q('SELECT status FROM natal_cartinhas');
+    assert.equal(r.status, 'reservada');
+    assert.ok(d1);
+  });
+
   it('resumo conta as doações e o total confirmado', async () => {
     const a = await natal.createDonation({ tipo: 'pix', token: 't', valorCents: 5000, ...doador });
     await natal.createDonation({ tipo: 'pix', token: 't', valorCents: 7000, ...doador });

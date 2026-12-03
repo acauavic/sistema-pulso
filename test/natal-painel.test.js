@@ -52,6 +52,17 @@ describe('Natal que Pulsa: painel da equipe', () => {
     assert.ok(dd.email_enviado_em);
   });
 
+  it('revisão: quando o e-mail falha, o aviso diz que não saiu', async () => {
+    const d = await natal.createDonation({ tipo: 'pix', token: 't', valorCents: 5000, ...doador });
+    const real = h.mailer.sendNatalThanks;
+    h.mailer.sendNatalThanks = async () => { throw new Error('smtp fora'); };
+    try { await act(`${PAINEL}/doacoes/${d.id}/confirmar`); } finally { h.mailer.sendNatalThanks = real; }
+    const page = await prod.get(PAINEL);
+    assert.ok(page.text.includes('O e-mail não saiu'));
+    const { rows: [dd] } = await q('SELECT status, email_enviado_em FROM natal_doacoes');
+    assert.equal(dd.status, 'confirmada'); assert.equal(dd.email_enviado_em, null);
+  });
+
   it('cancelar devolve a cartinha; corrigir o nome muda o que aparece na linha', async () => {
     await natal.createCartinha({ genero: 'menina', faixa: '6 a 8 anos', presente: 'Boneca', valorCents: 12000 });
     await natal.draw('tok');

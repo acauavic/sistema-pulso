@@ -48,15 +48,18 @@ router.post(`${BASE}/doacoes/:id/confirmar`, PERM, wrap(async (req, res) => {
   const d = r.doacao;
   let cartinha = null;
   if (d.cartinha_id) cartinha = (await natal.listCartinhas()).find((c) => c.id === d.cartinha_id) || null;
+  let mailed = false;
   try {
     await mailer.sendNatalThanks({ to: d.email, nome: d.nome, tipo: d.tipo, valorCents: d.valor, cartinha, aparecer: d.aparecer_na_linha });
     await natal.markEmailed(d.id);
+    mailed = true;
   } catch (err) { console.error('[natal] e-mail de agradecimento:', err.message); }
+  const mail = mailed ? ' O e-mail de agradecimento foi enviado.' : ' O e-mail não saiu: avise pelo WhatsApp.';
   await audit(req, 'natal.doacao_confirmada', 'natal_doacao', d.id, { valor: d.valor, virouLivre: r.virouLivre });
   const nome = fmt.firstName(d.nome);
-  await req.flash('ok', r.virouLivre
-    ? `Doação de ${nome} confirmada como PIX livre: a cartinha já estava com outra pessoa. O e-mail de agradecimento foi enviado.`
-    : `Doação de ${nome} confirmada.${d.aparecer_na_linha ? ' O nome entrou na linha de batimento.' : ''} O e-mail de agradecimento foi enviado.`);
+  await req.flash(mailed ? 'ok' : 'error', r.virouLivre
+    ? `Doação de ${nome} confirmada como PIX livre: a cartinha já estava com outra pessoa.${mail}`
+    : `Doação de ${nome} confirmada.${d.aparecer_na_linha ? ' O nome entrou na linha de batimento.' : ''}${mail}`);
   back(res, 'doacoes');
 }));
 
