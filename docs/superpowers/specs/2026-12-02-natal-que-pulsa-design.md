@@ -125,7 +125,7 @@ isso); a equipe pode corrigir o nome no painel antes de confirmar.
 ## Respostas da revisão do construtor
 
 - **Textos e layout**: vêm do canvas (cópia lida em 2026-12-02: `Main.dc.html`, `Cartinha.dc.html`, `Pix.dc.html`): hero,
-  como participar, CEPAC, encontro (convidados Elainne Ourives e Dr. Juan Lambert, programação), empresas (entregáveis e 3
+  como participar, CEPAC, encontro (convidada Elainne Ourives — o Dr. Juan Lambert saiu em 2026-12-03, não vai participar —, programação), empresas (entregáveis e 3
   cotas), dúvidas e rodapé ficam fixos no template, como no design. Vídeo: `AsPbgbMiDzw`.
 - **Projeto**: a campanha é do Pulso, mas o dinheiro não é de projeto nenhum. As tabelas `natal_*` não levam `project_id`;
   o item do menu aparece para quem tem `natal.manage` e participa do Pulso (id 1). `podcastpulso.com` não é `public_host`

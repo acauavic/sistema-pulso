@@ -11,6 +11,7 @@ module.exports = [
       { kind: 'novo', text: 'A caixa do PIX mostra também a chave CNPJ do CEPAC com "Copiar chave", para quando o QR Code ou o código não funcionarem.' },
       { kind: 'novo', text: 'As logos da realização (HealthScale, Igreja 640, Estúdio Black House) e a do CEPAC levam ao site de cada um; os links se ajustam em Natal que Pulsa > Página > Editar. O vídeo do CEPAC passou a ser o player do YouTube, com o thumbnail dele.' },
       { kind: 'correcao', text: 'O código PIX saía com o favorecido "RECEBEDOR" e a cidade "BRASIL" porque os ajustes nunca salvos não usavam o padrão; agora sai "CEPAC BARUERI" e "BARUERI".' },
+      { kind: 'ajuste', text: 'O encontro de 15/12 fica com uma convidada só, a Elainne Ourives, e os textos não falam mais em duas gravações.' },
     ],
   },
   {

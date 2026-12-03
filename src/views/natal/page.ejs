@@ -58,7 +58,7 @@
     <span class="np-mono np-accent">A CAMPANHA FECHOU EM 15/12</span>
     <% } %>
     <svg class="np-count-beat" viewBox="0 0 620 140" fill="none" aria-hidden="true" preserveAspectRatio="none"><path d="M8 100 H176 L200 80 L224 112 L310 30 L396 112 L420 80 L444 100 H612" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="np-star" d="M310 2 L313.2 10.6 L322.4 11 L315.2 16.7 L317.6 25.5 L310 20.5 L302.4 25.5 L304.8 16.7 L297.6 11 L306.8 10.6 Z"/></svg>
-    <% if (dias >= 0) { %><p>Encerramento ao vivo em <b>15/12, em Barueri</b>, com Elainne Ourives e Dr. Juan Lambert.</p><% } else { %><p>Obrigado a todo mundo que fez um Natal pulsar.</p><% } %>
+    <% if (dias >= 0) { %><p>Encerramento ao vivo em <b>15/12, em Barueri</b>, com Elainne Ourives.</p><% } else { %><p>Obrigado a todo mundo que fez um Natal pulsar.</p><% } %>
     <a class="np-link" href="#encontro">Conhecer o encontro →</a>
   </aside>
 </section>
@@ -144,13 +144,12 @@
       <div><span class="np-mono np-accent">O ENCONTRO DE ENCERRAMENTO</span><span class="np-display np-event-date">15.12</span></div>
       <div class="np-mono np-event-when"><span>TERÇA-FEIRA</span><span>09H ÀS 17H</span><span>BARUERI · SP</span><% if (s.endereco) { %><span class="np-event-addr"><%= s.endereco %></span><% } %></div>
     </div>
-    <p class="np-voice np-accent np-event-lede">Um dia inteiro pra fechar o Natal que Pulsa, com duas gravações do Pulso ao vivo, na plateia.</p>
+    <p class="np-voice np-accent np-event-lede">Um dia inteiro pra fechar o Natal que Pulsa, com o Pulso gravando ao vivo e você na plateia.</p>
     <div class="np-event-grid">
       <figure class="np-guest"><img src="<%= base %>/a/natal/img/elainne-ourives.webp?v=<%= assetV %>" alt="Elainne Ourives" loading="lazy" decoding="async" class="np-guest-elainne"><figcaption><span class="np-display">Elainne Ourives</span><span class="np-mono">ESCRITORA, PALESTRANTE E EMPRESÁRIA</span></figcaption></figure>
-      <figure class="np-guest"><img src="<%= base %>/a/natal/img/juan-lambert.webp?v=<%= assetV %>" alt="Dr. Juan Lambert" loading="lazy" decoding="async" class="np-guest-juan"><figcaption><span class="np-display">Dr. Juan Lambert</span><span class="np-mono">MÉDICO E EMPRESÁRIO</span></figcaption></figure>
       <div class="np-day">
         <span class="np-mono np-accent">O DIA</span>
-        <div><b>Gravações ao vivo</b><span>Dois episódios do Pulso, com você na plateia</span></div>
+        <div><b>Pulso ao vivo</b><span>Gravação com Elainne Ourives e você na plateia</span></div>
         <div><b>Networking</b><span>Empresários, médicos e ex-convidados</span></div>
         <div><b>Entrega das doações</b><span>Com um momento rápido com o CEPAC</span></div>
         <div><b>Confraternização</b><span>O fim de ano do Pulso, com a comunidade</span></div>
@@ -164,7 +163,7 @@
       <div class="np-ticket np-ticket-main">
         <span class="np-mono">INGRESSO ESTÚDIO</span>
         <span class="np-display np-price">R$ 997</span>
-        <span>Plateia das duas gravações, networking e confraternização. 100% revertido em doação.</span>
+        <span>Plateia do Pulso ao vivo, networking e confraternização. 100% revertido em doação.</span>
         <% if (s.ingressoEstudio) { %><a class="np-btn np-btn-on-plum" href="<%= s.ingressoEstudio %>" target="_blank" rel="noopener">Quero o Estúdio</a><% } else { %><span class="np-soon">Ingressos em breve</span><% } %>
       </div>
       <div class="np-ticket np-ticket-alt">

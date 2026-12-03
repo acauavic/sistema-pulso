@@ -155,6 +155,13 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     for (const u of ['https://healthscale.example', 'https://igreja640.example', 'https://blackhouse.example']) assert.ok(page.text.includes(`href="${u}"`), u);
   });
 
+  it('o Dr. Juan Lambert não aparece mais (não vai participar do encontro)', async () => {
+    const page = await h.client(app.base).get('/natal');
+    assert.ok(!/juan|lambert/i.test(page.text));
+    assert.ok(page.text.includes('Elainne Ourives'));
+    assert.equal((await h.client(app.base).get('/natal/a/natal/img/juan-lambert.webp')).status, 404);
+  });
+
   it('a página tem a imagem de compartilhamento e o endereço canônico', async () => {
     const page = await h.client(app.base).get('/natal');
     assert.ok(page.text.includes('property="og:image" content="https://podcastpulso.com/natal/a/natal/img/og.jpg'));
