@@ -37,6 +37,7 @@ link curto no YOURLS + envio por e-mail via Brevo).
 - [Metas por pessoa](#metas-por-pessoa)
 - [Página pós-gravação](#página-pós-gravação)
 - [Site do Pulso (podcastpulso.com)](#site-do-pulso-podcastpulsocom)
+- [Natal que Pulsa (podcastpulso.com/natal)](#natal-que-pulsa-podcastpulsocomnatal)
 - [Arquitetura: processos, fila, rotinas e avisos](#arquitetura-processos-fila-rotinas-e-avisos)
 - [Assistente de IA](#assistente-de-ia)
 - [Segurança](#segurança)
@@ -682,6 +683,21 @@ O sistema é a fonte dos dados do site e recebe os formulários dele (`src/route
 - **Imagens** (`src/services/siteImages.js`): foto do convidado, logo do patrocinador (a principal, já pronta) e capa de post vão em endereço absoluto assinado (`/api/site/v1/imagem/:tipo/:id?e=…&s=…`), válido por 24 h e preso ao tipo e ao id; assinatura ruim, vencida ou sem imagem dá o mesmo 404.
 - **Formulários** `POST /api/site/v1/convidado` e `POST /api/site/v1/patrocinador` (`src/services/siteLeads.js`): JSON (resposta `{ ok }`) ou formulário comum (303 para o site). O pedido vira convidado ou patrocinador em Prospecção, com origem `site` e a UTM da visita, e a gestão recebe o aviso "Pedidos pelo site". Isca para robôs, validação campo a campo e limite por IP.
 - **No painel**: o patrocinador tem "Patrocinador oficial no site" (no máximo um; ao juntar duplicatas o selo passa para o que fica, e restaurar da lixeira com outro oficial volta sem o selo) e "Esconder do site". Apoiadores = Ganho, Ativo ou Inativo com logo. O convidado agendado tem "Estreia prevista", que vira a data de veiculação do episódio quando ele é criado.
+
+## Natal que Pulsa (podcastpulso.com/natal)
+
+Campanha beneficente do Pulso para o CEPAC Barueri (01 a 15/12/2026). A página mora no sistema: o Caddy manda
+`podcastpulso.com/natal` e `/natal/*` para o painel (`deploy/Caddyfile`); o resto do site continua estático.
+
+- **Página** (`src/routes/natal.js`, sem login): adote uma cartinha (sorteada e reservada por 30 minutos; "Pegar outra" troca) ou doe
+  qualquer valor (R$ 10 a R$ 50.000). O formulário pede nome, WhatsApp, e-mail, se quer o nome na linha de batimento e o aceite de
+  uso dos dados. O PIX copia e cola e o QR Code são gerados no sistema (`src/services/pix.js`), direto para a chave CNPJ do CEPAC, com
+  o identificador da doação (`NATAL0012`) para achar no extrato. Sem JavaScript, os passos viram páginas com formulários comuns.
+- **Painel** (Menu > Natal que Pulsa, `/campanhas/natal`, permissão "Cuidar da campanha de Natal"): Doações (confirmar depois de
+  conferir o extrato: fecha a cartinha, põe o nome na linha e manda o e-mail de agradecimento; corrigir o nome; cancelar; WhatsApp com
+  mensagem pronta), Cartinhas (gerar por faixa etária e sexo, colar uma lista ou uma por vez; presente padrão "Kit de Material
+  Escolar"; nomes inventados), Linha de batimento (nomes à mão), Apoiadoras (logo, link e ordem) e Página (links dos ingressos,
+  endereço do encontro, nome e cidade do PIX, encerrar a campanha). O WhatsApp de empresas é o de patrocínio (Gestão > WhatsApp dos convites).
 
 ## Cadência de abordagem
 
