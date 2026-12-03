@@ -4,6 +4,16 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.16.0', date: '2026-12-03', title: 'Natal que Pulsa: versão clara, R$ 0,33 de identificação e chave PIX de reserva',
+    items: [
+      { kind: 'ajuste', text: 'A página da campanha ficou clara (fundo bone, texto preto, vermelho de Natal nas ênfases e lilás nos momentos especiais), mais leve para quem chega pelo Instagram. O rodapé continua escuro, por causa das logos da realização.' },
+      { kind: 'novo', text: 'Toda doação leva R$ 0,33 a mais: no extrato do CEPAC, os centavos mostram que o PIX veio da campanha (no painel, toda doação termina em ,33). A tela do PIX explica os centavos, e o "outro valor" aceita reais inteiros.' },
+      { kind: 'novo', text: 'A caixa do PIX mostra também a chave CNPJ do CEPAC com "Copiar chave", para quando o QR Code ou o código não funcionarem.' },
+      { kind: 'novo', text: 'As logos da realização (HealthScale, Igreja 640, Estúdio Black House) e a do CEPAC levam ao site de cada um; os links se ajustam em Natal que Pulsa > Página > Editar. O vídeo do CEPAC passou a ser o player do YouTube, com o thumbnail dele.' },
+      { kind: 'correcao', text: 'O código PIX saía com o favorecido "RECEBEDOR" e a cidade "BRASIL" porque os ajustes nunca salvos não usavam o padrão; agora sai "CEPAC BARUERI" e "BARUERI".' },
+    ],
+  },
+  {
     version: '2.15.0', date: '2026-12-02', title: 'Natal que Pulsa: página da campanha com cartinhas e PIX, e o painel da equipe',
     items: [
       { kind: 'novo', text: 'podcastpulso.com/natal: a página da campanha do Pulso para o CEPAC Barueri. A pessoa adota uma cartinha (o envelope abre e mostra o presente, a faixa etária e o valor) ou doa qualquer valor, e recebe o QR Code e o PIX copia e cola já com o valor, direto na conta do CEPAC. No celular, o PIX começa pelo "Copiar código" (o QR fica para pagar de outro aparelho), e o botão voltar fecha a doação sem sair da página. Depois do "Já fiz o PIX", o nome dela aparece na tela de obrigado, com o "Passa o pulso" para o WhatsApp.' },
