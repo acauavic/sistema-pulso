@@ -894,7 +894,7 @@ router.get(['/episodios/:id/quadros/:fid', '/quadros/:fid'], requirePerm('episod
     : await db.query('SELECT storage_key FROM episode_frames WHERE id = $1 AND episode_id = $2', [req.params.fid, req.params.id]);
   if (!f) return notFound(res);
   return require('../services/webImage').send(req, res, { // quadro do vídeo: WebP para ver (nunca muda)
-    key: f.storage_key, maxSide: 1600, headers: { 'Cache-Control': 'private, max-age=86400' },
+    key: f.storage_key, maxSide: req.query.w === '320' ? 320 : 1600, headers: { 'Cache-Control': 'private, max-age=86400' }, // ?w=320: miniatura das listas do editor
     fallback: async () => res.set('Cache-Control', 'private, max-age=300').redirect(302, await b2.presignGet(f.storage_key, { expires: 3600 })),
   });
 }));

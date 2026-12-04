@@ -142,14 +142,14 @@ router.post(['/episodios/:id/capas/imagem', '/capas/imagem'], requirePerm('episo
   if (clipId) {
     const { rows: [c] } = await db.query('SELECT episode_id FROM episode_clips WHERE id = $1', [clipId]);
     if (!c || (req.params.id !== undefined && String(c.episode_id) !== String(req.params.id))) return res.status(404).json({ ok: false, error: 'Corte não encontrado.' });
-    const frame = await store.addCustomImage(c.episode_id, { buffer: req.body, clipId });
+    const frame = await store.addCustomImage(c.episode_id, { buffer: req.body, clipId, analyze: 'later' });
     if (frame.error) return res.status(400).json({ ok: false, error: frame.error });
     return res.json({ ok: true, frame: { id: frame.id, ref: `f${frame.id}`, width: frame.width, height: frame.height, at_ms: frame.at_ms, score: frame.score, analysis: frame.analysis } });
   }
   if (!isIntId(episodeId)) return res.status(404).json({ ok: false });
   const { rows: [ep] } = await db.query('SELECT 1 FROM episodes WHERE id = $1', [episodeId]);
   if (!ep) return res.status(404).json({ ok: false });
-  const frame = await store.addCustomImage(episodeId, { buffer: req.body, clipId: null });
+  const frame = await store.addCustomImage(episodeId, { buffer: req.body, clipId: null, analyze: 'later' });
   if (frame.error) return res.status(400).json({ ok: false, error: frame.error });
   await prod.addEvent(episodeId, req.user.id, 'capas', 'Imagem enviada para usar como fundo de capa');
   res.json({ ok: true, frame: { id: frame.id, ref: `f${frame.id}`, width: frame.width, height: frame.height, at_ms: frame.at_ms, score: frame.score, analysis: frame.analysis } });
@@ -183,7 +183,8 @@ router.post(both('/foto'), requirePerm('episodes.read'), wrap(async (req, res) =
   const { rows: [file] } = await db.query("SELECT * FROM episode_files WHERE id = $1 AND episode_id = $2 AND kind IN ('foto', 'bastidor') AND status = 'pronto'", [fileId, episodeId]);
   if (!file || !PHOTO_EXT.test(file.filename)) return res.status(404).json({ ok: false, error: 'Fotografia não encontrada (ou em formato que não abre aqui, como HEIC).' });
   const { rows: [same] } = await db.query(
-    "SELECT * FROM episode_frames WHERE (analysis->>'from_file')::int = $1 AND clip_id IS NOT DISTINCT FROM $2 AND (clip_id IS NOT NULL OR episode_id = $3) ORDER BY id DESC LIMIT 1", [file.id, c.clip_id || null, episodeId]);
+    // só a cópia feita depois da correção da rotação (up = 2): as antigas podem estar deitadas (a foto tirada em pé girava duas vezes)
+    "SELECT * FROM episode_frames WHERE (analysis->>'from_file')::int = $1 AND analysis->>'up' = '2' AND clip_id IS NOT DISTINCT FROM $2 AND (clip_id IS NOT NULL OR episode_id = $3) ORDER BY id DESC LIMIT 1", [file.id, c.clip_id || null, episodeId]);
   if (same) {
     const [f] = (await store.loadFrames(c.episode_id, { clipId: c.clip_id ?? null, custom: true })).filter((x) => x.id === same.id);
     if (f) return res.json({ ok: true, reused: true, frame: frameOut(f) });
@@ -191,10 +192,25 @@ router.post(both('/foto'), requirePerm('episodes.read'), wrap(async (req, res) =
   if (Number(file.size_bytes) > 60 * 1024 * 1024) return res.status(413).json({ ok: false, error: 'Fotografia grande demais para virar fundo (limite de 60 MB).' });
   const obj = await b2.getObject(file.storage_key);
   if (!obj) return res.status(404).json({ ok: false, error: 'A fotografia não está no armazenamento.' });
-  const frame = await store.addCustomImage(episodeId, { buffer: Buffer.from(await obj.arrayBuffer()), clipId: c.clip_id || null, fromFile: file.id });
+  // devolve assim que a foto está em pé e guardada; os rostos chegam depois, por /quadros/:fid/rostos (o editor pede sozinho)
+  const frame = await store.addCustomImage(episodeId, { buffer: Buffer.from(await obj.arrayBuffer()), clipId: c.clip_id || null, fromFile: file.id, analyze: 'later' });
   if (frame.error) return res.status(400).json({ ok: false, error: frame.error });
   await prod.addEvent(episodeId, req.user.id, 'capas', `Fotografia usada como fundo de capa: ${file.filename}`);
   res.json({ ok: true, reused: false, frame: frameOut(frame) });
+}));
+
+// Os rostos de uma imagem que entrou no editor sem esperar a IA (fotografia ou imagem enviada). A foto já está na tela; quando a
+// leitura chega, o editor acerta as zonas de rosto. { ok: false } = a IA não leu agora (a foto segue "não conferida").
+router.post(['/episodios/:id/quadros/:fid/rostos', '/quadros/:fid/rostos'], requirePerm('episodes.read'), wrap(async (req, res) => {
+  if (!canDesign(req.user.role) && !canGenerate(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
+  if (!isIntId(req.params.fid) || (req.params.id !== undefined && !isIntId(req.params.id))) return res.status(404).json({ ok: false });
+  const { rows: [f] } = req.params.id === undefined
+    ? await db.query('SELECT id FROM episode_frames WHERE id = $1', [req.params.fid])
+    : await db.query('SELECT id FROM episode_frames WHERE id = $1 AND episode_id = $2', [req.params.fid, req.params.id]);
+  if (!f) return res.status(404).json({ ok: false, error: 'Imagem não encontrada.' });
+  const a = await store.readFaces(f.id);
+  if (!a) return res.json({ ok: false, error: 'Não deu para conferir os rostos agora.' });
+  res.json({ ok: true, analysis: { rostos: a.rostos || [], caixas_de_texto: a.caixas_de_texto || [], custom: Boolean(a.custom), unchecked: Boolean(a.unchecked), from_file: a.from_file || null } });
 }));
 
 router.post(both(), requirePerm('episodes.read'), wrap(async (req, res) => {

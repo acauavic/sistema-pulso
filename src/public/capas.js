@@ -165,7 +165,7 @@
     const list = st.frames.filter((f) => (photosTab ? f.photo : !f.photo));
     for (const f of list) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = `adjust-frame${f.ref === st.frame ? ' on' : ''}`;
-      const img = document.createElement('img'); img.src = f.url; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      const img = document.createElement('img'); img.src = `${f.url}?w=320`; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; // miniatura leve; a grande vem ao escolher
       btn.append(img);
       if (!f.face) { const tag = document.createElement('span'); tag.className = 'mono small adjust-frame-tag'; tag.textContent = 'SEM ROSTO'; btn.append(tag); }
       btn.addEventListener('click', async () => { st.frame = f.ref; await loadImage(f); renderFrames(); draw(); });
@@ -187,6 +187,14 @@
             const fr = { ref: json.frame.ref, url: `/quadros/${json.frame.id}`, w: json.frame.width, h: json.frame.height, face: r ? { x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h } : null, photo: true, fileId: p.id };
             if (!st.frames.some((x) => x.ref === fr.ref)) st.frames.push(fr);
             st.frame = fr.ref; await loadImage(fr); renderFrames(); draw();
+            if (json.frame.analysis?.unchecked) { // a foto já está na tela; o rosto chega em seguida (a IA lê sem segurar a imagem)
+              fetch(`/quadros/${json.frame.id}/rostos`, { method: 'POST', headers: { Accept: 'application/json', 'x-csrf-token': csrf } }).then((x) => x.json()).then((a) => {
+                const r2 = a && a.ok ? (a.analysis.rostos || []).slice().sort((p1, p2) => p2.w * p2.h - p1.w * p1.h)[0] : null;
+                if (!r2) return;
+                fr.face = { x: r2.x + r2.w / 2, y: r2.y + r2.h / 2, h: r2.h };
+                renderFrames(); draw();
+              }).catch(() => {});
+            }
           } catch (err) { $('[data-aj-error]').textContent = err.message; btn.classList.remove('is-busy'); btn.disabled = false; }
         });
         box.append(btn);

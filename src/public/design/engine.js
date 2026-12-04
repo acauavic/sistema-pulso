@@ -543,7 +543,16 @@
       if (f.brightness != null && f.brightness !== 1) parts.push(`brightness(${f.brightness})`);
       if (parts.length) ctx.filter = parts.join(' ');
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-      if (layer.mirror) { // espelha só a foto, dentro da própria caixa (o editor guarda o rosto no mesmo ponto do painel)
+      const turn = rotOf(layer); // girar a foto (layer.rot: 0/90/180/270, horário): `img` é a caixa já girada; primeiro gira, depois espelha
+      if (turn) {
+        const dw = turn % 180 ? layer.img.h : layer.img.w; const dh = turn % 180 ? layer.img.w : layer.img.h;
+        ctx.save();
+        ctx.translate(x + layer.img.x + layer.img.w / 2, y + layer.img.y + layer.img.h / 2);
+        if (layer.mirror) ctx.scale(-1, 1);
+        ctx.rotate((turn * Math.PI) / 180);
+        ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      } else if (layer.mirror) { // espelha só a foto, dentro da própria caixa (o editor guarda o rosto no mesmo ponto do painel)
         ctx.save(); const mx = x + layer.img.x + layer.img.w / 2;
         ctx.translate(mx, 0); ctx.scale(-1, 1); ctx.translate(-mx, 0);
         ctx.drawImage(im, x + layer.img.x, y + layer.img.y, layer.img.w, layer.img.h);

@@ -70,11 +70,13 @@
 
   // ---------------------------------------------------------------- zonas de rosto e legenda
   // A foto de uma camada no formato dos modelos: tamanho do arquivo e o rosto (a marcação feita na janela Ajustar ou o da análise).
-  const photoInfo = (l) => {
-    const f = l && l.ref ? frameById[l.ref] : null;
+  // rawInfo: o arquivo como ele é; photoInfo: como a foto está na camada (girada, se a pessoa girou).
+  const rawInfo = (ref) => {
+    const f = ref ? frameById[ref] : null;
     if (!f || !M) return null;
-    return { w: f.width, h: f.height, face: M.faceOf(f.analysis?.rostos, spec.photo?.ref === l.ref ? spec.photo.face : null) };
+    return { w: f.width, h: f.height, face: M.faceOf(f.analysis?.rostos, spec.photo?.ref === ref ? spec.photo.face : null) };
   };
+  const photoInfo = (l) => (l ? M && M.turn(rawInfo(l.ref), l.rot) : null);
   function recomputeCtx() {
     const faces = []; const blocks = []; const insets = [];
     const addFrom = (ref, bg, W, H, ox, oy) => {
@@ -86,7 +88,7 @@
     };
     if (spec.bg?.kind === 'frame') addFrom(spec.bg.ref, spec.bg, spec.width, spec.height, 0, 0);
     if (spec.bg?.kind === 'panels') spec.bg.panels.forEach((p) => addFrom(p.ref, p.bg, p.rect.w, p.rect.h, p.rect.x, p.rect.y));
-    if (M) faces.push(...M.facesOf(spec, (ref) => photoInfo({ ref })));
+    if (M) faces.push(...M.facesOf(spec, rawInfo));
     ctxData = { faces, blocks, insets };
   }
 
@@ -458,6 +460,20 @@
     return null;
   };
   // Move a foto dentro do painel (o painel fica no lugar do modelo; a foto anda por dentro, sem deixar buraco).
+  // Onde o rosto da foto está no painel agora (ponto e altura, em px do painel); sem foto, o lugar padrão do recorte.
+  function facePoint(l) {
+    const cur = photoInfo(l);
+    if (!cur || !l.img) return { tx: l.w / 2, ty: l.h * 0.42, th: l.h * 0.42 };
+    const fc = cur.face || M.DEFAULT_FACE;
+    return { tx: l.img.x + (l.mirror ? 1 - fc.x : fc.x) * l.img.w, ty: l.img.y + fc.y * l.img.h, th: fc.h * l.img.h };
+  }
+  // Recorta a foto da camada (como ela está: girada, espelhada) com o rosto no ponto dado.
+  function placeAt(l, at) {
+    const now = photoInfo(l); if (!now) return;
+    const f = now.face || null;
+    const c = M.crop({ w: now.w, h: now.h, face: f && l.mirror ? { ...f, x: 1 - f.x } : f }, l.w, l.h, at.tx, at.ty, at.th, spec.scale || 1);
+    if (c) { l.img = c.img; l.fade = c.fade; }
+  }
   function panPhoto(l, x, y) {
     const info = photoInfo(l); if (!info || !l.img) return;
     const out = M.placePhoto(l, info, { s: l.img.w / info.w, x, y });
@@ -622,7 +638,13 @@
     const t = photoTarget(); if (!t) return;
     const k2 = b.dataset.orient;
     change(Symbol('orientar'), () => {
-      if (t.kind === 'layer') { // espelhar a foto do modelo: o rosto fica no mesmo ponto do painel
+      if (t.kind === 'layer' && (k2 === 'rotL' || k2 === 'rotR')) { // girar a foto do modelo: o rosto continua no mesmo ponto do painel
+        const l = t.l; if (!l.img) return;
+        const at = facePoint(l);
+        const r = (((l.rot || 0) + (k2 === 'rotR' ? 90 : -90)) % 360 + 360) % 360;
+        if (r) l.rot = r; else delete l.rot;
+        placeAt(l, at);
+      } else if (t.kind === 'layer') { // espelhar a foto do modelo: o rosto fica no mesmo ponto do painel
         const l = t.l; const info = photoInfo(l);
         if (k2 !== 'flipX' || !l.img) return;
         const f = (info && info.face) || M.DEFAULT_FACE; const before = l.mirror ? 1 - f.x : f.x;
@@ -660,19 +682,33 @@
 
   // Foto nova (quadro, fotografia do episódio ou imagem enviada). Na capa do modelo, entra no painel da foto com o rosto no mesmo
   // ponto e na mesma altura da foto anterior; nas capas antigas vira o fundo (ou o painel escolhido), sem giro nem ajustes antigos.
+  let placed = null;
+  // Os rostos de uma foto que entrou sem esperar a IA: chegam depois e acertam as zonas (e o recorte, se a pessoa ainda não mexeu).
+  async function fetchFaces(f, say) {
+    if (!f.analysis || !f.analysis.unchecked) return;
+    try {
+      const res = await fetch(`${data.imageBase}${f.id}/rostos`, { method: 'POST', headers: { Accept: 'application/json', 'x-csrf-token': csrf } });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) { say('Foto aplicada, mas os rostos não foram conferidos: veja se o texto não cobre ninguém.'); return; }
+      frameById[f.ref].analysis = { ...frameById[f.ref].analysis, ...json.analysis };
+      const l = photoLayers().find((x) => x.ref === f.ref);
+      if (l && placed && placed.ref === f.ref && !l.rot && !l.mirror && JSON.stringify(l.img) === placed.img) placeAt(l, placed.at);
+      recomputeCtx(); draw(); refreshBg();
+      say(json.analysis.rostos.length ? 'Foto aplicada e rostos conferidos. Acerte o enquadramento acima, se precisar.' : 'Foto aplicada. Não achei rosto nela: acerte o enquadramento acima.');
+    } catch { say('Foto aplicada, mas os rostos não foram conferidos: veja se o texto não cobre ninguém.'); }
+  }
   async function applyFrame(f) {
     if (!frameById[f.ref]) { data.frames.push(f); frameById[f.ref] = f; }
     await loadImage(f.ref);
     const t = photoTarget();
     snapshot(); lastGroup = null;
     if (t && t.kind === 'layer' && M) {
-      const l = t.l; const cur = photoInfo(l);
-      let tx = l.w / 2; let ty = l.h * 0.42; let th = l.h * 0.42;
-      if (cur && l.img) { const fc = cur.face || M.DEFAULT_FACE; tx = l.img.x + (l.mirror ? 1 - fc.x : fc.x) * l.img.w; ty = l.img.y + fc.y * l.img.h; th = fc.h * l.img.h; }
-      const c = M.crop({ w: f.width, h: f.height, face: M.faceOf(f.analysis?.rostos, null) }, l.w, l.h, tx, ty, th, spec.scale || 1);
-      l.ref = f.ref; l.img = c.img; l.fade = c.fade; delete l.mirror;
+      const l = t.l; const at = facePoint(l);
+      const c = M.crop({ w: f.width, h: f.height, face: M.faceOf(f.analysis?.rostos, null) }, l.w, l.h, at.tx, at.ty, at.th, spec.scale || 1);
+      l.ref = f.ref; l.img = c.img; l.fade = c.fade; delete l.mirror; delete l.rot;
       if (!l.filter) l.filter = { saturate: 0.85, contrast: 1.06 };
       spec.photo = { ref: f.ref };
+      placed = { ref: f.ref, at, img: JSON.stringify(l.img) }; // para acertar o recorte quando os rostos chegarem (se ninguém mexeu)
     } else {
       const target = spec.bg.kind === 'panels' ? spec.bg.panels[panelIndex] : null;
       const fresh = { fit: 'cover', zoom: 1, cx: 0.5, cy: 0.5, align: 'center', rot: 0, flipX: false, flipY: false, adjust: undefined };
@@ -695,10 +731,11 @@
     picker.classList.toggle('is-wide', wide);
     data.frames.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).forEach((f) => {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.ref = f.ref; b.className = f.ref === current ? 'on' : ''; b.setAttribute('aria-pressed', String(f.ref === current));
-      const img = document.createElement('img'); img.src = `${data.imageBase}${f.id}`; img.alt = `Quadro em ${Math.round(f.at_ms / 1000)} s`; img.loading = 'lazy'; img.decoding = 'async';
+      const img = document.createElement('img'); img.src = `${data.imageBase}${f.id}?w=320`; img.alt = `Quadro em ${Math.round(f.at_ms / 1000)} s`; img.loading = 'lazy'; img.decoding = 'async';
       const cap = document.createElement('span'); cap.className = 'handle'; cap.textContent = f.analysis.from_file ? 'fotografia' : f.analysis.custom ? 'enviada' : `${Math.floor(f.at_ms / 60000)}:${String(Math.floor((f.at_ms % 60000) / 1000)).padStart(2, '0')}`;
       b.append(img, cap);
       b.addEventListener('click', () => applyFrame(f));
+      b.addEventListener('pointerenter', () => loadImage(f.ref), { once: true }); // adianta a imagem grande só de quem a pessoa aponta
       picker.appendChild(b);
     });
   }
@@ -733,13 +770,14 @@
   async function usePhoto(p, btn) {
     const msg = $('[data-photo-msg]');
     if (btn.classList.contains('busy')) return;
-    btn.classList.add('busy'); msg.textContent = `Preparando ${p.name}: deixando em pé e conferindo os rostos…`;
+    btn.classList.add('busy'); msg.textContent = `Preparando ${p.name}…`;
     try {
       const res = await fetch(data.photoUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'x-csrf-token': csrf }, body: new URLSearchParams({ arquivo: p.id }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) throw new Error(json.error || 'Tente de novo em alguns segundos.');
       await applyFrame(json.frame);
-      msg.textContent = json.frame.analysis.unchecked ? 'Foto aplicada, mas os rostos não foram conferidos: veja se o texto não cobre ninguém.' : 'Foto aplicada. Acerte o enquadramento acima, se precisar.';
+      msg.textContent = json.frame.analysis.unchecked ? 'Foto aplicada. Conferindo os rostos…' : 'Foto aplicada. Acerte o enquadramento acima, se precisar.';
+      fetchFaces(json.frame, (t) => { msg.textContent = t; });
     } catch (err) { msg.textContent = `Não deu para usar a foto. ${err.message}`; } finally { btn.classList.remove('busy'); }
   }
   const upload = $('[data-upload]');
@@ -752,7 +790,8 @@
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) throw new Error(json.error || 'Tente de novo em alguns segundos.');
       await applyFrame(json.frame);
-      msg.textContent = json.frame.analysis.unchecked ? 'Imagem aplicada, mas os rostos não foram conferidos: olhe com atenção se o texto não cobre ninguém.' : 'Imagem aplicada.';
+      msg.textContent = json.frame.analysis.unchecked ? 'Imagem aplicada. Conferindo os rostos…' : 'Imagem aplicada.';
+      fetchFaces(json.frame, (t) => { msg.textContent = t.replace(/^Foto/, 'Imagem'); });
     } catch (err) { msg.textContent = `Não deu para enviar. ${err.message}`; } finally { upload.value = ''; }
   });
 
@@ -794,6 +833,7 @@
     for (const l of spec.layers) if (l.type === 'photo') ORIG_FILTER[l.id] = JSON.parse(JSON.stringify(l.filter || {}));
     selectedId = (spec.layers.find((l) => !l.hidden && (l.type === 'text' || l.type === 'tarja') && (l.role || 'main') === 'main') || {}).id || null;
     draw(); refreshPanels(); syncHistory();
-    data.frames.forEach((f) => loadImage(f.ref)); // o resto dos quadros em segundo plano (para trocar a foto sem esperar)
+    // os outros quadros não são baixados de antemão: dezenas de imagens grandes enchiam a fila do servidor, e a foto escolhida
+    // esperava atrás delas. A lista usa miniaturas (?w=320) e a imagem grande vem quando a pessoa aponta ou escolhe.
   })();
 })();

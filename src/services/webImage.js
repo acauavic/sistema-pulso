@@ -31,14 +31,15 @@ async function originalBytes(key) {
 }
 
 // Caminho do WebP no disco (gera agora se faltar). version: muda quando o conteúdo muda sem trocar a chave (ex.: capa refeita).
-async function cached(key, { version = '', maxSide = 2000, quality = 80, load = originalBytes } = {}) {
+// urgent: fura a fila (a imagem já está na memória de quem chamou, ex.: a foto que acabou de entrar no editor de capas).
+async function cached(key, { version = '', maxSide = 2000, quality = 80, load = originalBytes, urgent = false } = {}) {
   const f = fileFor(key, version, maxSide);
   try { if (fs.statSync(f).size > 0) return f; } catch { /* ainda não existe */ }
   const id = `${key}|${version}|${maxSide}`;
   if ((failed.get(id) || 0) > Date.now()) return null;
   if (inflight.has(id)) return inflight.get(id);
   const job = (async () => {
-    await slot();
+    if (!urgent) await slot();
     try {
       const { shrink, jpegOrientation } = require('./previews');
       const original = await load(key);
@@ -52,7 +53,7 @@ async function cached(key, { version = '', maxSide = 2000, quality = 80, load = 
       console.error('[webp]', key, err.message);
       failed.set(id, Date.now() + 10 * 60_000);
       return null;
-    } finally { free(); inflight.delete(id); }
+    } finally { if (!urgent) free(); inflight.delete(id); }
   })();
   inflight.set(id, job);
   return job;

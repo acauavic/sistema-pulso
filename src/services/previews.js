@@ -52,10 +52,29 @@ function jpegOrientation(buf) {
   return 1;
 }
 
-// Reduz para caber em `side` (sem aumentar), aplica a rotação e devolve WebP (padrão: para ver no sistema) ou JPEG.
-async function shrink(buf, side, orientation = 1, quality = 82, format = 'webp') {
+// A biblioteca de imagem (@napi-rs/canvas) passou a aplicar sozinha a rotação gravada pela câmera ao abrir o JPEG (a 1.x faz; as
+// antigas não faziam). Aplicar de novo aqui deitava a foto tirada em pé. Confere uma vez, com um JPEG de teste de 4×2 e EXIF 6:
+// se ele abre como 2×4, a biblioteca já girou e a nossa rotação não entra.
+let libTurns = null;
+async function libraryOrients() {
+  if (libTurns !== null) return libTurns;
+  try {
+    const { createCanvas, loadImage } = require('@napi-rs/canvas');
+    const c = createCanvas(4, 2); c.getContext('2d').fillRect(0, 0, 4, 2);
+    const jpg = c.toBuffer('image/jpeg', 80);
+    const exif = Buffer.concat([Buffer.from('Exif\0\0', 'binary'), Buffer.from('4d4d002a00000008000101120003000000010006000000000000', 'hex')]);
+    const app1 = Buffer.concat([Buffer.from([0xFF, 0xE1, (exif.length + 2) >> 8, (exif.length + 2) & 255]), exif]);
+    const img = await loadImage(Buffer.concat([jpg.subarray(0, 2), app1, jpg.subarray(2)]));
+    libTurns = img.width === 2 && img.height === 4;
+  } catch { libTurns = false; }
+  return libTurns;
+}
+
+// Abre a imagem uma vez e desenha em pé, cabendo em `side` (sem aumentar). Devolve o canvas (quem chama codifica no formato que quiser).
+async function upright(buf, side, orientation = 1) {
   const { createCanvas, loadImage } = require('@napi-rs/canvas');
   const img = await loadImage(buf);
+  if (orientation !== 1 && await libraryOrients()) orientation = 1; // já veio em pé
   const turned = orientation >= 5;
   const srcW = turned ? img.height : img.width; const srcH = turned ? img.width : img.height;
   const k = Math.min(1, side / Math.max(srcW, srcH));
@@ -65,7 +84,20 @@ async function shrink(buf, side, orientation = 1, quality = 82, format = 'webp')
   const T = { 2: [-1, 0, 0, 1, w, 0], 3: [-1, 0, 0, -1, w, h], 4: [1, 0, 0, -1, 0, h], 5: [0, 1, 1, 0, 0, 0], 6: [0, 1, -1, 0, h, 0], 7: [0, -1, -1, 0, h, w], 8: [0, -1, 1, 0, 0, w] }[orientation];
   if (T) ctx.transform(...T);
   ctx.drawImage(img, 0, 0, w, h);
-  return canvas.encode(format === 'jpeg' ? 'jpeg' : 'webp', quality);
+  return canvas;
+}
+// Reduz para caber em `side` (sem aumentar), deixa em pé e devolve WebP (padrão: para ver no sistema) ou JPEG.
+async function shrink(buf, side, orientation = 1, quality = 82, format = 'webp') {
+  return (await upright(buf, side, orientation)).encode(format === 'jpeg' ? 'jpeg' : 'webp', quality);
+}
+// Reduz um canvas já aberto (sem decodificar o original de novo).
+function resized(canvas, side) {
+  const { createCanvas } = require('@napi-rs/canvas');
+  const k = Math.min(1, side / Math.max(canvas.width, canvas.height));
+  const out = createCanvas(Math.max(1, Math.round(canvas.width * k)), Math.max(1, Math.round(canvas.height * k)));
+  const ctx = out.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(canvas, 0, 0, out.width, out.height);
+  return out;
 }
 
 async function imageBytes(file) {
@@ -160,4 +192,4 @@ async function receive(file, size, buf) {
   return { ok: true, bytes: clean.length };
 }
 
-module.exports = { SIZES, mediaType, hasPreview, jpegOrientation, shrink, get, receive, stored, removeFor, removeEpisode };
+module.exports = { SIZES, mediaType, hasPreview, jpegOrientation, libraryOrients, upright, resized, shrink, get, receive, stored, removeFor, removeEpisode };

@@ -127,6 +127,7 @@ function sanitizeSpec(input, { allowedRefs, base = null }) {
         fade: num(l.fade, 0, 800, 0), shape: l.shape === 'circle' ? 'circle' : 'rect', bgColor: color(l.bgColor, engine.BRAND.black), filter,
         ...(l.border && color(l.border.color, null) ? { border: { color: l.border.color, width: num(l.border.width, 0, 60, 8) } } : {}),
         ...(bool(l.mirror) ? { mirror: true } : {}),
+        ...([90, 180, 270].includes(Number(l.rot)) ? { rot: Number(l.rot) } : {}), // foto girada no editor
       });
     } else if (l.type === 'gradient') {
       const stops = (Array.isArray(l.stops) ? l.stops : []).slice(0, 10).filter((s) => Array.isArray(s) && s.length === 2 && color(s[1], null)).map(([at, c]) => [num(at, 0, 1, 0), c]);

@@ -125,35 +125,73 @@ async function updateCover(cover, spec, ctx, userId) {
 // Imagem enviada pela equipe para ser o fundo de uma capa. Reduz para no máximo 2400 px, guarda como JPEG e tenta ler os rostos
 // com a IA; se a IA não estiver disponível, a imagem é aceita mas marcada como "não conferida" (o editor avisa).
 // fromFile: id da fotografia do episódio de onde a imagem veio (para reaproveitar se usarem a mesma foto de novo).
+// analyze: true = lê os rostos com a IA antes de devolver (como sempre); false = não lê; 'later' = devolve na hora, marcada como
+// "não conferida", e quem chamou pede a leitura depois (readFaces): a foto aparece no editor sem esperar a IA.
 async function addCustomImage(episodeId, { buffer, clipId = null, fromFile = null, analyze = true }) {
-  const { loadImage } = require('@napi-rs/canvas');
   const previews = require('./previews');
   const raw = Buffer.from(buffer);
-  let img;
-  try { img = await loadImage(raw); } catch { return { error: 'Não consegui abrir esta imagem. Use JPG, PNG ou WebP (HEIC e RAW não abrem aqui).' }; }
-  if (img.width < 400 || img.height < 400) return { error: 'A imagem é muito pequena (mínimo 400 px de cada lado).' };
-  const orientation = previews.jpegOrientation(raw); // foto de câmera/celular: já entra em pé
-  const jpeg = await previews.shrink(raw, 2400, orientation, 92, 'jpeg');
-  const dims = await loadImage(jpeg);
-  const big = { width: dims.width, height: dims.height };
-  let analysis = { rostos: [], caixas_de_texto: [], custom: true, unchecked: true, ...(fromFile ? { from_file: Number(fromFile) } : {}) };
-  if (analyze && config.geminiConfigured) {
-    const dir = await media.tempDir('pulso-img-');
-    try {
-      const small = path.join(dir, 'small.jpg');
-      fs.writeFileSync(small, await previews.shrink(raw, 768, orientation, 80, 'jpeg'));
-      const [a] = await require('./finalization').analyzeFrames([{ small, at_ms: 0, width: big.width, height: big.height }], { attempts: 2, timeoutMs: 25_000 }); // resposta rápida: se a IA estiver ocupada, segue sem conferir
-      if (a) analysis = { ...a, custom: true, ...(fromFile ? { from_file: Number(fromFile) } : {}) };
-    } catch (err) {
-      console.error('Imagem enviada sem leitura da IA:', err.message);
-    } finally { await media.rmDir(dir); }
+  let big;
+  // abre o arquivo uma vez só (antes eram três: conferir, reduzir e a cópia pequena da IA) e já deixa em pé
+  try { big = await previews.upright(raw, 2400, previews.jpegOrientation(raw)); } catch { return { error: 'Não consegui abrir esta imagem. Use JPG, PNG ou WebP (HEIC e RAW não abrem aqui).' }; }
+  if (big.width < 400 || big.height < 400) return { error: 'A imagem é muito pequena (mínimo 400 px de cada lado).' };
+  const jpeg = await big.encode('jpeg', 92);
+  const base = { rostos: [], caixas_de_texto: [], custom: true, up: 2, ...(fromFile ? { from_file: Number(fromFile) } : {}) }; // up: 2 = em pé de verdade (2.17)
+  let analysis = { ...base, unchecked: true };
+  if (analyze === true && config.geminiConfigured) {
+    const a = await facesOfImage(await previews.resized(big, 768).encode('jpeg', 80), big);
+    if (a) analysis = { ...a, ...base, rostos: a.rostos || [], caixas_de_texto: a.caixas_de_texto || [] };
   }
   const key = await b2.keyFor(...ownerKey(episodeId, clipId), 'quadros', `enviada-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.jpg`);
   await b2.putObject(key, jpeg, 'image/jpeg');
   const { rows: [r] } = await db.query(
     'INSERT INTO episode_frames (episode_id, clip_id, at_ms, storage_key, width, height, analysis, score) VALUES ($1,$2,0,$3,$4,$5,$6,NULL) RETURNING *',
     [episodeId, clipId, key, big.width, big.height, JSON.stringify(analysis)]);
+  // a imagem que o editor vai pedir em seguida (WebP de 1600 e a miniatura) já fica pronta no disco, sem entrar na fila das conversões
+  const web = require('./webImage');
+  await Promise.all(FRAME_SIDES.map((side) => web.cached(key, { maxSide: side, load: async () => jpeg, urgent: true }).catch(() => null)));
   return { ...r, analysis: { ...analysis, rostos: normalizeBoxes(analysis.rostos, r), caixas_de_texto: normalizeBoxes(analysis.caixas_de_texto, r) } };
+}
+const FRAME_SIDES = [1600, 320]; // os dois tamanhos em que o painel mostra um quadro (o desenho e a miniatura da lista)
+
+// Lê os rostos de uma imagem pequena (JPEG de até 768 px) com a IA. Resposta rápida: se a IA estiver ocupada, segue sem conferir.
+async function facesOfImage(smallJpeg, { width, height }) {
+  const dir = await media.tempDir('pulso-img-');
+  try {
+    const small = path.join(dir, 'small.jpg');
+    fs.writeFileSync(small, smallJpeg);
+    const [a] = await require('./finalization').analyzeFrames([{ small, at_ms: 0, width, height }], { attempts: 2, timeoutMs: 25_000 });
+    return a || null;
+  } catch (err) {
+    console.error('Imagem enviada sem leitura da IA:', err.message);
+    return null;
+  } finally { await media.rmDir(dir); }
+}
+
+// A leitura dos rostos de uma imagem enviada que entrou sem conferir (analyze: 'later'). Guarda no quadro e devolve a análise
+// (caixas de 0 a 1). Dois pedidos ao mesmo tempo para o mesmo quadro fazem uma leitura só. null = não deu para ler agora.
+const reading = new Map();
+async function readFaces(frameId) {
+  const id = Number(frameId);
+  if (reading.has(id)) return reading.get(id);
+  const job = (async () => {
+    const { rows: [f] } = await db.query('SELECT * FROM episode_frames WHERE id = $1', [id]);
+    if (!f) return null;
+    const cur = f.analysis || {};
+    const out = (a) => ({ ...a, rostos: normalizeBoxes(a.rostos, f), caixas_de_texto: normalizeBoxes(a.caixas_de_texto, f) });
+    if (!cur.custom || !cur.unchecked) return out(cur); // quadro do vídeo, ou já conferido
+    if (!config.geminiConfigured) return null;
+    const obj = await b2.getObject(f.storage_key);
+    if (!obj) return null;
+    const previews = require('./previews');
+    const small = await previews.shrink(Buffer.from(await obj.arrayBuffer()), 768, 1, 80, 'jpeg');
+    const a = await facesOfImage(small, f);
+    if (!a) return null;
+    const next = { ...a, custom: true, ...(cur.up ? { up: cur.up } : {}), ...(cur.from_file ? { from_file: cur.from_file } : {}), rostos: a.rostos || [], caixas_de_texto: a.caixas_de_texto || [] };
+    await db.query('UPDATE episode_frames SET analysis = $2 WHERE id = $1', [id, JSON.stringify(next)]);
+    return out(next);
+  })().finally(() => reading.delete(id));
+  reading.set(id, job);
+  return job;
 }
 
 // Capa pronta, feita fora do sistema (Canva, Photoshop): a imagem vira um quadro enviado (sem a leitura da IA: não depende dela) e a
@@ -273,4 +311,4 @@ async function generateForEpisode(episodeId, { kinds = ['youtube_thumb', 'post_q
   return created;
 }
 
-module.exports = { THUMB_SIDE, prewarm, ownerKey, addCustomImage, uploadedCover, loadFrames, imageBuffers, refsOf, render, insertCover, updateCover, generateForEpisode, pickFrames, nearest };
+module.exports = { THUMB_SIDE, FRAME_SIDES, prewarm, ownerKey, addCustomImage, readFaces, uploadedCover, loadFrames, imageBuffers, refsOf, render, insertCover, updateCover, generateForEpisode, pickFrames, nearest };

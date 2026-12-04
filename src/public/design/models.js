@@ -501,13 +501,21 @@
     const r = (rostos || []).slice().sort((a, b) => b.w * b.h - a.w * a.h)[0];
     return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h } : null;
   }
-  // As zonas de rosto de um desenho pronto: a mesma elipse (+40 px) que o modelo marca, seguindo o zoom, o enquadramento e o
-  // espelho que a pessoa deu à foto no editor. info(ref) -> { face } ou null.
+  // A foto girada no editor (rot: 0/90/180/270, horário): as medidas trocam de lugar e o rosto acompanha. info = { w, h, face }.
+  function turn(info, rot = 0) {
+    const r = ((Math.round((Number(rot) || 0) / 90) * 90) % 360 + 360) % 360;
+    if (!info || !r) return info;
+    const f = info.face; const odd = r !== 180; const k = info.w && info.h ? info.h / info.w : 1;
+    const face = !f ? f : r === 90 ? { x: 1 - f.y, y: f.x, h: f.h * k } : r === 180 ? { x: 1 - f.x, y: 1 - f.y, h: f.h } : { x: f.y, y: 1 - f.x, h: f.h * k };
+    return { ...info, w: odd ? info.h : info.w, h: odd ? info.w : info.h, face };
+  }
+  // As zonas de rosto de um desenho pronto: a mesma elipse (+40 px) que o modelo marca, seguindo o zoom, o enquadramento, o
+  // giro e o espelho que a pessoa deu à foto no editor. info(ref) -> { w, h, face } ou null.
   function facesOf(spec, info) {
     const out = [];
     for (const l of spec.layers || []) {
       if (l.type !== 'photo' || l.hidden || !l.ref || !l.img) continue;
-      const f = (info(l.ref) || {}).face || DEFAULT_FACE;
+      const f = (turn(info(l.ref), l.rot) || {}).face || DEFAULT_FACE;
       const fx = l.mirror ? 1 - f.x : f.x;
       const eh = f.h * l.img.h * 1.12; const ew = eh * 0.74;
       out.push({ ...E.grow({ x: l.x + l.img.x + fx * l.img.w - ew / 2, y: l.y + l.img.y + f.y * l.img.h - eh / 2, w: ew, h: eh }, 36), oval: true });
@@ -531,5 +539,5 @@
 
   // As peças de desenho, para quem monta outras cenas com as mesmas medidas (os vídeos do convidado: services/videoScenes.js).
   const parts = { text, mono, logo, rect, gradient, tarja, photoLayer, stack, heightOf, fitted, boxOf, wordmarkWidth, tarjaFit, epLabel, upper, MONO_LH, SHADE };
-  return { MODELS, ANGLES, AXES, LIMITS, KIND_LIMITS, MAX_ZOOM, DEFAULT_FACE, limitOf, fieldError, problems, build, crop, reads, modelsFor, countWords, wordsOf, tidy, ep3, hookMarks, faceOf, facesOf, photoScale, placePhoto, parts };
+  return { MODELS, ANGLES, AXES, LIMITS, KIND_LIMITS, MAX_ZOOM, DEFAULT_FACE, limitOf, fieldError, problems, build, crop, reads, modelsFor, countWords, wordsOf, tidy, ep3, hookMarks, faceOf, facesOf, turn, photoScale, placePhoto, parts };
 }));

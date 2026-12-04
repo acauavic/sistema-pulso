@@ -304,10 +304,10 @@ async function adjustClip(cover, input, userId = null) {
 async function saveEdited(cover, spec, userId = null) {
   const all = await store.loadFrames(cover.episode_id, { clipId: cover.clip_id ?? null, custom: true });
   const byRef = Object.fromEntries(all.map((f) => [f.ref, f]));
-  const info = (ref) => (byRef[ref] ? { face: M.faceOf(byRef[ref].analysis?.rostos, spec.photo?.ref === ref ? spec.photo.face : null) } : null);
+  const info = (ref) => (byRef[ref] ? { w: byRef[ref].width, h: byRef[ref].height, face: M.faceOf(byRef[ref].analysis?.rostos, spec.photo?.ref === ref ? spec.photo.face : null) } : null);
   const ctxData = { faces: M.facesOf(spec, info), blocks: [] };
   const ph = (spec.layers || []).find((l) => l.type === 'photo' && l.ref && l.img && !l.hidden && byRef[l.ref]);
-  const sc = ph ? M.photoScale(ph, { w: byRef[ph.ref].width, h: byRef[ph.ref].height }, spec.scale || 1) : null;
+  const sc = ph ? M.photoScale(ph, M.turn({ w: byRef[ph.ref].width, h: byRef[ph.ref].height }, ph.rot), spec.scale || 1) : null;
   const zoom = sc ? Math.round(sc.real * 10) / 10 : null;
   const built = { spec, ctxData, notes: { zoom, soft: Boolean(sc?.soft) }, warnings: sc?.soft ? [`Foto ampliada ${String(zoom).replace('.', ',')}×: fica sem nitidez. Troque por uma foto maior.`] : [] };
   const res = await render(built, await store.imageBuffers(all, store.refsOf(spec)));

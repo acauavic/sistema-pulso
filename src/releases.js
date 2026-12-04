@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.17.0', date: '2026-12-04', title: 'Fotografia entra em pé e na hora no editor de capas; o botão de girar voltou',
+    items: [
+      { kind: 'correcao', text: 'A fotografia tirada em pé entrava deitada na capa (e a imagem enviada do celular também): o sistema aplicava a rotação da câmera duas vezes. Agora ela entra como aparece na lista. As fotos que já tinham entrado deitadas continuam como estão; escolha a fotografia de novo para trazer a versão em pé.' },
+      { kind: 'novo', text: 'Editor de capas, aba Foto e fundo: "Girar 90°" para a esquerda e para a direita voltou, agora também nas capas dos modelos. O rosto continua no mesmo ponto do desenho, e o aviso de texto sobre o rosto acompanha o giro.' },
+      { kind: 'ajuste', text: 'Escolher uma fotografia no editor ficou muito mais rápido. A foto aparece assim que está pronta e os rostos são conferidos em seguida, sem segurar a imagem; o editor não baixa mais todos os quadros do episódio em tamanho grande ao abrir (era essa fila que fazia a foto demorar mais de um minuto), e as listas de quadros usam miniaturas leves.' },
+    ],
+  },
+  {
     version: '2.16.0', date: '2026-12-03', title: 'Natal que Pulsa: versão clara, R$ 0,33 de identificação e chave PIX de reserva',
     items: [
       { kind: 'ajuste', text: 'A página da campanha ficou clara (fundo bone, texto preto, vermelho de Natal nas ênfases e lilás nos momentos especiais), mais leve para quem chega pelo Instagram. O rodapé continua escuro, por causa das logos da realização.' },
