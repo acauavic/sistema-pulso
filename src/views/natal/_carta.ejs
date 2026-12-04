@@ -1,0 +1,15 @@
+<%# A cartinha aberta. Sem `c`, os campos ficam vazios e o JS preenche (data-c="…"). %>
+<% const c = typeof cartinha !== 'undefined' && cartinha ? cartinha : {}; %>
+<article class="np-carta" aria-label="Cartinha">
+  <div class="np-carta-top">
+    <span class="np-mono np-red np-carta-num">CARTINHA•<span data-c="numero"><%= c.numero || '' %></span></span>
+    <svg class="np-carta-beat" width="120" height="27" viewBox="0 0 620 140" fill="none" aria-hidden="true"><path d="M8 100 H176 L200 80 L224 112 L310 30 L396 112 L420 80 L444 100 H612" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path class="np-star" d="M310 2 L313.2 10.6 L322.4 11 L315.2 16.7 L317.6 25.5 L310 20.5 L302.4 25.5 L304.8 16.7 L297.6 11 L306.8 10.6 Z"/></svg>
+  </div>
+  <span class="np-hand">Meu Natal vai pulsar com…</span>
+  <span class="np-hand np-carta-presente" data-c="presente"><%= c.presente || '' %></span>
+  <div class="np-carta-meta">
+    <div><span class="np-mono np-label">QUEM PEDIU</span><span><span data-c="nome"><%= c.nome || '' %></span> · <span data-c="genero"><%= c.genero || '' %></span></span></div>
+    <div><span class="np-mono np-label">FAIXA</span><span data-c="faixa"><%= c.faixa || '' %></span></div>
+    <div><span class="np-mono np-label">VALOR</span><span>R$ <span data-c="valor"><%= c.valor || '' %></span></span></div>
+  </div>
+</article>

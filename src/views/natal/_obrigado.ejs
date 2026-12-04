@@ -1,0 +1,16 @@
+<%# Tela de obrigado: o nome na linha e "Passa o pulso". tipo: 'cartinha' | 'pix'. %>
+<% const nomeLinha = typeof nome !== 'undefined' && nome ? nome : 'o seu nome'; %>
+<div class="np-thanks">
+  <span class="np-mono np-accent" data-thanks-label><%= tipo === 'cartinha' ? 'CARTINHA ADOTADA' : 'DOAÇÃO REGISTRADA' %></span>
+  <h2 class="np-display np-thanks-title" data-thanks-title="cartinha"<%= tipo === 'cartinha' ? '' : ' hidden' %>>Você fez um Natal <em>pulsar.</em></h2>
+  <h2 class="np-display np-thanks-title" data-thanks-title="pix"<%= tipo === 'pix' ? '' : ' hidden' %>>Seu batimento <em>chegou.</em></h2>
+  <div class="np-thanks-line">
+    <svg viewBox="0 0 760 120" fill="none" aria-hidden="true" preserveAspectRatio="none"><path d="M0 86 H300 L330 60 L352 104 L380 34 L408 104 L430 70 L452 86 H760" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle class="np-thanks-dot" cx="380" cy="34" r="9"/></svg>
+    <span class="np-hand" data-thanks-name><%= nomeLinha %></span>
+  </div>
+  <p class="np-lede">Assim que o CEPAC confirmar o PIX, seu nome entra na linha de batimento do site. A confirmação chega por e-mail.</p>
+  <div class="np-actions">
+    <a class="np-btn np-btn-main" href="<%= shareUrl %>" target="_blank" rel="noopener">Passa o pulso no WhatsApp</a>
+    <% if (livres > 0 && s.aberta) { %><a class="np-btn np-btn-ghost" href="<%= base %>/cartinha" data-again><%= tipo === 'cartinha' ? 'Adotar outra cartinha' : 'Adotar uma cartinha também' %></a><% } %>
+  </div>
+</div>
