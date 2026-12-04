@@ -125,7 +125,11 @@ describe('material: repetidos, envios parados, armazenamento cheio e galeria', (
     const { createCanvas } = require('@napi-rs/canvas');
     const c = createCanvas(1200, 600); c.getContext('2d').fillRect(0, 0, 1200, 600);
     const jpg = await c.encode('jpeg', 80);
-    const turned = await previews.shrink(jpg, 480, 6);
+    // a rotação vem sempre lida do próprio arquivo: a foto de teste leva a marca da câmera (EXIF 6) de verdade
+    const app1 = Buffer.concat([Buffer.from([0xFF, 0xE1, 0x00, 0x22]), exif.subarray(6, 38)]);
+    const camera = Buffer.concat([jpg.subarray(0, 2), app1, jpg.subarray(2)]);
+    assert.equal(previews.jpegOrientation(camera), 6);
+    const turned = await previews.shrink(camera, 480, previews.jpegOrientation(camera));
     const { loadImage } = require('@napi-rs/canvas'); const img = await loadImage(turned);
     assert.deepEqual([img.width, img.height], [240, 480], 'deitada na câmera, em pé na miniatura');
     // arquivo antigo (sem miniatura): o servidor baixa a foto UMA vez, faz os dois tamanhos e guarda no disco, não no bucket
