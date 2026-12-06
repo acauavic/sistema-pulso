@@ -200,6 +200,7 @@ router.post('/conteudo/em-massa/publicar/previa', requirePerm('episodes.read'), 
   const auto = platforms.includes('instagram') ? require('../services/commentAutomation').readForm(req.body) : null;
   const automation = require('../services/commentAutomation');
   res.render('content/bulk-publish', {
+    netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
     title: 'Publicar em massa', rows, skipped, platforms, opts, days, auto, keywordOf: (c) => (auto ? auto.keyword || automation.keywordFor(c.guest_name || 'Episódio') : null), labelOf: (p) => up.PLATFORMS[p]?.clipLabel || up.PLATFORMS[p]?.label || p,
     review: !canPublishNow(req.user.role), episodio: isIntId(req.body.episodio) ? req.body.episodio : '', hhmm: bulk.hhmm,
   });
@@ -246,6 +247,7 @@ router.get('/conteudo/semana', requirePerm('episodes.read'), wrap(async (req, re
   const defaults = await automation.formDefaults({});
   const auto = st.auto && st.platforms.includes('instagram') ? automation.readForm({ auto_on: '1', auto_palavra: st.autoWord || '', auto_mensagem: st.autoMessage || defaults.message, auto_dias: String(st.autoDays) }) : null;
   res.render('content/bulk-publish', {
+    netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
     title: 'Agenda da semana', week: true, pilot: st, weekEnd: bulk.addDays(opts.start, 6), uploadPost: up,
     autoDefaults: { ...defaults, on: st.auto, keyword: st.autoWord || '', message: st.autoMessage || defaults.message, days: st.autoDays }, rows, skipped, platforms: st.platforms, opts, days, auto,
     keywordOf: (c) => (auto ? auto.keyword || automation.keywordFor(c.guest_name || 'Episódio') : null),

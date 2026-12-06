@@ -39,12 +39,23 @@
     <span class="kicker top-gap">Contas das redes</span>
     <% social.problems.forEach(function (pr) { %><p class="conn-alert small" role="alert"><%- icon('unlink', 14) %> <span><strong><%= pr.text %>.</strong> Reconecte no <a href="<%= pr.dashboard %>" target="_blank" rel="noopener noreferrer">painel <%= pr.of %></a> e confira com "Verificar agora".</span></p><% }) %>
     <% var inUseRows = social.accounts.filter(function (a) { return a.inUse; }); var otherRows = social.accounts.filter(function (a) { return !a.inUse; });
+       var manyProjects = new Set(social.accounts.filter(function (a) { return a.projectId; }).map(function (a) { return a.projectId; })).size > 1;
+       var sigla = function (id) { var p = (projectScope && projectScope.projects || []).find(function (x) { return x.id === id; }); return p ? String(p.sigla || p.name).toUpperCase() : ''; }; %>
+    <p class="small muted m-0">Desative a rede que o projeto não usa: ela some das janelas de publicar e não avisa quando cai.</p>
+    <%
        var chip = { ok: 'b-gray', reauth: 'b-red', sumiu: 'b-red', sem: 'b-amber' }; %>
     <ul class="plain acct-list">
       <% inUseRows.forEach(function (a) { %>
-      <li class="acct-row">
-        <span><strong><%= a.networkLabel %></strong><% if (a.handle) { %> <span class="mono small">@<%= String(a.handle).replace(/^@/, '') %></span><% } %><br><span class="mono small muted"><%= a.providerLabel.toUpperCase() %><%= a.since && a.status !== 'ok' ? ' · DESDE ' + fmt.formatDayShort(a.since).toUpperCase() : '' %></span></span>
-        <span class="acct-state"><span class="badge <%= chip[a.status] %>"><%= a.statusLabel %></span><% if (a.status !== 'ok') { %><a class="small" href="<%= a.dashboard %>" target="_blank" rel="noopener noreferrer"><%= a.status === 'sem' ? 'Conectar' : 'Reconectar' %></a><% } %></span>
+      <li class="acct-row<%= a.active ? '' : ' off' %>">
+        <span><strong><%= a.networkLabel %></strong><% if (a.handle) { %> <span class="mono small">@<%= String(a.handle).replace(/^@/, '') %></span><% } %><br><span class="mono small muted"><%= manyProjects && a.projectId ? (sigla(a.projectId) + ' · ') : '' %><%= a.providerLabel.toUpperCase() %><%= a.active && a.since && a.status !== 'ok' ? ' · DESDE ' + fmt.formatDayShort(a.since).toUpperCase() : '' %></span></span>
+        <span class="acct-state">
+          <% if (a.active) { %><span class="badge <%= chip[a.status] %>"><%= a.statusLabel %></span><% if (a.status !== 'ok') { %><a class="small" href="<%= a.dashboard %>" target="_blank" rel="noopener noreferrer"><%= a.status === 'sem' ? 'Conectar' : 'Reconectar' %></a><% } %><% } %>
+          <% if (a.projectId) { %>
+          <form method="post" action="/integracoes/redes/ativa" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="projeto" value="<%= a.projectId %>"><input type="hidden" name="rede" value="<%= a.network %>"><input type="hidden" name="ativa" value="<%= a.active ? '0' : '1' %>">
+            <label class="switch" title="<%= a.active ? 'Desativar: a rede some das janelas de publicar e não avisa quando cai' : 'Ativar de novo: a rede volta às janelas de publicar' %>"><input type="checkbox" role="switch" <%= a.active ? 'checked' : '' %> data-autosubmit aria-label="<%= a.networkLabel %> ativa para publicar"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= a.active ? 'ATIVA' : 'DESATIVADA' %></span></label>
+          </form>
+          <% } %>
+        </span>
       </li>
       <% }) %>
       <% if (!inUseRows.length) { %><li class="small muted">Nenhuma conta conhecida ainda. Use "Verificar agora".</li><% } %>

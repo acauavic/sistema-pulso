@@ -79,7 +79,10 @@ async function eligible(ids, platforms = null) {
     else if (!c.episode_id && !c.request_id) skipped.push({ clip: c, why: 'sem episódio' });
     else if (c.queued) skipped.push({ clip: c, why: c.queued === 'publicado' || c.queued === 'parcial' ? 'já publicado' : 'já está na fila' });
     else if (platforms && !vf.allowedOf(c, platforms).length) skipped.push({ clip: c, why: `a categoria ${require('./contentRequests').KINDS[c.video_type]?.label || c.video_type} não sai em nenhuma das redes escolhidas` });
-    else ok.push(platforms ? { ...c, nets: vf.allowedOf(c, platforms) } : c);
+    else if (platforms) { // e só nas redes ativas do projeto do corte (Integrações > Contas das redes)
+      const nets = await require('./networkSwitch').activeOf(c.project_id, vf.allowedOf(c, platforms));
+      if (nets.length) ok.push({ ...c, nets }); else skipped.push({ clip: c, why: 'as redes escolhidas estão desativadas no projeto deste corte' });
+    } else ok.push(c);
   }
   return { ok, skipped };
 }

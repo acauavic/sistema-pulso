@@ -72,8 +72,10 @@ async function remind(recovered = []) {
   const { rows } = await db.query(
     `SELECT * FROM social_account_status WHERE status <> 'ok' AND notices < $1 AND (notified_at IS NULL OR notified_at < now() - ($2 || ' milliseconds')::interval)`, [MAX_NOTICES, String(REMIND_MS)]);
   let sent = 0;
+  const sw = require('./networkSwitch');
   for (const r of rows) {
     if (!inUse(r.provider, r.network, map)) continue;
+    if (!(await sw.isOn(r.project_id, r.network))) continue; // rede desativada pela gestão: não avisa
     const via = socialApi.get(r.provider);
     const who = `${netLabel(r.network)}${r.handle ? ` (@${String(r.handle).replace(/^@/, '')})` : ''}`;
     const again = r.notices > 0;
@@ -114,7 +116,10 @@ async function problems({ pids = null } = {}) {
   const map = await socialApi.routeMap();
   const { rows } = await db.query(
     `SELECT * FROM social_account_status WHERE status <> 'ok'${pids ? ' AND project_id = ANY($1::int[])' : ''} ORDER BY since`, pids ? [pids] : []);
-  return rows.filter((r) => inUse(r.provider, r.network, map)).map((r) => ({
+  const sw = require('./networkSwitch');
+  const off = new Map();
+  for (const id of new Set(rows.map((r) => r.project_id))) off.set(id, await sw.offOf(id));
+  return rows.filter((r) => inUse(r.provider, r.network, map) && !(off.get(r.project_id) || []).includes(r.network)).map((r) => ({ // rede desativada não é problema
     ...r, networkLabel: netLabel(r.network), providerLabel: socialApi.get(r.provider).label, at: socialApi.get(r.provider).at, of: socialApi.get(r.provider).of, dashboard: DASHBOARD[r.provider], statusLabel: STATUS_LABEL[r.status],
     text: `${netLabel(r.network)}${r.handle ? ` (@${String(r.handle).replace(/^@/, '')})` : ''} ${r.status === 'reauth' ? `precisa ser reconectado ${socialApi.get(r.provider).at}` : `está desconectado ${socialApi.get(r.provider).at}`}`,
   }));
@@ -132,20 +137,30 @@ async function problemsCached({ pids = null } = {}) {
 }
 const resetCache = () => cached.clear();
 
-// A tabela do painel: uma linha por (provedor, rede) conhecida, mais as redes que têm rota mas nenhuma conta ainda ("sem conta").
+// A tabela do painel. Por projeto, uma linha por rede com a conta que publica agora (rota da rede), com o interruptor de ativa ou
+// desativada; rede sem conta nesse provedor aparece como "sem conta" (para dar para desativar o que o projeto não usa). Contas em
+// provedores que não publicam aquela rede vêm à parte (inUse: false), como antes.
 async function overview({ pids = null } = {}) {
   const map = await socialApi.routeMap();
+  const projects = require('./projects');
+  const sw = require('./networkSwitch');
   const { rows } = await db.query(
     `SELECT * FROM social_account_status${pids ? ' WHERE project_id = ANY($1::int[])' : ''}`, pids ? [pids] : []);
-  const out = rows.map((r) => ({ provider: r.provider, providerLabel: socialApi.get(r.provider).label, network: r.network, networkLabel: netLabel(r.network), handle: r.handle, status: r.status, statusLabel: STATUS_LABEL[r.status], since: r.since, checkedAt: r.last_checked_at, inUse: inUse(r.provider, r.network, map), dashboard: DASHBOARD[r.provider] }));
-  // "Sem conta" só para o que o Pulso publica de verdade (as redes padrão) ou o que a gestão mandou por uma rota; o resto não polui a lista
-  const wanted = new Set([...up.DEFAULTS.episode, ...up.DEFAULTS.clip, ...Object.keys(await socialApi.routes())]);
-  for (const [net, id] of Object.entries(map)) {
-    if (!wanted.has(net) || !up.PLATFORMS[net] || out.some((o) => o.provider === id && o.network === net)) continue;
-    out.push({ provider: id, providerLabel: socialApi.get(id).label, network: net, networkLabel: netLabel(net), handle: null, status: 'sem', statusLabel: 'Sem conta', since: null, checkedAt: null, inUse: true, dashboard: DASHBOARD[id] });
+  const ids = [...new Set([...(pids && pids.length ? pids : [projects.defaultId()]), ...rows.map((r) => r.project_id)])].filter((id) => id != null && (!pids || pids.includes(id)));
+  const row = (r, projectId, off) => ({ provider: r.provider, providerLabel: socialApi.get(r.provider).label, network: r.network, networkLabel: netLabel(r.network), handle: r.handle, status: r.status, statusLabel: STATUS_LABEL[r.status], since: r.since, checkedAt: r.last_checked_at, inUse: inUse(r.provider, r.network, map), dashboard: DASHBOARD[r.provider], projectId, active: !off.includes(r.network) });
+  const out = [];
+  for (const pid of ids) {
+    const off = await sw.offOf(pid);
+    const mine = rows.filter((r) => r.project_id === pid);
+    for (const net of Object.keys(up.PLATFORMS)) {
+      const id = map[net];
+      const acc = mine.find((r) => r.provider === id && r.network === net);
+      out.push(acc ? row(acc, pid, off) : { provider: id, providerLabel: socialApi.get(id).label, network: net, networkLabel: netLabel(net), handle: null, status: 'sem', statusLabel: 'Sem conta', since: null, checkedAt: null, inUse: true, dashboard: DASHBOARD[id], projectId: pid, active: !off.includes(net) });
+    }
+    for (const r of mine) if (!out.some((o) => o.projectId === pid && o.provider === r.provider && o.network === r.network)) out.push({ ...row(r, pid, off), inUse: false });
   }
   const order = Object.keys(up.PLATFORMS);
-  return out.sort((a, b) => (Number(b.inUse) - Number(a.inUse)) || (order.indexOf(a.network) - order.indexOf(b.network)) || a.provider.localeCompare(b.provider));
+  return out.sort((a, b) => (Number(b.inUse) - Number(a.inUse)) || (a.projectId - b.projectId) || (order.indexOf(a.network) - order.indexOf(b.network)) || a.provider.localeCompare(b.provider));
 }
 
 // Redes (dentre `networks`) cujo acesso já se sabe vencido neste provedor: o envio nem tenta e explica.

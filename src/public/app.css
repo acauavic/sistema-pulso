@@ -1825,6 +1825,8 @@ dialog.modal.gallery[open] { display: flex; flex-direction: column; }
 .conn-alert .icon { margin-top: 2px; color: var(--bad); flex: none; } .conn-alert strong { color: var(--text); }
 .acct-list { display: grid; gap: 6px; margin: 4px 0 0; }
 .acct-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--raised); }
+.acct-row.off { background: transparent; } .acct-row.off > span:first-child { opacity: .55; } /* rede desativada: apagada, só o interruptor à vista */
+.acct-state .switch { margin-left: 4px; }
 .acct-state { display: flex; align-items: center; gap: 10px; flex: none; }
 .route-list { display: grid; gap: 8px; margin: 0; } .route-list li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; } .route-list label { margin: 0; }
 

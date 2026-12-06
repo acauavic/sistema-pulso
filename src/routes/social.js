@@ -87,7 +87,8 @@ async function resendChoices(pub) {
   const conn = await socialApi.connectedAll({ projectId: projectOfPub(pub) }).catch(() => ({ platforms: {} }));
   const hasConn = Object.keys(conn.platforms || {}).length > 0;
   const results = pub.results || [];
-  const list = nets.map((k) => {
+  const off = await require('../services/networkSwitch').offOf(projectOfPub(pub));
+  const list = nets.filter((k) => !off.includes(k) || results.some((x) => x.platform === k && x.ok && !x.simulated)).map((k) => { // desativada some (a que já está no ar continua à vista)
     const r = results.find((x) => x.platform === k);
     const acc = conn.platforms?.[k];
     const state = r?.ok && !r.simulated ? 'ar' : r && !r.ok ? (r.retry_at ? 'tentando' : 'falhou') : pub.platforms.includes(k) ? 'aguardando' : 'nova';
@@ -212,6 +213,7 @@ router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => 
   const showUsed = req.query.publicados === '1';
   const [clips, images, conn, ls] = await Promise.all([social.availableClips({ includeUsed: showUsed }), social.availableImages({ includeUsed: showUsed }), socialApi.connectedAll({ projectId: require('../services/scope').target(req, {}) }), socialApi.liveState()]);
   res.render('social/new', {
+    netOff: await require('../services/networkSwitch').offOf(require('../services/scope').target(req, {})),
     defaultCtas: require('../services/socialCopy').forClip(null), autoDefaults: await require('../services/commentAutomation').formDefaults({}),
     videoTags: await socialApi.videoTags(), title: 'Novo post', tab: 'novo', tipo, MEDIA, clips, images, showUsed, requestKinds: require('../services/contentRequests').KINDS, platforms: up.PLATFORMS, photoPlatforms: up.PHOTO_PLATFORMS, defaults: up.DEFAULTS,
     connected: conn.platforms || {}, connError: conn.error || null, routes: conn.routes, providerNames: Object.fromEntries(socialApi.list().map((p) => [p.id, p.label])), live: ls.live, testAt: ls.testAt, provider, canPublish: can(req.user, 'social.request'), direct: can(req.user, 'social.publish'), canCover: can(req.user, 'covers.edit'), pick: req.query.item || '',

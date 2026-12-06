@@ -2,7 +2,8 @@
 <% var UP2 = uploadPost.PLATFORMS; var epPubs = publications.filter(function (p) { return !p.clip_id; });
    var ready = latestEdited && (ep.status === 'pronto_publicar' || ep.status === 'publicado');
    var ytAcc = social && social.platforms.youtube;
-   var ytLinked = !social || (ytAcc ? !ytAcc.reauth : !social.ok);
+   var ytOff = (locals.netOff || []).indexOf('youtube') >= 0; // desativado em Integrações > Contas das redes
+   var ytLinked = !ytOff && (!social || (ytAcc ? !ytAcc.reauth : !social.ok));
    var thumb = meta && meta.thumb_cover_id ? covers.find(function (c) { return c.id === meta.thumb_cover_id; }) : null;
    var PUB2 = { revisao: ['b-amber', 'em revisão'], recusado: ['b-red', 'devolvido'], simulado: ['b-gray', 'simulado'], enviando: ['b-amber', 'enviando'], agendado: ['b-st-agendado', 'agendado'], publicado: ['b-st-publicado', 'publicado'], parcial: ['b-amber', 'parcial'], erro: ['b-red', 'erro'] }; %>
 <% if (perm.review && ready) { %>
@@ -11,6 +12,7 @@
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <h2 id="mpb-h">Publicar no YouTube</h2>
     <p class="muted small">O episódio inteiro vai só para o YouTube, com o título, a descrição, as tags e a thumbnail aprovada.<%= thumb ? '' : ' Nenhuma thumbnail aprovada: o YouTube vai escolher um quadro.' %></p>
+    <% if (ytOff) { %><p class="notice small">O YouTube está desativado neste projeto, em Integrações &gt; Contas das redes. Ative lá para publicar o episódio.</p><% } %>
     <% if (!uploadLive) { %><p class="notice small">Modo de teste <%= locals.testAt || '' %>: o que sair por aí é montado e conferido, mas nada é enviado. Para publicar de verdade, a gestão liga em Integrações &gt; Redes sociais.</p><% } %>
     <label class="check <%= ytLinked ? '' : 'off' %>"><input type="checkbox" name="platforms" value="youtube" checked <%= ytLinked ? '' : 'disabled' %>> YouTube<% if (ytAcc && ytAcc.reauth) { %> <span class="handle bad-text">reconectar</span><% } %><% if (ytAcc) { %> <span class="handle muted"><%= ytAcc.handle %></span><% } %></label>
     <label>Título <small class="counter" data-counter-for="ep-pt" data-max="<%= L.LIMITS.youtube.title.max %>" data-ideal="<%= L.LIMITS.youtube.title.ideal %>"></small><input type="text" id="ep-pt" name="title" data-ai="titulo_youtube" data-ai-episode="<%= ep.id %>" value="<%= (meta && meta.yt_title) || ep.title %>" maxlength="100"></label>
@@ -20,7 +22,7 @@
     </details>
     <label>Agendar <small class="muted">(opcional, horário de Brasília)</small><input type="datetime-local" name="agendar"></label>
     <label class="check"><input type="checkbox" name="confirmar" value="1" required> Entendi que isto publica no YouTube.</label>
-    <div class="row modal-actions"><button class="btn primary" type="submit"><%= uploadLive ? 'Publicar no YouTube' : 'Montar pedido (modo de teste)' %></button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+    <div class="row modal-actions"><button class="btn primary" type="submit" <%= ytOff ? 'disabled' : '' %>><%= uploadLive ? 'Publicar no YouTube' : 'Montar pedido (modo de teste)' %></button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
   </form>
 </dialog>
 <% } %>

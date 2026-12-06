@@ -26,6 +26,15 @@ const TOPICS = [
     ],
   },
   {
+    key: 'redes_ativas', title: 'Ativar ou desativar uma rede para publicar', words: ['desativar rede', 'ativar rede', 'esconder rede', 'tirar rede', 'rede ativa', 'rede desativada', 'contas das redes', 'não aparecer o x', 'não postar no threads'],
+    where: 'Gestão > Integrações > Contas das redes', perm: 'integrations.manage',
+    steps: [
+      'Em Integrações > Contas das redes, cada rede de cada projeto tem o interruptor ATIVA/DESATIVADA.',
+      'Desativada, a rede some das janelas de publicar (corte, Novo post, episódio, Publicar em massa, agenda da semana e reenvio), não recebe publicação nova e não avisa quando a conta cai.',
+      'O que já estava agendado para aquela rede continua. Para voltar, é só ativar de novo.',
+    ],
+  },
+  {
     key: 'capa_enviada', title: 'Capa feita fora do sistema e corte horizontal', words: ['enviar capa', 'capa pronta', 'capa manual', 'subir capa', 'capa do canva', 'capa horizontal', 'corte horizontal', 'capa 16:9', 'vídeo horizontal', 'formato do vídeo'],
     where: 'Página do corte > Vídeo e capa; episódio > Capas e vídeos', perm: 'covers.edit',
     steps: [

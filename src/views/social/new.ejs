@@ -2,7 +2,7 @@
 <%- include('../partials/social-nav') %>
 <%
   var items = tipo === 'video' ? clips : tipo === 'imagem' ? images.posts : tipo === 'story' ? images.stories : images.carousels;
-  var allowed = tipo === 'video' ? Object.keys(platforms).filter(function (k) { return platforms[k].clip; }) : (tipo === 'story' ? ['instagram'] : photoPlatforms);
+  var allowed = (tipo === 'video' ? Object.keys(platforms).filter(function (k) { return platforms[k].clip; }) : (tipo === 'story' ? ['instagram'] : photoPlatforms)).filter(function (k) { return (locals.netOff || []).indexOf(k) < 0; }); // sem as redes desativadas
   var preset = tipo === 'video' ? defaults.clip : ['instagram'];
   var hasConn = Object.keys(connected).length > 0;
   var shortLabel = function (x, extra) { var ep = x.episode_number ? 'EP.' + String(x.episode_number).padStart(3, '0') : (x.episode_id ? 'Episódio' : 'Avulso'); return [ep, x.guest_name, extra].filter(Boolean).join(' · '); };

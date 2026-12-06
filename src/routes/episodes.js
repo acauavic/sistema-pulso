@@ -404,6 +404,7 @@ router.get('/episodios/:id', requirePerm('episodes.read'), wrap(async (req, res)
   const editOrder = require('../services/editOrder');
   const orderPos = editOrder.STAGES.includes(ep.status) ? await editOrder.positionOf(ep.id) : null; // "1º na ordem de edição"
   res.render('episodes/show', {
+    netOff: await require('../services/networkSwitch').offOf(ep.project_id),
     // podcast leva Spotify, capa do Spotify e os vídeos do convidado; vídeo sem convidado não tem nada disso
     isPodcast: ep.format !== 'video',
     epSession: ep.session_id ? await require('../services/sessions').get(ep.session_id) : null,

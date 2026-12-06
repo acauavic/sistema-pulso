@@ -165,6 +165,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   await require('../services/catalog').refresh();
   res.render('content/index', {
     filterUi, videoTypes: require('../services/catalog').videoOptions(), cardUi: vista === 'quadro' || vista === 'cortes' ? require('../services/cardFields').forList(vista === 'quadro' ? 'conteudo' : 'cortes') : null,
+    netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
     uploadPost: up, autoDefaults: vista === 'cortes' ? await require('../services/commentAutomation').formDefaults({}) : null, situacao, ordem, readyCount, clipPager, clipTotals,
     tabCounts: { cortes: allClips.length, posts: postCountRow.rows[0].n, agenda: agendaCount }, agenda, statusLabel: require('../services/social').STATUS_LABEL,
     columns, hiddenOld, tipo, vista,
@@ -352,7 +353,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   const vf = require('../services/videoFormats');
   const formats = { sizes: vf.sizesFor(c), label: vf.LABELS[vf.clipFormat(c)] || null, format: vf.clipFormat(c), mismatch: vf.mismatch(c), networks: vf.networksFor(c), ruled: vf.rulesOf(c.video_type).networks.length > 0, wideCover: covers.rows.some((cv) => cv.kind === 'youtube_thumb' && (cv.id === c.cover_id || cv.id === c.cover_alt_id)), KIND_SIZE: vf.KIND_SIZE, SIZE_LABELS: vf.SIZE_LABELS, SIZE_HINT: vf.SIZE_HINT };
   res.render('content/clip', {
-    formats,
+    formats, netOff: await require('../services/networkSwitch').offOf(c.project_id),
     videoTypes: require('../services/catalog').videoOptions(c.video_type), K: require('../services/contentRequests').KINDS,
     ctas: require('../services/socialCopy').forClip(c), autoDefaults, autoOf, nums,
     comments: thread, request, versions, replace, light, coverModels: require('../public/design/models').MODELS,

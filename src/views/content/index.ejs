@@ -343,7 +343,7 @@
     <h2 id="mmpub-h">Publicar <span class="mono" data-dl-n>0</span> <span data-dl-word="corte|cortes">cortes</span></h2>
     <p class="small muted">Cada corte sai com o próprio título, legenda, capa escolhida e a chamada de cada rede, na ordem da lista. Antes de agendar, você confere a agenda.</p>
     <fieldset class="channels"><legend>Redes</legend>
-      <% Object.keys(uploadPost.PLATFORMS).filter(function (k) { return uploadPost.PLATFORMS[k].clip; }).forEach(function (k) { %>
+      <% Object.keys(uploadPost.PLATFORMS).filter(function (k) { return uploadPost.PLATFORMS[k].clip && (locals.netOff || []).indexOf(k) < 0; }).forEach(function (k) { %>
       <label class="check"><input type="checkbox" name="platforms" value="<%= k %>" <%= uploadPost.DEFAULTS.clip.indexOf(k) >= 0 ? 'checked' : '' %>> <%= uploadPost.PLATFORMS[k].clipLabel || uploadPost.PLATFORMS[k].label %></label>
       <% }) %>
     </fieldset>

@@ -100,6 +100,9 @@ const isWide = (target) => target?.kind === 'clip' && require('./videoFormats').
 async function create({ episodeId, clipId = null, media = 'video', coverIds = [], platforms, title, description = '', scheduledAt = null, tags = [], userId = null, review = false, instagram = null, ctas = null }) {
   const target = await loadTarget({ episodeId, clipId, media, coverIds });
   const list = [...new Set(platforms || [])];
+  const sw = require('./networkSwitch'); // rede desativada em Integrações > Contas das redes não recebe publicação nova
+  const offNow = (await sw.offOf(projectOf(target))).filter((p) => list.includes(p));
+  if (offNow.length) { const err = new Error(sw.refusal(offNow)); err.issues = [err.message]; throw err; }
   const check = target.kind === 'photo'
     ? up.validatePhotos({ media, platforms: list, title, description, scheduledAt, count: target.covers.length })
     : up.validate({ kind: target.kind, platforms: list, title, description, scheduledAt });
@@ -771,6 +774,9 @@ async function resend(pubId, { platforms = [], title, description, instagram } =
     : up.validate({ kind: target.kind, platforms: targets, title: nt, description: nd, scheduledAt: null });
   if (target.kind === 'clip') check.issues.push(...L.checkClipDuration(targets, target.durationMs, (p) => (isWide(target) ? labelOf(p) : up.PLATFORMS[p]?.clipLabel || labelOf(p)), { wide: isWide(target) }).issues);
   if (check.issues.length) return { error: check.issues[0] };
+  const sw = require('./networkSwitch');
+  const offNow = (await sw.offOf(projectOf(target))).filter((p) => targets.includes(p));
+  if (offNow.length) return { error: sw.refusal(offNow) };
   const texts = { ...(cur.options?.texts || {}) };
   const t = String(title ?? '').trim(); const d = String(description ?? '').replace(/\r/g, '').trim();
   for (const p of targets) {

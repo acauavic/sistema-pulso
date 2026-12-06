@@ -4,6 +4,13 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.18.0', date: '2026-12-06', title: 'Escolher quais redes ficam ativas para publicar',
+    items: [
+      { kind: 'novo', text: 'Integrações > Contas das redes: cada rede de cada projeto tem o interruptor ATIVA/DESATIVADA. A rede desativada some das janelas de publicar (corte, Novo post, episódio, Publicar em massa, agenda da semana e reenvio), não recebe publicação nova e não gera aviso de conta caída. O que já estava agendado continua como estava.' },
+      { kind: 'ajuste', text: 'A lista de Contas das redes mostra todas as redes de cada projeto, com a conta que publica cada uma; a rede sem conta aparece como "Sem conta", para dar para desativar o que o projeto não usa.' },
+    ],
+  },
+  {
     version: '2.17.0', date: '2026-12-04', title: 'Fotografia entra em pé e na hora no editor de capas; o botão de girar voltou',
     items: [
       { kind: 'correcao', text: 'A fotografia tirada em pé entrava deitada na capa (e a imagem enviada do celular também): o sistema aplicava a rotação da câmera duas vezes. Agora ela entra como aparece na lista. As fotos que já tinham entrado deitadas continuam como estão; escolha a fotografia de novo para trazer a versão em pé.' },

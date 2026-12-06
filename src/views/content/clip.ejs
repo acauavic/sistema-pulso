@@ -17,6 +17,7 @@
   publications.forEach(function (p) { (p.results || []).forEach(function (r) { if (r.ok && !r.simulated) liveNets[r.platform] = true; }); });
   Object.keys(UP).forEach(function (key) {
     if (!UP[key].clip) return;
+    if (netOff.indexOf(key) >= 0 && !liveNets[key]) return; // rede desativada em Integrações > Contas das redes
     var acc = social && social.platforms[key];
     var linked = !social || (acc ? !acc.reauth : !social.ok); // reconectar também bloqueia: o envio falharia
     boxes.push({ key: key, label: formats.format === 'horizontal' ? UP[key].label : (UP[key].clipLabel || UP[key].label), linked: linked, live: Boolean(liveNets[key]), reauth: Boolean(acc && acc.reauth), checked: formats.networks.indexOf(key) >= 0 && linked && !liveNets[key], handle: acc ? acc.handle : '' });

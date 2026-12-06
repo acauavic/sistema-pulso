@@ -262,6 +262,22 @@ router.post('/integracoes/redes/verificar', requirePerm('integrations.manage'), 
   res.redirect('/integracoes#redes');
 }));
 
+// Ativar ou desativar uma rede de um projeto (Contas das redes): desativada, some das janelas de publicar e não gera aviso de queda.
+router.post('/integracoes/redes/ativa', requirePerm('integrations.manage'), wrap(async (req, res) => {
+  const projects = require('../services/projects');
+  const pid = Number(req.body.projeto) || projects.defaultId();
+  const pids = require('../services/scope').idsOf(req);
+  if (!projects.get(pid) || (pids && !pids.includes(pid))) { await req.flash('error', 'Projeto não encontrado.'); return res.redirect('/integracoes#redes'); }
+  const active = req.body.ativa === '1';
+  const r = await require('../services/networkSwitch').setActive(pid, String(req.body.rede || ''), active);
+  if (r.error) { await req.flash('error', r.error); return res.redirect('/integracoes#redes'); }
+  require('../services/socialHealth').resetCache();
+  const name = require('../services/socialApi').PLATFORMS[req.body.rede]?.label || req.body.rede;
+  await audit(req, active ? 'integracao.rede_ativada' : 'integracao.rede_desativada', 'system', null, { rede: req.body.rede, projeto: pid });
+  await req.flash('ok', active ? `${name} ativada: volta a aparecer na hora de publicar.` : `${name} desativada: não aparece mais na hora de publicar. O que já estava agendado continua.`);
+  res.redirect('/integracoes#redes');
+}));
+
 // Cada rede por um provedor: o padrão é o provedor em uso; aqui a gestão manda redes específicas por outro (ex.: X pela Zernio).
 router.post('/integracoes/redes/rotas', requirePerm('integrations.manage'), wrap(async (req, res) => {
   const api = require('../services/socialApi');
