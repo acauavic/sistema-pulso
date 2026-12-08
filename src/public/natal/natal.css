@@ -135,7 +135,7 @@ input { caret-color: var(--red-text); }
 .np-count-n { font-family: var(--display); font-weight: 700; font-size: clamp(96px, 20vw, 120px); line-height: .85; letter-spacing: -0.06em; }
 .np-count-l { font-family: var(--serif); font-style: italic; font-size: 40px; color: var(--lime); }
 .np-count-today { font-size: clamp(64px, 18vw, 96px); line-height: .9; }
-.np-count-beat { width: 100%; height: 64px; color: var(--bone); }
+.np-count-beat { align-self: flex-start; width: min(100%, 284px); height: auto; color: var(--bone); } /* proporção do desenho: não estica com o cartão */
 .np-h1-n { color: var(--accent); }
 .np-closed { margin: 0; font-size: 18px; color: var(--accent); }
 /* a foto fica inteira em cima e o texto embaixo, no escuro: nada cobre o rosto */
