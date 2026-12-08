@@ -10,6 +10,7 @@
   const fonte = nomes.concat(['o seu nome aqui']);
   while (base10.length < 10) fonte.forEach((n) => { if (base10.length < Math.max(10, fonte.length)) base10.push(n); });
   const loop = base10.concat(base10);
+  const comFila = s.aberta && new Set(amostra.map((c) => c.presente)).size >= 3; // tudo igual não vira vitrine
   const foto = (f) => `${base}/a/natal/img/fotos/${f}?v=${assetV}`;
 %>
 <body class="np">
@@ -107,9 +108,9 @@
   <div class="np-wrap np-section">
     <div class="np-section-head">
       <span class="np-eyebrow np-red">Como participar</span>
-      <h2 class="np-display np-h2"><% if (s.aberta && amostra.length) { %>Estas ainda estão esperando.<% } else { %>Dois jeitos. <em class="np-red">Escolha o seu.</em><% } %></h2>
+      <h2 class="np-display np-h2"><% if (comFila) { %>Estas ainda estão esperando.<% } else { %>Dois jeitos. <em class="np-red">Escolha o seu.</em><% } %></h2>
     </div>
-    <% if (s.aberta && amostra.length) { %>
+    <% if (comFila) { %>
     <% const fila = []; while (fila.length < 6) amostra.forEach((c) => fila.push(c)); %>
     <div class="np-minis-track np-rise">
       <ul class="np-minis" aria-label="Algumas das cartinhas que ainda esperam">

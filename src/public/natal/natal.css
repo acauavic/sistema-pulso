@@ -362,8 +362,12 @@ a.np-logo-plate:hover { border-color: var(--line-strong); }
 /* ---------------- fluxos (camada por cima e páginas dos passos), também claros ---------------- */
 .np-flow { width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); overscroll-behavior: contain; scrollbar-color: var(--line-strong) var(--bg); }
 .np-flow::backdrop { background: rgba(10, 10, 10, .45); }
-.np-flow[open] { display: block; animation: np-fade 260ms ease-out; }
-@keyframes np-fade { from { opacity: 0; } }
+.np-flow[open] { display: block; }
+/* a camada entra e sai subindo de leve (onde o navegador sabe animar a abertura e o fechamento do <dialog>) */
+.np-flow { opacity: 0; translate: 0 18px; transition: opacity 280ms ease-out, translate 320ms var(--ease), display 320ms allow-discrete, overlay 320ms allow-discrete; }
+.np-flow[open] { opacity: 1; translate: 0 0; }
+@starting-style { .np-flow[open] { opacity: 0; translate: 0 18px; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 300ms; animation-timing-function: ease; }
 body.np-flow-open { overflow: hidden; }
 .np-flow-in { min-height: 100%; max-width: 1280px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) var(--gutter) max(32px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 28px; }
 .np-flow-page { min-height: 100vh; }
@@ -380,7 +384,7 @@ body.np-flow-open { overflow: hidden; }
 .np-screen-text { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 .np-screen-text .np-btn { align-self: flex-start; }
 .np-flow-h { margin: 0; font-size: clamp(44px, 8vw, 84px); line-height: .93; letter-spacing: -0.055em; }
-.np-screen-art { display: flex; justify-content: center; align-items: flex-end; min-height: 340px; }
+.np-screen-art { display: flex; justify-content: center; align-items: center; min-height: 340px; }
 @keyframes np-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .np-panel { width: 100%; max-width: 520px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: clamp(22px, 4vw, 40px); display: flex; flex-direction: column; gap: 20px; flex: none; }
 .np-panel-bone { background: var(--surface); }
@@ -391,7 +395,8 @@ body.np-flow-open { overflow: hidden; }
 .np-envelope { position: relative; width: min(460px, 86vw); aspect-ratio: 460 / 300; perspective: 1200px; transform: rotate(-2deg); color: var(--black); filter: drop-shadow(0 24px 30px rgba(158, 38, 23, .18)); }
 .np-env-back { position: absolute; inset: 0; background: var(--red-deep); border-radius: 14px; }
 .np-env-letter { position: absolute; left: 6.5%; right: 6.5%; top: 6%; height: 83%; background: var(--paper); border-radius: 10px; padding: 22px 24px; display: flex; flex-direction: column; gap: 8px; z-index: 1; }
-.np-env-letter .np-hand { font-size: clamp(24px, 6vw, 34px); color: var(--black); }
+.np-env-letter .np-kid { font-size: clamp(15px, 4vw, 22px); white-space: nowrap; color: var(--black); }
+.np-env-letter { overflow: hidden; }
 .np-env-front { position: absolute; inset: 0; background: var(--red); border-radius: 14px; z-index: 2; clip-path: polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%); }
 .np-env-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: var(--red-2); border-radius: 0 0 14px 14px; z-index: 3; clip-path: polygon(0 100%, 50% 0, 100% 100%); }
 .np-env-flap { position: absolute; left: 0; right: 0; top: 0; height: 57%; background: var(--red-2); z-index: 4; transform-origin: top center; clip-path: polygon(0 0, 100% 0, 50% 100%); }
@@ -401,6 +406,9 @@ body.np-flow-open { overflow: hidden; }
 .np-envelope.is-opening .np-env-seal { opacity: 0; }
 @keyframes np-flap { 60% { z-index: 4; } to { transform: rotateX(180deg); z-index: 0; } }
 @keyframes np-letter { to { transform: translateY(-55%); } }
+/* o selo bate como um pulso: convida ao toque sem mexer o envelope inteiro */
+.np-envelope:not(.is-opening) .np-env-seal { animation: np-beat 2.6s ease-in-out infinite; }
+@keyframes np-beat { 0%, 30%, 100% { scale: 1; } 10% { scale: 1.1; } 20% { scale: 1.04; } }
 
 /* cartinha aberta */
 .np-carta-wrap { display: flex; justify-content: center; }
@@ -410,8 +418,8 @@ body.np-flow-open { overflow: hidden; }
 .np-carta-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .np-carta-num { font-size: 16px; letter-spacing: .14em; font-weight: 500; }
 .np-carta-beat { width: 120px; height: auto; color: var(--black); }
-.np-carta .np-hand { font-size: clamp(26px, 6vw, 38px); line-height: 1.05; }
-.np-carta .np-carta-presente { font-size: clamp(40px, 9vw, 64px); color: var(--red-text); }
+.np-carta .np-kid { font-size: clamp(20px, 5vw, 26px); line-height: 1.2; color: var(--text-2); }
+.np-carta .np-carta-presente { font-size: clamp(34px, 8.5vw, 52px); line-height: 1.1; font-weight: 700; color: var(--red-text); }
 .np-carta-meta { display: flex; flex-wrap: wrap; gap: 14px; border-top: 2px dashed var(--line-strong); padding-top: 18px; }
 .np-carta-meta > div { flex: 1 1 120px; display: flex; flex-direction: column; gap: 6px; font-size: 18px; font-weight: 600; }
 .np-carta-meta .np-label { color: var(--muted); font-weight: 400; }
@@ -485,16 +493,21 @@ body.np-flow-open { overflow: hidden; }
 
 /* obrigado */
 .np-thanks { display: flex; flex-direction: column; gap: 26px; justify-content: center; }
-.np-thanks-title { margin: 0; font-size: clamp(52px, 11vw, 104px); line-height: .9; letter-spacing: -0.06em; }
-.np-thanks-line { position: relative; width: min(760px, 100%); aspect-ratio: 760 / 120; color: var(--text); }
-.np-thanks-line svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.np-thanks-title { margin: 0; font-size: clamp(38px, 8.6vw, 88px); line-height: .98; letter-spacing: -0.05em; }
+/* o nome fica em cima da linha, não sobre o pico */
+.np-thanks-line { width: min(760px, 100%); display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text); }
+.np-thanks-line svg { order: 2; width: 100%; height: auto; aspect-ratio: 760 / 120; }
 .np-thanks-dot { fill: var(--red); }
-.np-thanks-line .np-hand { position: absolute; left: 0; right: 0; top: -14%; text-align: center; font-size: clamp(26px, 5vw, 38px); }
+.np-thanks-line .np-hand { font-size: clamp(28px, 5vw, 40px); line-height: 1.1; text-align: center; }
 
 /* celular: os fluxos começam pelo que importa e os botões ocupam a largura */
 @media (max-width: 899px) {
   .np-screen-split[data-screen="carta"] .np-carta-wrap { order: 0; }
-  .np-screen-art { min-height: 260px; }
+  .np-screen-art { min-height: 0; }
+  /* envelope antes do texto e menor: cabe na tela junto com o botão */
+  .np-screen[data-screen="envelope"] .np-screen-art { order: -1; padding: 96px 0 4px; } /* o espaço em cima é para a carta subir sem cobrir o topo */
+  .np-screen[data-screen="envelope"] .np-envelope { width: min(300px, 66vw); }
+  .np-screen[data-screen="envelope"] { justify-content: center; gap: 24px; }
   .np-screen-text .np-btn-lg { align-self: stretch; }
   .np-pay-done .np-btn-lg, .np-pay-done form, .np-pay-done form .np-btn-lg { align-self: stretch; width: 100%; }
   .np-hero .np-actions .np-btn { flex: 1 1 100%; }

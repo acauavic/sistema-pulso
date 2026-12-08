@@ -110,17 +110,23 @@
   const state = { mode: 'cartinha', cartinha: null, token: null, pending: null };
   const STEP = { envelope: 1, carta: 1, esgotou: 1, valor: 1, dados: 2, pix: 3, feito: 3 };
 
+  // Troca de tela: onde o navegador sabe, a tela antiga some e a nova aparece num fade só (sem corte seco).
+  let onScreen = false;
   function show(screen) {
-    $$('[data-screen]', dialog).forEach((s) => { s.hidden = s.dataset.screen !== screen; });
-    const n = STEP[screen];
-    $$('[data-step]', dialog).forEach((li) => {
-      li.classList.toggle('is-on', Number(li.dataset.step) <= n);
-      if (Number(li.dataset.step) === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
-    });
-    $('[data-step1-label]', dialog).textContent = state.mode === 'cartinha' ? '01 CARTINHA' : '01 VALOR';
-    dialog.scrollTop = 0;
-    const focus = $(`[data-screen="${screen}"] h2:not([hidden])`, dialog);
-    if (focus) { focus.setAttribute('tabindex', '-1'); focus.focus({ preventScroll: true }); }
+    const swap = () => {
+      $$('[data-screen]', dialog).forEach((s) => { s.hidden = s.dataset.screen !== screen; });
+      const n = STEP[screen];
+      $$('[data-step]', dialog).forEach((li) => {
+        li.classList.toggle('is-on', Number(li.dataset.step) <= n);
+        if (Number(li.dataset.step) === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      });
+      $('[data-step1-label]', dialog).textContent = state.mode === 'cartinha' ? '01 CARTINHA' : '01 VALOR';
+      dialog.scrollTop = 0;
+      const focus = $(`[data-screen="${screen}"] h2:not([hidden])`, dialog);
+      if (focus) { focus.setAttribute('tabindex', '-1'); focus.focus({ preventScroll: true }); }
+    };
+    if (onScreen && !reduced && document.startViewTransition) document.startViewTransition(swap); else swap();
+    onScreen = true;
   }
   function fillCarta(c) {
     state.cartinha = c;
@@ -135,7 +141,7 @@
   window.addEventListener('popstate', () => { if (dialog.open) { viaHistory = true; dialog.close(); } });
   if (history.state && history.state.natalFlow) history.replaceState(null, '');
   dialog.addEventListener('close', () => {
-    document.body.classList.remove('np-flow-open');
+    document.body.classList.remove('np-flow-open'); onScreen = false;
     if (!viaHistory && history.state && history.state.natalFlow) history.back();
     viaHistory = false;
   });
@@ -181,9 +187,10 @@
   // cartinha: sorteia, abre o envelope e mostra o pedido
   async function draw(path) {
     const btn = path === 'pegar' ? $('[data-draw]', dialog) : $('[data-another]', dialog);
-    btn.disabled = true;
+    const label = btn.textContent;
+    btn.disabled = true; if (btn.dataset.busyLabel) btn.textContent = btn.dataset.busyLabel;
     const r = await post(`/cartinha/${path}`);
-    btn.disabled = false;
+    btn.disabled = false; btn.textContent = label;
     if (r.esgotou) { show('esgotou'); return; }
     if (!r.ok) { setError($('[data-draw-error]', dialog), r.error || FALHA); if (path === 'outra') show('envelope'); return; }
     setError($('[data-draw-error]', dialog));
