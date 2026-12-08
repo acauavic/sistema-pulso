@@ -167,17 +167,21 @@ input { caret-color: var(--red-text); }
 @media (min-width: 620px) { .np-photos-2 img, .np-photos-3 img:nth-child(n+2) { grid-column: auto; } }
 @media (min-width: 900px) { .np-who { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
-/* cartinhas de verdade na página: no celular, uma fila que desliza de lado */
-.np-minis { margin: 0; padding: 8px 0 16px; list-style: none; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+/* cartinhas de verdade na página. Tela estreita: fila que desliza de lado e vai até a borda da tela (a próxima aparece
+   de propósito); o respiro em volta deixa a sombra e os cantos girados inteiros. Tela larga: as três lado a lado. */
+.np-minis { margin: 0 calc(var(--gutter) * -1); padding: 20px var(--gutter) 44px; list-style: none; display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
 .np-minis::-webkit-scrollbar { display: none; }
-.np-mini { flex: 1 0 min(280px, 78vw); scroll-snap-align: start; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 14px 34px rgba(10, 10, 10, .08); rotate: -1.2deg; }
+@media (min-width: 960px) { .np-minis { margin: 0; padding: 12px 0 20px; overflow: visible; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; } }
+/* papel pautado: tudo em linhas de 36px, e a pauta cai no pé de cada linha de texto */
+.np-mini { flex: 0 0 min(300px, 80vw); scroll-snap-align: start; border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px 28px; display: flex; flex-direction: column; box-shadow: 0 10px 24px rgba(10, 10, 10, .08); rotate: -1.2deg;
+  background: var(--paper) repeating-linear-gradient(to bottom, transparent 0 35px, var(--plum-line) 35px 36px) 0 20px; }
 .np-mini:nth-child(2n) { rotate: 1deg; }
-/* letra de criança com as fontes que o aparelho já tem (sem baixar fonte); papel pautado por baixo */
+.np-mini > * { line-height: 36px; }
+/* letra de criança com as fontes que o aparelho já tem (sem baixar fonte) */
 .np-kid { font-family: "Noteworthy", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive; }
-.np-mini { background-image: repeating-linear-gradient(to bottom, transparent 0 35px, var(--plum-line) 35px 36px); background-position: 0 58px; }
-.np-mini .np-kid { font-size: 19px; line-height: 36px; color: var(--text-2); }
-.np-mini .np-mini-presente { font-size: clamp(26px, 6.4vw, 30px); line-height: 36px; font-weight: 700; color: var(--red-text); }
-.np-mini .np-mini-who { margin-top: auto; padding-top: 36px; font-size: 17px; line-height: 36px; color: var(--text); text-align: right; }
+.np-mini .np-kid { font-size: 19px; color: var(--text-2); }
+.np-mini .np-mini-presente { font-size: 27px; font-weight: 700; color: var(--red-text); }
+.np-mini .np-mini-who { margin-top: 36px; font-size: 17px; color: var(--text); text-align: right; }
 .np-way-note { font-size: 14px !important; opacity: .85; }
 .np-event-img { width: 100%; aspect-ratio: 16 / 9; max-height: 460px; object-fit: cover; border-radius: 22px; }
 
