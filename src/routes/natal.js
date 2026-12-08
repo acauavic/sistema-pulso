@@ -27,6 +27,12 @@ const doacaoLimiter = createLimiter({ name: 'natal_doacao', max: 12, windowMs: 1
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
   + "connect-src 'self'; frame-src https://www.youtube-nocookie.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const HEADERS = { 'Content-Security-Policy': CSP, 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
+// Fotos da campanha: a página só mostra as que existem em public/natal/img/fotos (hero.*, dia-*.*, fim.*), lidas ao subir.
+const FOTOS = (() => {
+  let files = [];
+  try { files = require('fs').readdirSync(require('path').join(mw.staticDir, 'natal/img/fotos')).filter((f) => /\.(webp|jpe?g)$/i.test(f)).sort(); } catch { /* sem a pasta: página sem fotos */ }
+  return { hero: files.find((f) => /^hero\./i.test(f)) || null, fim: files.find((f) => /^fim\./i.test(f)) || null, dia: files.filter((f) => /^dia-/i.test(f)) };
+})();
 const SHARE_TEXT = `Eu fiz um Natal pulsar. Faz o seu também: ${PAGE_URL}`;
 
 // Arquivos da página (CSS, JS, fontes, imagens) pelo mesmo caminho do proxy: podcastpulso.com só manda /natal* para cá.
@@ -70,7 +76,7 @@ async function common() {
   const empresaNumero = cts.patrocinio && cts.patrocinio.number;
   return {
     s, nomes, apoiadoras, livres: counts.livres, totalCartinhas: counts.total, dias: diasRestantes(), money, assetV: mw.ASSET_VERSION, base: BASE,
-    pageUrl: PAGE_URL, ogImage: OG_IMAGE,
+    pageUrl: PAGE_URL, ogImage: OG_IMAGE, fotos: FOTOS,
     shareUrl: `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`,
     empresaWa: empresaNumero ? `https://wa.me/${empresaNumero}?text=${encodeURIComponent('Quero apoiar o Natal que Pulsa')}` : null,
     pixMin: natal.PIX_MIN, pixMax: natal.PIX_MAX,
