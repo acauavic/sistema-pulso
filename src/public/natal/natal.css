@@ -121,16 +121,28 @@ input { caret-color: var(--red-text); }
 
 /* hero: com foto, ela ocupa a tela e o texto fica por cima de um degradê escuro; sem foto, texto sobre o bone */
 .np-hero { position: relative; }
-.np-hero-in { position: relative; display: flex; flex-direction: column; gap: 24px; padding-top: clamp(48px, 9vw, 112px); padding-bottom: clamp(48px, 7vw, 88px); }
-.np-hero-in > * { animation: np-in 700ms var(--ease) both; }
-.np-hero-in > :nth-child(2) { animation-delay: 80ms; } .np-hero-in > :nth-child(3) { animation-delay: 160ms; } .np-hero-in > :nth-child(n+4) { animation-delay: 240ms; }
+.np-hero-in { position: relative; display: flex; flex-wrap: wrap; gap: 40px 48px; align-items: flex-end; padding-top: clamp(48px, 9vw, 112px); padding-bottom: clamp(40px, 7vw, 80px); }
+.np-hero-main { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.np-hero-main > *, .np-countdown { animation: np-in 700ms var(--ease) both; }
+.np-hero-main > :nth-child(2) { animation-delay: 80ms; } .np-hero-main > :nth-child(3) { animation-delay: 160ms; } .np-hero-main > :nth-child(n+4), .np-countdown { animation-delay: 240ms; }
+.np-countdown { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px; background: var(--plum); color: var(--bone); border-radius: 28px; padding: clamp(24px, 4vw, 36px); }
+.np-countdown .np-accent { color: var(--lime); }
+.np-countdown p { margin: 0; font-size: 17px; color: var(--plum-text); }
+.np-countdown b { font-weight: 600; }
+.np-countdown .np-link { color: var(--lime); }
+.np-countdown .np-link:hover { color: var(--bone); }
+.np-count { display: flex; align-items: baseline; gap: 14px; }
+.np-count-n { font-family: var(--display); font-weight: 700; font-size: clamp(96px, 20vw, 120px); line-height: .85; letter-spacing: -0.06em; }
+.np-count-l { font-family: var(--serif); font-style: italic; font-size: 40px; color: var(--lime); }
+.np-count-today { font-size: clamp(64px, 18vw, 96px); line-height: .9; }
+.np-count-beat { width: 100%; height: 64px; color: var(--bone); }
 .np-h1-n { color: var(--accent); }
 .np-closed { margin: 0; font-size: 18px; color: var(--accent); }
 .np-hero-photo { display: flex; align-items: flex-end; min-height: min(92svh, 880px); background: var(--black); color: var(--bone); overflow: hidden; }
 .np-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
 .np-hero-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 10, 10, .9) 0%, rgba(10, 10, 10, .62) 42%, rgba(10, 10, 10, 0) 78%); }
 .np-hero-photo .np-hero-in { z-index: 1; width: 100%; }
-.np-hero-photo .np-eyebrow, .np-hero-photo .np-lede, .np-hero-photo .np-soon-note { color: var(--dark-soft); }
+.np-hero-photo .np-hero-main .np-eyebrow, .np-hero-photo .np-lede, .np-hero-photo .np-soon-note { color: var(--dark-soft); }
 .np-hero-photo .np-h1-n, .np-hero-photo .np-closed, .np-hero-photo .np-h1 em { color: var(--lime); }
 .np-hero-photo .np-btn-main { background: var(--bone); color: var(--black); }
 .np-hero-photo .np-btn-main:hover { background: var(--white); color: var(--black); }
@@ -147,6 +159,15 @@ input { caret-color: var(--red-text); }
 .np-photos img:first-child { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
 .np-photos-2 img:first-child { grid-column: auto; aspect-ratio: 1; }
 @media (min-width: 900px) { .np-who { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* cartinhas de verdade na página: no celular, uma fila que desliza de lado */
+.np-minis { margin: 0; padding: 8px 0 16px; list-style: none; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.np-minis::-webkit-scrollbar { display: none; }
+.np-mini { flex: 1 0 min(280px, 78vw); scroll-snap-align: start; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 14px 34px rgba(10, 10, 10, .08); rotate: -1.2deg; }
+.np-mini:nth-child(2n) { rotate: 1deg; }
+.np-mini .np-hand { font-size: 22px; line-height: 1.1; color: var(--text-2); }
+.np-mini .np-mini-presente { font-size: clamp(32px, 7vw, 40px); line-height: 1; color: var(--red-text); }
+.np-mini-who { margin-top: auto; border-top: 2px dashed var(--line-strong); padding-top: 14px; font-size: 15px; font-weight: 600; }
 
 /* as seções entram subindo de leve conforme a rolagem (só onde o navegador sabe; sem isso, ficam paradas) */
 @keyframes np-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }

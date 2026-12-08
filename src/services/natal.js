@@ -167,6 +167,12 @@ async function cartinhaCounts() {
   return r;
 }
 
+// Algumas cartinhas livres para mostrar na página (não reserva nada; quem clica recebe uma sorteada).
+async function sampleCartinhas(n = 3) {
+  const { rows } = await db.query(`SELECT * FROM natal_cartinhas WHERE ${FREE} ORDER BY random() LIMIT $1`, [n]);
+  return rows;
+}
+
 async function listCartinhas() {
   const { rows } = await db.query(
     `SELECT c.*, d.nome AS doador FROM natal_cartinhas c LEFT JOIN natal_doacoes d ON d.id = c.doacao_id ORDER BY c.numero`);
@@ -420,7 +426,7 @@ async function summary() {
 module.exports = {
   NOMES, PRESENTE_PADRAO, RESERVA_MIN, PIX_MIN, PIX_MAX, PIX_KEY, CENTAVOS_CAMPANHA,
   createCartinha, parseLote, createMany, generate, updateCartinha, removeCartinha, releaseCartinha,
-  draw, current, another, availableCount, cartinhaCounts, listCartinhas,
+  draw, current, another, availableCount, cartinhaCounts, sampleCartinhas, listCartinhas,
   createDonation, donationFor, informPaid, confirm, cancel, renameDonor, markEmailed, listDonations,
   lineEntries, lineNames, addLineNames, removeLineName,
   apoiadoras, saveApoiadora, setApoiadoraLogo, removeApoiadora, moveApoiadora,

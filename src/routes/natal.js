@@ -72,11 +72,11 @@ const wantsJson = (req) => req.is('application/json') || /json/.test(req.get('ac
 const bodyOf = (req) => (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {});
 
 async function common() {
-  const [s, nomes, apoiadoras, counts, cts] = await Promise.all([natal.settings(), natal.lineNames(), natal.apoiadoras({ ativas: true }), natal.cartinhaCounts(), contacts.current()]);
+  const [s, nomes, apoiadoras, counts, cts, amostra] = await Promise.all([natal.settings(), natal.lineNames(), natal.apoiadoras({ ativas: true }), natal.cartinhaCounts(), contacts.current(), natal.sampleCartinhas(3)]);
   const empresaNumero = cts.patrocinio && cts.patrocinio.number;
   return {
     s, nomes, apoiadoras, livres: counts.livres, totalCartinhas: counts.total, dias: diasRestantes(), money, assetV: mw.ASSET_VERSION, base: BASE,
-    pageUrl: PAGE_URL, ogImage: OG_IMAGE, fotos: FOTOS,
+    pageUrl: PAGE_URL, ogImage: OG_IMAGE, fotos: FOTOS, amostra: amostra.map(cardOf),
     shareUrl: `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`,
     empresaWa: empresaNumero ? `https://wa.me/${empresaNumero}?text=${encodeURIComponent('Quero apoiar o Natal que Pulsa')}` : null,
     pixMin: natal.PIX_MIN, pixMax: natal.PIX_MAX,
