@@ -72,7 +72,7 @@ const wantsJson = (req) => req.is('application/json') || /json/.test(req.get('ac
 const bodyOf = (req) => (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {});
 
 async function common() {
-  const [s, nomes, apoiadoras, counts, cts, amostra] = await Promise.all([natal.settings(), natal.lineNames(), natal.apoiadoras({ ativas: true }), natal.cartinhaCounts(), contacts.current(), natal.sampleCartinhas(3)]);
+  const [s, nomes, apoiadoras, counts, cts, amostra] = await Promise.all([natal.settings(), natal.lineNames(), natal.apoiadoras({ ativas: true }), natal.cartinhaCounts(), contacts.current(), natal.sampleCartinhas(8)]);
   const empresaNumero = cts.patrocinio && cts.patrocinio.number;
   return {
     s, nomes, apoiadoras, livres: counts.livres, totalCartinhas: counts.total, dias: diasRestantes(), money, assetV: mw.ASSET_VERSION, base: BASE,

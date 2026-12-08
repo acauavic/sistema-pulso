@@ -167,7 +167,7 @@ async function cartinhaCounts() {
   return r;
 }
 
-// Algumas cartinhas livres para mostrar na página (não reserva nada; quem clica recebe uma sorteada).
+// Algumas cartinhas livres para a fila que passa na página (não reserva nada; quem clica recebe uma sorteada).
 async function sampleCartinhas(n = 3) {
   const { rows } = await db.query(`SELECT * FROM natal_cartinhas WHERE ${FREE} ORDER BY random() LIMIT $1`, [n]);
   return rows;

@@ -110,16 +110,19 @@
       <h2 class="np-display np-h2"><% if (s.aberta && amostra.length) { %>Estas ainda estão esperando.<% } else { %>Dois jeitos. <em class="np-red">Escolha o seu.</em><% } %></h2>
     </div>
     <% if (s.aberta && amostra.length) { %>
-    <ul class="np-minis" aria-label="Algumas das cartinhas que ainda esperam">
-      <% amostra.forEach((c) => { %>
-      <li class="np-mini np-rise">
-        <span class="np-mono np-red">CARTINHA•<%= c.numero %></span>
-        <span class="np-kid">Meu Natal vai pulsar com…</span>
-        <span class="np-kid np-mini-presente"><%= c.presente %></span>
-        <span class="np-kid np-mini-who"><%= c.nome %>, <%= c.faixa %></span>
-      </li>
-      <% }) %>
-    </ul>
+    <% const fila = []; while (fila.length < 6) amostra.forEach((c) => fila.push(c)); %>
+    <div class="np-minis-track np-rise">
+      <ul class="np-minis" aria-label="Algumas das cartinhas que ainda esperam">
+        <% fila.concat(fila).forEach((c, i) => { %>
+        <li class="np-mini"<%= i >= amostra.length ? ' aria-hidden="true"' : '' %>>
+          <span class="np-mono np-red">CARTINHA•<%= c.numero %></span>
+          <span class="np-kid">Meu Natal vai pulsar com…</span>
+          <span class="np-kid np-mini-presente"><%= c.presente %></span>
+          <span class="np-kid np-mini-who"><%= c.nome %>, <%= c.faixa %></span>
+        </li>
+        <% }) %>
+      </ul>
+    </div>
     <% } %>
     <div class="np-ways np-rise">
       <div class="np-way np-way-cartinha">

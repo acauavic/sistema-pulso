@@ -167,15 +167,18 @@ input { caret-color: var(--red-text); }
 @media (min-width: 620px) { .np-photos-2 img, .np-photos-3 img:nth-child(n+2) { grid-column: auto; } }
 @media (min-width: 900px) { .np-who { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
-/* cartinhas de verdade na página. Tela estreita: fila que desliza de lado e vai até a borda da tela (a próxima aparece
-   de propósito); o respiro em volta deixa a sombra e os cantos girados inteiros. Tela larga: as três lado a lado. */
-.np-minis { margin: 0 calc(var(--gutter) * -1); padding: 20px var(--gutter) 44px; list-style: none; display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
-.np-minis::-webkit-scrollbar { display: none; }
-@media (min-width: 960px) { .np-minis { margin: 0; padding: 12px 0 20px; overflow: visible; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; } }
+/* cartinhas de verdade na página: uma fila que passa sozinha, devagar, e para quando o mouse ou o foco está nela.
+   A lista vem duplicada no HTML (a segunda metade é só para o laço fechar sem emenda). */
+.np-minis-track { margin: 0 calc(var(--gutter) * -1); padding: 20px 0 44px; overflow: hidden; -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+.np-minis { margin: 0; padding: 0; list-style: none; display: flex; width: max-content; animation: np-loop 70s linear infinite; }
+.np-minis-track:hover .np-minis, .np-minis-track:focus-within .np-minis { animation-play-state: paused; }
 /* papel pautado: tudo em linhas de 36px, e a pauta cai no pé de cada linha de texto */
-.np-mini { flex: 0 0 min(300px, 80vw); scroll-snap-align: start; border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px 28px; display: flex; flex-direction: column; box-shadow: 0 10px 24px rgba(10, 10, 10, .08); rotate: -1.2deg;
+.np-mini { flex: none; width: min(300px, 78vw); margin-right: 24px; border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px 28px; display: flex; flex-direction: column; box-shadow: 0 10px 24px rgba(10, 10, 10, .08); rotate: -1.2deg;
   background: var(--paper) repeating-linear-gradient(to bottom, transparent 0 35px, var(--plum-line) 35px 36px) 0 20px; }
-.np-mini:nth-child(2n) { rotate: 1deg; }
+/* quatro papéis e quatro inclinações, para a fila não parecer carimbo */
+.np-mini:nth-child(4n+2) { rotate: 1deg; background-color: #FFF6DC; margin-top: 10px; }
+.np-mini:nth-child(4n+3) { rotate: -.5deg; background-color: var(--plum-tint); }
+.np-mini:nth-child(4n) { rotate: 1.6deg; background-color: var(--white); margin-top: 6px; }
 .np-mini > * { line-height: 36px; }
 /* letra de criança com as fontes que o aparelho já tem (sem baixar fonte) */
 .np-kid { font-family: "Noteworthy", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive; }
@@ -503,5 +506,6 @@ body.np-flow-open { overflow: hidden; }
   .np-line-loop { animation: none; flex-wrap: wrap; width: auto; }
   .np-line-pause { display: none; }
   .np-line-item[aria-hidden="true"], .np-line-rep { display: none; }
+  .np-minis { animation: none; } .np-minis-track { overflow-x: auto; -webkit-mask-image: none; mask-image: none; padding-inline: var(--gutter); } .np-mini[aria-hidden="true"] { display: none; }
   .np-envelope.is-opening .np-env-letter { transform: translateY(-55%); }
 }
