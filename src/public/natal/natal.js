@@ -82,6 +82,7 @@
         const dot = li.querySelector('circle');
         if (dot) dot.setAttribute('class', `np-dot-${i % 3}`);
         if (i >= ten.length) li.setAttribute('aria-hidden', 'true'); else li.removeAttribute('aria-hidden');
+        li.classList.toggle('np-line-rep', i >= base.length);
         return li;
       });
       line.replaceChildren(...items);

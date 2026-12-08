@@ -30,7 +30,7 @@
 
 <main>
 <section id="topo" class="np-hero<%= fotos.hero ? ' np-hero-photo' : '' %>">
-  <% if (fotos.hero) { %><img class="np-hero-img" src="<%= foto(fotos.hero) %>" alt="Menina sorrindo em uma sala do CEPAC Barueri" fetchpriority="high" decoding="async"><% } %>
+  <% if (fotos.hero) { %><img class="np-hero-img" src="<%= foto(fotos.hero) %>" alt="Duas meninas sorrindo numa oficina do CEPAC Barueri" fetchpriority="high" decoding="async"><% } %>
   <div class="np-wrap np-hero-in">
   <div class="np-hero-main">
     <span class="np-eyebrow">Natal que Pulsa · CEPAC Barueri · até 15/12</span>
@@ -44,7 +44,7 @@
     <p class="np-soon-note"><%- icon('envelope', 18) %>As cartinhas chegam em breve.</p>
     <% } else if (temCartinha) { %>
     <h1 class="np-display np-h1"><span class="np-h1-n"><%= livres %></span> <%= livres === 1 ? 'cartinha ainda está' : 'cartinhas ainda estão' %> sem ninguém.</h1>
-    <p class="np-lede">Uma cartinha, um PIX, um nome a mais na nossa linha de batimento. Tudo vai direto para as crianças e adolescentes do CEPAC Barueri. A gente é só o canal.</p>
+    <p class="np-lede">Cada uma é o presente de Natal de uma criança ou adolescente do CEPAC Barueri. Você doa por PIX, direto para o CEPAC, e seu nome entra na nossa linha de batimento. A gente é só o canal.</p>
     <div class="np-actions">
       <a class="np-btn np-btn-main np-btn-lg" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><%- icon('envelope') %>Adotar uma cartinha</a>
       <a class="np-btn np-btn-ghost np-btn-lg" href="<%= base %>/pix" data-flow="pix">Doar outro valor</a>
@@ -57,7 +57,7 @@
   </div>
   <aside class="np-countdown">
     <% if (dias > 0) { %>
-    <span class="np-mono np-accent">A CAMPANHA FECHA EM</span>
+    <span class="np-mono np-accent"><%= s.aberta && temCartinha ? `${livres === 1 ? 'A CARTINHA TEM' : `AS ${livres} CARTINHAS TÊM`}` : 'A CAMPANHA FECHA EM' %></span>
     <div class="np-count"><span class="np-count-n"><%= dias %></span><span class="np-count-l"><%= dias === 1 ? 'dia' : 'dias' %></span></div>
     <% } else if (dias === 0) { %>
     <span class="np-mono np-accent">A CAMPANHA FECHA</span>
@@ -80,7 +80,7 @@
   <div class="np-line-track">
     <ul class="np-line-loop" data-line>
       <% loop.forEach((n, i) => { %>
-      <li class="np-line-item"<%= i >= base10.length ? ' aria-hidden="true"' : '' %>>
+      <li class="np-line-item<%= i >= fonte.length ? ' np-line-rep' : '' %>"<%= i >= base10.length ? ' aria-hidden="true"' : '' %>>
         <svg viewBox="0 0 240 120" fill="none" aria-hidden="true"><path d="M0 84 H70 L88 64 L104 98 L122 40 L140 98 L156 70 L170 84 H240" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle class="np-dot-<%= i % 3 %>" cx="122" cy="40" r="6"/></svg>
         <span class="np-hand"><%= n %></span>
       </li>
@@ -93,7 +93,7 @@
 <section id="quem" class="np-wrap np-section np-who">
   <% if (fotos.dia.length) { %>
   <div class="np-photos np-photos-<%= Math.min(fotos.dia.length, 3) %>">
-    <% fotos.dia.slice(0, 3).forEach((f) => { %><img class="np-rise" src="<%= foto(f) %>" alt="Crianças em atividade no CEPAC Barueri" loading="lazy" decoding="async"><% }) %>
+    <% const legendas = ['Aula de pintura', 'Na lousa', 'No CEPAC']; fotos.dia.slice(0, 3).forEach((f, i) => { %><figure class="np-rise"><img src="<%= foto(f) %>" alt="Crianças do CEPAC Barueri: <%= legendas[i].toLowerCase() %>" loading="lazy" decoding="async"><figcaption><%= legendas[i] %></figcaption></figure><% }) %>
   </div>
   <% } %>
   <div class="np-who-text np-rise">
@@ -114,9 +114,9 @@
       <% amostra.forEach((c) => { %>
       <li class="np-mini np-rise">
         <span class="np-mono np-red">CARTINHA•<%= c.numero %></span>
-        <span class="np-hand">Meu Natal vai pulsar com…</span>
-        <span class="np-hand np-mini-presente"><%= c.presente %></span>
-        <span class="np-mini-who"><%= c.nome %> · <%= c.genero %> · <%= c.faixa %></span>
+        <span class="np-kid">Meu Natal vai pulsar com…</span>
+        <span class="np-kid np-mini-presente"><%= c.presente %></span>
+        <span class="np-kid np-mini-who"><%= c.nome %>, <%= c.faixa %></span>
       </li>
       <% }) %>
     </ul>
@@ -125,12 +125,13 @@
       <div class="np-way np-way-cartinha">
         <div class="np-way-top"><span class="np-eyebrow">A cartinha</span><span class="np-accent"><%- icon('envelope', 48) %></span></div>
         <h3 class="np-display np-h3">Adote uma <em>cartinha.</em></h3>
-        <p>O nome é inventado, para proteger a criança. O pedido foi combinado com o CEPAC.</p>
+        <p>Cada cartinha é de uma criança que está pedindo um presente. Você doa o valor e ele chega até a mão dela.</p>
         <ol class="np-steps">
           <li><span class="np-mono np-accent">01</span><span>Você pega uma cartinha e vê o pedido</span></li>
           <li><span class="np-mono np-accent">02</span><span>Doa o valor do presente por PIX</span></li>
           <li><span class="np-mono np-accent">03</span><span>O CEPAC compra e entrega para ela</span></li>
         </ol>
+        <p class="np-way-note">O nome na cartinha é inventado, para proteger a criança.</p>
         <% if (s.aberta && semCadastro) { %><span class="np-mono np-accent np-soon-tag">AS CARTINHAS CHEGAM EM BREVE</span><% } else if (s.aberta) { %><a class="np-btn np-btn-main" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><% if (temCartinha) { %>Pegar uma cartinha<% } else { %><%- icon('arvore') %>Todas as cartinhas foram adotadas<% } %></a><% } %>
       </div>
       <div class="np-way np-way-pix">
@@ -174,14 +175,15 @@
       <div><span class="np-mono np-accent">O ENCONTRO DE ENCERRAMENTO</span><span class="np-display np-event-date">15.12</span></div>
       <div class="np-mono np-event-when"><span>TERÇA-FEIRA</span><span>09H ÀS 17H</span><span>BARUERI · SP</span><% if (s.endereco) { %><span class="np-event-addr"><%= s.endereco %></span><% } %></div>
     </div>
-    <p class="np-voice np-accent np-event-lede">Um dia inteiro pra fechar o Natal que Pulsa, com o Pulso gravando ao vivo e você na plateia.</p>
+    <p class="np-voice np-accent np-event-lede">O dia em que os presentes chegam ao CEPAC, com o Pulso gravando ao vivo e você na plateia.</p>
+    <% if (fotos.encontro) { %><img class="np-event-img np-rise" src="<%= foto(fotos.encontro) %>" alt="Crianças caminhando pelo corredor do CEPAC Barueri" loading="lazy" decoding="async"><% } %>
     <div class="np-event-grid">
       <figure class="np-guest"><img src="<%= base %>/a/natal/img/elainne-ourives.webp?v=<%= assetV %>" alt="Elainne Ourives" loading="lazy" decoding="async" class="np-guest-elainne"><figcaption><span class="np-display">Elainne Ourives</span><span class="np-mono">ESCRITORA, PALESTRANTE E EMPRESÁRIA</span></figcaption></figure>
       <div class="np-day">
         <span class="np-mono np-accent">O DIA</span>
+        <div><b>Entrega das doações</b><span>O que foi arrecadado é entregue ao CEPAC, na frente de quem doou</span></div>
         <div><b>Pulso ao vivo</b><span>Gravação com Elainne Ourives e você na plateia</span></div>
         <div><b>Networking</b><span>Empresários, médicos e ex-convidados</span></div>
-        <div><b>Entrega das doações</b><span>Com um momento rápido com o CEPAC</span></div>
         <div><b>Confraternização</b><span>O fim de ano do Pulso, com a comunidade</span></div>
       </div>
     </div>
@@ -261,7 +263,7 @@
 
 <footer class="np-footer">
   <div class="np-wrap">
-    <% if (fotos.fim) { %><img class="np-final-img" src="<%= foto(fotos.fim) %>" alt="Crianças caminhando pelo CEPAC Barueri" loading="lazy" decoding="async"><% } %>
+    <% if (fotos.fim) { %><img class="np-final-img" src="<%= foto(fotos.fim) %>" alt="Menina sorrindo numa sala do CEPAC Barueri" loading="lazy" decoding="async"><% } %>
     <div class="np-final">
       <div class="np-final-text"><h2 class="np-display np-h1s"><% if (dias >= 0) { %>Dia 15 a gente leva os presentes ao CEPAC.<% } else { %>Faça um Natal <em>pulsar.</em><% } %></h2><% if (s.aberta && dias >= 0) { %><p class="np-voice">Ainda dá tempo de ter um seu no meio.</p><% } %></div>
       <% if (s.aberta) { %><div class="np-actions">

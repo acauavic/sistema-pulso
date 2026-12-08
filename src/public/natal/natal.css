@@ -140,12 +140,12 @@ input { caret-color: var(--red-text); }
 .np-closed { margin: 0; font-size: 18px; color: var(--accent); }
 /* a foto fica inteira em cima e o texto embaixo, no escuro: nada cobre o rosto */
 .np-hero-photo { background: var(--black); color: var(--bone); }
-.np-hero-img { width: 100%; height: clamp(300px, 50svh, 620px); object-fit: cover; object-position: center 14%; }
+.np-hero-img { width: 100%; aspect-ratio: 4 / 3; max-height: 62svh; object-fit: cover; object-position: 12% center; }
 .np-hero-photo .np-hero-in { padding-top: clamp(28px, 5vw, 56px); }
 /* tela larga: texto à esquerda e a foto à direita, na altura toda (o rosto fica no meio do recorte) */
 @media (min-width: 1000px) {
-  .np-hero-photo { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: stretch; }
-  .np-hero-photo .np-hero-img { order: 2; align-self: start; position: sticky; top: 92px; width: calc(100% - var(--gutter)); height: auto; aspect-ratio: 4 / 5; max-height: calc(100svh - 132px); object-position: center; border-radius: 28px; margin: 32px 0; }
+  .np-hero-photo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .np-hero-photo .np-hero-img { order: 2; align-self: start; position: sticky; top: 92px; width: calc(100% - var(--gutter)); height: auto; aspect-ratio: 4 / 3; max-height: calc(100svh - 132px); object-position: 12% center; border-radius: 28px; margin: 32px 0; }
   .np-hero-photo .np-hero-in { align-self: center; align-items: flex-start; flex-direction: column; flex-wrap: nowrap; }
   .np-hero-photo .np-hero-main, .np-hero-photo .np-countdown { flex: none; }
   .np-hero-photo .np-countdown { width: min(100%, 460px); }
@@ -163,8 +163,10 @@ input { caret-color: var(--red-text); }
 .np-who-text { display: flex; flex-direction: column; gap: 20px; }
 .np-who-text p { margin: 0; font-size: 18px; line-height: 1.6; color: var(--text-2); max-width: 34em; }
 .np-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.np-photos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 20px; grid-column: 1 / -1; }
-@media (min-width: 620px) { .np-photos-3 img:nth-child(n+2) { grid-column: auto; } }
+.np-photos figure { margin: 0; grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.np-photos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 20px; }
+.np-photos figcaption { font-size: 14px; color: var(--muted); }
+@media (min-width: 620px) { .np-photos-2 figure, .np-photos-3 figure:nth-child(n+2) { grid-column: auto; } }
 @media (min-width: 900px) { .np-who { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 /* cartinhas de verdade na página: no celular, uma fila que desliza de lado */
@@ -172,9 +174,14 @@ input { caret-color: var(--red-text); }
 .np-minis::-webkit-scrollbar { display: none; }
 .np-mini { flex: 1 0 min(280px, 78vw); scroll-snap-align: start; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 14px 34px rgba(10, 10, 10, .08); rotate: -1.2deg; }
 .np-mini:nth-child(2n) { rotate: 1deg; }
-.np-mini .np-hand { font-size: 22px; line-height: 1.1; color: var(--text-2); }
-.np-mini .np-mini-presente { font-size: clamp(32px, 7vw, 40px); line-height: 1; color: var(--red-text); }
-.np-mini-who { margin-top: auto; border-top: 2px dashed var(--line-strong); padding-top: 14px; font-size: 15px; font-weight: 600; }
+/* letra de criança com as fontes que o aparelho já tem (sem baixar fonte); papel pautado por baixo */
+.np-kid { font-family: "Noteworthy", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive; }
+.np-mini { background-image: repeating-linear-gradient(to bottom, transparent 0 35px, var(--plum-line) 35px 36px); background-position: 0 58px; }
+.np-mini .np-kid { font-size: 19px; line-height: 36px; color: var(--text-2); }
+.np-mini .np-mini-presente { font-size: clamp(26px, 6.4vw, 30px); line-height: 36px; font-weight: 700; color: var(--red-text); }
+.np-mini .np-mini-who { margin-top: auto; padding-top: 36px; font-size: 17px; line-height: 36px; color: var(--text); text-align: right; }
+.np-way-note { font-size: 14px !important; opacity: .85; }
+.np-event-img { width: 100%; aspect-ratio: 16 / 9; max-height: 460px; object-fit: cover; border-radius: 22px; }
 
 /* as seções entram subindo de leve conforme a rolagem (só onde o navegador sabe; sem isso, ficam paradas) */
 @keyframes np-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
@@ -494,6 +501,6 @@ body.np-flow-open { overflow: hidden; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .np-line-loop { animation: none; flex-wrap: wrap; width: auto; }
   .np-line-pause { display: none; }
-  .np-line-item[aria-hidden="true"] { display: none; }
+  .np-line-item[aria-hidden="true"], .np-line-rep { display: none; }
   .np-envelope.is-opening .np-env-letter { transform: translateY(-55%); }
 }
