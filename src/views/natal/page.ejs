@@ -93,7 +93,7 @@
 <section id="quem" class="np-wrap np-section np-who">
   <% if (fotos.dia.length) { %>
   <div class="np-photos np-photos-<%= Math.min(fotos.dia.length, 3) %>">
-    <% const legendas = ['Aula de pintura', 'Na lousa', 'No CEPAC']; fotos.dia.slice(0, 3).forEach((f, i) => { %><figure class="np-rise"><img src="<%= foto(f) %>" alt="Crianças do CEPAC Barueri: <%= legendas[i].toLowerCase() %>" loading="lazy" decoding="async"><figcaption><%= legendas[i] %></figcaption></figure><% }) %>
+    <% fotos.dia.slice(0, 3).forEach((f) => { %><img class="np-rise" src="<%= foto(f) %>" alt="Crianças em atividade no CEPAC Barueri" loading="lazy" decoding="async"><% }) %>
   </div>
   <% } %>
   <div class="np-who-text np-rise">

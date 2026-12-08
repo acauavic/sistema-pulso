@@ -163,10 +163,8 @@ input { caret-color: var(--red-text); }
 .np-who-text { display: flex; flex-direction: column; gap: 20px; }
 .np-who-text p { margin: 0; font-size: 18px; line-height: 1.6; color: var(--text-2); max-width: 34em; }
 .np-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.np-photos figure { margin: 0; grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
-.np-photos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 20px; }
-.np-photos figcaption { font-size: 14px; color: var(--muted); }
-@media (min-width: 620px) { .np-photos-2 figure, .np-photos-3 figure:nth-child(n+2) { grid-column: auto; } }
+.np-photos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 20px; grid-column: 1 / -1; }
+@media (min-width: 620px) { .np-photos-2 img, .np-photos-3 img:nth-child(n+2) { grid-column: auto; } }
 @media (min-width: 900px) { .np-who { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 /* cartinhas de verdade na página: no celular, uma fila que desliza de lado */
