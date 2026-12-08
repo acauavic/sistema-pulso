@@ -183,7 +183,6 @@ input { caret-color: var(--red-text); }
 .np-mini .np-mini-presente { font-size: 27px; font-weight: 700; color: var(--red-text); }
 .np-mini .np-mini-who { margin-top: 36px; font-size: 17px; color: var(--text); text-align: right; }
 .np-way-note { font-size: 14px !important; opacity: .85; }
-.np-event-img { width: 100%; aspect-ratio: 16 / 9; max-height: 460px; object-fit: cover; border-radius: 22px; }
 
 /* as seções entram subindo de leve conforme a rolagem (só onde o navegador sabe; sem isso, ficam paradas) */
 @keyframes np-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }

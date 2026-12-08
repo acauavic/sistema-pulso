@@ -27,11 +27,11 @@ const doacaoLimiter = createLimiter({ name: 'natal_doacao', max: 12, windowMs: 1
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
   + "connect-src 'self'; frame-src https://www.youtube-nocookie.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const HEADERS = { 'Content-Security-Policy': CSP, 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
-// Fotos da campanha: a página só mostra as que existem em public/natal/img/fotos (hero.*, dia-*.*, encontro.*, fim.*), lidas ao subir.
+// Fotos da campanha: a página só mostra as que existem em public/natal/img/fotos (hero.*, dia-*.*, fim.*), lidas ao subir.
 const FOTOS = (() => {
   let files = [];
   try { files = require('fs').readdirSync(require('path').join(mw.staticDir, 'natal/img/fotos')).filter((f) => /\.(webp|jpe?g)$/i.test(f)).sort(); } catch { /* sem a pasta: página sem fotos */ }
-  return { hero: files.find((f) => /^hero\./i.test(f)) || null, fim: files.find((f) => /^fim\./i.test(f)) || null, encontro: files.find((f) => /^encontro\./i.test(f)) || null, dia: files.filter((f) => /^dia-/i.test(f)) };
+  return { hero: files.find((f) => /^hero\./i.test(f)) || null, fim: files.find((f) => /^fim\./i.test(f)) || null, dia: files.filter((f) => /^dia-/i.test(f)) };
 })();
 const SHARE_TEXT = `Eu fiz um Natal pulsar. Faz o seu também: ${PAGE_URL}`;
 
