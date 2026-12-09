@@ -106,7 +106,7 @@ router.get('/patrocinadores', requirePerm('sponsors.read'), wrap(async (req, res
   const [{ rows: sponsors }, { rows: owners }, totals] = await Promise.all([
     db.query(
       `SELECT s.id, s.company, s.kind, s.tier, s.value_cents, s.contact_name, s.stage, s.public_token, s.brief_completed_at, s.updated_at, s.owner_id, u.name AS owner_name, s.origin,
-              s.contact_email, s.contact_phone, s.website, s.starts_on, s.ends_on, s.created_at, s.stage_entered_at, s.project_id,
+              s.contact_email, s.contact_phone, s.website, s.starts_on, s.ends_on, s.loss_reason, s.created_at, s.stage_entered_at, s.project_id,
               b.skipped AS b_skipped, b.na AS b_na, b.landing_url, b.landing_perk, b.offer, b.presentation, b.key_points, b.restrictions, b.slogan, b.goal, b.goal_other,
               EXISTS (SELECT 1 FROM sponsor_files f WHERE f.sponsor_id = s.id AND f.kind = 'logo' AND f.status = 'pronto') AS has_logo
          FROM sponsors s LEFT JOIN users u ON u.id = s.owner_id LEFT JOIN sponsor_briefs b ON b.sponsor_id = s.id
@@ -119,9 +119,13 @@ router.get('/patrocinadores', requirePerm('sponsors.read'), wrap(async (req, res
     if (!['ganho', 'ativo', 'inativo'].includes(s.stage)) continue;
     s.form = sponsorsSvc.briefState({ skipped: s.b_skipped || [], na: s.b_na || [], landing_url: s.landing_url, landing_perk: s.landing_perk, offer: s.offer, presentation: s.presentation, key_points: s.key_points, restrictions: s.restrictions, slogan: s.slogan, goal: s.goal, goal_other: s.goal_other }, { hasLogo: s.has_logo });
   }
+  // follow-up no cartão: cadência em Prospecção, data marcada em Em negociação
+  const outreach = require('../services/outreach');
+  const outEval = await outreach.evaluateAll('sponsor', { ids: sponsors.filter((x) => [outreach.KINDS.sponsor.stage, outreach.KINDS.sponsor.manual].includes(x.stage)).map((x) => x.id) });
+  for (const s of sponsors) { const sm = outEval.get(s.id); if (sm) s.outreach = { ...outreach.describe(sm), state: sm.state, manual: !!sm.manual }; }
   const sumBy = Object.fromEntries(totals.rows.map((r) => [r.stage, Number(r.total)]));
   const columns = C.SPONSOR_STAGES.map((s) => ({ ...s, items: sponsors.filter((x) => x.stage === s.key), total: sumBy[s.key] || 0 }));
-  res.render('sponsors/index', { filterUi: f.ui, cardUi: require('../services/cardFields').forList('patrocinadores'), title: 'Patrocinadores', view, q, ownerFilter: req.query.owner || '', stage, sponsors, columns, owners, stages: C.SPONSOR_STAGES, kinds: C.SPONSOR_KINDS, tiers: C.SPONSOR_TIERS });
+  res.render('sponsors/index', { lossReasons: C.SPONSOR_LOSS_REASONS, filterUi: f.ui, cardUi: require('../services/cardFields').forList('patrocinadores'), title: 'Patrocinadores', view, q, ownerFilter: req.query.owner || '', stage, sponsors, columns, owners, stages: C.SPONSOR_STAGES, kinds: C.SPONSOR_KINDS, tiers: C.SPONSOR_TIERS });
 }));
 
 // ---- criar ----
@@ -178,7 +182,7 @@ router.get('/patrocinadores/:id', requirePerm('sponsors.read'), wrap(async (req,
     db.query("SELECT t.id, t.title, t.status, t.due_on, t.due_time, u.name AS assignee_name FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id WHERE t.sponsor_id = $1 ORDER BY (t.status = 'feito'), t.due_on NULLS LAST", [sponsor.id]),
   ]);
   const outreach = require('../services/outreach');
-  const pOut = Promise.all([outreach.history('sponsor', sponsor.id), outreach.knownAddresses('sponsor', sponsor.id, sponsor), sponsor.stage === outreach.KINDS.sponsor.stage ? outreach.evaluateAll('sponsor', { ids: [sponsor.id] }) : new Map()]);
+  const pOut = Promise.all([outreach.history('sponsor', sponsor.id), outreach.knownAddresses('sponsor', sponsor.id, sponsor), [outreach.KINDS.sponsor.stage, outreach.KINDS.sponsor.manual].includes(sponsor.stage) ? outreach.evaluateAll('sponsor', { ids: [sponsor.id] }) : new Map()]);
   const finSvc = require('../services/finance');
   const meetingsSvc = require('../services/sponsorMeetings');
   const [[agenda, guestLinks], [thread, linkedTasks], [outHist, outKnown, outEval], finSummary, meetings, team] = await Promise.all([
@@ -199,8 +203,10 @@ router.get('/patrocinadores/:id', requirePerm('sponsors.read'), wrap(async (req,
   res.render('sponsors/show', {
     others, invitable, bringable, materialTitle: require('../services/sponsorMaterial').TITLE,
     dupes: can(req.user, 'sponsors.write') ? await require('../services/duplicates').findFor('sponsor', sponsor, { excludeId: sponsor.id }) : [],
-    outreachCtx: { kind: 'sponsor', sm: outSm, d: outSm ? outreach.describe(outSm) : null, hist: outHist, known: outKnown, firstChannel: (outSm && outSm.lastChannel) || (sponsor.contact_phone ? 'whatsapp' : sponsor.contact_email ? 'email' : 'instagram'), today: require('../services/calendar').todayISO(), CHANNELS: outreach.CHANNELS, RESULTS: outreach.RESULTS, base: '/patrocinadores', subjectId: sponsor.id },
-    ...finView, openModal: ['ganho', 'ativo'].includes(req.query.abrir) ? req.query.abrir : null, agenda: agenda.rows, guestLinks: guestLinks.rows, guestStatuses: C.STATUS_BY_KEY,
+    followCtx: { kind: 'sponsor', active: sponsor.stage === outreach.KINDS.sponsor.manual, sm: outSm && outSm.manual ? outSm : null, d: outSm && outSm.manual ? outreach.describe(outSm) : null, quick: outreach.quickDates(), today: require('../services/calendar').todayISO(), base: '/patrocinadores', subjectId: sponsor.id, name: sponsor.company },
+    lossReasons: C.SPONSOR_LOSS_REASONS,
+    outreachCtx: { kind: 'sponsor', sm: outSm && !outSm.manual ? outSm : null, d: outSm && !outSm.manual ? outreach.describe(outSm) : null, hist: outHist, known: outKnown, firstChannel: (outSm && outSm.lastChannel) || (sponsor.contact_phone ? 'whatsapp' : sponsor.contact_email ? 'email' : 'instagram'), today: require('../services/calendar').todayISO(), CHANNELS: outreach.CHANNELS, RESULTS: outreach.RESULTS, base: '/patrocinadores', subjectId: sponsor.id },
+    ...finView, openModal: ['ganho', 'ativo', 'perda', 'followup'].includes(req.query.abrir) ? req.query.abrir : null, agenda: agenda.rows, guestLinks: guestLinks.rows, guestStatuses: C.STATUS_BY_KEY,
     comments: thread, linkedTasks: linkedTasks.rows,
     meetings, meetingCtx: { team: team.rows, DURATIONS: meetingsSvc.DURATIONS, MODES: meetingsSvc.MODES, RESPONSES: meetingsSvc.RESPONSES, ready: config.googleMeetConfigured, inputValue: require('../utils/format').toInputValue },
     title: sponsor.company, sponsor, events: events.rows, brief, files: files.rows,
@@ -246,6 +252,10 @@ router.post('/patrocinadores/:id', requirePerm('sponsors.write'), wrap(async (re
 
 // Etapa que exige dados -> janela da página do patrocinador que pede só esses dados.
 const STEP_MODAL = { ganho: 'ganho', ativo: 'ativo' };
+// Perdido leva o motivo (obrigatório; "Outros" pede uma descrição), como no convidado.
+const lossFields = (b) => ({ loss_reason: Object.prototype.hasOwnProperty.call(C.SPONSOR_LOSS_REASONS, b.loss_reason) ? b.loss_reason : null, loss_note: clean(b.loss_note, 500) || null });
+const lossMissing = (l) => !l.loss_reason || (l.loss_reason === 'outros' && !l.loss_note);
+const stageText = (from, to, l) => `Etapa: ${C.SPONSOR_STAGE_BY_KEY[from].label} → ${C.SPONSOR_STAGE_BY_KEY[to].label}${to === 'perdido' && l && l.loss_reason ? ` (motivo: ${C.SPONSOR_LOSS_REASONS[l.loss_reason]}${l.loss_note ? `: ${l.loss_note}` : ''})` : ''}`;
 
 // ---- mudar etapa (formulário ou arrastar no quadro) ----
 // Prova social: a marca aparece em "Marcas que escolheram estar nessas conversas" no media kit.
@@ -300,14 +310,43 @@ router.post('/patrocinadores/:id/etapa', requirePerm('sponsors.write'), wrap(asy
     await req.flash('error', message);
     return res.redirect(editUrl);
   }
+  const loss = target === 'perdido' ? lossFields(req.body) : {};
+  if (target === 'perdido' && sponsor.stage !== 'perdido' && lossMissing(loss)) { // Perdido sem motivo: abre a janela do motivo
+    const message = loss.loss_reason === 'outros' ? 'Em "Outros", conte em uma frase o que aconteceu.' : 'Para marcar como perdido, escolha o motivo.';
+    const editUrl = `/patrocinadores/${sponsor.id}?abrir=perda`;
+    if (wantsJson(req)) return res.status(422).json({ ok: false, error: message, editUrl });
+    await req.flash('error', message);
+    return res.redirect(editUrl);
+  }
   if (target !== sponsor.stage) {
-    await db.query('UPDATE sponsors SET stage = $2, updated_at = now() WHERE id = $1', [sponsor.id, target]);
-    await sponsorsSvc.addEvent(sponsor.id, req.user.id, 'etapa', `Etapa: ${C.SPONSOR_STAGE_BY_KEY[sponsor.stage].label} → ${C.SPONSOR_STAGE_BY_KEY[target].label}`);
+    await db.query('UPDATE sponsors SET stage = $2, loss_reason = $3, loss_note = $4, updated_at = now() WHERE id = $1', [sponsor.id, target, loss.loss_reason || null, loss.loss_note || null]);
+    await sponsorsSvc.addEvent(sponsor.id, req.user.id, 'etapa', stageText(sponsor.stage, target, loss));
     await audit(req, 'patrocinador.etapa', 'sponsor', sponsor.id, { de: sponsor.stage, para: target });
   }
-  if (wantsJson(req)) return res.json({ ok: true });
+  // entrou em Em negociação: pergunta quando falar de novo, para o patrocinador não ficar esquecido
+  const askFollowUp = target === 'negociacao' && sponsor.stage !== 'negociacao';
+  if (wantsJson(req)) return res.json({ ok: true, ...(askFollowUp ? { goto: `/patrocinadores/${sponsor.id}?abrir=followup` } : {}) });
   await req.flash('ok', 'Etapa atualizada.');
-  return res.redirect(back(sponsor.id));
+  return res.redirect(askFollowUp ? `/patrocinadores/${sponsor.id}?abrir=followup` : back(sponsor.id));
+}));
+
+
+// ---- follow-up marcado à mão (Em negociacao) ----
+// Campos: quando (AAAA-MM-DD) ou remover=1; feito=1 registra "contato feito" antes de marcar o próximo.
+router.post('/patrocinadores/:id/follow-up', requirePerm('sponsors.write'), wrap(async (req, res) => {
+  const row = await findSponsor(req.params.id);
+  if (!row) return notFound(res);
+  const url = `/patrocinadores/${row.id}`;
+  const outreach = require('../services/outreach');
+  const b = req.body;
+  if (b.feito === '1') await sponsorsSvc.addEvent(row.id, req.user.id, 'followup', 'Contato feito');
+  const date = b.remover === '1' ? null : (clean(b.outra, 10) || clean(b.quando, 10));
+  if (b.remover !== '1' && !date) { await req.flash('error', 'Escolha a data do follow-up.'); return res.redirect(`${url}?abrir=followup`); }
+  const r = await outreach.setFollowUp('sponsor', row.id, date, req.user.id);
+  if (r.error) { await req.flash('error', r.error); return res.redirect(`${url}?abrir=followup`); }
+  await audit(req, 'patrocinador.followup', 'sponsor', row.id, { para: r.date });
+  await req.flash('ok', r.date ? `Follow-up marcado para ${r.date.split('-').reverse().slice(0, 2).join('/')}.` : 'Follow-up removido.');
+  res.redirect(url);
 }));
 
 // Cota mudou: os entregáveis do plano acompanham (os personalizados ficam).
@@ -374,22 +413,31 @@ router.post('/patrocinadores/:id/avancar', requirePerm('sponsors.write'), wrap(a
   const day = (v) => (v instanceof Date ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}` : String(v));
   if (!error && next.starts_on && next.ends_on && day(next.ends_on) < day(next.starts_on)) error = 'O fim da vigência não pode ser antes do início.';
   const reopen = `/patrocinadores/${sponsor.id}${STEP_MODAL[target] && target !== sponsor.stage ? `?abrir=${STEP_MODAL[target]}` : ''}`;
+  const loss = target === 'perdido' ? lossFields(b) : {};
+  if (!error && target === 'perdido' && sponsor.stage !== 'perdido' && lossMissing(loss)) {
+    await req.flash('error', loss.loss_reason === 'outros' ? 'Em "Outros", conte em uma frase o que aconteceu.' : 'Para marcar como perdido, escolha o motivo.');
+    return res.redirect(`/patrocinadores/${sponsor.id}?abrir=perda`);
+  }
   if (error) { await req.flash('error', error); return res.redirect(reopen); }
   const missing = target === sponsor.stage ? [] : sponsorsSvc.missingFor(target, next);
   const stage = missing.length ? sponsor.stage : target;
   const before = await recordChanges.snapshot('sponsor', sponsor.id);
   await db.query(
-    `UPDATE sponsors SET tier=$2, value_cents=$3, contact_name=$4, contact_phone=$5, contact_email=$6, paid_at=$7, starts_on=$8, ends_on=$9, stage=$10, updated_at=now() WHERE id=$1`,
-    [sponsor.id, next.tier, next.value_cents, next.contact_name, next.contact_phone, next.contact_email, next.paid_at, next.starts_on, next.ends_on, stage]);
+    `UPDATE sponsors SET tier=$2, value_cents=$3, contact_name=$4, contact_phone=$5, contact_email=$6, paid_at=$7, starts_on=$8, ends_on=$9, stage=$10, loss_reason=$11, loss_note=$12, updated_at=now() WHERE id=$1`,
+    [sponsor.id, next.tier, next.value_cents, next.contact_name, next.contact_phone, next.contact_email, next.paid_at, next.starts_on, next.ends_on, stage, stage === 'perdido' ? (loss.loss_reason || sponsor.loss_reason) : null, stage === 'perdido' ? (loss.loss_note || sponsor.loss_note || null) : null]);
   if (companies.COLUMNS.some((c) => c in b)) await companies.sync(sponsor.id); // contato é da empresa
   if (next.tier !== sponsor.tier) await syncTier(sponsor, next.tier, req.user);
   if (stage !== sponsor.stage) {
-    await sponsorsSvc.addEvent(sponsor.id, req.user.id, 'etapa', `Etapa: ${C.SPONSOR_STAGE_BY_KEY[sponsor.stage].label} → ${C.SPONSOR_STAGE_BY_KEY[stage].label}`);
+    await sponsorsSvc.addEvent(sponsor.id, req.user.id, 'etapa', stageText(sponsor.stage, stage, loss));
     await audit(req, 'patrocinador.etapa', 'sponsor', sponsor.id, { de: sponsor.stage, para: stage });
   } else {
     await audit(req, 'patrocinador.editado', 'sponsor', sponsor.id);
   }
   await recordChanges.updated({ type: 'sponsor', before, actor: req.user });
+  if (!missing.length && stage === 'negociacao' && sponsor.stage !== 'negociacao') {
+    await req.flash('ok', 'Etapa: Em negociação.');
+    return res.redirect(`/patrocinadores/${sponsor.id}?abrir=followup`);
+  }
   if (missing.length) {
     await req.flash('error', `Salvo. Para mover para ${C.SPONSOR_STAGE_BY_KEY[target].label} falta: ${listJoin(missing)}.`);
     return res.redirect(reopen);

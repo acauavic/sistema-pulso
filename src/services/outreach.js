@@ -12,11 +12,13 @@ const CHANNELS = { instagram: 'Instagram', email: 'E-mail', whatsapp: 'WhatsApp'
 const RESULTS = { enviado: 'Enviei', respondeu: 'Respondeu' };
 // Onde a cadência vale: tabela, coluna da etapa e a etapa em que a pessoa está sendo abordada.
 const KINDS = {
-  guest: { table: 'guests', col: 'status', stage: 'convite_enviado', base: '/convidados', name: 'convidado' },
-  sponsor: { table: 'sponsors', col: 'stage', stage: 'prospect', base: '/patrocinadores', name: 'patrocinador' },
+  guest: { table: 'guests', col: 'status', stage: 'convite_enviado', manual: 'em_agendamento', base: '/convidados', name: 'convidado' },
+  sponsor: { table: 'sponsors', col: 'stage', stage: 'prospect', manual: 'negociacao', base: '/patrocinadores', name: 'patrocinador' },
 };
 const DEFAULTS = { guest: [3, 4, 7, 7], sponsor: [3, 5, 7, 14] };
 const MAX_STEPS = 10;
+// Follow-up marcado à mão (Em negociação / Em agendamento): com tantos dias de atraso o sistema passa a indicar "possível perdido".
+const MANUAL_LOST_AFTER = 7;
 
 // Abordagens enviadas a patrocinadores, cada uma com o seu ciclo: o ciclo recomeça quando o patrocinador volta para Prospecção, e a
 // abordagem é do ciclo em que foi registrada (como a cadência conta). "firsts" é a primeira de cada ciclo, a abordagem nova (é ela
@@ -88,6 +90,17 @@ function evaluate(kind, enteredAt, attempts, cfg, today = clock.today()) {
 // Quem precisa de ação: hoje, atrasado ou possível perdido.
 const NEEDS = new Set(['hoje', 'atrasado', 'possivel_perdido']);
 
+// Follow-up marcado à mão (Em negociação, Em agendamento): a pessoa escolhe a data; o sistema só compara com hoje.
+// Mesmo formato de evaluate(), mais manual: true. Sem data = "sem_data" (não entra em NEEDS: a tela mostra, o aviso diário não cobra).
+function evaluateManual(dueOn, today = clock.today()) {
+  const base = { manual: true, attempts: 0, byChannel: {}, lastAt: null, lastChannel: null, repliedAt: null, replyChannel: null };
+  if (!dueOn) return { ...base, state: 'sem_data' };
+  const due = typeof dueOn === 'string' ? dueOn.slice(0, 10) : dayOf(dueOn); const daysTo = daysBetween(today, due);
+  if (daysTo > 0) return { ...base, due, daysTo, state: 'em_dia' };
+  if (-daysTo >= MANUAL_LOST_AFTER) return { ...base, due, daysTo, state: 'possivel_perdido' };
+  return { ...base, due, daysTo, state: daysTo === 0 ? 'hoje' : 'atrasado' };
+}
+
 // Avaliação de todos os assuntos de uma etapa (ou só de alguns ids): Map id -> { ...subject, ...evaluate() }.
 // projectIds: o recorte de projeto de quem está olhando (services/scope).
 async function evaluateAll(kind, { ids = null, ownerId = null, projectIds = null } = {}) {
@@ -102,8 +115,39 @@ async function evaluateAll(kind, { ids = null, ownerId = null, projectIds = null
   const by = new Map(); for (const a of attempts) { if (!by.has(a.subject_id)) by.set(a.subject_id, []); by.get(a.subject_id).push(a); }
   const out = new Map();
   for (const s of subjects) out.set(s.id, { ...s, kind, ...evaluate(kind, s.stage_entered_at, by.get(s.id) || [], cfg) });
+  // a etapa do follow-up marcado à mão entra no mesmo mapa (a tela e o aviso diário tratam igual)
+  const mp = [k.manual]; let mw = `s.${k.col} = $1`;
+  if (ids) { mp.push(ids); mw += ` AND s.id = ANY($${mp.length})`; }
+  if (ownerId) { mp.push(ownerId); mw += ` AND s.owner_id = $${mp.length}`; }
+  if (projectIds) { mp.push(projectIds); mw += ` AND s.project_id = ANY($${mp.length}::int[])`; }
+  const { rows: manual } = await db.query(`SELECT s.id, ${nameCol}, s.owner_id, s.stage_entered_at, to_char(s.follow_up_on, 'YYYY-MM-DD') AS follow_up_on, u.name AS owner_name FROM ${k.table} s LEFT JOIN users u ON u.id = s.owner_id WHERE ${mw}`, mp);
+  for (const s of manual) out.set(s.id, { ...s, kind, ...evaluateManual(s.follow_up_on) });
   return out;
 }
+
+// Define (ou limpa, com date null) o follow-up marcado à mão. Devolve { ok, date } ou { error }.
+async function setFollowUp(kind, id, date, userId) {
+  const k = KINDS[kind]; const today = cal.todayISO();
+  if (date) {
+    if (!cal.isISO(date)) return { error: 'Data inválida.' };
+    if (date < today) return { error: 'A data do follow-up não pode ser no passado.' };
+    if (daysBetween(today, date) > 365) return { error: 'Escolha uma data dentro de um ano.' };
+  }
+  const { rows: [row] } = await db.query(`UPDATE ${k.table} SET follow_up_on = $2 WHERE id = $1 AND ${k.col} = $3 RETURNING id`, [id, date || null, k.manual]);
+  if (!row) return { error: `O follow-up marcado à mão vale só em ${kind === 'guest' ? 'Em agendamento' : 'Em negociação'}.` };
+  const svc = kind === 'guest' ? require('./guests') : require('./sponsors');
+  const [yy, mm, dd] = date ? date.split('-') : [];
+  await svc.addEvent(id, userId, 'followup', date ? `Follow-up marcado para ${dd}/${mm}` : 'Follow-up removido');
+  return { ok: true, date: date || null };
+}
+
+// Datas rápidas do diálogo de follow-up (a partir de hoje).
+const QUICK_DAYS = [['Amanhã', 1], ['Em 3 dias', 3], ['Em 1 semana', 7], ['Em 2 semanas', 14], ['Em 1 mês', 30]];
+const WEEKDAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' });
+const quickDates = (today = clock.today()) => QUICK_DAYS.map(([label, n]) => {
+  const date = cal.addDays(today, n);
+  return { label, days: n, date, short: ddmm(date), weekday: WEEKDAY.format(new Date(`${date}T12:00:00Z`)).replace('.', '') };
+});
 
 // Texto para a tela: { tone: ok|warn|bad|muted, text (frase inteira), short (chip) }.
 const ddmm = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
@@ -112,9 +156,12 @@ function describe(sm) {
   switch (sm.state) {
     case 'respondeu': return { tone: 'ok', text: `Respondeu em ${ddmm(dayOf(sm.repliedAt))}${sm.replyChannel ? ` pelo ${CHANNELS[sm.replyChannel]}` : ''}. A cadência parou.`, short: 'respondeu' };
     case 'a_abordar': return { tone: 'warn', text: 'Ainda não abordado. Registre a primeira abordagem.', short: 'a abordar' };
+    case 'sem_data': return { tone: 'warn', text: 'Sem follow-up marcado. Escolha uma data para não ficar esquecido.', short: 'sem follow-up' };
     case 'hoje': return { tone: 'warn', text: 'Follow-up para hoje.', short: 'follow-up hoje' };
     case 'atrasado': return { tone: 'bad', text: `Follow-up atrasado há ${plural(-sm.daysTo, 'dia', 'dias')} (era ${ddmm(sm.due)}).`, short: `atrasado ${-sm.daysTo}d` };
-    case 'possivel_perdido': return { tone: 'bad', text: `Sem resposta depois de ${plural(sm.attempts, 'abordagem', 'abordagens')}: pode ser dado como perdido.`, short: 'possível perdido' };
+    case 'possivel_perdido': return sm.manual
+      ? { tone: 'bad', text: `Follow-up atrasado há ${plural(-sm.daysTo, 'dia', 'dias')} (era ${ddmm(sm.due)}): vale uma última tentativa e, sem resposta, dar como perdido.`, short: `possível perdido ${-sm.daysTo}d` }
+      : { tone: 'bad', text: `Sem resposta depois de ${plural(sm.attempts, 'abordagem', 'abordagens')}: pode ser dado como perdido.`, short: 'possível perdido' };
     default: return { tone: 'muted', text: `Próximo follow-up ${sm.daysTo === 1 ? 'amanhã' : `em ${sm.daysTo} dias`} (${ddmm(sm.due)}).`, short: sm.daysTo === 1 ? 'follow-up amanhã' : `follow-up em ${sm.daysTo}d` };
   }
 }
@@ -212,7 +259,7 @@ async function report(days) {
   const all = [...g.values(), ...s.values()];
   const queue = all.filter((x) => ['atrasado', 'possivel_perdido'].includes(x.state)).sort((a, b) => (a.state === b.state ? a.daysTo - b.daysTo : a.state === 'possivel_perdido' ? 1 : -1)).slice(0, 12);
   const sent = channels.reduce((n, c) => n + c.sent, 0); const replies = channels.reduce((n, c) => n + c.replies, 0);
-  const guestsIn = [...g.values()]; const noAttempt = guestsIn.filter((x) => x.attempts === 0 && x.state !== 'respondeu').length;
+  const guestsIn = [...g.values()].filter((x) => !x.manual); const noAttempt = guestsIn.filter((x) => x.attempts === 0 && x.state !== 'respondeu').length;
   const { rows: [fill] } = await db.query(`SELECT count(*)::int AS total, count(*) FILTER (WHERE a.address IS NULL)::int AS no_address FROM outreach_attempts a WHERE a.result = 'enviado' AND ${win}`, [from, to]);
   const goalPeople = people.filter((p) => p.target && p.goalDays);
   const goalRate = goalPeople.length ? Math.round((goalPeople.reduce((n, p) => n + p.hitDays, 0) / goalPeople.reduce((n, p) => n + p.goalDays, 0)) * 100) : null;
@@ -250,4 +297,4 @@ async function dailyNotice(now = new Date()) {
   return n;
 }
 
-module.exports = { clock, weekdayOnOrAfter, describe, dayOf, CHANNELS, RESULTS, KINDS, NEEDS, DEFAULTS, config, saveConfig, goals, evaluate, evaluateAll, knownAddresses, history, register, remove, todayFor, report, dailyNotice, sponsorFirstsToday, SPONSOR_SENDS, parseSteps };
+module.exports = { evaluateManual, setFollowUp, quickDates, MANUAL_LOST_AFTER, clock, weekdayOnOrAfter, describe, dayOf, CHANNELS, RESULTS, KINDS, NEEDS, DEFAULTS, config, saveConfig, goals, evaluate, evaluateAll, knownAddresses, history, register, remove, todayFor, report, dailyNotice, sponsorFirstsToday, SPONSOR_SENDS, parseSteps };

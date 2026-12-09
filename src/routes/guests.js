@@ -178,8 +178,8 @@ router.get('/convidados', requirePerm('guests.read'), wrap(async (req, res) => {
     can(req.user, 'guests.write') && view === 'lista' ? db.query("SELECT id, company FROM sponsors WHERE stage <> 'perdido' AND project_id = ANY($1::int[]) ORDER BY lower(company)", [scope.idsOf(req)]) : { rows: [] },
   ]);
   const outreach = require('../services/outreach');
-  const outEval = await outreach.evaluateAll('guest', { ids: guests.filter((g) => g.status === outreach.KINDS.guest.stage).map((g) => g.id) });
-  for (const g of guests) { const sm = outEval.get(g.id); if (sm) g.outreach = { ...outreach.describe(sm), state: sm.state, attempts: sm.attempts }; }
+  const outEval = await outreach.evaluateAll('guest', { ids: guests.filter((g) => [outreach.KINDS.guest.stage, outreach.KINDS.guest.manual].includes(g.status)).map((g) => g.id) });
+  for (const g of guests) { const sm = outEval.get(g.id); if (sm) g.outreach = { ...outreach.describe(sm), state: sm.state, attempts: sm.attempts, manual: !!sm.manual }; }
   const followupCount = guests.filter((g) => g.outreach && outreach.NEEDS.has(g.outreach.state)).length;
   const followupOnly = req.query.followup === '1';
   const shown = followupOnly ? guests.filter((g) => g.outreach && outreach.NEEDS.has(g.outreach.state)) : guests;
@@ -286,7 +286,7 @@ router.get('/convidados/:id', requirePerm('guests.read'), wrap(async (req, res) 
     guest.audience_enabled ? audiencePage.partners(guest.id) : null,
     reminders.forGuest(guest),
     outreach.history('guest', guest.id), outreach.knownAddresses('guest', guest.id, guest),
-    inStage ? outreach.evaluateAll('guest', { ids: [guest.id] }) : new Map(),
+    (inStage || guest.status === outreach.KINDS.guest.manual) ? outreach.evaluateAll('guest', { ids: [guest.id] }) : new Map(),
     guest.audience_enabled ? audience.settings() : null,
   ]);
   // página da plateia do convidado: só faz sentido com ele aberto para plateia
@@ -325,10 +325,11 @@ router.get('/convidados/:id', requirePerm('guests.read'), wrap(async (req, res) 
     pautaSvc, showPauta, pautaDocs, today: require('../services/tasks').todayISO(),
     studio: studio && studio.state === 'aguardando' ? studio : null,
     dupes: can(req.user, 'guests.write') ? await require('../services/duplicates').findFor('guest', guest, { excludeId: guest.id }) : [],
-    outreachCtx: { kind: 'guest', sm: outSm, d: outSm ? outreach.describe(outSm) : null, hist: outHist, known: outKnown, firstChannel: (outSm && outSm.lastChannel) || (guest.instagram ? 'instagram' : guest.phone ? 'whatsapp' : guest.email ? 'email' : 'instagram'), today: require('../services/calendar').todayISO(), CHANNELS: outreach.CHANNELS, RESULTS: outreach.RESULTS, base: '/convidados', subjectId: guest.id },
+    followCtx: { kind: 'guest', active: guest.status === outreach.KINDS.guest.manual, sm: outSm && outSm.manual ? outSm : null, d: outSm && outSm.manual ? outreach.describe(outSm) : null, quick: outreach.quickDates(), today: require('../services/calendar').todayISO(), base: '/convidados', subjectId: guest.id, name: guest.name },
+    outreachCtx: { kind: 'guest', sm: outSm && !outSm.manual ? outSm : null, d: outSm && !outSm.manual ? outreach.describe(outSm) : null, hist: outHist, known: outKnown, firstChannel: (outSm && outSm.lastChannel) || (guest.instagram ? 'instagram' : guest.phone ? 'whatsapp' : guest.email ? 'email' : 'instagram'), today: require('../services/calendar').todayISO(), CHANNELS: outreach.CHANNELS, RESULTS: outreach.RESULTS, base: '/convidados', subjectId: guest.id },
     reminderList, photoFrame: guestPhotos.FRAME,
     pagePlateia, portalTab, plateia: { ...pl, price: guest.audience_enabled ? audience.money(audience.priceOf(guest, audSettings)) : null, generalPrice: guest.audience_enabled ? audience.money(audSettings.priceCents) : null, storageReady: config.storageConfigured, canSeeLeads: can(req.user, 'audience.read') }, bookings, linkedSponsor: linkedSponsor || null, episodeStages: require('../constants').EPISODE_STATUSES,
-    episode: episode.rows[0] || null, lossReasons: LOSS_REASONS, pendingStage: isStatus(req.query.para) ? req.query.para : null, storageReady: config.storageConfigured, openModal: ['contato', 'agenda', 'email', 'perda', 'foto'].includes(req.query.abrir) ? req.query.abrir : null,
+    episode: episode.rows[0] || null, lossReasons: LOSS_REASONS, pendingStage: isStatus(req.query.para) ? req.query.para : null, storageReady: config.storageConfigured, openModal: ['contato', 'agenda', 'email', 'perda', 'foto', 'followup'].includes(req.query.abrir) ? req.query.abrir : null,
     title: guest.name, guest, events, clicks, comments: thread, linkedTasks: linkedTasks.rows, clickKinds: CLICK_KINDS, profileLabels: PROFILE_BY_KEY,
     statuses: GUEST_STATUSES, statusInfo: STATUS_BY_KEY[guest.status],
     longUrl: guest.invite_token ? guestsSvc.longInviteUrl(guest.invite_token, guest.project_id) : null,
@@ -439,9 +440,11 @@ router.post('/convidados/:id/status', requirePerm('guests.write'), wrap(async (r
     await production.syncFromGuest(guest.id, req.user.id);
     await audit(req, 'convidado.etapa', 'guest', guest.id, { de: guest.status, para: target });
   }
-  if (wantsJson(req)) return res.json({ ok: true });
+  // entrou em Em agendamento: pergunta quando falar de novo, para o convidado não ficar esquecido
+  const askFollowUp = target === 'em_agendamento' && guest.status !== 'em_agendamento';
+  if (wantsJson(req)) return res.json({ ok: true, ...(askFollowUp ? { goto: `/convidados/${guest.id}?abrir=followup` } : {}) });
   await req.flash('ok', 'Etapa atualizada.');
-  return res.redirect(`/convidados/${guest.id}`);
+  return res.redirect(`/convidados/${guest.id}${askFollowUp ? '?abrir=followup' : ''}`);
 }));
 
 // ---- próximo passo guiado: salva só os campos da janela e, se der, muda a etapa ----
@@ -501,7 +504,26 @@ router.post('/convidados/:id/avancar', requirePerm('guests.write'), wrap(async (
   }
   if (status === 'em_agendamento' && guest.status === 'agendado') await req.flash('error', 'Gravação remarcada. Falta confirmar a nova data com estúdio, hosts e convidado para voltar a Agendado.');
   else await req.flash('ok', status !== guest.status ? `Etapa: ${STATUS_BY_KEY[status].label}.` : 'Salvo.');
-  res.redirect(`/convidados/${guest.id}`);
+  res.redirect(`/convidados/${guest.id}${status === 'em_agendamento' && guest.status !== 'em_agendamento' && guest.status !== 'agendado' ? '?abrir=followup' : ''}`);
+}));
+
+
+// ---- follow-up marcado à mão (Em agendamento) ----
+// Campos: quando (AAAA-MM-DD) ou remover=1; feito=1 registra "contato feito" antes de marcar o próximo.
+router.post('/convidados/:id/follow-up', requirePerm('guests.write'), wrap(async (req, res) => {
+  const row = await findGuest(req.params.id);
+  if (!row) return notFound(res);
+  const url = `/convidados/${row.id}`;
+  const outreach = require('../services/outreach');
+  const b = req.body;
+  if (b.feito === '1') await guestsSvc.addEvent(row.id, req.user.id, 'followup', 'Contato feito');
+  const date = b.remover === '1' ? null : (clean(b.outra, 10) || clean(b.quando, 10));
+  if (b.remover !== '1' && !date) { await req.flash('error', 'Escolha a data do follow-up.'); return res.redirect(`${url}?abrir=followup`); }
+  const r = await outreach.setFollowUp('guest', row.id, date, req.user.id);
+  if (r.error) { await req.flash('error', r.error); return res.redirect(`${url}?abrir=followup`); }
+  await audit(req, 'convidado.followup', 'guest', row.id, { para: r.date });
+  await req.flash('ok', r.date ? `Follow-up marcado para ${r.date.split('-').reverse().slice(0, 2).join('/')}.` : 'Follow-up removido.');
+  res.redirect(url);
 }));
 
 // ---- zerar o aceite: o convidado volta para Prospecção, o contador de aceites e a resposta são apagados ----

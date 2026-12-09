@@ -4,6 +4,15 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.20.0', date: '2026-12-09', title: 'Follow-up em Em negociação e Em agendamento, e motivo de perda do patrocinador',
+    items: [
+      { kind: 'novo', text: 'Patrocinador em Em negociação e convidado em Em agendamento ganham follow-up com data marcada por você. Ao mover o cartão para a etapa, o sistema pergunta "Quando falar de novo?" (já vem marcado daqui a 3 dias). Cartão sem data aparece como "sem follow-up".' },
+      { kind: 'novo', text: 'O follow-up atrasado fica vermelho e entra no resumo do dia. Passados 7 dias sem retorno, aparece como "possível perdido", com atalho para marcar como perdido. "Contato feito" já pede a data do próximo.' },
+      { kind: 'novo', text: 'Marcar um patrocinador como Perdido agora pede o motivo (sem orçamento, escolheu outra opção, parou de responder, fora do perfil, adiou ou outros). O motivo aparece no cartão e no histórico, como já era com convidados.' },
+      { kind: 'ajuste', text: 'O quadro de patrocinadores mostra o follow-up também em Prospecção, e o "Não fechou" abre a janela do motivo no lugar da confirmação simples.' },
+    ],
+  },
+  {
     version: '2.19.1', date: '2026-12-09', title: 'Natal que Pulsa: fotos das crianças em tamanho certo no computador',
     items: [
       { kind: 'correcao', text: 'Na seção "Para quem vai" da página /natal, as duas fotos ficavam lado a lado e pequenas na tela do computador. Agora ficam uma embaixo da outra, do tamanho da coluna.' },

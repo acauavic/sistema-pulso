@@ -103,6 +103,7 @@
 
   <% } else if (guest.status === 'em_agendamento') { %>
     <h2>Marcar a gravação</h2>
+    <%- include('../partials/followup-block', { canWrite: canW }) %>
     <% if (guest.proposed_at) { %>
       <p class="big-date mono"><%= whenUpper(guest.proposed_at) %></p>
       <p class="small warn">Data proposta. Falta confirmar com: <%= agendaMissing.join(', ') %>.</p>
@@ -725,6 +726,7 @@
 <% } %>
 
 <% if (canW && guest.status === 'convite_enviado') { %><%- include('../partials/outreach-modal', outreachCtx) %><% } %>
+<% if (canW && followCtx.active) { %><%- include('../partials/followup-modal', { id: 'modal-followup', done: false }) %><%- include('../partials/followup-modal', { id: 'modal-followup-feito', done: true }) %><% } %>
 
 <% if (canEmail) { %>
 <dialog class="modal" id="modal-email" aria-labelledby="m-email-h" <%= openOnLoad('email') %>>

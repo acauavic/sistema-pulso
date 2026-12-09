@@ -2594,3 +2594,8 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
   dl.kv.natal-kv { grid-template-columns: 1fr; gap: 2px 0; }
   dl.kv.natal-kv dd { margin: 0 0 12px; }
 }
+
+/* Follow-up marcado à mão (Em negociação, Em agendamento): bloco dentro do cartão de próximo passo. */
+.followup { display: grid; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.followup h3 { font-size: 14px; font-weight: 600; }
+.followup .next-actions { margin-top: 0; }

@@ -27,6 +27,18 @@ const LOSS_REASONS = {
   outros: 'Outros',
 };
 
+// Motivo da perda do patrocinador (mesma regra do convidado: obrigatório em Perdido; "Outros" pede uma descrição).
+const SPONSOR_LOSS_REASONS = {
+  sem_orcamento: 'Sem orçamento',
+  outra_opcao: 'Escolheu outra opção',
+  parou_de_responder: 'Parou de responder',
+  fora_do_perfil: 'Fora do perfil',
+  adiou: 'Adiou para depois',
+  outros: 'Outros',
+};
+// Etapas em que o follow-up é uma data marcada à mão (nas outras, a cadência de abordagens calcula o próximo contato).
+const FOLLOW_UP_STAGE = { guest: 'em_agendamento', sponsor: 'negociacao' };
+
 const PROFILES = [
   { key: 'medico', label: 'Médico(a)' },
   { key: 'influencer', label: 'Influencer' },
@@ -131,5 +143,5 @@ const FIN_ANCHORS = { gatilho: 'a partir do dia em que acontece', gravacao: 'a p
 const FILE_KINDS = ['logo', 'audio', 'moldura', 'qrcode', 'material'];
 
 module.exports = {
-  LOSS_REASONS, FIN_OUT, FIN_IN, FIN_SETTLE, FIN_CATEGORIES, FIN_TRIGGERS, FIN_ANCHORS, NOTIFICATION_TYPES, ROUTINE_TRIGGERS, ROUTINE_ANCHORS, ROUTINE_ASSIGNEES, EPISODE_STAGES, EPISODE_STAGE_BY_KEY, EPISODE_FILE_KINDS, TASK_KINDS, TASK_STATUSES, CHECKLIST_GATES, SPONSOR_STAGES, SPONSOR_STAGE_BY_KEY, isSponsorStage, SPONSOR_KINDS, SPONSOR_TIERS, SPONSOR_GOALS,
+  LOSS_REASONS, SPONSOR_LOSS_REASONS, FOLLOW_UP_STAGE, FIN_OUT, FIN_IN, FIN_SETTLE, FIN_CATEGORIES, FIN_TRIGGERS, FIN_ANCHORS, NOTIFICATION_TYPES, ROUTINE_TRIGGERS, ROUTINE_ANCHORS, ROUTINE_ASSIGNEES, EPISODE_STAGES, EPISODE_STAGE_BY_KEY, EPISODE_FILE_KINDS, TASK_KINDS, TASK_STATUSES, CHECKLIST_GATES, SPONSOR_STAGES, SPONSOR_STAGE_BY_KEY, isSponsorStage, SPONSOR_KINDS, SPONSOR_TIERS, SPONSOR_GOALS,
   DELIVERABLE_KINDS, DELIVERABLE_STATUSES, EPISODE_STATUSES, FILE_KINDS, GUEST_STATUSES, STATUS_BY_KEY, isStatus, RSVP_OPEN, ACCEPT_FROM, PROFILES, PROFILE_BY_KEY, CLICK_KINDS };

@@ -71,7 +71,7 @@ describe('cadência de abordagem: follow-ups por canal, possível perdido, meta 
     await enter(id, 20); await attempt('guest', id, 'email', 10);
     assert.equal((await evalOne('guest', id)).attempts, 1);
     await q("UPDATE guests SET status = 'em_agendamento' WHERE id = $1", [id]);
-    assert.equal((await outreach.evaluateAll('guest', { ids: [id] })).size, 0, 'fora de Convite enviado não há cadência');
+    const away = await evalOne('guest', id); assert.deepEqual([away.manual, away.attempts, away.state], [true, 0, 'sem_data'], 'fora de Convite enviado não há cadência de abordagens (Em agendamento tem só o follow-up marcado à mão)');
     await q("UPDATE guests SET status = 'convite_enviado' WHERE id = $1", [id]);
     assert.equal((await evalOne('guest', id)).attempts, 0, 'o gatilho renovou stage_entered_at: as abordagens antigas não contam no ciclo novo');
     assert.equal((await q('SELECT 1 FROM outreach_attempts WHERE subject_id = $1', [id])).rowCount, 1, 'mas o histórico continua');

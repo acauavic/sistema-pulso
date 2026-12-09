@@ -89,7 +89,7 @@
         <button class="btn <%= canWrite ? '' : 'primary' %>" type="button" data-copy="<%= links.kit %>">Copiar link do media kit</button>
         <% if (canWrite) { %><%- advance('negociacao', 'Mostrou interesse', '') %><% } %>
       </div>
-      <% if (canWrite) { %><details class="more top-gap"><summary>Mais ações</summary><div class="next-actions"><%- advance('perdido', 'Não fechou', 'ghost', 'Marcar ' + sponsor.company + ' como Perdido?') %></div></details><% } %>
+      <% if (canWrite) { %><details class="more top-gap"><summary>Mais ações</summary><div class="next-actions"><button class="btn ghost" type="button" data-modal-open="modal-perda">Não fechou</button></div></details><% } %>
     <% } %>
 
   <% } else if (sponsor.stage === 'negociacao') { %>
@@ -99,9 +99,10 @@
     <div class="next-actions">
       <button class="btn primary" type="button" data-modal-open="modal-ganho">Fechou</button>
       <% if (links) { %><button class="btn" type="button" data-copy="<%= links.kit %>">Copiar media kit</button><% } %>
-      <%- advance('perdido', 'Não fechou', 'ghost', 'Marcar ' + sponsor.company + ' como Perdido?') %>
+      <button class="btn ghost" type="button" data-modal-open="modal-perda">Não fechou</button>
     </div>
     <% } %>
+    <%- include('../partials/followup-block', { canWrite: canWrite }) %>
 
   <% } else if (sponsor.stage === 'ganho') { %>
     <h2>Cadastro e pagamento</h2>
@@ -448,6 +449,25 @@
 <% } %>
 <% if (canWrite) { %>
 <% if (canWrite && sponsor.stage === 'prospect') { %><%- include('../partials/outreach-modal', outreachCtx) %><% } %>
+
+<% if (canWrite && sponsor.stage !== 'perdido') { %>
+<dialog class="modal" id="modal-perda" aria-labelledby="m-perda-h" <%= openOnLoad('perda') %>>
+  <form method="post" action="/patrocinadores/<%= sponsor.id %>/avancar" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="para" value="perdido">
+    <h2 id="m-perda-h">Marcar <%= sponsor.company %> como perdido</h2>
+    <p class="small muted">O motivo fica no histórico e ajuda a entender onde as negociações param. Dá para reabrir depois.</p>
+    <div class="stage-pick" role="radiogroup" aria-label="Motivo da perda">
+      <% var suggestLost = (outreachCtx.sm && outreachCtx.sm.state === 'possivel_perdido') || (followCtx.sm && followCtx.sm.state === 'possivel_perdido'); %>
+      <% Object.keys(lossReasons).forEach(function (k) { %>
+      <label class="choice"><input type="radio" name="loss_reason" value="<%= k %>" required <%= suggestLost && k === 'parou_de_responder' ? 'checked' : '' %> data-loss-radio><span><strong><%= lossReasons[k] %></strong></span></label>
+      <% }) %>
+    </div>
+    <label data-loss-note hidden>Conte em uma frase<input type="text" name="loss_note" maxlength="500"></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Marcar como perdido</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<% } %>
+<% if (canWrite && followCtx.active) { %><%- include('../partials/followup-modal', { id: 'modal-followup', done: false }) %><%- include('../partials/followup-modal', { id: 'modal-followup-feito', done: true }) %><% } %>
 
 <dialog class="modal" id="modal-ganho" aria-labelledby="m-ganho-h" <%= openOnLoad('ganho') %>>
   <form method="post" action="/patrocinadores/<%= sponsor.id %>/avancar" class="stack">

@@ -33,6 +33,8 @@ const LISTS = {
     { key: 'atualizado', label: 'Atualizado em', default: false },
   ],
   patrocinadores: [
+    { key: 'followup', label: 'Follow-up', default: true },
+    { key: 'perda', label: 'Motivo de perda', default: true },
     { key: 'contato', label: 'Contato', default: true },
     { key: 'plano', label: 'Plano', default: true },
     { key: 'tipo', label: 'Tipo', default: true },

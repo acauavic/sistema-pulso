@@ -12,7 +12,7 @@
     <% if (sm.state === 'possivel_perdido' && canWrite) { %>
     <div class="next-actions">
       <% if (kind === 'guest') { %><button class="btn sm" type="button" data-modal-open="modal-perda">Marcar como perdido</button>
-      <% } else { %><form method="post" action="<%= base %>/<%= subjectId %>/avancar" class="inline" data-confirm="Marcar como perdido? Sai da cadência de follow-up."><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="para" value="perdido"><button class="btn sm" type="submit">Marcar como perdido</button></form><% } %>
+      <% } else { %><button class="btn sm" type="button" data-modal-open="modal-perda">Marcar como perdido</button><% } %>
       <span class="small muted">ou registre mais uma abordagem, se ainda fizer sentido.</span>
     </div>
     <% } %>

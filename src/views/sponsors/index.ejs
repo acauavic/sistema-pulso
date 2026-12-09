@@ -43,6 +43,8 @@
         <strong><%= s.company %></strong><% if (s.origin === 'site') { %> <span class="file-tag" title="Pediu pelo site">site</span><% } %>
         <% if (s.contact_name) { %><span class="muted small"<%- cardUi.attr('contato') %>><%= s.contact_name %></span><% } %>
         <span class="meta small muted"><%- include('../partials/project-tag', { id: s.project_id }) %>
+          <% if (s.stage === 'perdido' && s.loss_reason) { %><span class="mono"<%- cardUi.attr('perda') %>><%= lossReasons[s.loss_reason] %></span><% } %>
+          <% if (s.outreach && s.outreach.state !== 'respondeu') { %><span class="outreach-chip <%= s.outreach.tone %>" title="<%= s.outreach.text %>"<%- cardUi.attr('followup') %>><%- icon('message-circle', 12) %><%= s.outreach.short %></span><% } %>
           <% if (s.tier) { %><span<%- cardUi.attr('plano') %>><%= tiers[s.tier] %></span><% } %>
           <% if (s.kind && s.kind !== 'negocio') { %><span<%- cardUi.attr('tipo') %>><%= kinds[s.kind] %></span><% } %>
           <% if (s.value_cents != null) { %><span<%- cardUi.attr('valor') %>><%= fmt.formatBRL(s.value_cents) %></span><% } %>

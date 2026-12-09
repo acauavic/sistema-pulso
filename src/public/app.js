@@ -312,6 +312,7 @@
         }
         if (!res.ok) throw new Error(String(res.status));
         const info = await res.json().catch(() => ({}));
+        if (info.goto) { window.location.href = info.goto; return; } // entrou numa etapa que pede um passo (ex.: marcar o follow-up)
         if (info.reload) window.location.reload(); // o servidor fez algo que a pessoa precisa ver (aviso na tela)
       } catch {
         from.prepend(card); // desfaz
