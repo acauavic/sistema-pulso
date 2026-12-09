@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.19.0', date: '2026-12-09', title: 'Natal que Pulsa: a página abre com as crianças do CEPAC',
+    items: [
+      { kind: 'novo', text: 'A página da campanha (/natal) abre com foto das crianças do CEPAC e mostra mais fotos do dia a dia de lá ao longo da leitura.' },
+      { kind: 'novo', text: 'Uma fila de cartinhas passa sozinha na página, com pedidos reais que ainda esperam alguém. Ela só aparece quando há pelo menos três pedidos diferentes cadastrados.' },
+      { kind: 'ajuste', text: 'Textos reescritos, mais curtos, e a passagem entre as etapas (cartinha, dados, PIX, obrigado) ficou suave. O contador de cartinhas e os nomes de quem doou continuam no topo.' },
+    ],
+  },
+  {
     version: '2.18.0', date: '2026-12-06', title: 'Escolher quais redes ficam ativas para publicar',
     items: [
       { kind: 'novo', text: 'Integrações > Contas das redes: cada rede de cada projeto tem o interruptor ATIVA/DESATIVADA. A rede desativada some das janelas de publicar (corte, Novo post, episódio, Publicar em massa, agenda da semana e reenvio), não recebe publicação nova e não gera aviso de conta caída. O que já estava agendado continua como estava.' },
