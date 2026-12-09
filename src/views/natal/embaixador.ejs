@@ -1,0 +1,27 @@
+<%- include('../partials/head') %>
+<%# Cartinha de embaixador. Jornada: a equipe acabou de guardar a cartinha (ou voltou pela lista de Doações) e vai mandar tudo no
+    WhatsApp, em ordem: mensagem, PDF e o código do PIX numa mensagem só dele, para a pessoa copiar no celular. %>
+<div class="page-head">
+  <div><span class="kicker">Natal que Pulsa · <%= d.pix_txid %></span><h1>Cartinha de <%= d.nome %></h1></div>
+  <a class="btn ghost sm" href="/campanhas/natal#doacoes">Voltar às doações</a>
+</div>
+<p class="lead"><%= c.presente %>, para <%= c.nome %> (<%= c.faixa_etaria %>). <span class="mono"><%= brl(d.valor) %></span>. A cartinha saiu do sorteio da página e fica guardada até você confirmar ou cancelar a doação.</p>
+
+<section class="card">
+  <h2>Envie nesta ordem</h2>
+  <ul class="plain plan-list natal-list">
+    <li>
+      <div class="plan-list-main"><strong>1. Mensagem</strong><span class="small muted natal-msg"><%= mensagem %></span></div>
+      <span class="plan-list-tools"><a class="btn sm primary" href="<%= wa %>?text=<%= encodeURIComponent(mensagem) %>" target="_blank" rel="noopener"><%- icon('message-circle', 14) %> Abrir no WhatsApp</a></span>
+    </li>
+    <li>
+      <div class="plan-list-main"><strong>2. Cartinha em PDF</strong><span class="small muted">Baixe e anexe na conversa.</span></div>
+      <span class="plan-list-tools"><a class="btn sm" href="/campanhas/natal/doacoes/<%= d.id %>/cartinha.pdf"><%- icon('download', 14) %> Baixar PDF</a></span>
+    </li>
+    <li>
+      <div class="plan-list-main"><strong>3. Código do PIX</strong><span class="small muted">Sozinho numa mensagem: no celular, a pessoa copia e cola no banco.</span><span class="mono small muted natal-msg"><%= pix %></span></div>
+      <span class="plan-list-tools"><button class="btn sm" type="button" data-copy="<%= pix %>"><%- icon('copy', 14) %> Copiar código</button></span>
+    </li>
+  </ul>
+</section>
+<%- include('../partials/foot') %>

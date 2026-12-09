@@ -2584,7 +2584,10 @@ input[type=date], input[type=time], input[type=datetime-local] { min-width: 0; }
   .natal-list > li > .natal-amt { grid-area: amt; justify-content: flex-start; }
   .natal-list > li > .plan-list-tools { grid-area: tools; justify-self: start; flex-wrap: wrap; }
   .natal-list > li > .plan-list-tools:empty { display: none; }
+  .natal-list .row-menu-list { left: -84px; right: auto; }
+  #pane-cartinhas .new-menu .row-menu-list { left: 0; right: auto; }
 }
+.natal-msg { overflow-wrap: anywhere; }
 .natal-gen { display: grid; gap: 8px; }
 .natal-gen-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 8px; align-items: center; }
 .natal-gen-head { letter-spacing: .12em; }
