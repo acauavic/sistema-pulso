@@ -175,20 +175,18 @@ async function sampleCartinhas(n = 3) {
 
 async function listCartinhas() {
   const { rows } = await db.query(
-    `SELECT c.*, d.nome AS doador, e.nome AS embaixador FROM natal_cartinhas c LEFT JOIN natal_doacoes d ON d.id = c.doacao_id
-     LEFT JOIN natal_doacoes e ON e.cartinha_id = c.id AND e.embaixador AND e.status = 'pendente' AND e.reserva_token = c.reserva_token AND c.status = 'aguardando'
-     ORDER BY c.numero`);
+    `SELECT c.*, d.nome AS doador FROM natal_cartinhas c LEFT JOIN natal_doacoes d ON d.id = c.doacao_id ORDER BY c.numero`);
   return rows.map((c) => (c.status === 'reservada' && c.reservada_ate < new Date() ? { ...c, status: 'disponivel' } : c));
 }
 
 // ------------------------------------------------------------------ doações
-function checkDonor({ nome, whatsapp, email }, { semEmail = false } = {}) {
+function checkDonor({ nome, whatsapp, email }) {
   const n = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (n.length < 2) throw fail('Escreva seu nome, como quer que apareça na linha.', 'nome');
   const w = String(whatsapp || '').replace(/\D/g, '');
   if (w.length < 10 || w.length > 13) throw fail('WhatsApp inválido. Use o DDD e o número, como (11) 91234-5678.', 'whatsapp');
   const e = String(email || '').trim().toLowerCase().slice(0, 120);
-  if (!(semEmail && !e) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw fail('E-mail inválido. Confira e tente de novo.', 'email');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw fail('E-mail inválido. Confira e tente de novo.', 'email');
   return { nome: n, whatsapp: w, email: e };
 }
 
@@ -223,43 +221,6 @@ async function createDonation({ tipo, token, valorCents, nome, whatsapp, email, 
     await client.query('COMMIT');
     return done;
   } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
-}
-
-// Cartinha guardada pela equipe para um embaixador: sai do sorteio sem prazo e já nasce com a doação pendente (e o PIX dela).
-// Sem cartinhaId, sorteia. Quem já tem doação, paga ou esperando, é recusado: ninguém recebe o pedido duas vezes.
-async function createAmbassador({ nome, whatsapp, email, cartinhaId = null, aparecer = false }) {
-  const donor = checkDonor({ nome, whatsapp, email }, { semEmail: true });
-  const local = donor.whatsapp.replace(/^55(?=\d{10,11}$)/, '');
-  return withNumbering(async (client) => {
-    const { rows: [dup] } = await client.query(
-      `SELECT nome, status, pix_txid FROM natal_doacoes
-       WHERE status <> 'cancelada' AND (regexp_replace(whatsapp, '^55(?=\\d{10,11}$)', '') = $1 OR ($2::text <> '' AND email = $2))
-       ORDER BY (status = 'confirmada') DESC, id LIMIT 1`, [local, donor.email]);
-    if (dup) {
-      throw fail(dup.status === 'confirmada' ? `${dup.nome} já doou (${dup.pix_txid}). Agradeça em vez de pedir de novo.`
-        : `${dup.nome} já tem uma doação esperando o PIX (${dup.pix_txid}). Ela está em Doações.`, 'whatsapp');
-    }
-    const token = newToken();
-    const { rows: [c] } = await client.query(
-      `UPDATE natal_cartinhas SET status = 'aguardando', reserva_token = $1, reserva_ip = NULL, reservada_ate = NULL, updated_at = now()
-       WHERE id = (SELECT c.id FROM natal_cartinhas c WHERE ${FREE} AND ($2::int IS NULL OR c.id = $2) AND ${NO_PENDING('c')} ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED)
-       RETURNING *`, [token, cartinhaId]);
-    if (!c) throw fail(cartinhaId ? 'Esta cartinha já está com outra pessoa. Escolha outra.' : 'Nenhuma cartinha disponível. Crie mais em Nova cartinha.', 'cartinha');
-    const { rows: [d] } = await client.query(
-      `INSERT INTO natal_doacoes (token, tipo, cartinha_id, reserva_token, valor, nome, whatsapp, email, aparecer_na_linha, aceite_lgpd_em, embaixador)
-       VALUES ($1, 'cartinha', $2, $3, $4, $5, $6, $7, $8, NULL, true) RETURNING id`,
-      [newToken(), c.id, token, c.valor + CENTAVOS_CAMPANHA, donor.nome, donor.whatsapp, donor.email, aparecer === true]);
-    const { rows: [done] } = await client.query('UPDATE natal_doacoes SET pix_txid = $2 WHERE id = $1 RETURNING *', [d.id, txidOf(d.id)]);
-    return done;
-  });
-}
-
-// A doação do embaixador com a cartinha, só enquanto a cartinha ainda está guardada para ele (liberada ou paga, não se envia mais).
-async function ambassador(id) {
-  const { rows: [d] } = await db.query("SELECT * FROM natal_doacoes WHERE id = $1 AND embaixador AND status = 'pendente'", [id]);
-  if (!d) return null;
-  const { rows: [c] } = await db.query("SELECT * FROM natal_cartinhas WHERE id = $1 AND status = 'aguardando' AND reserva_token = $2", [d.cartinha_id, d.reserva_token]);
-  return c ? { doacao: d, cartinha: c } : null;
 }
 
 // Doação vista pelo navegador que a criou (o cookie da campanha), nunca por outro.
@@ -466,7 +427,7 @@ module.exports = {
   NOMES, PRESENTE_PADRAO, RESERVA_MIN, PIX_MIN, PIX_MAX, PIX_KEY, CENTAVOS_CAMPANHA,
   createCartinha, parseLote, createMany, generate, updateCartinha, removeCartinha, releaseCartinha,
   draw, current, another, availableCount, cartinhaCounts, sampleCartinhas, listCartinhas,
-  createDonation, createAmbassador, ambassador, donationFor, informPaid, confirm, cancel, renameDonor, markEmailed, listDonations,
+  createDonation, donationFor, informPaid, confirm, cancel, renameDonor, markEmailed, listDonations,
   lineEntries, lineNames, addLineNames, removeLineName,
   apoiadoras, saveApoiadora, setApoiadoraLogo, removeApoiadora, moveApoiadora,
   settings, saveSettings, pixFor, summary,

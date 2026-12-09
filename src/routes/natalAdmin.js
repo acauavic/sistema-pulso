@@ -4,7 +4,6 @@
 const express = require('express');
 const crypto = require('crypto');
 const natal = require('../services/natal');
-const cartaPdf = require('../services/natalCartaPdf');
 const mailer = require('../services/mailer');
 const b2 = require('../services/b2');
 const config = require('../config');
@@ -53,15 +52,15 @@ router.post(`${BASE}/doacoes/:id/confirmar`, PERM, wrap(async (req, res) => {
   let cartinha = null;
   if (d.cartinha_id) cartinha = (await natal.listCartinhas()).find((c) => c.id === d.cartinha_id) || null;
   let mailed = false;
-  if (d.email) try {
+  try {
     await mailer.sendNatalThanks({ to: d.email, nome: d.nome, tipo: d.tipo, valorCents: d.valor, cartinha, aparecer: d.aparecer_na_linha });
     await natal.markEmailed(d.id);
     mailed = true;
   } catch (err) { console.error('[natal] e-mail de agradecimento:', err.message); }
-  const mail = mailed ? ' O e-mail de agradecimento foi enviado.' : !d.email ? ' Sem e-mail cadastrado: agradeça pelo WhatsApp.' : ' O e-mail não saiu: avise pelo WhatsApp.';
+  const mail = mailed ? ' O e-mail de agradecimento foi enviado.' : ' O e-mail não saiu: avise pelo WhatsApp.';
   await audit(req, 'natal.doacao_confirmada', 'natal_doacao', d.id, { valor: d.valor, virouLivre: r.virouLivre });
   const nome = fmt.firstName(d.nome);
-  await req.flash(mailed || !d.email ? 'ok' : 'error', r.virouLivre
+  await req.flash(mailed ? 'ok' : 'error', r.virouLivre
     ? `Doação de ${nome} confirmada como PIX livre: a cartinha já estava com outra pessoa.${mail}`
     : `Doação de ${nome} confirmada.${d.aparecer_na_linha ? ' O nome entrou na linha de batimento.' : ''}${mail}`);
   back(res, 'doacoes');
@@ -82,49 +81,6 @@ router.post(`${BASE}/doacoes/:id/nome`, PERM, wrap(async (req, res) => {
     if (d) await req.flash('ok', `Nome salvo: ${d.nome}.`);
   } catch (err) { if (!err.expose) throw err; await req.flash('error', err.message); }
   back(res, 'doacoes');
-}));
-
-// ---------------------------------------------------------------- embaixadores
-const refuse = (message) => Object.assign(new Error(message), { expose: true });
-const semAcento = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const ambassadorMessage = (d, c) => `Oi, ${fmt.firstName(d.nome)}! Que bom ter você no Natal que Pulsa. Separamos uma cartinha para você adotar: ${c.presente}, faixa de ${c.faixa_etaria}. `
-  + `O valor é ${brl(d.valor)} e o PIX cai direto na conta do CEPAC Barueri. Vou mandar a cartinha em PDF e, na mensagem seguinte, o código do PIX. A campanha vai até 15/12.`;
-
-router.post(`${BASE}/embaixadores`, PERM, wrap(async (req, res) => {
-  const { nome, whatsapp, email, cartinha, aparecer } = req.body;
-  let d;
-  try {
-    if (!(await natal.settings()).aberta) throw refuse('A campanha está encerrada. Reabra em Página para guardar cartinhas.');
-    if (cartinha && !isIntId(cartinha)) throw refuse('Escolha uma cartinha da lista.');
-    d = await natal.createAmbassador({ nome, whatsapp, email, cartinhaId: cartinha ? Number(cartinha) : null, aparecer: aparecer === '1' });
-  } catch (err) { if (!err.expose) throw err; await req.flash('error', err.message); return back(res, 'cartinhas'); }
-  await audit(req, 'natal.embaixador', 'natal_doacao', d.id, { cartinha: d.cartinha_id });
-  // Quem doou por fora só tem o nome na linha: avisa em vez de recusar, porque pode ser homônimo.
-  const naLinha = (await natal.lineNames()).find((n) => semAcento(n) === semAcento(d.nome));
-  if (naLinha) await req.flash('error', `${naLinha} já está na linha de batimento. Confira se é a mesma pessoa antes de enviar.`);
-  else await req.flash('ok', `Cartinha guardada para ${d.nome}.`);
-  return res.redirect(`${BASE}/doacoes/${d.id}/embaixador`);
-}));
-
-const loadAmbassador = wrap(async (req, res, next) => {
-  req.emb = isIntId(req.params.id) ? await natal.ambassador(Number(req.params.id)) : null;
-  if (req.emb) return next();
-  await req.flash('error', 'Esta cartinha não está mais guardada: a doação foi confirmada, cancelada ou a cartinha foi liberada.');
-  return back(res, 'doacoes');
-});
-
-router.get(`${BASE}/doacoes/:id/embaixador`, PERM, loadAmbassador, wrap(async (req, res) => {
-  const { doacao: d, cartinha: c } = req.emb;
-  const { copiaECola } = await natal.pixFor(d);
-  res.render('natal/embaixador', { title: `Cartinha de ${d.nome}`, d, c, brl, pix: copiaECola, mensagem: ambassadorMessage(d, c), wa: fmt.waLink(d.whatsapp) });
-}));
-
-router.get(`${BASE}/doacoes/:id/cartinha.pdf`, PERM, loadAmbassador, wrap(async (req, res) => {
-  const { doacao: d, cartinha: c } = req.emb;
-  const { copiaECola } = await natal.pixFor(d);
-  const pdf = cartaPdf.render({ donor: fmt.firstName(d.nome), cartinha: c, valor: brl(d.valor), txid: d.pix_txid, copiaECola });
-  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="cartinha-${String(c.numero).padStart(3, '0')}-${fmt.slugify(d.nome) || 'embaixador'}.pdf"`, 'Cache-Control': 'no-store' });
-  res.send(pdf);
 }));
 
 // ---------------------------------------------------------------- cartinhas

@@ -699,10 +699,6 @@ Campanha beneficente do Pulso para o CEPAC Barueri (01 a 15/12/2026). A página 
   Escolar"; nomes inventados), Linha de batimento (nomes à mão), Apoiadoras (logo, link e ordem) e Página (links dos ingressos,
   endereço do encontro, nome e cidade do PIX, encerrar a campanha). O WhatsApp de empresas é o de patrocínio (Gestão > WhatsApp dos convites).
   O painel só aparece para quem participa do Pulso.
-- **Cartinha para embaixador** (aba Cartinhas): a equipe guarda uma cartinha (escolhida ou sorteada) para uma pessoa. Ela sai do sorteio
-  sem prazo, nasce com a doação pendente e abre a tela de envio: mensagem do WhatsApp, cartinha em PDF com QR Code
-  (`src/services/natalCartaPdf.js`) e o código do PIX. Quem já tem doação com o mesmo WhatsApp ou e-mail é recusado; nome igual ao de
-  alguém da linha só gera aviso. Confirmar e cancelar são os mesmos das outras doações; cancelar devolve a cartinha ao sorteio.
 - **Sem cartinhas cadastradas**, a página não diz "todas foram adotadas": leva todo mundo ao PIX e avisa que as cartinhas chegam em breve.
 - **R$ 0,33 de identificação**: toda doação soma 33 centavos ao valor (cartinha ou PIX livre, que aceita reais inteiros), para a equipe reconhecer no extrato do CEPAC o que veio da campanha. A caixa do PIX também mostra a chave CNPJ, com o valor exato a digitar.
 - **Links das logos** (CEPAC e realização) já vêm com os sites (o Estúdio Black House leva ao Instagram) e se trocam em Página > Editar; salvo em branco, a logo aparece sem link. A página é clara (bone e papel), com o rodapé escuro.

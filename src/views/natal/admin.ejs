@@ -44,16 +44,16 @@
           <div class="plan-list-main">
             <strong><%= d.nome %></strong>
             <span class="mono small muted"><%= d.pix_txid %><%= d.numero ? ' · CARTINHA•' + num(d.numero) : ' · PIX LIVRE' %> · <%= fmt.formatDateTime(d.criado_em) %></span>
-            <span class="small muted"><%= fmt.phone(d.whatsapp) %><%= d.email ? ' · ' + d.email : '' %><%= d.aparecer_na_linha ? '' : d.embaixador ? ' · nome fora da linha' : ' · não quer aparecer na linha' %></span>
+            <span class="small muted"><%= fmt.phone(d.whatsapp) %> · <%= d.email %><%= d.aparecer_na_linha ? '' : ' · não quer aparecer na linha' %></span>
           </div>
-          <span class="row natal-amt"><span class="mono"><%= brl(d.valor) %></span><% if (d.informou_pix_em) { %><span class="badge b-amber">disse que pagou</span><% } else if (d.embaixador) { %><span class="badge b-gray">embaixador</span><% } else { %><span class="badge b-gray">gerou o PIX</span><% } %></span>
+          <span class="row natal-amt"><span class="mono"><%= brl(d.valor) %></span><% if (d.informou_pix_em) { %><span class="badge b-amber">disse que pagou</span><% } else { %><span class="badge b-gray">gerou o PIX</span><% } %></span>
           <span class="plan-list-tools">
             <form method="post" action="/campanhas/natal/doacoes/<%= d.id %>/confirmar" class="inline" data-confirm="Confirmar a doação de <%= d.nome %> (<%= brl(d.valor) %>)? Confira antes no extrato do CEPAC. O nome entra na linha e o e-mail de agradecimento sai na hora."><%- csrfField %><button class="btn sm <%= d === firstGreen ? 'primary' : '' %>" type="submit">Confirmar</button></form>
             <details class="row-menu">
               <summary class="icon-btn" aria-label="Mais ações da doação de <%= d.nome %>"><%- icon('ellipsis') %></summary>
               <div class="row-menu-list">
-                <% if (d.embaixador) { %><a class="link small" href="/campanhas/natal/doacoes/<%= d.id %>/embaixador">enviar a cartinha e o PIX</a><% } else { %><a class="link small" href="<%= waConfirm(d) %>" target="_blank" rel="noopener">abrir o WhatsApp</a><% } %>
                 <button class="link small" type="button" data-fill-modal="natal-nome" data-fill-action="/campanhas/natal/doacoes/<%= d.id %>/nome" data-fill="<%= JSON.stringify({ nome: d.nome }) %>">corrigir o nome da linha</button>
+                <a class="link small" href="<%= waConfirm(d) %>" target="_blank" rel="noopener">abrir o WhatsApp</a>
                 <form method="post" action="/campanhas/natal/doacoes/<%= d.id %>/cancelar" data-confirm="Cancelar a doação de <%= d.nome %>? Ela sai da conta<%= d.cartinha_id ? ' e a cartinha volta a ficar disponível' : '' %>. Não dá para desfazer."><%- csrfField %><button class="link small bad-text" type="submit">cancelar a doação</button></form>
               </div>
             </details>
@@ -88,8 +88,6 @@
     <section class="card">
       <div class="row spread">
         <div><h2>Cartinhas</h2><p class="small muted m-0">Cada uma é sorteada na página e fica reservada por 30 minutos para quem pegou.</p></div>
-        <div class="row">
-        <% if (summary.disponiveis && s.aberta) { %><button class="btn" type="button" data-modal-open="natal-embaixador">Cartinha para embaixador</button><% } %>
         <details class="row-menu new-menu">
           <summary class="btn primary"><%- icon('plus') %> Nova cartinha <%- icon('chevron-down', 14) %></summary>
           <div class="row-menu-list">
@@ -98,7 +96,6 @@
             <button class="link" type="button" data-modal-open="natal-cartinha-nova"><b>Uma cartinha</b><span class="small muted">Com presente e valor próprios</span></button>
           </div>
         </details>
-        </div>
       </div>
       <% if (!cartinhas.length) { %>
       <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma cartinha ainda</h3><p>Use Nova cartinha &gt; Gerar várias para criar de uma vez, por faixa etária e sexo. O sistema numera e inventa os primeiros nomes. Enquanto não há cartinhas, a página leva todo mundo ao PIX.</p></div>
@@ -109,7 +106,7 @@
           <div class="plan-list-main">
             <span class="mono small muted">CARTINHA•<%= num(c.numero) %></span>
             <strong><%= c.presente %></strong>
-            <span class="small muted"><%= c.nome %> · <%= c.genero %> · <%= c.faixa_etaria %><%= c.doador ? ' · doada por ' + c.doador : c.embaixador ? ' · guardada para ' + c.embaixador : '' %></span>
+            <span class="small muted"><%= c.nome %> · <%= c.genero %> · <%= c.faixa_etaria %><%= c.doador ? ' · doada por ' + c.doador : '' %></span>
           </div>
           <span class="row natal-amt"><span class="mono"><%= brl(c.valor) %></span><span class="badge <%= st[1] %>"><%= st[0] %></span></span>
           <span class="plan-list-tools">
@@ -243,22 +240,6 @@
     <h2 id="natal-cartinha-editar-h">Editar cartinha</h2>
     <% cartinhaFields() %>
     <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
-  </form>
-</dialog>
-
-<dialog class="modal" id="natal-embaixador" aria-labelledby="natal-embaixador-h">
-  <form method="post" action="/campanhas/natal/embaixadores" class="stack" data-busy="Guardando…"><%- csrfField %>
-    <h2 id="natal-embaixador-h">Cartinha para embaixador</h2>
-    <p class="small muted m-0">A cartinha sai do sorteio e o sistema gera o PDF e o PIX para você enviar.</p>
-    <label>Nome<input type="text" name="nome" maxlength="60" required placeholder="ex.: Ana Paula Lima"></label>
-    <div class="grid-2">
-      <label>WhatsApp<input type="tel" name="whatsapp" maxlength="20" required placeholder="ex.: (11) 91234-5678"></label>
-      <label>E-mail<input type="email" name="email" maxlength="120" placeholder="ex.: ana@exemplo.com"></label>
-    </div>
-    <p class="field-help">Sem e-mail, o agradecimento é só pelo WhatsApp.</p>
-    <label>Cartinha<select name="cartinha" data-native><option value="">Sortear uma</option><% cartinhas.filter(function (c) { return c.status === 'disponivel'; }).forEach(function (c) { %><option value="<%= c.id %>"><%= num(c.numero) %> · <%= c.presente %> · <%= c.nome %>, <%= c.faixa_etaria %> · <%= brl(c.valor) %></option><% }) %></select></label>
-    <label class="check"><input type="checkbox" name="aparecer" value="1"> A pessoa autorizou o nome na linha de batimento</label>
-    <div class="row modal-actions"><button class="btn primary" type="submit">Guardar cartinha</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
   </form>
 </dialog>
 
