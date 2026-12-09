@@ -4,6 +4,12 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.19.1', date: '2026-12-09', title: 'Natal que Pulsa: fotos das crianças em tamanho certo no computador',
+    items: [
+      { kind: 'correcao', text: 'Na seção "Para quem vai" da página /natal, as duas fotos ficavam lado a lado e pequenas na tela do computador. Agora ficam uma embaixo da outra, do tamanho da coluna.' },
+    ],
+  },
+  {
     version: '2.19.0', date: '2026-12-09', title: 'Natal que Pulsa: a página abre com as crianças do CEPAC',
     items: [
       { kind: 'novo', text: 'A página da campanha (/natal) abre com foto das crianças do CEPAC e mostra mais fotos do dia a dia de lá ao longo da leitura.' },

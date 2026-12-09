@@ -165,7 +165,8 @@ input { caret-color: var(--red-text); }
 .np-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .np-photos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 20px; grid-column: 1 / -1; }
 @media (min-width: 620px) { .np-photos-2 img, .np-photos-3 img:nth-child(n+2) { grid-column: auto; } }
-@media (min-width: 900px) { .np-who { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* com texto ao lado, a coluna das fotos fica estreita: lado a lado elas encolhem demais, então empilham */
+@media (min-width: 900px) { .np-who { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .np-photos-2 img { grid-column: 1 / -1; } }
 
 /* cartinhas de verdade na página: uma fila que passa sozinha, devagar, e para quando o mouse ou o foco está nela.
    A lista vem duplicada no HTML (a segunda metade é só para o laço fechar sem emenda). */
