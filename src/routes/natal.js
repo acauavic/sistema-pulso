@@ -19,7 +19,8 @@ const router = express.Router();
 const BASE = '/natal';
 const COOKIE = 'natal_r';
 const PAGE_URL = 'https://podcastpulso.com/natal';
-const ENCERRAMENTO = Date.UTC(2026, 11, 15); // 15/12/2026, o dia do encontro de encerramento
+const ENCERRAMENTO = Date.UTC(2026, 11, 31); // 31/12/2026, o último dia da campanha
+const ENCONTRO = Date.UTC(2026, 11, 15); // 15/12/2026, o Pulso ao vivo; depois dele a página não fala mais do encontro
 const OG_IMAGE = `${PAGE_URL}/a/natal/img/og.jpg`;
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 const sorteioLimiter = createLimiter({ name: 'natal_sorteio', max: 30, windowMs: 10 * 60_000 });
@@ -55,11 +56,11 @@ function tokenOf(req, res) {
 // ---- formato do que a página mostra ----
 const money = (c) => { const v = Number(c) / 100; return Number.isInteger(v) ? v.toLocaleString('pt-BR') : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 const cardOf = (c) => c && ({ numero: String(c.numero).padStart(3, '0'), genero: c.genero === 'menina' ? 'Menina' : 'Menino', nome: c.nome, faixa: c.faixa_etaria, presente: c.presente, valor: money(c.valor) });
-// Dias até 15/12 pelo calendário de Brasília: 0 no próprio dia, negativo depois dele.
+// Dias até uma data (o fim da campanha, se não disser outra) pelo calendário de Brasília: 0 no próprio dia, negativo depois dele.
 const brDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
-function diasRestantes(now = new Date()) {
+function diasRestantes(now = new Date(), ate = ENCERRAMENTO) {
   const [y, m, d] = brDay.format(now).split('-').map(Number);
-  return Math.round((ENCERRAMENTO - Date.UTC(y, m - 1, d)) / 86_400_000);
+  return Math.round((ate - Date.UTC(y, m - 1, d)) / 86_400_000);
 }
 // Origem da visita (link do Instagram com UTM): só as chaves utm_, cada uma com até 100 caracteres.
 function utmOf(raw) {
@@ -75,7 +76,7 @@ async function common() {
   const [s, nomes, apoiadoras, counts, cts, amostra] = await Promise.all([natal.settings(), natal.lineNames(), natal.apoiadoras({ ativas: true }), natal.cartinhaCounts(), contacts.current(), natal.sampleCartinhas(8)]);
   const empresaNumero = cts.patrocinio && cts.patrocinio.number;
   return {
-    s, nomes, apoiadoras, livres: counts.livres, totalCartinhas: counts.total, dias: diasRestantes(), money, assetV: mw.ASSET_VERSION, base: BASE,
+    s, nomes, apoiadoras, livres: counts.livres, totalCartinhas: counts.total, dias: diasRestantes(), temEncontro: diasRestantes(new Date(), ENCONTRO) >= 0, money, assetV: mw.ASSET_VERSION, base: BASE,
     pageUrl: PAGE_URL, ogImage: OG_IMAGE, fotos: FOTOS, amostra: amostra.map(cardOf),
     shareUrl: `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`,
     empresaWa: empresaNumero ? `https://wa.me/${empresaNumero}?text=${encodeURIComponent('Quero apoiar o Natal que Pulsa')}` : null,

@@ -686,7 +686,7 @@ O sistema é a fonte dos dados do site e recebe os formulários dele (`src/route
 
 ## Natal que Pulsa (podcastpulso.com/natal)
 
-Campanha beneficente do Pulso para o CEPAC Barueri (01 a 15/12/2026). A página mora no sistema: o Caddy manda
+Campanha beneficente do Pulso para o CEPAC Barueri (01 a 31/12/2026; em 15/12, só o Pulso ao vivo, e a seção dele sai da página no dia seguinte). A página mora no sistema: o Caddy manda
 `podcastpulso.com/natal` e `/natal/*` para o painel (`deploy/Caddyfile`); o resto do site continua estático.
 
 - **Página** (`src/routes/natal.js`, sem login): adote uma cartinha (sorteada e reservada por 30 minutos; "Pegar outra" troca) ou doe

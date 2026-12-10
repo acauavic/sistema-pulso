@@ -87,12 +87,15 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     assert.ok(!/href="\/natal\/cartinha"/.test(page.text));
   });
 
-  it('a contagem segue o calendário de Brasília e para depois de 15/12', () => {
+  it('a contagem segue o calendário de Brasília e para depois de 31/12; o encontro sai depois de 15/12', () => {
     const { diasRestantes } = require('../src/routes/natal');
-    assert.equal(diasRestantes(new Date('2026-12-03T10:00:00-03:00')), 12);
-    assert.equal(diasRestantes(new Date('2026-12-14T23:30:00-03:00')), 1);
-    assert.equal(diasRestantes(new Date('2026-12-15T22:00:00-03:00')), 0);
-    assert.equal(diasRestantes(new Date('2026-12-16T00:30:00-03:00')), -1);
+    assert.equal(diasRestantes(new Date('2026-12-10T10:00:00-03:00')), 21);
+    assert.equal(diasRestantes(new Date('2026-12-30T23:30:00-03:00')), 1);
+    assert.equal(diasRestantes(new Date('2026-12-31T22:00:00-03:00')), 0);
+    assert.equal(diasRestantes(new Date('2027-01-01T00:30:00-03:00')), -1);
+    const encontro = Date.UTC(2026, 11, 15);
+    assert.equal(diasRestantes(new Date('2026-12-15T22:00:00-03:00'), encontro), 0);
+    assert.equal(diasRestantes(new Date('2026-12-16T00:30:00-03:00'), encontro), -1);
   });
 
   it('endereço que não existe dentro de /natal responde 404 da campanha, sem mandar ao login', async () => {
