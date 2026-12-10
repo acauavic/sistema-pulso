@@ -4,6 +4,15 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.22.0', date: '2026-12-10', title: 'Roteiros',
+    items: [
+      { kind: 'novo', text: 'Roteiros (menu do projeto que usa o módulo; ligado no Projeto 100): a lista da gravação na ordem, o roteiro com o texto diagramado (quem fala em destaque, falas e números em negrito, cada ponto com o tempo) e a aba Produção com títulos, miniaturas, Shorts, números do telão, descrição e capítulos.' },
+      { kind: 'novo', text: 'Teleprompter em tela cheia, para qualquer vídeo da gravação: iniciar e pausar, voltar e avançar um pouco, velocidade, tamanho da letra, espelho e teclado.' },
+      { kind: 'novo', text: 'Link pessoal sem senha para quem revisa: a pessoa lê, edita o texto, comenta, aprova ou pede ajuste, e a equipe recebe o aviso. Quem só acompanha lê. Em Roteiros > Links pessoais.' },
+      { kind: 'novo', text: 'Shorts como vídeos curtos: cada um com roteiro, título e descrição; o de corte fica gravado junto com o vídeo, o gravado à parte tem o próprio check.' },
+    ],
+  },
+  {
     version: '2.20.2', date: '2026-12-10', title: 'Natal que Pulsa só online',
     items: [
       { kind: 'ajuste', text: 'A página da campanha (/natal) fala só da arrecadação online. O Pulso ao vivo de 15/12, os ingressos e os benefícios de evento para empresas saíram dela, e os campos de ingresso e endereço saíram do painel.' },
