@@ -686,7 +686,7 @@ O sistema é a fonte dos dados do site e recebe os formulários dele (`src/route
 
 ## Natal que Pulsa (podcastpulso.com/natal)
 
-Campanha beneficente do Pulso para o CEPAC Barueri (01 a 31/12/2026; em 15/12, só o Pulso ao vivo, e a seção dele sai da página no dia seguinte). A página mora no sistema: o Caddy manda
+Campanha beneficente do Pulso para o CEPAC Barueri (01 a 31/12/2026, só online). A página mora no sistema: o Caddy manda
 `podcastpulso.com/natal` e `/natal/*` para o painel (`deploy/Caddyfile`); o resto do site continua estático.
 
 - **Página** (`src/routes/natal.js`, sem login): adote uma cartinha (sorteada e reservada por 30 minutos; "Pegar outra" troca) ou doe
@@ -696,8 +696,8 @@ Campanha beneficente do Pulso para o CEPAC Barueri (01 a 31/12/2026; em 15/12, s
 - **Painel** (Menu > Natal que Pulsa, `/campanhas/natal`, permissão "Cuidar da campanha de Natal"): Doações (confirmar depois de
   conferir o extrato: fecha a cartinha, põe o nome na linha e manda o e-mail de agradecimento; corrigir o nome; cancelar; WhatsApp com
   mensagem pronta), Cartinhas (gerar por faixa etária e sexo, colar uma lista ou uma por vez; presente padrão "Kit de Material
-  Escolar"; nomes inventados), Linha de batimento (nomes à mão), Apoiadoras (logo, link e ordem) e Página (links dos ingressos,
-  endereço do encontro, nome e cidade do PIX, encerrar a campanha). O WhatsApp de empresas é o de patrocínio (Gestão > WhatsApp dos convites).
+  Escolar"; nomes inventados), Linha de batimento (nomes à mão), Apoiadoras (logo, link e ordem) e Página (links das logos,
+  nome e cidade do PIX, encerrar a campanha). O WhatsApp de empresas é o de patrocínio (Gestão > WhatsApp dos convites).
   O painel só aparece para quem participa do Pulso.
 - **Sem cartinhas cadastradas**, a página não diz "todas foram adotadas": leva todo mundo ao PIX e avisa que as cartinhas chegam em breve.
 - **R$ 0,33 de identificação**: toda doação soma 33 centavos ao valor (cartinha ou PIX livre, que aceita reais inteiros), para a equipe reconhecer no extrato do CEPAC o que veio da campanha. A caixa do PIX também mostra a chave CNPJ, com o valor exato a digitar.

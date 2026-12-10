@@ -4,6 +4,12 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.20.2', date: '2026-12-10', title: 'Natal que Pulsa só online',
+    items: [
+      { kind: 'ajuste', text: 'A página da campanha (/natal) fala só da arrecadação online. O Pulso ao vivo de 15/12, os ingressos e os benefícios de evento para empresas saíram dela, e os campos de ingresso e endereço saíram do painel.' },
+    ],
+  },
+  {
     version: '2.20.1', date: '2026-12-10', title: 'Natal que Pulsa vai até 31/12',
     items: [
       { kind: 'ajuste', text: 'A página da campanha (/natal) e o contador passam a ir até 31/12. O dia 15/12 fica só como Pulso ao vivo, com doações no dia, sem encerramento nem entrega ao CEPAC.' },

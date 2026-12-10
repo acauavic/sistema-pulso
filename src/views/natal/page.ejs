@@ -22,7 +22,6 @@
     <nav class="np-nav" aria-label="Seções">
       <a href="#quem">Para quem vai</a>
       <a href="#participar">Como participar</a>
-      <% if (temEncontro) { %><a href="#encontro">O encontro</a><% } %>
       <a href="#empresas">Empresas</a>
     </nav>
     <% if (s.aberta) { %><a class="np-btn np-btn-main np-btn-sm np-head-cta" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><span class="np-cta-long">Adotar uma cartinha</span><span class="np-cta-short">Doar</span></a><% } %>
@@ -67,8 +66,7 @@
     <span class="np-mono np-accent">A CAMPANHA FECHOU EM 31/12</span>
     <% } %>
     <svg class="np-count-beat" viewBox="0 0 620 140" fill="none" aria-hidden="true"><path d="M8 100 H176 L200 80 L224 112 L310 30 L396 112 L420 80 L444 100 H612" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="np-star" d="M310 2 L313.2 10.6 L322.4 11 L315.2 16.7 L317.6 25.5 L310 20.5 L302.4 25.5 L304.8 16.7 L297.6 11 L306.8 10.6 Z"/></svg>
-    <% if (temEncontro) { %><p>Dia <b>15/12 tem Pulso ao vivo em Barueri</b>, com Elainne Ourives.</p><% } else if (dias < 0) { %><p>Obrigado a todo mundo que fez um Natal pulsar.</p><% } %>
-    <% if (temEncontro) { %><a class="np-link" href="#encontro">Conhecer o encontro →</a><% } %>
+    <% if (dias < 0) { %><p>Obrigado a todo mundo que fez um Natal pulsar.</p><% } %>
   </aside>
   </div>
 </section>
@@ -173,46 +171,6 @@
   </div>
 </section>
 
-<% if (temEncontro) { %>
-<section id="encontro" class="np-event-band">
-  <div class="np-wrap np-section">
-    <div class="np-event-head">
-      <div><span class="np-mono np-accent">PULSO AO VIVO</span><span class="np-display np-event-date">15.12</span></div>
-      <div class="np-mono np-event-when"><span>TERÇA-FEIRA</span><span>09H ÀS 17H</span><span>BARUERI · SP</span><% if (s.endereco) { %><span class="np-event-addr"><%= s.endereco %></span><% } %></div>
-    </div>
-    <p class="np-voice np-accent np-event-lede">O Pulso gravando ao vivo, com você na plateia e doações para o CEPAC.</p>
-    <div class="np-event-grid">
-      <figure class="np-guest"><img src="<%= base %>/a/natal/img/elainne-ourives.webp?v=<%= assetV %>" alt="Elainne Ourives" loading="lazy" decoding="async" class="np-guest-elainne"><figcaption><span class="np-display">Elainne Ourives</span><span class="np-mono">ESCRITORA, PALESTRANTE E EMPRESÁRIA</span></figcaption></figure>
-      <div class="np-day">
-        <span class="np-mono np-accent">O DIA</span>
-        <div><b>Pulso ao vivo</b><span>Gravação com Elainne Ourives e você na plateia</span></div>
-        <div><b>Doações para o CEPAC</b><span>Quem estiver lá também pode doar para a campanha</span></div>
-        <div><b>Networking</b><span>Empresários, médicos e ex-convidados</span></div>
-        <div><b>Confraternização</b><span>O fim de ano do Pulso, com a comunidade</span></div>
-      </div>
-    </div>
-    <div class="np-tickets-head">
-      <h3 class="np-display np-h3s">Garanta seu lugar</h3>
-      <span>O valor do seu ingresso é <b class="np-accent">revertido para o CEPAC</b>.</span>
-    </div>
-    <div class="np-tickets">
-      <div class="np-ticket np-ticket-main">
-        <span class="np-mono">INGRESSO ESTÚDIO</span>
-        <span class="np-display np-price">R$ 997</span>
-        <span>Plateia do Pulso ao vivo, networking e confraternização. 100% revertido em doação.</span>
-        <% if (s.ingressoEstudio) { %><a class="np-btn np-btn-on-plum" href="<%= s.ingressoEstudio %>" target="_blank" rel="noopener">Quero o Estúdio</a><% } else { %><span class="np-soon">Ingressos em breve</span><% } %>
-      </div>
-      <div class="np-ticket np-ticket-alt">
-        <span class="np-mono np-ticket-soft">INGRESSO SOCIAL</span>
-        <span class="np-display np-price">R$ 197</span>
-        <span class="np-ticket-soft">Mesma experiência, com um presente para uma cartinha.</span>
-        <% if (s.ingressoSocial) { %><a class="np-btn np-btn-plum" href="<%= s.ingressoSocial %>" target="_blank" rel="noopener">Quero o Social</a><% } else { %><span class="np-soon">Ingressos em breve</span><% } %>
-      </div>
-    </div>
-  </div>
-</section>
-<% } %>
-
 <section id="empresas" class="np-bone">
   <div class="np-wrap np-section np-biz">
     <div class="np-biz-text">
@@ -223,8 +181,6 @@
         <li><span class="np-red"><%- icon('check') %></span><span><b>Sua marca nos materiais</b> da campanha</span></li>
         <li><span class="np-red"><%- icon('check') %></span><span><b>Post no Instagram do Pulso</b> como empresa apoiadora</span></li>
         <li><span class="np-red"><%- icon('check') %></span><span><b>Logo neste site</b>, na seção de apoiadores</span></li>
-        <% if (temEncontro) { %><li><span class="np-red"><%- icon('check') %></span><span><b>Apoiadora no encontro de 15/12</b>, no palco e nos materiais do dia</span></li>
-        <li><span class="np-red"><%- icon('check') %></span><span><b>Espaço para ativação no evento</b>, se quiser: panfletos, brindes, stand</span></li><% } %>
       </ul>
     </div>
     <div class="np-quotas">

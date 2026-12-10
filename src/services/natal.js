@@ -371,9 +371,6 @@ async function moveApoiadora(id, dir) {
 // ------------------------------------------------------------------ página
 const SETTINGS = {
   aberta: ['natal_aberta', 'true'],
-  ingressoEstudio: ['natal_ingresso_estudio', ''],
-  ingressoSocial: ['natal_ingresso_social', ''],
-  endereco: ['natal_endereco', ''],
   pixNome: ['natal_pix_nome', 'CEPAC BARUERI'],
   pixCidade: ['natal_pix_cidade', 'BARUERI'],
   // links das logos (o painel troca; salvo em branco, a logo aparece sem link)

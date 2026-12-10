@@ -87,15 +87,12 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     assert.ok(!/href="\/natal\/cartinha"/.test(page.text));
   });
 
-  it('a contagem segue o calendário de Brasília e para depois de 31/12; o encontro sai depois de 15/12', () => {
+  it('a contagem segue o calendário de Brasília e para depois de 31/12', () => {
     const { diasRestantes } = require('../src/routes/natal');
     assert.equal(diasRestantes(new Date('2026-12-10T10:00:00-03:00')), 21);
     assert.equal(diasRestantes(new Date('2026-12-30T23:30:00-03:00')), 1);
     assert.equal(diasRestantes(new Date('2026-12-31T22:00:00-03:00')), 0);
     assert.equal(diasRestantes(new Date('2027-01-01T00:30:00-03:00')), -1);
-    const encontro = Date.UTC(2026, 11, 15);
-    assert.equal(diasRestantes(new Date('2026-12-15T22:00:00-03:00'), encontro), 0);
-    assert.equal(diasRestantes(new Date('2026-12-16T00:30:00-03:00'), encontro), -1);
   });
 
   it('endereço que não existe dentro de /natal responde 404 da campanha, sem mandar ao login', async () => {
@@ -161,10 +158,9 @@ describe('Natal que Pulsa: página pública e fluxos', () => {
     for (const u of ['https://healthscale.example', 'https://igreja640.example', 'https://blackhouse.example']) assert.ok(page.text.includes(`href="${u}"`), u);
   });
 
-  it('o Dr. Juan Lambert não aparece mais (não vai participar do encontro)', async () => {
+  it('a campanha é só online: nada do encontro de 15/12, dos convidados nem dos ingressos', async () => {
     const page = await h.client(app.base).get('/natal');
-    assert.ok(!/juan|lambert/i.test(page.text));
-    assert.ok(page.text.includes('Elainne Ourives'));
+    assert.ok(!/juan|lambert|elainne|ourives|encontro|ingresso|15[/.]12/i.test(page.text));
     assert.equal((await h.client(app.base).get('/natal/a/natal/img/juan-lambert.webp')).status, 404);
   });
 

@@ -184,9 +184,6 @@
       <div class="row spread"><div><h2>Página</h2></div><button class="btn ghost" type="button" data-modal-open="natal-pagina"><%- icon('pencil') %> Editar</button></div>
       <dl class="kv natal-kv">
         <dt>Endereço</dt><dd class="mono">podcastpulso.com/natal</dd>
-        <dt>Ingresso Estúdio</dt><dd><%= s.ingressoEstudio || 'sem link: a página mostra "Ingressos em breve"' %></dd>
-        <dt>Ingresso Social</dt><dd><%= s.ingressoSocial || 'sem link: a página mostra "Ingressos em breve"' %></dd>
-        <dt>Endereço do encontro</dt><dd><%= s.endereco || 'em branco: a página mostra só "Barueri · SP"' %></dd>
         <dt>PIX</dt><dd><span class="mono">CNPJ 65.698.052/0001-29</span><br><span class="small muted"><%= s.pixNome %> · <%= s.pixCidade %> · toda doação leva R$ 0,33 a mais</span></dd>
         <dt>Links das logos</dt><dd>
           <% [['CEPAC', s.linkCepac], ['HealthScale', s.linkHealthscale], ['Igreja 640', s.linkIgreja640], ['Estúdio Black House', s.linkBlackhouse]].forEach(function (l) { %>
@@ -304,11 +301,6 @@
 <dialog class="modal" id="natal-pagina" aria-labelledby="natal-pagina-h">
   <form method="post" action="/campanhas/natal/pagina" class="stack"><%- csrfField %>
     <h2 id="natal-pagina-h">Editar a página</h2>
-    <div class="grid-2">
-      <label>Link do ingresso Estúdio<input type="url" name="ingressoEstudio" value="<%= s.ingressoEstudio %>" placeholder="ex.: https://…"></label>
-      <label>Link do ingresso Social<input type="url" name="ingressoSocial" value="<%= s.ingressoSocial %>" placeholder="ex.: https://…"></label>
-    </div>
-    <label>Endereço do encontro<input type="text" name="endereco" maxlength="200" value="<%= s.endereco %>" placeholder="ex.: Rua das Flores, 100 · Alphaville"></label>
     <details class="more">
       <summary>Links das logos: CEPAC e realização</summary>
       <div class="stack top-gap">
