@@ -39,17 +39,17 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body.rt { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--fs-body)/1.45 var(--font); -webkit-font-smoothing: antialiased; }
-.rt button, .rt input, .rt textarea { font: inherit; color: inherit; }
-.rt button { cursor: pointer; }
+:where(.rt) button, :where(.rt) input, :where(.rt) textarea, :where(.rt) select { font: inherit; color: inherit; }
+:where(.rt) button { cursor: pointer; }
 :where(.rt) a { color: var(--link); }
 .rt :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 .rt svg.icon { flex: none; }
-.rt form { margin: 0; }
+:where(.rt) form { margin: 0; }
 
 /* Barra do topo */
 .nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 6px; min-height: 56px;
   padding: 6px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
-  background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
+  background: color-mix(in srgb, var(--bg) 96%, transparent); /* sem backdrop-filter: ele prenderia a folha do "…" dentro da barra */
   border-bottom: 1px solid transparent; transition: border-color var(--t); }
 .nav.rolou { border-bottom-color: var(--line); }
 .nav .meio { flex: 1; min-width: 0; text-align: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity var(--t); }
