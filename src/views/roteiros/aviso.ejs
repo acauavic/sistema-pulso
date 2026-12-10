@@ -1,0 +1,4 @@
+<%- include('_topo', { logo: typeof logo !== 'undefined' ? logo : '/static/favicon.svg', csrf: typeof csrf !== 'undefined' ? csrf : '', flash: null, rt: typeof rt !== 'undefined' ? rt : { base: '/roteiros', papel: '' } }) %>
+<main class="aviso"><h1 class="grande"><%= title %></h1><p class="sub"><%= message %></p>
+<% if (typeof rt !== 'undefined' && rt.base) { %><a class="pilula" href="<%= rt.base %>">Ir para a lista</a><% } %></main>
+<%- include('_fim') %>

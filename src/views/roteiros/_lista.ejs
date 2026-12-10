@@ -1,0 +1,28 @@
+<%# Miolo da lista (página inicial e gaveta do PC). Linha de vídeo e de Short têm a mesma forma: círculo de gravado, número, título, status. %>
+<% var atualUrl = typeof atual !== 'undefined' ? atual : ''; var gravar = pode('gravado'); %>
+<% var linha = function (o) { %>
+  <li class="<%= o.status === 'gravado' ? 'gravado' : '' %>">
+    <% if (o.check && gravar) { %>
+    <form method="post" action="<%= o.check %>" class="check-f" data-check>
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="voltar" value="<%= rt.base %><%= aba === 'shorts' ? '?aba=shorts' : '' %>">
+      <% if (o.acao) { %><input type="hidden" name="acao" value="<%= o.acao %>"><input type="hidden" name="feito" value="<%= o.status === 'gravado' ? '0' : '1' %>"><% } %>
+      <button class="check" type="submit" role="checkbox" aria-checked="<%= o.status === 'gravado' %>" aria-label="<%= o.status === 'gravado' ? 'Gravado' : 'Marcar como gravado' %>: <%= o.t %>" <%= o.status === 'gravado' && !o.acao ? 'disabled' : '' %>><span><%- icon('check', 16) %></span></button>
+    </form>
+    <% } else { %><span class="check estado" aria-hidden="true"><span class="<%= o.status === 'gravado' ? 'on' : '' %>"><%- icon('check', 16) %></span></span><% } %>
+    <a class="ir" href="<%= o.href %>" <%= atualUrl && o.href === atualUrl ? 'aria-current=page' : '' %>><span class="tx"><span class="t"><span class="n"><%= o.n %></span><%= o.t %></span><%- include('_status', { s: o.status, por: o.por, extra: o.extra }) %></span><%- icon('chevron-right', 20) %></a>
+  </li>
+<% }; %>
+<% if (aba === 'shorts') { %>
+  <% var grupos = {}; shorts.forEach(function (s) { (grupos[s.episode_id] = grupos[s.episode_id] || []).push(s); }); %>
+  <% if (!shorts.length) { %><p class="vazio">Nenhum Short ainda.</p><% } %>
+  <% Object.keys(grupos).forEach(function (k) { var g = grupos[k]; %>
+    <h2 class="cab">Do vídeo <%= String(g[0].number).padStart(2, '0') %> · <%= g[0].episode_title %></h2>
+    <ul class="grupo"><% g.forEach(function (s) { linha({ status: s.status, n: String(s.number).padStart(2, '0') + '.' + (s.position + 1), t: s.titulo || s.trecho, href: rt.base + '/shorts/' + s.id, check: s.origem === 'a_parte' ? rt.base + '/shorts/' + s.id : null, acao: 'gravado', extra: s.origem === 'corte' ? 'corte do vídeo' : 'gravado à parte' }); }); %></ul>
+  <% }); %>
+<% } else { %>
+  <% var ativos = videos.filter(function (v) { return v.status !== 'descartado'; }); var desc = videos.filter(function (v) { return v.status === 'descartado'; }); %>
+  <% if (!ativos.length) { %><p class="vazio"><%= rt.link ? 'Nada para revisar agora.' : 'Nenhum roteiro ainda.' %></p><% } %>
+  <% if (ativos.length) { %><h2 class="cab"><%= session ? 'Ordem de gravação' : 'Roteiros' %></h2>
+  <ul class="grupo"><% ativos.forEach(function (v) { linha({ status: v.status, n: String(v.number).padStart(2, '0'), t: v.title, href: v.pauta_id ? rt.base + '/' + v.pauta_id : '#', check: v.pauta_id ? rt.base + '/' + v.pauta_id + '/gravado' : null, por: v.answered_by, extra: v.comment_count ? v.comment_count + (v.comment_count > 1 ? ' comentários' : ' comentário') : '' }); }); %></ul><% } %>
+  <% if (desc.length) { %><details class="mais"><summary>Descartados (<%= desc.length %>)<%- icon('chevron-right', 20) %></summary><ul class="grupo"><% desc.forEach(function (v) { linha({ status: v.status, n: String(v.number).padStart(2, '0'), t: v.title, href: rt.base + '/' + v.pauta_id }); }); %></ul></details><% } %>
+<% } %>

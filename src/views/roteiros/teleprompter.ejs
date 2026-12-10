@@ -1,0 +1,39 @@
+<%- include('_topo', { corpo: 'tp-pagina' }) %>
+<%# Teleprompter: tela preta, só o texto do roteiro, faixa de leitura e quatro controles grandes. Ajustes (velocidade, letra,
+    espelho) ficam no aparelho. Toque no texto pausa; teclas: espaço, setas, Home, Esc. %>
+<% var voltar = typeof short !== 'undefined' && short ? rt.base + '/shorts/' + short.id : rt.base + '/' + item.id; %>
+<div class="tp" data-tp data-voltar="<%= voltar %>">
+  <header class="nav tp-nav">
+    <a class="bt" href="<%= voltar %>" aria-label="Fechar o teleprompter"><%- icon('x', 24) %></a>
+    <details class="menu tp-sel"><summary class="tpsel"><span><%= item.title %></span><%- icon('chevron-down', 18) %></summary>
+      <div class="folha" role="menu"><div class="topo"><strong>Escolher o vídeo</strong></div><ul class="itens">
+        <% lista.forEach(function (v) { %><li><a class="item" href="<%= rt.base %>/<%= v.pauta_id %>/teleprompter" <%= v.pauta_id === item.id ? 'aria-current=page' : '' %>><%- icon(v.status === 'gravado' ? 'check' : 'monitor-play', 22) %><%= String(v.number).padStart(2, '0') %> · <%= v.title %></a></li><% }); %>
+      </ul></div></details>
+    <details class="menu"><summary class="bt redondo" aria-label="Velocidade, letra e espelho"><%- icon('type', 22) %></summary>
+      <div class="folha"><div class="topo"><strong>Ajustes do teleprompter</strong></div><div class="corpo">
+        <div class="ajuste"><span>Velocidade</span><button class="passo" type="button" data-tp-vel="-10" aria-label="Mais devagar">−</button><output data-tp-out="vel">4</output><button class="passo" type="button" data-tp-vel="10" aria-label="Mais rápido">+</button></div>
+        <div class="ajuste"><span>Tamanho da letra</span><button class="passo" type="button" data-tp-tam="-0.1" aria-label="Letra menor">−</button><output data-tp-out="tam">100%</output><button class="passo" type="button" data-tp-tam="0.1" aria-label="Letra maior">+</button></div>
+        <div class="ajuste"><span id="l-esp">Espelhar para vidro de teleprompter</span><button class="interr" type="button" role="switch" aria-checked="false" aria-labelledby="l-esp" data-tp-esp></button></div>
+        <div class="ajuste"><span>Tela cheia</span><button class="bt sec" type="button" data-tp-cheia><%- icon('maximize', 18) %>Abrir</button></div>
+      </div></div></details>
+  </header>
+  <div class="vista" data-tp-vista>
+    <div class="guia" aria-hidden="true"></div>
+    <div class="rolo" data-tp-rolo><%- texto(partes.roteiro) %><% if (partes.colega) { %><div class="ponto"><span class="pt">Para o colega (opcional)</span></div><%- texto(partes.colega) %><% } %></div>
+    <div class="fim">
+      <p>Fim do roteiro.</p>
+      <% if (pode('gravado') && item.status === 'aprovado' && !(typeof short !== 'undefined' && short)) { %>
+      <form method="post" action="<%= rt.base %>/<%= item.id %>/gravado" data-check><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="voltar" value="<%= rt.base %>">
+        <button class="prim" type="submit"><%- icon('check', 20) %>Marcar como gravado</button></form>
+      <% } %>
+      <% if (proximo) { %><a class="sec" href="<%= rt.base %>/<%= proximo.pauta_id %>/teleprompter">Próximo: <%= proximo.title %></a><% } %>
+    </div>
+  </div>
+  <div class="ctl" role="toolbar" aria-label="Controles">
+    <button type="button" data-tp-acao="inicio" aria-label="Voltar ao início"><%- icon('rotate-ccw', 28) %></button>
+    <button type="button" data-tp-acao="tras" aria-label="Voltar um pouco"><%- icon('rewind', 28) %></button>
+    <button type="button" class="play" data-tp-acao="play" aria-label="Iniciar"><span data-ic-play><%- icon('play', 30) %></span><span data-ic-pausa hidden><%- icon('pause', 30) %></span></button>
+    <button type="button" data-tp-acao="frente" aria-label="Avançar um pouco"><%- icon('fast-forward', 28) %></button>
+  </div>
+</div>
+<%- include('_fim') %>

@@ -1,0 +1,232 @@
+// Roteiros: lista do dia de gravação, roteiro (texto e produção), Shorts, edição e teleprompter. As mesmas telas servem a
+// equipe (/roteiros, com login) e quem entra pelo link pessoal (/acesso/roteiros, ver roteirosAcesso.js): `req.rt` diz quem é
+// (papel e ator), o projeto e o endereço base. Spec: docs/superpowers/specs/2026-12-10-roteiros-design.md
+const express = require('express');
+const { wrap, isIntId } = require('../utils/wrap');
+const { can } = require('../permissions');
+const scope = require('../services/scope');
+const projects = require('../services/projects');
+const publicUrl = require('../services/publicUrl');
+const rt = require('../services/roteiros');
+const { render } = require('../services/roteiroRender');
+const { COLEGA } = require('../scripts/importRoteiros');
+
+const PARTES = { titulos: 'Títulos', miniaturas: 'Miniaturas', shorts: 'Shorts', telao: 'Números do telão', descricao: 'Descrição e capítulos' };
+
+// O que cada papel pode. Equipe segue a função dela no projeto.
+function allowed(req, action, projectId) {
+  const { papel } = req.rt;
+  if (papel === 'leitor') return action === 'read';
+  if (papel === 'revisor') return ['read', 'write', 'answer', 'comment', 'revisar'].includes(action);
+  const perm = { read: 'pautas.read', gravado: 'production.manage', links: 'roteiros.links' }[action] || 'pautas.write';
+  return can(req.user, perm, projectId);
+}
+const deny = (res) => res.status(403).render('roteiros/aviso', { title: 'Sem permissão', message: 'Seu acesso não permite esta ação.' });
+const notFound = (res) => res.status(404).render('roteiros/aviso', { title: 'Não encontrado', message: 'Este roteiro não existe ou não é deste projeto.' });
+
+// Confere o projeto do item: equipe pelo recorte dela; link só o projeto dele.
+function inProject(req, projectId) {
+  if (req.rt.link) return Number(projectId) === Number(req.rt.link.project_id);
+  try { scope.assert(req, projectId); return true; } catch { return false; }
+}
+
+// Projeto da lista: o do link, ou o escolhido no menu (se usa roteiros), ou o primeiro da pessoa que usa.
+function listProject(req) {
+  if (req.rt.link) return projects.get(req.rt.link.project_id);
+  const list = ((req.scope && req.scope.projects) || []).filter((p) => projects.has(p, 'roteiros'));
+  const cur = req.scope && req.scope.current && list.find((p) => Number(p.id) === Number(req.scope.current));
+  const pick = cur || list.find((p) => Number(p.id) === Number(req.query.projeto)) || list[0];
+  return pick ? projects.get(pick.id) || pick : null;
+}
+
+function locals(req, project, extra = {}) {
+  const speakers = (project && project.speakers) || [];
+  return {
+    rt: req.rt, projeto: project, icon: require('../utils/icons').icon, flash: req.res.locals.flash || null, logo: `${publicUrl.brandDirOf(project && project.id)}/favicon.svg`,
+    LABELS: rt.LABELS, PARTES, pode: (a) => allowed(req, a, project && project.id),
+    texto: (html) => render(html, speakers), csrf: req.rt.csrf != null ? req.rt.csrf : (req.res.locals.csrf || ''),
+    ...extra,
+  };
+}
+
+// Texto do roteiro separado do bloco opcional "Para o colega".
+function splitColega(html) {
+  const i = String(html || '').indexOf(COLEGA);
+  return i < 0 ? { roteiro: html || '', colega: '' } : { roteiro: html.slice(0, i), colega: html.slice(i + COLEGA.length) };
+}
+
+const back = (req, fallback) => { const v = String(req.body.voltar || ''); return v.startsWith(req.rt.base) && !v.includes('//') ? v : fallback; };
+async function done(req, res, out, to, okMsg) {
+  if (req.get('accept') === 'application/json') return res.status(out.error ? 400 : out.conflict ? 409 : 200).json(out.conflict ? { conflict: true } : out);
+  if (out.error && req.flash) await req.flash('error', out.error);
+  else if (okMsg && req.flash) await req.flash('ok', okMsg);
+  return res.redirect(to);
+}
+
+function build() {
+  const r = express.Router();
+
+  // Lista: vídeos da sessão (na ordem) e Shorts.
+  r.get('/', wrap(async (req, res) => {
+    const project = listProject(req);
+    if (!project) return res.render('roteiros/aviso', { title: 'Roteiros', message: 'Nenhum projeto seu usa Roteiros. Ligue o módulo em Gestão > Projetos.' });
+    if (!allowed(req, 'read', project.id)) return deny(res);
+    const data = await rt.listFor({ projectId: project.id, sessionId: isIntId(req.query.sessao) ? Number(req.query.sessao) : null, forLink: Boolean(req.rt.link) });
+    const shortsList = req.rt.link ? data.shorts.filter((s) => !['ideia', 'escrita'].includes(s.status)) : data.shorts;
+    const next = data.videos.find((v) => v.pauta_id && v.status !== 'gravado' && v.status !== 'descartado');
+    res.render('roteiros/lista', locals(req, project, { title: `Roteiros · ${project.name}`, ...data, shorts: shortsList, next, aba: req.query.aba === 'shorts' ? 'shorts' : 'videos' }));
+  }));
+
+  // Lista lateral (gaveta do PC): só o miolo, pedido pelo navegador.
+  r.get('/lista-lateral', wrap(async (req, res) => {
+    const project = listProject(req);
+    if (!project || !allowed(req, 'read', project.id)) return res.status(204).end();
+    const data = await rt.listFor({ projectId: project.id, forLink: Boolean(req.rt.link) });
+    res.render('roteiros/_lista', locals(req, project, { ...data, aba: 'videos', atual: req.query.atual || '', lateral: true }));
+  }));
+
+  async function loadItem(req, res) {
+    if (!isIntId(req.params.id)) { notFound(res); return null; }
+    const item = await rt.getItem(Number(req.params.id));
+    if (!item || !inProject(req, item.project_id)) { notFound(res); return null; }
+    if (!allowed(req, 'read', item.project_id)) { deny(res); return null; }
+    if (req.rt.link && ['ideia', 'escrita'].includes(item.status)) { notFound(res); return null; }
+    return item;
+  }
+  async function loadShort(req, res) {
+    if (!isIntId(req.params.id)) { notFound(res); return null; }
+    const s = await rt.getShort(Number(req.params.id));
+    if (!s || !inProject(req, s.project_id)) { notFound(res); return null; }
+    if (!allowed(req, 'read', s.project_id)) { deny(res); return null; }
+    return s;
+  }
+
+  r.get('/shorts/:id', wrap(async (req, res) => {
+    const s = await loadShort(req, res); if (!s) return;
+    const project = projects.get(s.project_id);
+    res.render('roteiros/short', locals(req, project, { title: `Short ${s.position + 1} · ${s.episode_title}`, s, aba: req.query.aba === 'producao' ? 'producao' : 'roteiro', editar: req.query.editar }));
+  }));
+
+  r.get('/:id', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    const project = projects.get(item.project_id);
+    const editar = req.query.editar === '1' && allowed(req, 'write', item.project_id);
+    res.render('roteiros/item', locals(req, project, { title: `${item.title} · Roteiro`, item, partes: splitColega(item.body_html), aba: req.query.aba === 'producao' ? 'producao' : 'roteiro', editar }));
+  }));
+
+  r.get('/:id/producao/:parte', wrap(async (req, res) => {
+    if (!PARTES[req.params.parte]) return notFound(res);
+    const item = await loadItem(req, res); if (!item) return;
+    const project = projects.get(item.project_id);
+    res.render('roteiros/parte', locals(req, project, { title: `${PARTES[req.params.parte]} · ${item.title}`, item, parte: req.params.parte, editar: req.query.editar === '1' && allowed(req, 'production', item.project_id) }));
+  }));
+
+  r.get('/:id/teleprompter', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    const project = projects.get(item.project_id);
+    const data = await rt.listFor({ projectId: project.id, forLink: Boolean(req.rt.link) });
+    const lista = data.videos.filter((v) => v.pauta_id && v.status !== 'descartado');
+    const idx = lista.findIndex((v) => v.pauta_id === item.id);
+    res.render('roteiros/teleprompter', locals(req, project, { title: `Teleprompter · ${item.title}`, item, partes: splitColega(item.body_html), lista, proximo: idx >= 0 ? lista[idx + 1] : null }));
+  }));
+
+  r.get('/shorts/:id/teleprompter', wrap(async (req, res) => {
+    const s = await loadShort(req, res); if (!s) return;
+    if (s.origem !== 'a_parte') return notFound(res);
+    const project = projects.get(s.project_id);
+    res.render('roteiros/teleprompter', locals(req, project, { title: `Teleprompter · Short ${s.position + 1}`, item: { id: s.pauta_id, title: `Short ${s.position + 1} · ${s.episode_title}`, status: s.status }, short: s, partes: { roteiro: `<p>${require('../services/richText').esc(s.trecho)}</p>`, colega: '' }, lista: [], proximo: null }));
+  }));
+
+  // ---- ações (POST): sem JS, formulário e redirect; com JS, JSON ----
+  r.post('/:id/texto', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    if (!allowed(req, 'write', item.project_id)) return deny(res);
+    const out = await rt.saveText({ pautaId: item.id, html: req.body.body_html, baseUpdatedAt: req.body.base, actor: req.rt.actor });
+    if (out.conflict) {
+      if (req.get('accept') === 'application/json') return res.status(409).json({ conflict: true });
+      const project = projects.get(item.project_id);
+      return res.status(409).render('roteiros/item', locals(req, project, { title: item.title, item: out.current, partes: splitColega(out.current.body_html), aba: 'roteiro', editar: true, rascunho: String(req.body.body_html || ''), conflito: true }));
+    }
+    return done(req, res, out, `${req.rt.base}/${item.id}`, 'Texto salvo.');
+  }));
+
+  r.post('/:id/resposta', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    if (!allowed(req, 'answer', item.project_id)) return deny(res);
+    const out = await rt.answer({ pautaId: item.id, approved: req.body.resposta === 'aprovar', note: req.body.recado, actor: req.rt.actor });
+    return done(req, res, out, `${req.rt.base}/${item.id}`, req.body.resposta === 'aprovar' ? 'Roteiro aprovado.' : 'Ajuste pedido.');
+  }));
+
+  r.post('/:id/comentario', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    if (!allowed(req, 'comment', item.project_id)) return deny(res);
+    const html = `<p>${require('../services/richText').esc(String(req.body.texto || '').trim()).replace(/\n+/g, '</p><p>')}</p>`;
+    const out = await rt.comment({ pautaId: item.id, html, actor: req.rt.actor });
+    return done(req, res, out, `${req.rt.base}/${item.id}#comentarios`, 'Comentário enviado.');
+  }));
+
+  r.post('/:id/estado', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    const move = req.body.mover;
+    if (!allowed(req, move === 'revisar' ? 'revisar' : 'state', item.project_id)) return deny(res);
+    const out = await rt.setState({ pautaId: item.id, move, actor: req.rt.actor });
+    return done(req, res, out, `${req.rt.base}/${item.id}`, move === 'descartar' ? 'Roteiro descartado.' : 'Voltou para revisar.');
+  }));
+
+  r.post('/:id/producao', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    if (!allowed(req, 'production', item.project_id)) return deny(res);
+    const f = {};
+    for (const k of ['title_options', 'thumb_briefs', 'yt_description', 'keyword', 'chapters', 'pinned_comment']) if (k in req.body) f[k] = req.body[k];
+    if ('telao' in req.body) f.telao = String(req.body.telao || '').split('\n').map((l) => { const [dado, ...fonte] = l.split('|'); return { dado, fonte: fonte.join('|') }; });
+    const out = await rt.saveProduction({ episodeId: item.episode_id, fields: f });
+    return done(req, res, out, `${req.rt.base}/${item.id}/producao/${PARTES[req.body.parte] ? req.body.parte : 'titulos'}`, 'Salvo.');
+  }));
+
+  // Gravado: só a equipe com a permissão da produção. O vídeo precisa estar na sessão (é ela que dá a data e a parte do estúdio).
+  r.post('/:id/gravado', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    if (req.rt.link || !allowed(req, 'gravado', item.project_id)) return deny(res);
+    if (!item.session_id) return done(req, res, { error: 'Coloque o vídeo numa sessão de gravação antes de marcar gravado.' }, back(req, req.rt.base));
+    const session = (await require('../db/pool').query('SELECT * FROM recording_sessions WHERE id = $1', [item.session_id])).rows[0];
+    const out = await require('../services/sessions').markRecorded(session, item.episode_id, req.user);
+    return done(req, res, out, back(req, req.rt.base), 'Marcado como gravado.');
+  }));
+
+  r.post('/shorts/:id', wrap(async (req, res) => {
+    const s = await loadShort(req, res); if (!s) return;
+    const acao = req.body.acao;
+    const to = `${req.rt.base}/shorts/${s.id}${acao === 'producao' ? '?aba=producao' : ''}`;
+    if (acao === 'aprovar' || acao === 'ajuste') {
+      if (!allowed(req, 'answer', s.project_id)) return deny(res);
+      return done(req, res, await rt.answer({ shortId: s.id, approved: acao === 'aprovar', note: req.body.recado, actor: req.rt.actor }), to, acao === 'aprovar' ? 'Short aprovado.' : 'Ajuste pedido.');
+    }
+    if (acao === 'comentario') {
+      if (!allowed(req, 'comment', s.project_id)) return deny(res);
+      const html = `<p>${require('../services/richText').esc(String(req.body.texto || '').trim())}</p>`;
+      return done(req, res, await rt.comment({ shortId: s.id, html, actor: req.rt.actor }), to, 'Comentário enviado.');
+    }
+    if (acao === 'gravado') {
+      if (req.rt.link || !allowed(req, 'gravado', s.project_id)) return deny(res);
+      return done(req, res, await rt.setShortRecorded({ shortId: s.id, recorded: req.body.feito !== '0' }), back(req, to), 'Short marcado.');
+    }
+    if (acao === 'descartar' || acao === 'revisar') {
+      if (!allowed(req, acao === 'revisar' ? 'revisar' : 'state', s.project_id)) return deny(res);
+      return done(req, res, await rt.setState({ shortId: s.id, move: acao, actor: req.rt.actor }), to, 'Feito.');
+    }
+    if (!allowed(req, 'production', s.project_id)) return deny(res);
+    return done(req, res, await rt.saveShort({ shortId: s.id, fields: req.body }), to, 'Salvo.');
+  }));
+
+  return r;
+}
+
+// Equipe: /roteiros, depois do login.
+const team = express.Router();
+team.use('/roteiros', (req, res, next) => { req.rt = { base: '/roteiros', papel: 'equipe', actor: { user: req.user } }; next(); });
+team.use('/roteiros', require('./roteirosLinks'));
+team.use('/roteiros', build());
+
+module.exports = team;
+module.exports.build = build;
+module.exports.allowed = allowed;

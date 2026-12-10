@@ -5,6 +5,8 @@
 ALTER TABLE projects ADD COLUMN speakers JSONB NOT NULL DEFAULT '[]';
 UPDATE projects SET speakers = '[{"tag":"BENTO","nome":"Dr. José Bento","cor":"#2A4FE0"},{"tag":"SANG","nome":"Dr. Sang","cor":"#C21F6A"},{"tag":"OS DOIS","nome":"Os dois","cor":"#7A45D0"}]'
  WHERE slug = 'projeto-100';
+-- O Projeto 100 usa o módulo (menu "Roteiros"); outros projetos ligam em Gestão > Projetos.
+UPDATE projects SET modules = modules || '{"roteiros": true}'::jsonb WHERE slug = 'projeto-100';
 
 -- Roteiro descartado continua guardado (não é lixeira).
 ALTER TABLE pautas DROP CONSTRAINT IF EXISTS pautas_state_check;

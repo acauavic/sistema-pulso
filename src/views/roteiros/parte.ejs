@@ -1,0 +1,48 @@
+<%- include('_topo') %>
+<%# Uma parte da produção do vídeo, em tela própria: ler e copiar (todos que podem ler); editar (equipe). %>
+<%
+  var meta = item.meta || {}; var base = rt.base + '/' + item.id; var aqui = base + '/producao/' + parte;
+  var esc = function (t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var copia = function (t) { return '<button class="bt" type="button" data-copia="' + esc(t) + '">' + icon('copy', 18) + 'Copiar</button>'; };
+  var podeEditar = pode('production');
+%>
+<%- include('_nav-item', { voltarUrl: base + '?aba=producao', voltarTx: 'Produção', meio: PARTES[parte], editar: false, menuHtml: podeEditar && !editar && parte !== 'shorts' ? '<li><a class="item" href="' + aqui + '?editar=1">' + icon('pencil', 22) + 'Editar</a></li>' : '', tpUrl: '' }) %>
+<main>
+  <p class="meta"><%= String(item.number).padStart(2, '0') %> · <%= item.title %></p>
+  <h1 class="grande"><%= PARTES[parte] %></h1>
+  <% if (editar) { %>
+    <form class="cartao form" method="post" action="<%= base %>/producao"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="parte" value="<%= parte %>">
+      <% if (parte === 'titulos') { %><label for="f1">Um título por linha (até 5)</label><textarea id="f1" name="title_options" rows="6"><%= (meta.title_options || []).join('\n') %></textarea><% } %>
+      <% if (parte === 'miniaturas') { %><label for="f1">Uma miniatura por linha (até 5)</label><textarea id="f1" name="thumb_briefs" rows="6"><%= (meta.thumb_briefs || []).join('\n') %></textarea><% } %>
+      <% if (parte === 'telao') { %><label for="f1">Uma linha por número: dado | fonte</label><textarea id="f1" name="telao" rows="8"><%= (meta.telao || []).map(function (r) { return r.dado + ' | ' + r.fonte; }).join('\n') %></textarea><% } %>
+      <% if (parte === 'descricao') { %>
+        <label for="f1">Primeira linha da descrição</label><textarea id="f1" name="yt_description" rows="3"><%= meta.yt_description || '' %></textarea>
+        <label for="f2">Palavra para dizer no primeiro minuto</label><input id="f2" name="keyword" value="<%= meta.keyword || '' %>">
+        <label for="f3">Capítulos, um por linha</label><textarea id="f3" name="chapters" rows="8"><%= meta.chapters || '' %></textarea>
+        <label for="f4">Comentário fixado</label><input id="f4" name="pinned_comment" value="<%= meta.pinned_comment || '' %>">
+      <% } %>
+      <div class="acoes"><a class="bt" href="<%= aqui %>">Cancelar</a><button class="pilula" type="submit">Salvar</button></div>
+    </form>
+  <% } else if (parte === 'titulos') { %>
+    <% if (!(meta.title_options || []).length) { %><p class="vazio">Ainda sem títulos.</p><% } %>
+    <% (meta.title_options || []).forEach(function (t, i) { %><section class="cartao"><div class="rot"><span class="letra"><%= 'ABCDE'[i] %></span>Opção <%= 'ABCDE'[i] %><%- copia(t) %></div><div class="val"><%= t %></div></section><% }); %>
+    <p class="dica2">Teste A/B/C no YouTube. As palavras em maiúscula são a ênfase.</p>
+  <% } else if (parte === 'miniaturas') { %>
+    <% if (!(meta.thumb_briefs || []).length) { %><p class="vazio">Ainda sem miniaturas.</p><% } %>
+    <% (meta.thumb_briefs || []).forEach(function (t, i) { %><section class="cartao"><div class="rot"><span class="letra"><%= i + 1 %></span>Versão <%= i + 1 %></div><div class="val leve"><%- texto('<p>' + esc(t) + '</p>') %></div></section><% }); %>
+    <p class="dica2">Sempre pelo menos duas versões, para o teste A/B.</p>
+  <% } else if (parte === 'telao') { %>
+    <% if (!(meta.telao || []).length) { %><p class="vazio">Ainda sem números para o telão.</p><% } %>
+    <% if ((meta.telao || []).length) { %><ul class="lista simples"><% meta.telao.forEach(function (r) { %><li><span class="tx"><strong><%= r.dado %></strong><br><span class="fino"><%= r.fonte %></span></span></li><% }); %></ul><% } %>
+  <% } else if (parte === 'descricao') { %>
+    <section class="cartao"><div class="rot">Primeira linha da descrição<% if (meta.yt_description) { %><%- copia(meta.yt_description) %><% } %></div><div class="val leve"><%= meta.yt_description || 'Ainda sem descrição.' %></div></section>
+    <section class="cartao"><div class="rot">Palavra para dizer no primeiro minuto<% if (meta.keyword) { %><%- copia(meta.keyword) %><% } %></div><div class="val"><%= meta.keyword || '—' %></div></section>
+    <section class="cartao"><div class="rot">Capítulos<% if (meta.chapters) { %><%- copia(meta.chapters) %><% } %></div><% if (meta.chapters) { %><ol><% meta.chapters.split('\n').forEach(function (c) { %><li><%= c %></li><% }); %></ol><% } else { %><div class="val leve">Ainda sem capítulos.</div><% } %></section>
+    <section class="cartao"><div class="rot">Comentário fixado<% if (meta.pinned_comment) { %><%- copia(meta.pinned_comment) %><% } %></div><div class="val"><%= meta.pinned_comment || '—' %></div></section>
+  <% } else if (parte === 'shorts') { %>
+    <% if (!item.shorts.length) { %><p class="vazio">Nenhum Short deste vídeo.</p><% } %>
+    <ul class="grupo"><% item.shorts.forEach(function (x) { %><li><span class="check estado" aria-hidden="true"><span class="<%= x.status === 'gravado' ? 'on' : '' %>"><%- icon('check', 16) %></span></span><a class="ir" href="<%= rt.base %>/shorts/<%= x.id %>"><span class="tx"><span class="t"><span class="n"><%= String(item.number).padStart(2, '0') %>.<%= x.position + 1 %></span><%= x.titulo || x.trecho %></span><%- include('_status', { s: x.status, extra: x.origem === 'corte' ? 'corte do vídeo' : 'gravado à parte' }) %></span><%- icon('chevron-right', 20) %></a></li><% }); %></ul>
+    <p class="dica2">Cada Short tem página própria, como um vídeo.</p>
+  <% } %>
+</main>
+<%- include('_fim') %>

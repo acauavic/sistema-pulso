@@ -24,6 +24,7 @@ const PERMISSIONS = {
   'sponsors.delete': ['superadmin', 'gestao'],
   'pautas.read': ALL,                                   // o editor lê o roteiro aprovado
   'pautas.write': ['superadmin', 'gestao', 'produtora'], // escrever, mandar para o WhatsApp e registrar a resposta
+  'roteiros.links': ['superadmin', 'gestao'],             // criar e revogar o link pessoal de quem revisa roteiro (fora do sistema)
   'episodes.read': ALL,
   'episodes.write': ['superadmin', 'gestao', 'produtora'],
   'episodes.delete': ['superadmin', 'gestao'],
@@ -111,7 +112,7 @@ const permsOfBase = (base) => Object.keys(PERMISSIONS).filter((p) => PERMISSIONS
 const AREAS = [
   { key: 'convidados', label: 'Convidados', read: ['guests.read'], edit: ['guests.write', 'guests.invite'], manage: ['guests.delete', 'duplicates.manage'] },
   { key: 'patrocinio', label: 'Patrocinadores', read: ['sponsors.read'], edit: ['sponsors.write'], manage: ['sponsors.delete', 'plans.manage'] },
-  { key: 'pautas', label: 'Pautas e roteiros', read: ['pautas.read'], edit: ['pautas.write'], manage: [] },
+  { key: 'pautas', label: 'Pautas e roteiros', read: ['pautas.read'], edit: ['pautas.write'], manage: ['roteiros.links'] },
   { key: 'producao', label: 'Vídeos e produção', read: ['episodes.read'], edit: ['episodes.write', 'production.manage', 'production.upload', 'production.edit', 'covers.edit', 'production.checklists'], manage: ['production.review', 'episodes.delete'] },
   { key: 'redes', label: 'Redes', read: ['social.read'], edit: ['social.ideas', 'social.request', 'social.comments'], manage: ['social.publish', 'social.automate'] },
   { key: 'financeiro', label: 'Financeiro', read: ['finance.read'], edit: ['finance.write'], manage: [] },
@@ -125,7 +126,7 @@ const AREAS = [
 const PERM_LABELS = {
   'guests.read': 'Ver convidados', 'guests.write': 'Cadastrar e mover convidados', 'guests.invite': 'Gerar e enviar convites', 'guests.delete': 'Apagar convidados', 'duplicates.manage': 'Lista de duplicatas',
   'sponsors.read': 'Ver patrocinadores', 'sponsors.write': 'Cadastrar, mover e cuidar dos patrocinadores', 'sponsors.delete': 'Apagar patrocinadores', 'plans.manage': 'Planos de patrocínio',
-  'pautas.read': 'Ler pautas e roteiros', 'pautas.write': 'Escrever, mandar para aprovação e registrar a resposta',
+  'pautas.read': 'Ler pautas e roteiros', 'pautas.write': 'Escrever, mandar para aprovação e registrar a resposta', 'roteiros.links': 'Criar e revogar links pessoais de revisão de roteiro',
   'episodes.read': 'Ver vídeos e episódios', 'episodes.write': 'Criar e editar vídeos', 'production.manage': 'Tocar a produção (gravado, liberar, tarefas)', 'production.upload': 'Subir material bruto e fotos',
   'production.edit': 'Editar o vídeo (assumir, subir o editado, mandar para revisão)', 'covers.edit': 'Editar capas e posts de imagem', 'production.checklists': 'Modelos de checklist',
   'production.review': 'Revisar, aprovar e publicar', 'episodes.delete': 'Apagar vídeos',

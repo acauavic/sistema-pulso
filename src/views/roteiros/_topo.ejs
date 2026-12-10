@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F0F10">
+<meta name="robots" content="noindex, nofollow">
+<meta name="csrf" content="<%= csrf %>">
+<title><%= title %></title>
+<link rel="icon" href="<%= logo %>" type="image/svg+xml">
+<link rel="stylesheet" href="/static/roteiros.css?v=<%= assetV %>">
+<script src="/static/roteiros-tema.js?v=<%= assetV %>"></script>
+<script src="/static/roteiros.js?v=<%= assetV %>" defer></script>
+</head>
+<body class="rt<%= typeof corpo !== 'undefined' ? ' ' + corpo : '' %>" data-base="<%= rt.base %>" data-papel="<%= rt.papel %>" data-csrf="<%= csrf %>">
+<% if (flash) { %><div class="toast on" role="status" data-flash><span><%= flash.message %></span></div><% } %>
