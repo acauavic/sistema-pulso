@@ -1,0 +1,259 @@
+// Roteiros: o roteiro de cada vídeo e Short, do texto à gravação. Quem age é a equipe (`{ user }`) ou quem entrou pelo link
+// pessoal (`{ link }`: revisor ou leitor, fora do sistema). O texto é a pauta do tipo "roteiro"; o vídeo é o episódio.
+// Spec: docs/superpowers/specs/2026-12-10-roteiros-design.md
+const db = require('../db/pool');
+const richText = require('./richText');
+const approvals = require('./approvals');
+const { can } = require('../permissions');
+
+const LABELS = {
+  ideia: 'Ideia', escrita: 'Em escrita', revisar: 'Para revisar', ajustar: 'Ajuste pedido',
+  aprovado: 'Aprovado', gravado: 'Gravado', descartado: 'Descartado',
+};
+const PAUTA_STATUS = { a_fazer: 'ideia', elaboracao: 'escrita', aprovacao: 'revisar', ajustes: 'ajustar', aprovada: 'aprovado', descartada: 'descartado' };
+const SHORT_STATUS = { aprovacao: 'revisar', ajustes: 'ajustar', aprovada: 'aprovado', gravado: 'gravado', descartada: 'descartado' };
+const HIDDEN_FROM_LINK = new Set(['ideia', 'escrita']);
+
+const actorName = (a) => (a.link ? a.link.name : a.user.name);
+const actorUser = (a) => (a.user ? a.user.id : null);
+const actorLink = (a) => (a.link ? a.link.id : null);
+const clean = (s, max) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+// Status mostrado. Vídeo gravado vence o estado do texto; Short "corte" grava junto com o vídeo de origem.
+function statusOf(row) {
+  if (row.state === 'descartada') return 'descartado';
+  if (row.kind === 'short') {
+    if (row.state === 'gravado') return 'gravado';
+    if (row.origem === 'corte' && row.episode_status && row.episode_status !== 'pre_producao') return 'gravado';
+    return SHORT_STATUS[row.state] || 'revisar';
+  }
+  if (row.episode_status && row.episode_status !== 'pre_producao') return 'gravado';
+  return PAUTA_STATUS[row.state] || 'ideia';
+}
+
+async function addEvent(pautaId, actor, type, message, q = db) {
+  await q.query('INSERT INTO pauta_events (pauta_id, user_id, external_link_id, type, message) VALUES ($1, $2, $3, $4, $5)',
+    [pautaId, actorUser(actor), actorLink(actor), type, message]);
+}
+
+// A sessão mostrada: a próxima planejada; sem ela, a mais recente.
+async function currentSession(projectId, sessionId = null) {
+  if (sessionId) {
+    const { rows: [s] } = await db.query('SELECT * FROM recording_sessions WHERE id = $1 AND project_id = $2', [sessionId, projectId]);
+    return s || null;
+  }
+  const { rows: [next] } = await db.query(
+    `SELECT * FROM recording_sessions WHERE project_id = $1 AND status = 'planejada' AND starts_at >= now() - interval '12 hours'
+      ORDER BY starts_at LIMIT 1`, [projectId]);
+  if (next) return next;
+  const { rows: [last] } = await db.query(
+    "SELECT * FROM recording_sessions WHERE project_id = $1 AND status <> 'cancelada' ORDER BY starts_at DESC LIMIT 1", [projectId]);
+  return last || null;
+}
+
+const sessionsOf = (projectId) => db.query(
+  "SELECT id, starts_at, status FROM recording_sessions WHERE project_id = $1 AND status <> 'cancelada' ORDER BY starts_at DESC LIMIT 20",
+  [projectId]).then((r) => r.rows);
+
+// Quem deixou o estado atual (o nome da resposta mais recente).
+const LAST_ANSWER = `(SELECT coalesce(l.name, u.name) FROM roteiro_approvals a LEFT JOIN project_access_links l ON l.id = a.link_id
+   LEFT JOIN users u ON u.id = a.user_id WHERE a.%COL% = %ID% ORDER BY a.created_at DESC, a.id DESC LIMIT 1)`;
+
+// { session, sessions, videos, shorts } do projeto. Com sessão: os vídeos dela, na ordem; sem: os vídeos com roteiro.
+async function listFor({ projectId, sessionId = null, forLink = false }) {
+  const session = await currentSession(projectId, sessionId);
+  const where = session ? 'e.session_id = $2' : 'p.id IS NOT NULL';
+  const params = session ? [projectId, session.id] : [projectId];
+  const { rows } = await db.query(
+    `SELECT e.id AS episode_id, e.number, e.title, e.status AS episode_status, e.session_position,
+            p.id AS pauta_id, p.state, p.updated_at, p.review_note,
+            ${LAST_ANSWER.replace('%COL%', 'pauta_id').replace('%ID%', 'p.id')} AS answered_by,
+            (SELECT count(*)::int FROM comments c WHERE c.entity_type = 'pauta' AND c.entity_id = p.id) AS comment_count
+       FROM episodes e LEFT JOIN pautas p ON p.episode_id = e.id AND p.kind = 'roteiro'
+      WHERE e.project_id = $1 AND ${where}
+      ORDER BY ${session ? 'e.session_position NULLS LAST, ' : ''}e.number`, params);
+  const videos = rows.map((r) => ({ ...r, kind: 'video', status: r.pauta_id ? statusOf(r) : 'ideia' }))
+    .filter((v) => !(forLink && (!v.pauta_id || HIDDEN_FROM_LINK.has(v.status))));
+  const ids = videos.map((v) => v.episode_id);
+  const shorts = ids.length ? (await db.query(
+    `SELECT s.*, 'short' AS kind, e.status AS episode_status, e.number, e.title AS episode_title
+       FROM roteiro_shorts s JOIN episodes e ON e.id = s.episode_id WHERE s.episode_id = ANY($1::int[])
+      ORDER BY e.number, s.position, s.id`, [ids])).rows.map((s) => ({ ...s, status: statusOf(s) })) : [];
+  return { session, sessions: await sessionsOf(projectId), videos, shorts };
+}
+
+// Um roteiro com tudo o que a tela usa (texto, vídeo, produção, Shorts, comentários, histórico).
+async function getItem(pautaId) {
+  const { rows: [p] } = await db.query(
+    `SELECT p.*, e.number, e.title, e.status AS episode_status, e.session_id, e.project_id AS episode_project_id,
+            ${LAST_ANSWER.replace('%COL%', 'pauta_id').replace('%ID%', 'p.id')} AS answered_by
+       FROM pautas p JOIN episodes e ON e.id = p.episode_id WHERE p.id = $1 AND p.kind = 'roteiro'`, [pautaId]);
+  if (!p) return null;
+  const [meta, shorts, comments, events] = await Promise.all([
+    db.query('SELECT * FROM episode_metadata WHERE episode_id = $1', [p.episode_id]).then((r) => r.rows[0] || {}),
+    db.query('SELECT s.*, $2::text AS episode_status FROM roteiro_shorts s WHERE episode_id = $1 ORDER BY position, id', [p.episode_id, p.episode_status])
+      .then((r) => r.rows.map((s) => ({ ...s, kind: 'short', status: statusOf({ ...s, kind: 'short' }) }))),
+    commentsOf('pauta', p.id),
+    db.query(`SELECT ev.*, coalesce(l.name, u.name) AS who FROM pauta_events ev LEFT JOIN users u ON u.id = ev.user_id
+                LEFT JOIN project_access_links l ON l.id = ev.external_link_id WHERE ev.pauta_id = $1 ORDER BY ev.created_at DESC LIMIT 50`, [p.id])
+      .then((r) => r.rows),
+  ]);
+  return { ...p, kind: 'video', status: statusOf(p), meta, shorts, comments, events };
+}
+
+async function getShort(shortId) {
+  const { rows: [s] } = await db.query(
+    `SELECT s.*, e.number, e.title AS episode_title, e.status AS episode_status, p.id AS pauta_id,
+            ${LAST_ANSWER.replace('%COL%', 'short_id').replace('%ID%', 's.id')} AS answered_by
+       FROM roteiro_shorts s JOIN episodes e ON e.id = s.episode_id
+       LEFT JOIN pautas p ON p.episode_id = e.id AND p.kind = 'roteiro' WHERE s.id = $1`, [shortId]);
+  if (!s) return null;
+  return { ...s, kind: 'short', status: statusOf({ ...s, kind: 'short' }), comments: await commentsOf('roteiro_short', s.id) };
+}
+
+const commentsOf = (type, id) => db.query(
+  `SELECT c.*, coalesce(l.name, u.name) AS who FROM comments c LEFT JOIN users u ON u.id = c.author_id
+     LEFT JOIN project_access_links l ON l.id = c.external_link_id
+    WHERE c.entity_type = $1 AND c.entity_id = $2 ORDER BY c.created_at`, [type, id]).then((r) => r.rows);
+
+// Equipe que acompanha o projeto e escreve roteiro: recebe os avisos do que veio pelo link.
+async function teamToNotify(projectId) {
+  const { rows } = await db.query(
+    `SELECT DISTINCT u.id, u.role FROM users u LEFT JOIN project_members m ON m.user_id = u.id AND m.project_id = $1
+      WHERE u.active AND (m.user_id IS NOT NULL OR u.house)`, [projectId]);
+  return rows.filter((u) => can(u.role, 'pautas.write')).map((u) => u.id);
+}
+
+async function notifyTeam(actor, projectId, { title, body = null, url }) {
+  if (!actor.link) return;
+  const users = await teamToNotify(projectId);
+  if (!users.length) return;
+  await require('./notify').notify({ type: 'aprovacao', users, title, body, url, entity: null, projectId });
+}
+
+// Salvar o texto. Quem abriu uma versão antiga não sobrescreve quem salvou depois: devolve { conflict, current }.
+async function saveText({ pautaId, html, baseUpdatedAt, actor }) {
+  const p = await getItem(pautaId);
+  if (!p) return { error: 'Roteiro não encontrado.' };
+  if (baseUpdatedAt && new Date(baseUpdatedAt).getTime() !== new Date(p.updated_at).getTime()) return { conflict: true, current: p };
+  const rich = richText.sanitize(html || '');
+  if (!rich.html) return { error: 'O roteiro não pode ficar vazio.' };
+  const reopened = p.state === 'aprovada';
+  const { rows: [row] } = await db.query(
+    `UPDATE pautas SET body_html = $2, body = $3, updated_at = clock_timestamp(),
+            state = CASE WHEN state = 'aprovada' THEN 'aprovacao' ELSE state END,
+            review_note = CASE WHEN state = 'aprovada' THEN 'Texto mudou depois da aprovação' ELSE review_note END
+      WHERE id = $1 RETURNING *`, [pautaId, rich.html, rich.text]);
+  await addEvent(pautaId, actor, 'escrita', `Editou o texto · ${actorName(actor)}${reopened ? ' (voltou para revisar)' : ''}`);
+  return { pauta: row };
+}
+
+// Aprovar ou pedir ajuste. A resposta mais recente decide o estado; ajuste precisa dizer o quê.
+async function answer({ pautaId = null, shortId = null, approved, note = '', actor }) {
+  const what = clean(note, 1000);
+  if (!approved && !what) return { error: 'Diga o que precisa mudar.' };
+  const item = pautaId ? await getItem(pautaId) : await getShort(shortId);
+  if (!item) return { error: 'Roteiro não encontrado.' };
+  if (['descartado', 'gravado'].includes(item.status)) return { error: 'Este roteiro não está em revisão.' };
+  const state = approved ? 'aprovada' : 'ajustes';
+  const projectId = item.project_id;
+  await db.query('INSERT INTO roteiro_approvals (project_id, pauta_id, short_id, link_id, user_id, answer, note) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+    [projectId, pautaId, shortId, actorLink(actor), actorUser(actor), approved ? 'aprovado' : 'ajustes', what || null]);
+  const who = actorName(actor);
+  if (pautaId) {
+    const { rows: [row] } = await db.query(
+      `UPDATE pautas SET state = $2, approved_by = CASE WHEN $2 = 'aprovada' THEN $3 ELSE approved_by END,
+              review_note = $4, updated_at = clock_timestamp() WHERE id = $1 RETURNING *`,
+      [pautaId, state, who, approved ? null : what]);
+    const v = await approvals.snapshot(row, actorUser(actor));
+    if (actor.link) await db.query('UPDATE pauta_versions SET saved_by_link_id = $2 WHERE id = $1 AND created_by IS NULL', [v.id, actor.link.id]);
+    await addEvent(pautaId, actor, approved ? 'aprovada' : 'ajustes', approved ? `Aprovado por ${who}` : `${who} pediu ajuste: ${what}`);
+  } else {
+    await db.query('UPDATE roteiro_shorts SET state = $2, updated_at = now() WHERE id = $1', [shortId, state]);
+    if (item.pauta_id) await addEvent(item.pauta_id, actor, approved ? 'aprovada' : 'ajustes', `Short ${item.position + 1}: ${approved ? `aprovado por ${who}` : `${who} pediu ajuste: ${what}`}`);
+  }
+  const name = pautaId ? item.title : `Short ${item.position + 1} de ${item.episode_title}`;
+  await notifyTeam(actor, projectId, { title: `${name}: ${approved ? 'aprovado' : 'ajuste pedido'} por ${who}`, body: what || null,
+    url: pautaId ? `/roteiros/${pautaId}` : `/roteiros/shorts/${shortId}` });
+  return { ok: true, state };
+}
+
+async function comment({ pautaId = null, shortId = null, html, actor }) {
+  const rich = richText.sanitize(html || '');
+  if (!rich.html) return { error: 'Escreva o comentário.' };
+  const item = pautaId ? await getItem(pautaId) : await getShort(shortId);
+  if (!item) return { error: 'Roteiro não encontrado.' };
+  await db.query('INSERT INTO comments (entity_type, entity_id, author_id, external_link_id, body, body_html) VALUES ($1,$2,$3,$4,$5,$6)',
+    [pautaId ? 'pauta' : 'roteiro_short', pautaId || shortId, actorUser(actor), actorLink(actor), rich.text, rich.html]);
+  if (item.pauta_id || pautaId) await addEvent(pautaId || item.pauta_id, actor, 'comentario', `Comentou · ${actorName(actor)}`);
+  const name = pautaId ? item.title : `Short ${item.position + 1} de ${item.episode_title}`;
+  await notifyTeam(actor, item.project_id, { title: `${actorName(actor)} comentou em ${name}`, body: rich.text.slice(0, 300),
+    url: pautaId ? `/roteiros/${pautaId}` : `/roteiros/shorts/${shortId}` });
+  return { ok: true };
+}
+
+// Descartar, recuperar ou voltar para revisão (equipe e revisor).
+const MOVES = { descartar: 'descartada', revisar: 'aprovacao' };
+async function setState({ pautaId = null, shortId = null, move, actor }) {
+  const state = MOVES[move];
+  if (!state) return { error: 'Mudança desconhecida.' };
+  if (pautaId) {
+    const { rowCount } = await db.query('UPDATE pautas SET state = $2, updated_at = clock_timestamp() WHERE id = $1 AND kind = \'roteiro\'', [pautaId, state]);
+    if (!rowCount) return { error: 'Roteiro não encontrado.' };
+    await addEvent(pautaId, actor, state, `${move === 'descartar' ? 'Descartado' : 'Voltou para revisar'} · ${actorName(actor)}`);
+  } else {
+    const { rowCount } = await db.query('UPDATE roteiro_shorts SET state = $2, updated_at = now() WHERE id = $1', [shortId, state]);
+    if (!rowCount) return { error: 'Short não encontrado.' };
+  }
+  return { ok: true };
+}
+
+// Short gravado à parte: check próprio (equipe). Short "corte" segue o vídeo.
+async function setShortRecorded({ shortId, recorded }) {
+  const s = await getShort(shortId);
+  if (!s) return { error: 'Short não encontrado.' };
+  if (s.origem !== 'a_parte') return { error: 'Este Short sai do vídeo: fica gravado quando o vídeo é gravado.' };
+  await db.query('UPDATE roteiro_shorts SET state = $2, updated_at = now() WHERE id = $1', [shortId, recorded ? 'gravado' : 'aprovada']);
+  return { ok: true };
+}
+
+const listOf = (v, max = 10) => (Array.isArray(v) ? v : String(v || '').split('\n')).map((x) => clean(x, 400)).filter(Boolean).slice(0, max);
+
+// Material de produção do vídeo. Campos ausentes não mudam.
+async function saveProduction({ episodeId, fields }) {
+  const f = fields || {};
+  const sets = []; const vals = [episodeId];
+  const put = (col, v) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
+  if ('title_options' in f) put('title_options', JSON.stringify(listOf(f.title_options, 5)));
+  if ('thumb_briefs' in f) put('thumb_briefs', JSON.stringify(listOf(f.thumb_briefs, 5)));
+  if ('yt_description' in f) put('yt_description', String(f.yt_description || '').slice(0, 5000) || null);
+  if ('keyword' in f) put('keyword', clean(f.keyword, 120) || null);
+  if ('chapters' in f) put('chapters', listOf(f.chapters, 40).join('\n') || null);
+  if ('pinned_comment' in f) put('pinned_comment', clean(f.pinned_comment, 500) || null);
+  if ('telao' in f) {
+    const rows = (Array.isArray(f.telao) ? f.telao : []).map((r) => ({ dado: clean(r.dado, 300), fonte: clean(r.fonte, 300) })).filter((r) => r.dado).slice(0, 20);
+    put('telao', JSON.stringify(rows));
+  }
+  if (!sets.length) return { ok: true };
+  await db.query('INSERT INTO episode_metadata (episode_id) VALUES ($1) ON CONFLICT (episode_id) DO NOTHING', [episodeId]);
+  await db.query(`UPDATE episode_metadata SET ${sets.join(', ')} WHERE episode_id = $1`, vals);
+  return { ok: true };
+}
+
+async function saveShort({ shortId, fields }) {
+  const f = fields || {};
+  const sets = []; const vals = [shortId];
+  const put = (col, v) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
+  if ('titulo' in f) put('titulo', clean(f.titulo, 200) || null);
+  if ('descricao' in f) put('descricao', String(f.descricao || '').trim().slice(0, 2000) || null);
+  if ('trecho' in f && clean(f.trecho, 600)) put('trecho', clean(f.trecho, 600));
+  if ('origem' in f && ['corte', 'a_parte'].includes(f.origem)) put('origem', f.origem);
+  if (!sets.length) return { ok: true };
+  const { rowCount } = await db.query(`UPDATE roteiro_shorts SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, vals);
+  return rowCount ? { ok: true } : { error: 'Short não encontrado.' };
+}
+
+module.exports = {
+  LABELS, statusOf, currentSession, listFor, getItem, getShort, saveText, answer, comment, setState, setShortRecorded,
+  saveProduction, saveShort, actorName,
+};
