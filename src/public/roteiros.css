@@ -163,7 +163,7 @@ details.mais[open] > summary svg { transform: rotate(90deg); }
 .coment p { margin: .2em 0; }
 .form { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
 .form label { font-size: var(--fs-sub); font-weight: 500; color: var(--text-2); }
-.form textarea, .form input { width: 100%; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--text); font-size: var(--fs-body); }
+.form textarea, .form input, .form select { width: 100%; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--text); font-size: var(--fs-body); }
 .form .pilula, .form .bt { align-self: flex-start; }
 .acoes { display: flex; gap: 10px; justify-content: flex-end; }
 
@@ -269,3 +269,5 @@ details.menu[open] > summary::before { content: ""; position: fixed; inset: 0; z
 .interr::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform var(--t) var(--ease); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
 .interr[aria-checked="true"] { background: var(--ok); }
 .interr[aria-checked="true"]::after { transform: translateX(20px); }
+
+.msg { white-space: pre-line; word-break: break-word; }

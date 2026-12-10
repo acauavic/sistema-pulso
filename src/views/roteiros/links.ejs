@@ -1,0 +1,22 @@
+<%- include('_topo') %>
+<%# Links pessoais: a equipe cria um por pessoa (revisa ou só acompanha), copia a mensagem para o WhatsApp e pode revogar. %>
+<header class="nav" data-nav><a class="bt" href="/roteiros"><%- icon('chevron-left', 22) %>Roteiros</a><span class="meio">Links pessoais</span></header>
+<main>
+  <h1 class="grande">Links pessoais</h1>
+  <p class="sub">Quem revisa entra pelo link, sem senha. Cada pessoa tem o seu; revogar encerra o acesso na hora.</p>
+  <% if (typeof novo !== 'undefined' && novo) { %>
+  <section class="cartao"><div class="rot">Link de <%= novo.link.name %> criado<button class="bt" type="button" data-copia="<%= novo.mensagem %>"><%- icon('copy', 18) %>Copiar mensagem</button></div>
+    <div class="val leve msg"><%= novo.mensagem %></div><p class="dica2">Copie agora: por segurança, o link não aparece de novo.</p></section>
+  <% } %>
+  <form class="cartao form" method="post" action="/roteiros/links"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="projeto" value="<%= projeto.id %>">
+    <label for="nome">Nome</label><input id="nome" name="nome" placeholder="Dr. José Bento" required>
+    <label for="papel">O que a pessoa pode fazer</label>
+    <select id="papel" name="papel"><% Object.keys(ROLES).forEach(function (k) { %><option value="<%= k %>"><%= ROLES[k] %></option><% }); %></select>
+    <button class="pilula" type="submit">Criar link</button></form>
+  <h2 class="cab">Links do <%= projeto.name %></h2>
+  <% if (!lista.length) { %><p class="vazio">Nenhum link ainda.</p><% } else { %>
+  <ul class="lista simples"><% lista.forEach(function (l) { %><li><span class="tx"><strong><%= l.name %></strong> · <%= l.role === 'revisor' ? 'revisa' : 'acompanha' %><br>
+    <span class="fino"><%= l.revoked_at ? 'Revogado' : l.last_seen_at ? 'Último acesso ' + new Date(l.last_seen_at).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : 'Ainda não abriu' %></span></span>
+    <% if (!l.revoked_at) { %><form method="post" action="/roteiros/links/<%= l.id %>/revogar"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="bt" type="submit">Revogar</button></form><% } %></li><% }); %></ul><% } %>
+</main>
+<%- include('_fim') %>
