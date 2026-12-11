@@ -196,28 +196,70 @@ async function comment({ pautaId = null, shortId = null, html, actor }) {
 }
 
 // Descartar, recuperar ou voltar para revisão (equipe e revisor).
-const MOVES = { descartar: 'descartada', revisar: 'aprovacao' };
+const MOVES = { descartar: 'descartada', revisar: 'aprovacao', enviar: 'aprovacao' };
+const MOVE_TEXT = { descartar: 'Descartado', revisar: 'Voltou para revisar', enviar: 'Enviado para revisão' };
 async function setState({ pautaId = null, shortId = null, move, actor }) {
   const state = MOVES[move];
   if (!state) return { error: 'Mudança desconhecida.' };
   if (pautaId) {
     const { rowCount } = await db.query('UPDATE pautas SET state = $2, updated_at = clock_timestamp() WHERE id = $1 AND kind = \'roteiro\'', [pautaId, state]);
     if (!rowCount) return { error: 'Roteiro não encontrado.' };
-    await addEvent(pautaId, actor, state, `${move === 'descartar' ? 'Descartado' : 'Voltou para revisar'} · ${actorName(actor)}`);
+    if (move === 'enviar') await db.query('UPDATE pautas SET sent_at = now() WHERE id = $1', [pautaId]);
+    await addEvent(pautaId, actor, state, `${MOVE_TEXT[move]} · ${actorName(actor)}`);
   } else {
-    const { rowCount } = await db.query('UPDATE roteiro_shorts SET state = $2, updated_at = now() WHERE id = $1', [shortId, state]);
-    if (!rowCount) return { error: 'Short não encontrado.' };
+    const s = await getShort(shortId);
+    if (!s) return { error: 'Short não encontrado.' };
+    await db.query('UPDATE roteiro_shorts SET state = $2, updated_at = now() WHERE id = $1', [shortId, state]);
+    if (s.pauta_id) await addEvent(s.pauta_id, actor, state, `Short ${s.position + 1}: ${MOVE_TEXT[move].toLowerCase()} · ${actorName(actor)}`);
   }
   return { ok: true };
 }
 
 // Short gravado à parte: check próprio (equipe). Short "corte" segue o vídeo.
-async function setShortRecorded({ shortId, recorded }) {
+async function setShortRecorded({ shortId, recorded, actor = null }) {
   const s = await getShort(shortId);
   if (!s) return { error: 'Short não encontrado.' };
   if (s.origem !== 'a_parte') return { error: 'Este Short sai do vídeo: fica gravado quando o vídeo é gravado.' };
   await db.query('UPDATE roteiro_shorts SET state = $2, updated_at = now() WHERE id = $1', [shortId, recorded ? 'gravado' : 'aprovada']);
+  if (actor && s.pauta_id) await addEvent(s.pauta_id, actor, 'gravado', `Short ${s.position + 1}: ${recorded ? 'gravado' : 'desmarcado'} · ${actorName(actor)}`);
   return { ok: true };
+}
+
+// Roteiro novo (equipe): o vídeo nasce com o próximo número do projeto, entra no fim da gravação escolhida e o texto em escrita.
+async function createRoteiro({ projectId, title, sessionId = null, formato = '', actor }) {
+  const titulo = clean(title, 200);
+  if (!titulo) return { error: 'Dê um título ao vídeo.' };
+  const client = await db.getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`roteiro-numero-${projectId}`]);
+    const { rows: [{ n }] } = await client.query('SELECT coalesce(max(number), 0) + 1 AS n FROM episodes WHERE project_id = $1', [projectId]);
+    let pos = null;
+    if (sessionId) pos = (await client.query('SELECT coalesce(max(session_position), 0) + 1 AS p FROM episodes WHERE session_id = $1', [sessionId])).rows[0].p;
+    const { rows: [ep] } = await client.query(
+      "INSERT INTO episodes (project_id, number, title, status, format, session_id, session_position) VALUES ($1, $2, $3, 'pre_producao', 'video', $4, $5) RETURNING *",
+      [projectId, n, titulo, sessionId, pos]);
+    const { rows: [p] } = await client.query(
+      "INSERT INTO pautas (project_id, episode_id, kind, state, created_by) VALUES ($1, $2, 'roteiro', 'elaboracao', $3) RETURNING *",
+      [projectId, ep.id, actorUser(actor)]);
+    if (clean(formato, 120)) await client.query('INSERT INTO episode_metadata (episode_id, formato) VALUES ($1, $2)', [ep.id, clean(formato, 120)]);
+    await client.query('INSERT INTO pauta_events (pauta_id, user_id, type, message) VALUES ($1, $2, $3, $4)', [p.id, actorUser(actor), 'escrita', `Roteiro criado · ${actorName(actor)}`]);
+    await client.query('COMMIT');
+    return { pauta: p, episode: ep };
+  } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+}
+
+// Short novo, no fim da lista do vídeo, para revisar.
+async function addShort({ episodeId, projectId, trecho, origem = 'corte', actor }) {
+  const t = clean(trecho, 600);
+  if (!t) return { error: 'Escreva o trecho do Short.' };
+  const { rows: [s] } = await db.query(
+    `INSERT INTO roteiro_shorts (project_id, episode_id, position, origem, trecho)
+     VALUES ($1, $2, (SELECT coalesce(max(position), -1) + 1 FROM roteiro_shorts WHERE episode_id = $2), $3, $4) RETURNING *`,
+    [projectId, episodeId, origem === 'a_parte' ? 'a_parte' : 'corte', t]);
+  const { rows: [p] } = await db.query("SELECT id FROM pautas WHERE episode_id = $1 AND kind = 'roteiro'", [episodeId]);
+  if (p) await addEvent(p.id, actor, 'escrita', `Short ${s.position + 1} criado · ${actorName(actor)}`);
+  return { short: s };
 }
 
 const listOf = (v, max = 10) => (Array.isArray(v) ? v : String(v || '').split('\n')).map((x) => clean(x, 400)).filter(Boolean).slice(0, max);
@@ -233,6 +275,7 @@ async function saveProduction({ episodeId, fields }) {
   if ('keyword' in f) put('keyword', clean(f.keyword, 120) || null);
   if ('chapters' in f) put('chapters', listOf(f.chapters, 40).join('\n') || null);
   if ('pinned_comment' in f) put('pinned_comment', clean(f.pinned_comment, 500) || null);
+  if ('formato' in f) put('formato', clean(f.formato, 120) || null);
   if ('telao' in f) {
     const rows = (Array.isArray(f.telao) ? f.telao : []).map((r) => ({ dado: clean(r.dado, 300), fonte: clean(r.fonte, 300) })).filter((r) => r.dado).slice(0, 20);
     put('telao', JSON.stringify(rows));
@@ -258,5 +301,5 @@ async function saveShort({ shortId, fields }) {
 
 module.exports = {
   LABELS, statusOf, currentSession, listFor, getItem, getShort, saveText, answer, comment, setState, setShortRecorded,
-  saveProduction, saveShort, actorName,
+  saveProduction, saveShort, actorName, createRoteiro, addShort,
 };

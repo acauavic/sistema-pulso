@@ -9,6 +9,9 @@ const roteiros = require('../services/roteiros');
 const { parseRoteiro } = require('../services/roteiroParse');
 
 const COLEGA = '<h3>Para o colega (opcional)</h3>';
+// "Quadro: Tem estudo? · Duração: cerca de 11 min · Abre o canal" → "Tem estudo? · 11 min · Abre o canal" (sem base e veredito).
+const formatoDe = (meta) => String(meta || '').replace(/Quadro: /g, '').replace(/Duração: cerca de /g, '').split(' · ')
+  .filter((x) => x && !/^(Base|Veredito):/.test(x)).join(' · ');
 
 async function importDir({ dir, project, sessionDate = null, dryRun = false, log = () => {} }) {
   const { rows: [proj] } = await db.query('SELECT * FROM projects WHERE slug = $1', [project]);
@@ -40,7 +43,7 @@ async function importDir({ dir, project, sessionDate = null, dryRun = false, log
       report.pautas += 1;
       await roteiros.saveProduction({ episodeId: ep.id, fields: {
         title_options: p.producao.titulos, thumb_briefs: p.producao.miniaturas, yt_description: p.producao.descricao,
-        keyword: p.producao.palavra, chapters: p.producao.capitulos, pinned_comment: p.producao.fixado, telao: p.telao } });
+        keyword: p.producao.palavra, chapters: p.producao.capitulos, pinned_comment: p.producao.fixado, telao: p.telao, formato: formatoDe(p.meta) } });
     }
     const nShorts = (await db.query('SELECT count(*)::int AS n FROM roteiro_shorts WHERE episode_id = $1', [ep.id])).rows[0].n;
     if (!nShorts) {
@@ -61,4 +64,4 @@ if (require.main === module) {
     .catch((e) => { console.error(e.message); process.exitCode = 1; return db.close(); });
 }
 
-module.exports = { importDir, COLEGA };
+module.exports = { importDir, COLEGA, formatoDe };

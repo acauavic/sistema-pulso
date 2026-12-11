@@ -9,6 +9,7 @@ module.exports = [
       { kind: 'novo', text: 'Roteiros (menu do projeto que usa o módulo; ligado no Projeto 100): a lista da gravação na ordem, o roteiro com o texto diagramado (quem fala em destaque, falas e números em negrito, cada ponto com o tempo) e a aba Produção com títulos, miniaturas, Shorts, números do telão, descrição e capítulos.' },
       { kind: 'novo', text: 'Teleprompter em tela cheia, para qualquer vídeo da gravação: iniciar e pausar, voltar e avançar um pouco, velocidade, tamanho da letra, espelho e teclado.' },
       { kind: 'novo', text: 'Link pessoal sem senha para quem revisa: a pessoa lê, edita o texto, comenta, aprova ou pede ajuste, e a equipe recebe o aviso. Quem só acompanha lê. Em Roteiros > Links pessoais.' },
+      { kind: 'novo', text: 'Roteiro novo pelo "…" da lista (o vídeo ganha o próximo número e entra na gravação), "Enviar para revisão" quando o texto fica pronto, Short novo na produção e quadro e duração acima do título.' },
       { kind: 'novo', text: 'Shorts como vídeos curtos: cada um com roteiro, título e descrição; o de corte fica gravado junto com o vídeo, o gravado à parte tem o próprio check.' },
     ],
   },

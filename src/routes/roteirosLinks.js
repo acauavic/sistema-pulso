@@ -37,11 +37,14 @@ router.post('/links', wrap(async (req, res) => {
 }));
 
 router.post('/links/:id/revogar', wrap(async (req, res) => {
-  const project = projectOf(req);
-  if (!project || !isIntId(req.params.id)) return res.redirect('/roteiros/links');
-  const { rows: [l] } = await require('../db/pool').query('SELECT * FROM project_access_links WHERE id = $1 AND project_id = $2', [req.params.id, project.id]);
-  if (l) { await links.revoke(l.id, req.user); await audit(req, 'roteiros.link_revogado', 'project_access_link', l.id, { nome: l.name }); await req.flash('ok', `Link de ${l.name} revogado.`); }
-  return res.redirect('/roteiros/links');
+  if (!isIntId(req.params.id)) return res.redirect('/roteiros/links');
+  const { rows: [l] } = await require('../db/pool').query('SELECT * FROM project_access_links WHERE id = $1', [req.params.id]);
+  const pode = l && ((req.scope && req.scope.projects) || []).some((p) => Number(p.id) === Number(l.project_id)) && can(req.user, 'roteiros.links', l.project_id);
+  if (!pode) { await req.flash('error', 'Link não encontrado nos seus projetos.'); return res.redirect('/roteiros/links'); }
+  await links.revoke(l.id, req.user);
+  await audit(req, 'roteiros.link_revogado', 'project_access_link', l.id, { nome: l.name });
+  await req.flash('ok', `Link de ${l.name} revogado.`);
+  return res.redirect(`/roteiros/links?projeto=${l.project_id}`);
 }));
 
 module.exports = router;

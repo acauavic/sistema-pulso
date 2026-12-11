@@ -77,6 +77,23 @@ function build() {
     res.render('roteiros/lista', locals(req, project, { title: `Roteiros · ${project.name}`, ...data, shorts: shortsList, next, aba: req.query.aba === 'shorts' ? 'shorts' : 'videos' }));
   }));
 
+  // Roteiro novo (equipe): vídeo com o próximo número, na gravação mostrada.
+  r.get('/novo', wrap(async (req, res) => {
+    const project = listProject(req);
+    if (req.rt.link || !project || !allowed(req, 'state', project.id)) return deny(res);
+    const session = await rt.currentSession(project.id, isIntId(req.query.sessao) ? Number(req.query.sessao) : null);
+    res.render('roteiros/novo', locals(req, project, { title: 'Novo roteiro', session }));
+  }));
+  r.post('/novo', wrap(async (req, res) => {
+    const project = listProject(req);
+    if (req.rt.link || !project || !allowed(req, 'state', project.id)) return deny(res);
+    let sessionId = isIntId(req.body.sessao) ? Number(req.body.sessao) : null;
+    if (sessionId && !(await rt.currentSession(project.id, sessionId))) sessionId = null; // sessão de outro projeto não vale
+    const out = await rt.createRoteiro({ projectId: project.id, title: req.body.titulo, sessionId, formato: req.body.formato, actor: req.rt.actor });
+    if (out.error) return done(req, res, out, `${req.rt.base}/novo`);
+    return res.redirect(`${req.rt.base}/${out.pauta.id}?editar=1`);
+  }));
+
   // Lista lateral (gaveta do PC): só o miolo, pedido pelo navegador.
   r.get('/lista-lateral', wrap(async (req, res) => {
     const project = listProject(req);
@@ -172,20 +189,28 @@ function build() {
   r.post('/:id/estado', wrap(async (req, res) => {
     const item = await loadItem(req, res); if (!item) return;
     const move = req.body.mover;
+    if (move === 'enviar' && (req.rt.link || !['ideia', 'escrita', 'ajustar'].includes(item.status))) return deny(res);
     // revisor devolve para revisão o que estava aprovado ou com ajuste; recuperar descartado é só da equipe
     if (!allowed(req, move === 'revisar' && item.status !== 'descartado' ? 'revisar' : 'state', item.project_id)) return deny(res);
     const out = await rt.setState({ pautaId: item.id, move, actor: req.rt.actor });
-    return done(req, res, out, `${req.rt.base}/${item.id}`, move === 'descartar' ? 'Roteiro descartado.' : 'Voltou para revisar.');
+    return done(req, res, out, `${req.rt.base}/${item.id}`, { descartar: 'Roteiro descartado.', enviar: 'Enviado para revisão.' }[move] || 'Voltou para revisar.');
   }));
 
   r.post('/:id/producao', wrap(async (req, res) => {
     const item = await loadItem(req, res); if (!item) return;
     if (!allowed(req, 'production', item.project_id)) return deny(res);
     const f = {};
-    for (const k of ['title_options', 'thumb_briefs', 'yt_description', 'keyword', 'chapters', 'pinned_comment']) if (k in req.body) f[k] = req.body[k];
+    for (const k of ['title_options', 'thumb_briefs', 'yt_description', 'keyword', 'chapters', 'pinned_comment', 'formato']) if (k in req.body) f[k] = req.body[k];
     if ('telao' in req.body) f.telao = String(req.body.telao || '').split('\n').map((l) => { const [dado, ...fonte] = l.split('|'); return { dado, fonte: fonte.join('|') }; });
     const out = await rt.saveProduction({ episodeId: item.episode_id, fields: f });
     return done(req, res, out, `${req.rt.base}/${item.id}/producao/${PARTES[req.body.parte] ? req.body.parte : 'titulos'}`, 'Salvo.');
+  }));
+
+  r.post('/:id/shorts', wrap(async (req, res) => {
+    const item = await loadItem(req, res); if (!item) return;
+    if (!allowed(req, 'production', item.project_id)) return deny(res);
+    const out = await rt.addShort({ episodeId: item.episode_id, projectId: item.project_id, trecho: req.body.trecho, origem: req.body.origem, actor: req.rt.actor });
+    return done(req, res, out, `${req.rt.base}/${item.id}/producao/shorts`, 'Short criado.');
   }));
 
   // Gravado: só a equipe com a permissão da produção. O vídeo precisa estar na sessão (é ela que dá a data e a parte do estúdio).
@@ -193,7 +218,8 @@ function build() {
     const item = await loadItem(req, res); if (!item) return;
     if (req.rt.link || !allowed(req, 'gravado', item.project_id)) return deny(res);
     if (!item.session_id) return done(req, res, { error: 'Coloque o vídeo numa sessão de gravação antes de marcar gravado.' }, back(req, req.rt.base));
-    const session = (await require('../db/pool').query('SELECT * FROM recording_sessions WHERE id = $1', [item.session_id])).rows[0];
+    const session = (await require('../db/pool').query('SELECT * FROM recording_sessions WHERE id = $1 AND project_id = $2', [item.session_id, item.project_id])).rows[0];
+    if (!session) return done(req, res, { error: 'A sessão deste vídeo não foi encontrada.' }, back(req, req.rt.base));
     const out = await require('../services/sessions').markRecorded(session, item.episode_id, req.user);
     return done(req, res, out, back(req, req.rt.base), 'Marcado como gravado.');
   }));
@@ -213,7 +239,7 @@ function build() {
     }
     if (acao === 'gravado') {
       if (req.rt.link || !allowed(req, 'gravado', s.project_id)) return deny(res);
-      return done(req, res, await rt.setShortRecorded({ shortId: s.id, recorded: req.body.feito !== '0' }), back(req, to), 'Short marcado.');
+      return done(req, res, await rt.setShortRecorded({ shortId: s.id, recorded: req.body.feito !== '0', actor: req.rt.actor }), back(req, to), 'Short marcado.');
     }
     if (acao === 'descartar' || acao === 'revisar') {
       if (!allowed(req, acao === 'revisar' && s.status !== 'descartado' ? 'revisar' : 'state', s.project_id)) return deny(res);

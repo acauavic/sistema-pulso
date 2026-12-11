@@ -8,6 +8,7 @@
   var f = function (action, extra) { return '<form method="post" action="' + base + action + '"' + (action === '/gravado' ? ' data-check' : '') + '><input type="hidden" name="_csrf" value="' + csrf + '">' + (extra || ''); };
   var acao = '';
   if (pode('answer') && (s === 'revisar' || s === 'ajustar')) acao = f('/resposta', '<input type="hidden" name="resposta" value="aprovar">') + '<button class="pilula" type="submit">' + icon('check', 18) + 'Aprovar</button></form>';
+  else if (!rt.link && (s === 'ideia' || s === 'escrita') && pode('state')) acao = f('/estado', '<input type="hidden" name="mover" value="enviar">') + '<button class="pilula" type="submit">Enviar para revisão</button></form>';
   else if (s === 'descartado' && pode('state')) acao = f('/estado', '<input type="hidden" name="mover" value="revisar">') + '<button class="pilula" type="submit">Recuperar</button></form>';
   var m = '';
   if (pode('comment')) m += '<li><a class="item" href="#comentar">' + icon('message-circle', 22) + 'Comentar</a></li>';
@@ -23,7 +24,7 @@
     <a href="<%= base %>" <%= aba === 'roteiro' ? 'aria-current=page' : '' %>>Roteiro</a>
     <a href="<%= base %>?aba=producao" <%= aba === 'producao' ? 'aria-current=page' : '' %>>Produção</a>
   </nav>
-  <p class="meta"><%= projeto.video_label || 'Vídeo' %> <%= num %></p>
+  <p class="meta"><%= projeto.video_label || 'Vídeo' %> <%= num %><% if (item.meta && item.meta.formato) { %> · <%= item.meta.formato %><% } %></p>
   <h1 class="grande"><%= item.title %></h1>
   <div class="linhaest"><%- include('_status', { s: s, por: item.answered_by }) %>
     <% if (item.comments.length) { %><a class="bt" href="#comentarios"><%= item.comments.length %> <%= item.comments.length > 1 ? 'comentários' : 'comentário' %></a><% } %></div>

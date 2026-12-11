@@ -20,6 +20,7 @@
         <label for="f2">Palavra para dizer no primeiro minuto</label><input id="f2" name="keyword" value="<%= meta.keyword || '' %>">
         <label for="f3">Capítulos, um por linha</label><textarea id="f3" name="chapters" rows="8"><%= meta.chapters || '' %></textarea>
         <label for="f4">Comentário fixado</label><input id="f4" name="pinned_comment" value="<%= meta.pinned_comment || '' %>">
+        <label for="f5">Quadro e duração</label><input id="f5" name="formato" value="<%= meta.formato || '' %>" placeholder="Tem estudo? · 11 min">
       <% } %>
       <div class="acoes"><a class="bt" href="<%= aqui %>">Cancelar</a><button class="pilula" type="submit">Salvar</button></div>
     </form>
@@ -43,6 +44,10 @@
     <% if (!item.shorts.length) { %><p class="vazio">Nenhum Short deste vídeo.</p><% } %>
     <ul class="grupo"><% item.shorts.forEach(function (x) { %><li><span class="check estado" aria-hidden="true"><span class="<%= x.status === 'gravado' ? 'on' : '' %>"><%- icon('check', 16) %></span></span><a class="ir" href="<%= rt.base %>/shorts/<%= x.id %>"><span class="tx"><span class="t"><span class="n"><%= String(item.number).padStart(2, '0') %>.<%= x.position + 1 %></span><%= x.titulo || x.trecho %></span><%- include('_status', { s: x.status, extra: x.origem === 'corte' ? 'corte do vídeo' : 'gravado à parte' }) %></span><%- icon('chevron-right', 20) %></a></li><% }); %></ul>
     <p class="dica2">Cada Short tem página própria, como um vídeo.</p>
+    <% if (podeEditar) { %><form class="cartao form" method="post" action="<%= base %>/shorts"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label for="s1">Novo Short: o trecho</label><textarea id="s1" name="trecho" rows="2" required></textarea>
+      <label for="s2">Como é gravado</label><select id="s2" name="origem"><option value="corte">Corte do vídeo</option><option value="a_parte">Gravado à parte</option></select>
+      <button class="pilula" type="submit">Adicionar Short</button></form><% } %>
   <% } %>
 </main>
 <%- include('_fim') %>

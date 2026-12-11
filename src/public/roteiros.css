@@ -271,3 +271,5 @@ details.menu[open] > summary::before { content: ""; position: fixed; inset: 0; z
 .interr[aria-checked="true"]::after { transform: translateX(20px); }
 
 .msg { white-space: pre-line; word-break: break-word; }
+.form .marca { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); }
+.form .marca input { width: 22px; height: 22px; }
