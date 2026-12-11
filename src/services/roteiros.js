@@ -252,6 +252,24 @@ async function pedirCortes(episodeId, user = null) {
   return rows.length;
 }
 
+// Início do Studio: a próxima gravação planejada dos projetos da pessoa que usam o módulo, com o andamento.
+async function proximaGravacao(projectIds) {
+  const ids = (projectIds || []).filter((id) => require('./projects').has(require('./projects').get(id), 'roteiros'));
+  if (!ids.length) return null;
+  const { rows: [s] } = await db.query(
+    `SELECT s.id, s.project_id, s.starts_at,
+            count(e.id)::int AS total,
+            count(e.id) FILTER (WHERE p.state = 'aprovada' AND e.status = 'pre_producao')::int AS aprovados,
+            count(e.id) FILTER (WHERE e.status <> 'pre_producao')::int AS gravados,
+            count(e.id) FILTER (WHERE p.state = 'ajustes')::int AS ajustes
+       FROM recording_sessions s LEFT JOIN episodes e ON e.session_id = s.id
+       LEFT JOIN pautas p ON p.episode_id = e.id AND p.kind = 'roteiro'
+      WHERE s.project_id = ANY($1::int[]) AND s.status = 'planejada' AND s.starts_at >= now() - interval '12 hours'
+      GROUP BY s.id ORDER BY s.starts_at LIMIT 1`, [ids]);
+  if (!s) return null;
+  return { ...s, aprovados: s.aprovados + s.gravados, projeto: require('./projects').get(s.project_id) };
+}
+
 // Roteiro novo (equipe): o vídeo nasce com o próximo número do projeto, entra no fim da gravação escolhida e o texto em escrita.
 async function createRoteiro({ projectId, title, sessionId = null, formato = '', actor }) {
   const titulo = clean(title, 200);
@@ -339,5 +357,5 @@ async function saveShort({ shortId, fields }) {
 
 module.exports = {
   LABELS, statusOf, currentSession, listFor, getItem, getShort, saveText, answer, comment, setState, setShortRecorded,
-  saveProduction, saveShort, actorName, createRoteiro, addShort, pedirCorte, pedirCortes, textoDaCapa,
+  saveProduction, saveShort, actorName, createRoteiro, addShort, pedirCorte, pedirCortes, textoDaCapa, proximaGravacao,
 };

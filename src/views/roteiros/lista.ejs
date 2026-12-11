@@ -7,7 +7,7 @@
     <div class="folha"><div class="topo"><strong>Opções</strong></div><ul class="itens">
       <li><button class="item" type="button" data-tema><%- icon('moon', 22) %>Trocar tema claro e escuro</button></li>
       <% if (sessions && sessions.length > 1) { sessions.forEach(function (x) { %><li><a class="item" href="<%= rt.base %>?sessao=<%= x.id %>" <%= session && x.id === session.id ? 'aria-current=page' : '' %>><%- icon(session && x.id === session.id ? 'check' : 'clock', 22) %>Gravação de <%= new Date(x.starts_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }) %></a></li><% }); } %>
-      <% if (!rt.link) { %><li><a class="item" href="/"><%- icon('chevron-left', 22) %>Voltar ao Studio</a></li><% } %>
+      <% if (!rt.link) { %><li><a class="item" href="<%= rt.base %>/voltar"><%- icon('chevron-left', 22) %>Voltar ao Studio</a></li><% } %>
       <% if (!rt.link && pode('state')) { %><li><a class="item" href="<%= rt.base %>/novo?projeto=<%= projeto.id %><%= session ? '&sessao=' + session.id : '' %>"><%- icon('pencil', 22) %>Novo roteiro</a></li><% } %>
       <% if (!rt.link && pode('gravado')) { %><li><a class="item" href="<%= session ? '/sessoes/' + session.id : '/sessoes' %>"><%- icon('clock', 22) %>Montar gravação</a></li><% } %>
       <% if (pode('links')) { %><li><a class="item" href="<%= rt.base %>/links"><%- icon('smartphone', 22) %>Links pessoais de revisão</a></li><% } %>

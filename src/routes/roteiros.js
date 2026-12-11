@@ -252,9 +252,25 @@ function build() {
   return r;
 }
 
+// "Voltar ao Studio": a tela do Studio de onde a pessoa entrou no app. Vem do Referer (mesmo endereço, fora do app) e fica num
+// cookie só de /roteiros; navegar dentro do app não troca. Sem nada guardado, volta para o Início.
+const VOLTA = 'rt_volta';
+const volta = (v) => { const s = String(v || ''); return /^\/(?!\/)[^\s]*$/.test(s) && !/^\/(roteiros|acesso|login)(\/|\?|$)/.test(s) ? s.slice(0, 300) : null; };
+function guardarVolta(req, res) {
+  const ref = req.get('referer'); if (!ref) return;
+  let u; try { u = new URL(ref); } catch { return; }
+  if (u.host !== req.get('host')) return;
+  const alvo = volta(u.pathname + u.search);
+  if (alvo) res.append('Set-Cookie', `${VOLTA}=${encodeURIComponent(alvo)}; Path=/roteiros; HttpOnly; SameSite=Lax; Max-Age=86400`);
+}
+
 // Equipe: /roteiros, depois do login.
 const team = express.Router();
-team.use('/roteiros', (req, res, next) => { req.rt = { base: '/roteiros', papel: 'equipe', actor: { user: req.user } }; next(); });
+team.use('/roteiros', (req, res, next) => { req.rt = { base: '/roteiros', papel: 'equipe', actor: { user: req.user } }; if (req.method === 'GET') guardarVolta(req, res); next(); });
+team.get('/roteiros/voltar', (req, res) => {
+  const { parseCookies } = require('../auth/sessions');
+  res.redirect(volta(decodeURIComponent(parseCookies(req.headers.cookie)[VOLTA] || '')) || '/');
+});
 team.use('/roteiros', require('./roteirosLinks'));
 team.use('/roteiros', build());
 

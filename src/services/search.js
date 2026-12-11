@@ -100,6 +100,17 @@ const PROVIDERS = [
       WHERE ((${m.sql}) ${num ? `OR e.number = $${m.params.length + 1}` : ''})${inProject(pids, 'e.project_id')} ORDER BY e.number DESC NULLS LAST LIMIT 6`, num ? [...m.params, Number(num)] : m.params);
     return rows.map((r) => ({ title: `${pad3(r.number, r.project_id) ? `${pad3(r.number, r.project_id)} · ` : ''}${r.title}`, sub: r.guest || 'episódio', url: `/episodios/${r.id}` }));
   } },
+  { key: 'roteiros', label: 'Roteiros', tables: ['pautas'], perm: 'pautas.read', async search(q, user, pids) {
+    const projects = require('./projects');
+    const num = (norm(q).trim().match(/^(?:roteiro\s*)?(\d{1,4})$/) || [])[1]; // "4", "roteiro 4"
+    const m = match(['e.title', 'p.body', "'roteiro ' || coalesce(e.number::text, '')"], q);
+    const { rows } = await db.query(`SELECT p.id, p.state, e.number, e.title, e.project_id FROM pautas p JOIN episodes e ON e.id = p.episode_id
+      WHERE p.kind = 'roteiro' AND ((${m.sql}) ${num ? `OR e.number = $${m.params.length + 1}` : ''})${inProject(pids, 'e.project_id')}
+      ORDER BY ${num ? `(e.number = $${m.params.length + 1}) DESC, ` : ''}e.number DESC NULLS LAST LIMIT 8`, num ? [...m.params, Number(num)] : m.params);
+    const S = require('./pautas').STATES;
+    return rows.filter((r) => projects.has(projects.get(r.project_id), 'roteiros')).slice(0, 5)
+      .map((r) => ({ title: `${String(r.number || '').padStart(2, '0')} · ${r.title}`, sub: `roteiro · ${(S[r.state] || {}).label || ''}`.toLowerCase(), url: `/roteiros/${r.id}` }));
+  } },
   { key: 'tasks', label: 'Tarefas', tables: ['tasks', 'task_routines'], perm: 'tasks.read', async search(q, user, pids) {
     const m = match(['t.title', 't.description'], q);
     const { rows } = await db.query(`SELECT t.id, t.title, t.status, u.name AS who FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id
