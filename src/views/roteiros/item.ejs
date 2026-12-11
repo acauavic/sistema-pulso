@@ -20,10 +20,10 @@
 %>
 <%- include('_nav-item', { voltarUrl: rt.base, voltarTx: 'Roteiros', meio: item.title, acaoHtml: acao, tpUrl: s !== 'descartado' ? base + '/teleprompter' : '', menuHtml: m, cancelarUrl: base }) %>
 <main>
-  <nav class="abas" aria-label="Partes do roteiro">
+  <% if (!rt.link) { %><nav class="abas" aria-label="Partes do roteiro">
     <a href="<%= base %>" <%= aba === 'roteiro' ? 'aria-current=page' : '' %>>Roteiro</a>
     <a href="<%= base %>?aba=producao" <%= aba === 'producao' ? 'aria-current=page' : '' %>>Produção</a>
-  </nav>
+  </nav><% } %>
   <p class="meta"><%= projeto.video_label || 'Vídeo' %> <%= num %><% if (item.meta && item.meta.formato) { %> · <%= item.meta.formato %><% } %></p>
   <h1 class="grande"><%= item.title %></h1>
   <div class="linhaest"><%- include('_status', { s: s, por: item.answered_by }) %>
@@ -34,10 +34,10 @@
     <% var meta = item.meta || {}; var cort = item.shorts.filter(function (x) { return x.status === 'gravado'; }).length;
        var conta = { titulos: (meta.title_options || []).length + ' opções', miniaturas: (meta.thumb_briefs || []).length + ' versões', shorts: item.shorts.length ? cort + ' de ' + item.shorts.length + ' gravados' : 'nenhum', telao: '', descricao: '' };
        var ic = { titulos: 'type', miniaturas: 'image', shorts: 'smartphone', telao: 'hash', descricao: 'list' }; %>
-    <ul class="lista"><% Object.keys(PARTES).forEach(function (k) { %>
+    <ul class="lista"><% Object.keys(PARTES).filter(function (k) { return k !== 'telao'; }).forEach(function (k) { %>
       <li><a href="<%= base %>/producao/<%= k %>"><span class="ic"><%- icon(ic[k], 20) %></span><span class="tx"><%= PARTES[k] %></span><span class="vl"><%= conta[k] %></span><%- icon('chevron-right', 20) %></a></li>
     <% }); %></ul>
-    <p class="dica2">Material da equipe para publicar. Quem revisa o roteiro não precisa olhar aqui.</p>
+    <p class="dica2">Material da equipe para publicar.</p>
   <% } else if (editar) { %>
     <% if (typeof conflito !== 'undefined' && conflito) { %><p class="recado"><%- icon('triangle-alert', 18) %>Alguém salvou antes de você. O texto abaixo é o seu rascunho; confira a versão nova antes de salvar de novo.</p><% } %>
     <form id="form-texto" method="post" action="<%= base %>/texto" data-editor-form>

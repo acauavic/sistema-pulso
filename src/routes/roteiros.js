@@ -125,18 +125,18 @@ function build() {
   r.get('/shorts/:id', wrap(async (req, res) => {
     const s = await loadShort(req, res); if (!s) return;
     const project = projects.get(s.project_id);
-    res.render('roteiros/short', locals(req, project, { title: `Short ${s.position + 1} · ${s.episode_title}`, s, aba: req.query.aba === 'producao' ? 'producao' : 'roteiro', editar: req.query.editar }));
+    res.render('roteiros/short', locals(req, project, { title: `Short ${s.position + 1} · ${s.episode_title}`, s, aba: req.query.aba === 'producao' && !req.rt.link ? 'producao' : 'roteiro', editar: req.query.editar }));
   }));
 
   r.get('/:id', wrap(async (req, res) => {
     const item = await loadItem(req, res); if (!item) return;
     const project = projects.get(item.project_id);
     const editar = req.query.editar === '1' && allowed(req, 'write', item.project_id);
-    res.render('roteiros/item', locals(req, project, { title: `${item.title} · Roteiro`, item, partes: splitColega(item.body_html), aba: req.query.aba === 'producao' ? 'producao' : 'roteiro', editar }));
+    res.render('roteiros/item', locals(req, project, { title: `${item.title} · Roteiro`, item, partes: splitColega(item.body_html), aba: req.query.aba === 'producao' && !req.rt.link ? 'producao' : 'roteiro', editar }));
   }));
 
   r.get('/:id/producao/:parte', wrap(async (req, res) => {
-    if (!PARTES[req.params.parte]) return notFound(res);
+    if (!PARTES[req.params.parte] || req.rt.link) return notFound(res); // produção é da equipe
     const item = await loadItem(req, res); if (!item) return;
     const project = projects.get(item.project_id);
     res.render('roteiros/parte', locals(req, project, { title: `${PARTES[req.params.parte]} · ${item.title}`, item, parte: req.params.parte, editar: req.query.editar === '1' && allowed(req, 'production', item.project_id) }));

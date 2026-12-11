@@ -17,6 +17,6 @@
   <% if (!lista.length) { %><p class="vazio">Nenhum link ainda.</p><% } else { %>
   <ul class="lista simples"><% lista.forEach(function (l) { %><li><span class="tx"><strong><%= l.name %></strong> · <%= l.role === 'revisor' ? 'revisa' : 'acompanha' %><br>
     <span class="fino"><%= l.revoked_at ? 'Revogado' : l.last_seen_at ? 'Último acesso ' + new Date(l.last_seen_at).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : 'Ainda não abriu' %></span></span>
-    <% if (!l.revoked_at) { %><form method="post" action="/roteiros/links/<%= l.id %>/revogar"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="bt" type="submit">Revogar</button></form><% } %></li><% }); %></ul><% } %>
+    <% if (!l.revoked_at) { %><details class="confirma"><summary class="bt perigo">Revogar</summary><form method="post" action="/roteiros/links/<%= l.id %>/revogar"><input type="hidden" name="_csrf" value="<%= csrf %>"><span class="fino">A pessoa perde o acesso na hora.</span><button class="pilula perigo" type="submit">Revogar o link de <%= l.name %></button></form></details><% } %></li><% }); %></ul><% } %>
 </main>
 <%- include('_fim') %>

@@ -102,6 +102,11 @@ describe('roteiros: link pessoal', () => {
     assert.equal((await post(bento, `/acesso/roteiros/${p3.id}/estado`, { mover: 'revisar' }, `/acesso/roteiros/${p3.id}`)).status, 403);
   });
 
+  it('quem entra por link não vê a Produção (material da equipe)', async () => {
+    assert.equal((await bento.get(`/acesso/roteiros/${p1.id}/producao/titulos`)).status, 404);
+    assert.doesNotMatch((await bento.get(`/acesso/roteiros/${p1.id}?aba=producao`)).text, /Títulos|Miniaturas|>Produção</);
+  });
+
   it('POST sem o token do formulário é recusado', async () => {
     assert.equal((await bento.post(`/acesso/roteiros/${p1.id}/comentario`, { texto: 'oi' })).status, 403);
   });

@@ -14,10 +14,10 @@
 %>
 <%- include('_nav-item', { voltarUrl: rt.base + '?aba=shorts', voltarTx: 'Shorts', meio: 'Short ' + num, acaoHtml: acao, tpUrl: s.origem === 'a_parte' ? base + '/teleprompter' : '', menuHtml: m, editar: false }) %>
 <main>
-  <nav class="abas" aria-label="Partes do Short">
+  <% if (!rt.link) { %><nav class="abas" aria-label="Partes do Short">
     <a href="<%= base %>" <%= aba === 'roteiro' ? 'aria-current=page' : '' %>>Roteiro</a>
     <a href="<%= base %>?aba=producao" <%= aba === 'producao' ? 'aria-current=page' : '' %>>Produção</a>
-  </nav>
+  </nav><% } %>
   <p class="meta">Short <%= num %> · <%= s.origem === 'corte' ? 'corte do vídeo' : 'gravado à parte' %> · 40 a 60 s</p>
   <h1 class="grande"><%= s.titulo || s.trecho %></h1>
   <div class="linhaest"><%- include('_status', { s: st, por: s.answered_by }) %></div>

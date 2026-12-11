@@ -21,7 +21,8 @@
   <% }); %>
 <% } else { %>
   <% var ativos = videos.filter(function (v) { return v.status !== 'descartado'; }); var desc = videos.filter(function (v) { return v.status === 'descartado'; }); %>
-  <% if (!ativos.length) { %><p class="vazio"><%= rt.link ? 'Nada para revisar agora.' : 'Nenhum roteiro ainda.' %></p><% } %>
+  <% if (!ativos.length) { %><p class="vazio"><%= rt.link ? 'Nada para revisar agora. Quando a equipe mandar um roteiro, ele aparece aqui.' : 'Nenhum roteiro nesta gravação.' %></p>
+    <% if (!rt.link && pode('state')) { %><a class="pilula" href="<%= rt.base %>/novo<%= typeof projeto !== 'undefined' && projeto ? '?projeto=' + projeto.id : '' %>">Novo roteiro</a><% } %><% } %>
   <% if (ativos.length) { %><h2 class="cab"><%= session ? 'Ordem de gravação' : 'Roteiros' %></h2>
   <ul class="grupo"><% ativos.forEach(function (v) { linha({ status: v.status, n: String(v.number).padStart(2, '0'), t: v.title, href: v.pauta_id ? rt.base + '/' + v.pauta_id : '#', check: v.pauta_id ? rt.base + '/' + v.pauta_id + '/gravado' : null, por: v.answered_by, extra: v.comment_count ? v.comment_count + (v.comment_count > 1 ? ' comentários' : ' comentário') : '' }); }); %></ul><% } %>
   <% if (desc.length) { %><details class="mais"><summary>Descartados (<%= desc.length %>)<%- icon('chevron-right', 20) %></summary><ul class="grupo"><% desc.forEach(function (v) { linha({ status: v.status, n: String(v.number).padStart(2, '0'), t: v.title, href: rt.base + '/' + v.pauta_id }); }); %></ul></details><% } %>

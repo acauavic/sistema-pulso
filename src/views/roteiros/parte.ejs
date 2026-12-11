@@ -25,11 +25,11 @@
       <div class="acoes"><a class="bt" href="<%= aqui %>">Cancelar</a><button class="pilula" type="submit">Salvar</button></div>
     </form>
   <% } else if (parte === 'titulos') { %>
-    <% if (!(meta.title_options || []).length) { %><p class="vazio">Ainda sem títulos.</p><% } %>
+    <% if (!(meta.title_options || []).length) { %><p class="vazio">Ainda sem títulos.</p><% if (podeEditar) { %><a class="pilula" href="<%= aqui %>?editar=1">Escrever títulos</a><% } %><% } %>
     <% (meta.title_options || []).forEach(function (t, i) { %><section class="cartao"><div class="rot"><span class="letra"><%= 'ABCDE'[i] %></span>Opção <%= 'ABCDE'[i] %><%- copia(t) %></div><div class="val"><%= t %></div></section><% }); %>
     <p class="dica2">Teste A/B/C no YouTube. As palavras em maiúscula são a ênfase.</p>
   <% } else if (parte === 'miniaturas') { %>
-    <% if (!(meta.thumb_briefs || []).length) { %><p class="vazio">Ainda sem miniaturas.</p><% } %>
+    <% if (!(meta.thumb_briefs || []).length) { %><p class="vazio">Ainda sem miniaturas.</p><% if (podeEditar) { %><a class="pilula" href="<%= aqui %>?editar=1">Descrever miniaturas</a><% } %><% } %>
     <% (meta.thumb_briefs || []).forEach(function (t, i) { %><section class="cartao"><div class="rot"><span class="letra"><%= i + 1 %></span>Versão <%= i + 1 %></div><div class="val leve"><%- texto('<p>' + esc(t) + '</p>') %></div></section><% }); %>
     <p class="dica2">Sempre pelo menos duas versões, para o teste A/B.</p>
   <% } else if (parte === 'telao') { %>

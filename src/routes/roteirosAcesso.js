@@ -26,6 +26,8 @@ router.get('/acesso/:token', wrap(async (req, res, next) => {
   if (!(await viewLimiter.hit(req.ip))) return aviso(res, 429, 'Muitas tentativas', 'Espere alguns minutos e abra o link de novo.');
   const link = await links.byToken(req.params.token);
   if (!link) return aviso(res, 404, 'Link encerrado', 'Este link não vale mais. Peça um novo à equipe.');
+  const certo = require('../services/hostContext').wrongHost(req, link.project_id);
+  if (certo) return res.redirect(302, certo); // o cookie nasce no domínio do projeto
   if (BOT_RE.test(req.get('user-agent') || '')) return aviso(res, 200, 'Roteiros', 'Abra este link no navegador do celular ou do computador.');
   await links.startSession(res, link, req);
   return res.redirect('/acesso/roteiros');

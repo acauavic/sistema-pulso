@@ -49,9 +49,10 @@ describe('roteiros: telas da equipe', () => {
     assert.match(r.text, />Aprovar</);
   });
 
-  it('aba Produção lista as cinco partes e cada uma abre', async () => {
+  it('aba Produção lista as partes (telão oculto a pedido do dono) e cada uma abre', async () => {
     const r = await gestao.get(`/roteiros/${p4.id}?aba=producao`);
-    for (const t of ['Títulos', 'Miniaturas', 'Shorts', 'Números do telão', 'Descrição e capítulos']) assert.match(r.text, new RegExp(t));
+    for (const t of ['Títulos', 'Miniaturas', 'Shorts', 'Descrição e capítulos']) assert.match(r.text, new RegExp(t));
+    assert.doesNotMatch(r.text, /Números do telão/);
     assert.match((await gestao.get(`/roteiros/${p4.id}/producao/titulos`)).text, /TESTOSTERONA na mulher depois dos 50/);
     assert.match((await gestao.get(`/roteiros/${p4.id}/producao/telao`)).text, /Davis e colegas/);
     assert.match((await gestao.get(`/roteiros/${p4.id}/producao/descricao`)).text, /testosterona na mulher/);

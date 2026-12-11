@@ -13,4 +13,5 @@
 <script src="/static/roteiros.js?v=<%= assetV %>" defer></script>
 </head>
 <body class="rt<%= typeof corpo !== 'undefined' ? ' ' + corpo : '' %>" data-base="<%= rt.base %>" data-papel="<%= rt.papel %>" data-csrf="<%= csrf %>">
-<% if (flash) { %><div class="toast on" role="status" data-flash><span><%= flash.message %></span></div><% } %>
+<div class="toast" id="toast" role="status" aria-live="polite"><span data-toast-tx></span><button type="button" data-toast-bt hidden>Desfazer</button><button type="button" data-toast-fecha hidden aria-label="Fechar o aviso">Fechar</button></div>
+<% if (flash) { %><div class="toast-flash" data-flash="<%= flash.type === 'ok' ? 'ok' : 'error' %>" role="status"><%= flash.message %></div><% } %>
