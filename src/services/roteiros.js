@@ -139,11 +139,14 @@ async function saveText({ pautaId, html, baseUpdatedAt, actor }) {
   const rich = richText.sanitize(html || '');
   if (!rich.html) return { error: 'O roteiro não pode ficar vazio.' };
   const reopened = p.state === 'aprovada';
+  // A versão base entra no WHERE: dois salvando juntos não passam os dois (o segundo não acha a linha e vira conflito).
   const { rows: [row] } = await db.query(
     `UPDATE pautas SET body_html = $2, body = $3, updated_at = clock_timestamp(),
             state = CASE WHEN state = 'aprovada' THEN 'aprovacao' ELSE state END,
             review_note = CASE WHEN state = 'aprovada' THEN 'Texto mudou depois da aprovação' ELSE review_note END
-      WHERE id = $1 RETURNING *`, [pautaId, rich.html, rich.text]);
+      WHERE id = $1 AND ($4::timestamptz IS NULL OR date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $4::timestamptz))
+      RETURNING *`, [pautaId, rich.html, rich.text, baseUpdatedAt || null]);
+  if (!row) return { conflict: true, current: await getItem(pautaId) };
   await addEvent(pautaId, actor, 'escrita', `Editou o texto · ${actorName(actor)}${reopened ? ' (voltou para revisar)' : ''}`);
   return { pauta: row };
 }

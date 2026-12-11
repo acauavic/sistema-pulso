@@ -70,26 +70,41 @@
   if (form) {
     var ed = $('[data-editor]', form);
     $$('[data-cmd]', form).forEach(function (b) { b.addEventListener('click', function () { ed.focus(); document.execCommand(b.getAttribute('data-cmd')); }); });
-    form.addEventListener('submit', function () { $('[data-editor-out]', form).value = ed.innerHTML; });
+    form.addEventListener('submit', function () { var out = $('[data-editor-out]', form); out.disabled = false; out.value = ed.innerHTML; });
     var sujo = false; ed.addEventListener('input', function () { sujo = true; });
     form.addEventListener('submit', function () { sujo = false; });
     window.addEventListener('beforeunload', function (ev) { if (sujo) { ev.preventDefault(); ev.returnValue = ''; } });
     ed.focus();
   }
 
-  // ---- check de gravado: aparece na hora; o pedido só sai quando o aviso some (6 s) ----
+  // ---- check de gravado: aparece na hora; o pedido sai quando o aviso some (6 s) ou quando a pessoa sai da página.
+  // Cada check pendente tem o próprio envio; "Desfazer" no aviso cancela o último. Envio por fetch (keepalive), sem trocar de página.
+  var pendentes = [];
+  function enviar(p) {
+    if (p.feito) return;
+    p.feito = true; clearTimeout(p.timer);
+    pendentes = pendentes.filter(function (x) { return x !== p; });
+    var dados = new URLSearchParams(new FormData(p.form));
+    fetch(p.form.action, { method: 'POST', body: dados, credentials: 'same-origin', keepalive: true, headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json().catch(function () { return r.ok ? {} : { error: 'Não deu para marcar.' }; }); })
+      .then(function (o) { if (o && o.error) { p.voltar(); aviso(o.error); } }, function () { p.voltar(); aviso('Sem conexão: o vídeo não foi marcado.'); });
+  }
+  window.addEventListener('pagehide', function () { pendentes.slice().forEach(enviar); });
   $$('form[data-check]').forEach(function (f) {
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var b = $('button', f); var marcar = !(b && b.getAttribute('aria-checked') === 'true');
-      if (b && b.getAttribute('role') === 'checkbox') b.setAttribute('aria-checked', String(marcar));
-      var li = f.closest('li'); if (li) li.classList.toggle('gravado', marcar);
-      var cancelado = false;
-      var envio = setTimeout(function () { if (!cancelado) HTMLFormElement.prototype.submit.call(f); }, 6000);
+      var li = f.closest('li');
+      var aplicar = function (sim) { if (b && b.getAttribute('role') === 'checkbox') b.setAttribute('aria-checked', String(sim)); if (li) li.classList.toggle('gravado', sim); };
+      aplicar(marcar);
+      var p = { form: f, feito: false, voltar: function () { aplicar(!marcar); } };
+      p.timer = setTimeout(function () { enviar(p); }, 6000);
+      pendentes.push(p);
+      var d = f.closest('details'); if (d) d.open = false;
       aviso(marcar ? 'Marcado como gravado' : 'Desmarcado', function () {
-        cancelado = true; clearTimeout(envio);
-        if (b && b.getAttribute('role') === 'checkbox') b.setAttribute('aria-checked', String(!marcar));
-        if (li) li.classList.toggle('gravado', !marcar);
+        if (p.feito) return;
+        clearTimeout(p.timer); p.feito = true;
+        pendentes = pendentes.filter(function (x) { return x !== p; }); p.voltar();
       });
     });
   });

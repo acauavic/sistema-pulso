@@ -88,6 +88,20 @@ describe('roteiros: link pessoal', () => {
     assert.equal(painel.status, 302); assert.match(painel.headers.get('location'), /\/login/);
   });
 
+  it('Short de vídeo com roteiro ainda em escrita não abre pelo link', async () => {
+    const p2 = await one('SELECT p.id, p.episode_id FROM pautas p JOIN episodes e ON e.id = p.episode_id WHERE e.project_id = 2 AND e.number = 2');
+    await h.db.query("UPDATE pautas SET state = 'elaboracao' WHERE id = $1", [p2.id]);
+    const s = await one('SELECT id FROM roteiro_shorts WHERE episode_id = $1 LIMIT 1', [p2.episode_id]);
+    assert.equal((await bento.get(`/acesso/roteiros/shorts/${s.id}`)).status, 404);
+    await h.db.query("UPDATE pautas SET state = 'aprovacao' WHERE id = $1", [p2.id]);
+  });
+
+  it('revisor não recupera roteiro descartado pela equipe', async () => {
+    const p3 = await one('SELECT p.id FROM pautas p JOIN episodes e ON e.id = p.episode_id WHERE e.project_id = 2 AND e.number = 3');
+    await h.db.query("UPDATE pautas SET state = 'descartada' WHERE id = $1", [p3.id]);
+    assert.equal((await post(bento, `/acesso/roteiros/${p3.id}/estado`, { mover: 'revisar' }, `/acesso/roteiros/${p3.id}`)).status, 403);
+  });
+
   it('POST sem o token do formulário é recusado', async () => {
     assert.equal((await bento.post(`/acesso/roteiros/${p1.id}/comentario`, { texto: 'oi' })).status, 403);
   });

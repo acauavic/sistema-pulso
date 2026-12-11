@@ -62,6 +62,8 @@ describe('roteiros: telas da equipe', () => {
     const r = await gestao.act(`/roteiros/${p1.id}/texto`, { body_html: '<p>Meu rascunho</p>', base: '2000-01-01T00:00:00.000Z' }, { from: `/roteiros/${p1.id}?editar=1` });
     assert.equal(r.status, 409);
     assert.match(r.text, /Alguém salvou antes/); assert.match(r.text, /Meu rascunho/);
+    const x = await gestao.act(`/roteiros/${p1.id}/texto`, { body_html: '<p>Oi<img src=x onerror="alert(1)"><script>alert(2)</script></p>', base: '2000-01-01T00:00:00.000Z' }, { from: `/roteiros/${p1.id}?editar=1` });
+    assert.doesNotMatch(x.text, /onerror|<script>alert/, 'rascunho volta sanitizado');
     const cur = await one('SELECT updated_at FROM pautas WHERE id = $1', [p1.id]);
     const ok = await gestao.act(`/roteiros/${p1.id}/texto`, { body_html: '<p><strong>Abertura (0:00 a 0:07) · BENTO.</strong> Novo</p>', base: new Date(cur.updated_at).toISOString() }, { from: `/roteiros/${p1.id}?editar=1` });
     assert.equal(ok.status, 302);

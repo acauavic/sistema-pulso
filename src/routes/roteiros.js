@@ -98,6 +98,10 @@ function build() {
     const s = await rt.getShort(Number(req.params.id));
     if (!s || !inProject(req, s.project_id)) { notFound(res); return null; }
     if (!allowed(req, 'read', s.project_id)) { deny(res); return null; }
+    if (req.rt.link) { // quem entra por link só vê Short de vídeo cujo roteiro já foi para revisão
+      const { rows: [p] } = await require('../db/pool').query('SELECT state FROM pautas WHERE id = $1', [s.pauta_id]);
+      if (!p || ['a_fazer', 'elaboracao'].includes(p.state)) { notFound(res); return null; }
+    }
     return s;
   }
 
@@ -145,7 +149,7 @@ function build() {
     if (out.conflict) {
       if (req.get('accept') === 'application/json') return res.status(409).json({ conflict: true });
       const project = projects.get(item.project_id);
-      return res.status(409).render('roteiros/item', locals(req, project, { title: item.title, item: out.current, partes: splitColega(out.current.body_html), aba: 'roteiro', editar: true, rascunho: String(req.body.body_html || ''), conflito: true }));
+      return res.status(409).render('roteiros/item', locals(req, project, { title: item.title, item: out.current, partes: splitColega(out.current.body_html), aba: 'roteiro', editar: true, rascunho: require('../services/richText').sanitize(String(req.body.body_html || '')).html, conflito: true }));
     }
     return done(req, res, out, `${req.rt.base}/${item.id}`, 'Texto salvo.');
   }));
@@ -168,7 +172,8 @@ function build() {
   r.post('/:id/estado', wrap(async (req, res) => {
     const item = await loadItem(req, res); if (!item) return;
     const move = req.body.mover;
-    if (!allowed(req, move === 'revisar' ? 'revisar' : 'state', item.project_id)) return deny(res);
+    // revisor devolve para revisão o que estava aprovado ou com ajuste; recuperar descartado é só da equipe
+    if (!allowed(req, move === 'revisar' && item.status !== 'descartado' ? 'revisar' : 'state', item.project_id)) return deny(res);
     const out = await rt.setState({ pautaId: item.id, move, actor: req.rt.actor });
     return done(req, res, out, `${req.rt.base}/${item.id}`, move === 'descartar' ? 'Roteiro descartado.' : 'Voltou para revisar.');
   }));
@@ -211,7 +216,7 @@ function build() {
       return done(req, res, await rt.setShortRecorded({ shortId: s.id, recorded: req.body.feito !== '0' }), back(req, to), 'Short marcado.');
     }
     if (acao === 'descartar' || acao === 'revisar') {
-      if (!allowed(req, acao === 'revisar' ? 'revisar' : 'state', s.project_id)) return deny(res);
+      if (!allowed(req, acao === 'revisar' && s.status !== 'descartado' ? 'revisar' : 'state', s.project_id)) return deny(res);
       return done(req, res, await rt.setState({ shortId: s.id, move: acao, actor: req.rt.actor }), to, 'Feito.');
     }
     if (!allowed(req, 'production', s.project_id)) return deny(res);

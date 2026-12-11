@@ -5,10 +5,10 @@
 %>
 <%
   var s = item.status; var num = String(item.number).padStart(2, '0'); var base = rt.base + '/' + item.id;
-  var f = function (action, extra) { return '<form method="post" action="' + base + action + '"><input type="hidden" name="_csrf" value="' + csrf + '">' + (extra || ''); };
+  var f = function (action, extra) { return '<form method="post" action="' + base + action + '"' + (action === '/gravado' ? ' data-check' : '') + '><input type="hidden" name="_csrf" value="' + csrf + '">' + (extra || ''); };
   var acao = '';
   if (pode('answer') && (s === 'revisar' || s === 'ajustar')) acao = f('/resposta', '<input type="hidden" name="resposta" value="aprovar">') + '<button class="pilula" type="submit">' + icon('check', 18) + 'Aprovar</button></form>';
-  else if (s === 'descartado' && pode('revisar')) acao = f('/estado', '<input type="hidden" name="mover" value="revisar">') + '<button class="pilula" type="submit">Recuperar</button></form>';
+  else if (s === 'descartado' && pode('state')) acao = f('/estado', '<input type="hidden" name="mover" value="revisar">') + '<button class="pilula" type="submit">Recuperar</button></form>';
   var m = '';
   if (pode('comment')) m += '<li><a class="item" href="#comentar">' + icon('message-circle', 22) + 'Comentar</a></li>';
   if (pode('answer') && ['revisar', 'ajustar', 'aprovado'].indexOf(s) >= 0) m += '<li><a class="item" href="#ajuste">' + icon('triangle-alert', 22) + 'Pedir ajuste</a></li>';
@@ -44,7 +44,7 @@
       <div class="barra-ed" role="toolbar" aria-label="Formatação"><button type="button" class="bt" data-cmd="bold"><b>N</b> Negrito</button><button type="button" class="bt" data-cmd="insertUnorderedList"><%- icon('list', 18) %> Lista</button></div>
       <div class="texto editavel" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto do roteiro" data-editor><%- typeof rascunho !== 'undefined' ? rascunho : item.body_html %></div>
       <noscript><textarea name="body_html" rows="20" class="cru"><%= item.body_html %></textarea></noscript>
-      <input type="hidden" name="body_html" data-editor-out>
+      <input type="hidden" name="body_html" data-editor-out disabled>
     </form>
   <% } else { %>
     <article class="texto" id="texto"><%- texto(partes.roteiro) %></article>

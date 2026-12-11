@@ -52,6 +52,16 @@ describe('roteiros: serviço', () => {
     assert.ok(await one("SELECT id FROM notifications WHERE user_id = $1 AND type = 'aprovacao' AND title LIKE '%aprovado por Dr. José Bento%'", [gil.id]));
   });
 
+  it('dois salvando ao mesmo tempo com a mesma base: só um grava, o outro recebe conflito', async () => {
+    const cur = await one('SELECT updated_at FROM pautas WHERE id = $1', [pauta.id]);
+    const base = new Date(cur.updated_at).toISOString();
+    const [a, b] = await Promise.all([
+      rt.saveText({ pautaId: pauta.id, html: '<p>Versão A</p>', baseUpdatedAt: base, actor: { user: gil } }),
+      rt.saveText({ pautaId: pauta.id, html: '<p>Versão B</p>', baseUpdatedAt: base, actor: { link } }),
+    ]);
+    assert.equal([a, b].filter((x) => x.conflict).length, 1, 'exatamente um conflito');
+  });
+
   it('editar depois de aprovado volta para revisar', async () => {
     const cur = await one('SELECT updated_at FROM pautas WHERE id = $1', [pauta.id]);
     await rt.saveText({ pautaId: pauta.id, html: '<p>Mudou</p>', baseUpdatedAt: cur.updated_at, actor: { link } });
