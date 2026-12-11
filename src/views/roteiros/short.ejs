@@ -35,6 +35,7 @@
     <% } %>
   <% } else { %>
     <% if (s.titulo) { %><section class="cartao"><div class="rot">Trecho do vídeo <%= String(s.number).padStart(2, '0') %></div><div class="val"><%= s.trecho %></div></section><% } %>
+    <% if (s.request_id && !rt.link) { %><ul class="lista"><li><a href="/conteudo/pedidos/<%= s.request_id %>"><span class="ic"><%- icon('smartphone', 20) %></span><span class="tx">Pedido de corte ao editor<br><span class="fino">Conteúdo &gt; Pedidos</span></span><%- icon('chevron-right', 20) %></a></li></ul><% } %>
     <ul class="lista"><li><a href="<%= rt.base %>/<%= s.pauta_id %>"><span class="ic"><%- icon('monitor-play', 20) %></span><span class="tx">Vídeo completo<br><span class="fino"><%= String(s.number).padStart(2, '0') %> · <%= s.episode_title %></span></span><%- icon('chevron-right', 20) %></a></li></ul>
     <p class="dica2">40 a 60 segundos. Gancho nos 3 primeiros segundos. Termina chamando o vídeo completo.</p>
     <% if (pode('answer') && ['revisar', 'ajustar', 'aprovado'].indexOf(st) >= 0) { %>

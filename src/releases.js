@@ -10,6 +10,8 @@ module.exports = [
       { kind: 'novo', text: 'Teleprompter em tela cheia, para qualquer vídeo da gravação: iniciar e pausar, voltar e avançar um pouco, velocidade, tamanho da letra, espelho e teclado.' },
       { kind: 'novo', text: 'Link pessoal sem senha para quem revisa: a pessoa lê, edita o texto, comenta, aprova ou pede ajuste, e a equipe recebe o aviso. Quem só acompanha lê. Em Roteiros > Links pessoais.' },
       { kind: 'novo', text: 'Roteiro novo pelo "…" da lista (o vídeo ganha o próximo número e entra na gravação), "Enviar para revisão" quando o texto fica pronto, Short novo na produção e quadro e duração acima do título.' },
+      { kind: 'novo', text: 'Roteiros ligado ao resto do Studio: o Short gravado vira pedido de corte ao editor (Conteúdo > Pedidos); a 1ª opção de título e o texto da 1ª miniatura começam preenchidos na Finalização; a página do vídeo e a fila da sessão têm "Abrir em Roteiros" e "Teleprompter".' },
+      { kind: 'ajuste', text: 'Pauta e roteiro com os mesmos nomes de estado em todo o sistema: Ideia, Em escrita, Para revisar, Ajuste pedido, Aprovado e Descartado.' },
       { kind: 'novo', text: 'Shorts como vídeos curtos: cada um com roteiro, título e descrição; o de corte fica gravado junto com o vídeo, o gravado à parte tem o próprio check.' },
     ],
   },

@@ -45,6 +45,7 @@ async function videos(sessionId) {
     `SELECT e.id, e.number, e.title, e.status, e.project_id, e.session_position, e.session_note, e.recording_minutes,
             (SELECT state FROM pautas WHERE episode_id = e.id AND kind = 'pauta') AS pauta_state,
             (SELECT state FROM pautas WHERE episode_id = e.id AND kind = 'roteiro') AS roteiro_state,
+            (SELECT id FROM pautas WHERE episode_id = e.id AND kind = 'roteiro') AS roteiro_id,
             (SELECT coalesce(body_html, '') FROM pautas WHERE episode_id = e.id AND kind = 'roteiro') AS roteiro_html,
             (SELECT body FROM pautas WHERE episode_id = e.id AND kind = 'roteiro') AS roteiro_body,
             (SELECT link FROM pautas WHERE episode_id = e.id AND kind = 'roteiro') AS roteiro_link,
@@ -153,6 +154,8 @@ async function markRecorded(session, episodeId, user) {
   const moved = await require('./production').move({ ...ep, recorded_on: dayOf(session.starts_at) }, 'gravado', user);
   if (moved.error) return moved;
   await reshare(session.id);
+  // Roteiros: os Shorts de corte do vídeo viram pedidos de corte ao editor. Falha aqui não desfaz a gravação.
+  try { await require('./roteiros').pedirCortes(ep.id, user); } catch (err) { console.error('[roteiros] pedidos de corte:', err.message); }
   return { ok: true };
 }
 

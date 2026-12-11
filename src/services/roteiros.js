@@ -6,9 +6,11 @@ const richText = require('./richText');
 const approvals = require('./approvals');
 const { can } = require('../permissions');
 
+// Os nomes vêm do Studio (pautas.STATES): o mesmo estado tem o mesmo nome no módulo e na página do vídeo.
+const S = require('./pautas').STATES;
 const LABELS = {
-  ideia: 'Ideia', escrita: 'Em escrita', revisar: 'Para revisar', ajustar: 'Ajuste pedido',
-  aprovado: 'Aprovado', gravado: 'Gravado', descartado: 'Descartado',
+  ideia: S.a_fazer.label, escrita: S.elaboracao.label, revisar: S.aprovacao.label, ajustar: S.ajustes.label,
+  aprovado: S.aprovada.label, gravado: 'Gravado', descartado: S.descartada.label,
 };
 const PAUTA_STATUS = { a_fazer: 'ideia', elaboracao: 'escrita', aprovacao: 'revisar', ajustes: 'ajustar', aprovada: 'aprovado', descartada: 'descartado' };
 const SHORT_STATUS = { aprovacao: 'revisar', ajustes: 'ajustar', aprovada: 'aprovado', gravado: 'gravado', descartada: 'descartado' };
@@ -222,7 +224,32 @@ async function setShortRecorded({ shortId, recorded, actor = null }) {
   if (s.origem !== 'a_parte') return { error: 'Este Short sai do vídeo: fica gravado quando o vídeo é gravado.' };
   await db.query('UPDATE roteiro_shorts SET state = $2, updated_at = now() WHERE id = $1', [shortId, recorded ? 'gravado' : 'aprovada']);
   if (actor && s.pauta_id) await addEvent(s.pauta_id, actor, 'gravado', `Short ${s.position + 1}: ${recorded ? 'gravado' : 'desmarcado'} · ${actorName(actor)}`);
+  if (recorded) await pedirCorte({ ...s, state: 'gravado' }, actor && actor.user ? actor.user : null);
   return { ok: true };
+}
+
+// Short gravado -> pedido de corte ao editor (Conteúdo > Pedidos). A entrega dele vira o corte (episode_clips, com request_id)
+// pelo fluxo de sempre. Um pedido por Short: rodar de novo não duplica.
+async function pedirCorte(short, user = null) {
+  if (!short || short.request_id || short.state === 'descartada') return null;
+  const { rows: [ep] } = await db.query('SELECT id, project_id, editor_id FROM episodes WHERE id = $1', [short.episode_id]);
+  if (!ep) return null;
+  const nome = clean(short.titulo || short.trecho, 160);
+  const briefing = [`Short ${short.position + 1} do roteiro: ${short.trecho}`, short.descricao ? `Descrição: ${short.descricao}` : '',
+    '40 a 60 segundos, vertical. Gancho nos 3 primeiros segundos; termina chamando o vídeo completo.'].filter(Boolean).join('\n\n');
+  const req = await require('./contentRequests').create({
+    kind: 'corte', title: `Short ${short.position + 1} · ${nome}`, briefing, format: 'vertical', episode_id: ep.id,
+    assignee_id: ep.editor_id || null, due_on: null, priority: false, project_id: ep.project_id,
+  }, user);
+  await db.query('UPDATE roteiro_shorts SET request_id = $2, updated_at = now() WHERE id = $1 AND request_id IS NULL', [short.id, req.id]);
+  return req;
+}
+
+// Vídeo gravado: os Shorts de corte dele viram pedidos (os gravados à parte viram quando forem marcados).
+async function pedirCortes(episodeId, user = null) {
+  const { rows } = await db.query("SELECT * FROM roteiro_shorts WHERE episode_id = $1 AND origem = 'corte' AND request_id IS NULL AND state <> 'descartada' ORDER BY position", [episodeId]);
+  for (const s of rows) await pedirCorte(s, user);
+  return rows.length;
 }
 
 // Roteiro novo (equipe): o vídeo nasce com o próximo número do projeto, entra no fim da gravação escolhida e o texto em escrita.
@@ -283,7 +310,18 @@ async function saveProduction({ episodeId, fields }) {
   if (!sets.length) return { ok: true };
   await db.query('INSERT INTO episode_metadata (episode_id) VALUES ($1) ON CONFLICT (episode_id) DO NOTHING', [episodeId]);
   await db.query(`UPDATE episode_metadata SET ${sets.join(', ')} WHERE episode_id = $1`, vals);
+  // A Finalização (título do YouTube e texto da capa) começa com a 1ª opção do roteiro; o que já foi escrito lá não muda.
+  const { rows: [m] } = await db.query('SELECT title_options, thumb_briefs FROM episode_metadata WHERE episode_id = $1', [episodeId]);
+  await db.query(`UPDATE episode_metadata SET yt_title = coalesce(nullif(yt_title, ''), $2), thumb_text = coalesce(nullif(thumb_text, ''), $3)
+                   WHERE episode_id = $1`, [episodeId, (m.title_options || [])[0] || null, textoDaCapa((m.thumb_briefs || [])[0])]);
   return { ok: true };
+}
+
+// Texto da miniatura: o que vem depois de "Texto:"; sem isso, a primeira coisa entre aspas.
+function textoDaCapa(brief) {
+  const s = String(brief || '');
+  const m = s.match(/Texto:\s*"([^"]+)"/) || s.match(/"([^"]+)"/);
+  return m ? m[1].trim().slice(0, 120) : null;
 }
 
 async function saveShort({ shortId, fields }) {
@@ -301,5 +339,5 @@ async function saveShort({ shortId, fields }) {
 
 module.exports = {
   LABELS, statusOf, currentSession, listFor, getItem, getShort, saveText, answer, comment, setState, setShortRecorded,
-  saveProduction, saveShort, actorName, createRoteiro, addShort,
+  saveProduction, saveShort, actorName, createRoteiro, addShort, pedirCorte, pedirCortes, textoDaCapa,
 };
