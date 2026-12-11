@@ -310,3 +310,5 @@ noscript .toast { opacity: 1; transform: translate(-50%, 0); }
 .folha.saindo { animation: desce var(--t) var(--ease) forwards; }
 @keyframes desce { to { transform: translateY(16px); opacity: 0; } }
 @media (min-width: 700px) { .folha.saindo { animation-name: some; } @keyframes some { to { opacity: 0; } } }
+/* Espaço entre controles vizinhos ~12 pt (ACC-R25) */
+.nav { gap: 12px; } .ctl { gap: 12px; } .barra-ed { gap: 12px; }
