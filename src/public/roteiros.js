@@ -53,7 +53,14 @@
 
   // ---- folhas (<details class="menu">): uma por vez; foco entra; fundo inerte; Esc, Fechar e clique fora fecham; foco volta ----
   var fundo = function () { return $$('body > *').filter(function (el) { return !el.contains(document.activeElement) && el.id !== 'toast'; }); };
-  function fechar(d) { if (d.open) { d.open = false; } }
+  function fechar(d) {
+    if (!d.open) return;
+    var folha = $('.folha', d);
+    if (calmo || !folha) { d.open = false; return; }
+    if (folha.classList.contains('saindo')) return;
+    folha.classList.add('saindo');
+    setTimeout(function () { folha.classList.remove('saindo'); d.open = false; }, 180);
+  }
   $$('details.menu').forEach(function (d) {
     var sum = $('summary', d); var folha = $('.folha', d);
     var topo = folha && $('.topo', folha);
@@ -67,6 +74,7 @@
       b.addEventListener('click', function () { fechar(d); });
       topo.appendChild(b);
     }
+    sum.addEventListener('click', function (ev) { if (d.open) { ev.preventDefault(); fechar(d); } }); // fechar pelo botão também anima
     d.addEventListener('toggle', function () {
       if (d.open) {
         $$('details.menu[open]').forEach(function (o) { if (o !== d) fechar(o); });

@@ -145,7 +145,7 @@ li.lf.fs { background: none; border-left-color: var(--f2); } li.lf.fd { backgrou
 .nota { color: var(--text-2); font-size: var(--fs-sub); }
 .editavel { min-height: 50vh; padding: 12px; border: 1px dashed var(--ctl-border); border-radius: 12px; outline: none; }
 .editavel:focus { border-style: solid; border-color: var(--focus); }
-.barra-ed { display: flex; gap: 6px; margin: 4px 0 10px; }
+.barra-ed { display: flex; gap: 8px; margin: 4px 0 10px; }
 .barra-ed .bt { min-height: 44px; color: var(--text); background: var(--neutral-bg); }
 .cru { width: 100%; }
 
@@ -299,3 +299,14 @@ button:disabled { opacity: .55; cursor: default; }
 .folha .topo strong { flex: 1; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 noscript .toast { opacity: 1; transform: translate(-50%, 0); }
+
+/* Ícones em rem: crescem junto com a letra do navegador (o tamanho em px do helper vira a proporção). */
+.rt svg.icon[width="14"] { width: .875rem; height: .875rem; } .rt svg.icon[width="16"] { width: 1rem; height: 1rem; }
+.rt svg.icon[width="18"] { width: 1.125rem; height: 1.125rem; } .rt svg.icon[width="20"] { width: 1.25rem; height: 1.25rem; }
+.rt svg.icon[width="22"] { width: 1.375rem; height: 1.375rem; } .rt svg.icon[width="24"] { width: 1.5rem; height: 1.5rem; }
+.rt svg.icon[width="28"] { width: 1.75rem; height: 1.75rem; } .rt svg.icon[width="30"] { width: 1.875rem; height: 1.875rem; }
+.ctl { gap: 8px; }
+/* A folha também sai com movimento (desce e some); com movimento reduzido, fecha na hora. */
+.folha.saindo { animation: desce var(--t) var(--ease) forwards; }
+@keyframes desce { to { transform: translateY(16px); opacity: 0; } }
+@media (min-width: 700px) { .folha.saindo { animation-name: some; } @keyframes some { to { opacity: 0; } } }
