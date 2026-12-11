@@ -119,9 +119,9 @@ const commentsOf = (type, id) => db.query(
 // Equipe que acompanha o projeto e escreve roteiro: recebe os avisos do que veio pelo link.
 async function teamToNotify(projectId) {
   const { rows } = await db.query(
-    `SELECT DISTINCT u.id, u.role FROM users u LEFT JOIN project_members m ON m.user_id = u.id AND m.project_id = $1
+    `SELECT DISTINCT u.id, u.role, u.house FROM users u LEFT JOIN project_members m ON m.user_id = u.id AND m.project_id = $1
       WHERE u.active AND (m.user_id IS NOT NULL OR u.house)`, [projectId]);
-  return rows.filter((u) => can(u.role, 'pautas.write')).map((u) => u.id);
+  return rows.filter((u) => can(u, 'pautas.write', projectId)).map((u) => u.id);
 }
 
 async function notifyTeam(actor, projectId, { title, body = null, url }) {
