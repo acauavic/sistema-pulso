@@ -67,6 +67,14 @@ describe('roteiros: completar o módulo', () => {
     assert.match(ev, /Short 4: gravado/); assert.match(ev, /Short 4: descartado/);
   });
 
+  it('a página do vídeo no Studio abre com o roteiro descartado', async () => {
+    const p = await one('SELECT p.id, p.episode_id FROM pautas p JOIN episodes e ON e.id = p.episode_id WHERE e.project_id = 2 AND e.number = 9');
+    await gestao.act(`/roteiros/${p.id}/estado`, { mover: 'descartar' }, { from: `/roteiros/${p.id}` });
+    const r = await gestao.get(`/episodios/${p.episode_id}`);
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Descartado/);
+  });
+
   it('a lista leva a montar a gravação e a criar roteiro', async () => {
     const r = await gestao.get('/roteiros?projeto=2');
     assert.match(r.text, new RegExp(`href="/sessoes/${session}"`)); assert.match(r.text, /href="\/roteiros\/novo/);

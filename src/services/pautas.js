@@ -15,6 +15,7 @@ const STATES = {
   aprovacao: { label: 'Enviada para aprovação', badge: 'b-st-agendado' }, // plum: está com gente de fora
   ajustes: { label: 'Ajustes pedidos', badge: 'b-amber' },
   aprovada: { label: 'Aprovada', badge: 'b-green' },
+  descartada: { label: 'Descartado', badge: 'b-gray' }, // roteiro descartado no módulo Roteiros (guardado, fora do fluxo)
 };
 const ORDER = Object.keys(STATES);
 const isKind = (k) => Object.prototype.hasOwnProperty.call(KINDS, k);
