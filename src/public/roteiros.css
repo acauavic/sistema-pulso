@@ -295,3 +295,4 @@ button:disabled { opacity: .55; cursor: default; }
   :root[data-theme="light"] { --line: rgba(60, 60, 67, .4); --line-strong: rgba(60, 60, 67, .6); --muted: #48484A; --text-2: #2C2C2E; --ctl-border: #48484A; }
 }
 @media (prefers-reduced-transparency: reduce) { .nav { background: var(--bg); } .ctl { background: #28282A; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.folha .topo strong { flex: 1; }
