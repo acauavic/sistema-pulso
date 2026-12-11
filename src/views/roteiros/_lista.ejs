@@ -14,7 +14,7 @@
 <% }; %>
 <% if (aba === 'shorts') { %>
   <% var grupos = {}; shorts.forEach(function (s) { (grupos[s.episode_id] = grupos[s.episode_id] || []).push(s); }); %>
-  <% if (!shorts.length) { %><p class="vazio">Nenhum Short ainda.</p><% } %>
+  <% if (!shorts.length) { %><p class="vazio">Nenhum Short ainda.<% if (!rt.link) { %> Para criar, abra um vídeo e vá em Produção > Shorts.<% } %></p><% } %>
   <% Object.keys(grupos).forEach(function (k) { var g = grupos[k]; %>
     <h2 class="cab">Do vídeo <%= String(g[0].number).padStart(2, '0') %> · <%= g[0].episode_title %></h2>
     <ul class="grupo"><% g.forEach(function (s) { linha({ status: s.status, n: String(s.number).padStart(2, '0') + '.' + (s.position + 1), t: s.titulo || s.trecho, href: rt.base + '/shorts/' + s.id, check: s.origem === 'a_parte' ? rt.base + '/shorts/' + s.id : null, acao: 'gravado', extra: s.origem === 'corte' ? 'corte do vídeo' : 'gravado à parte' }); }); %></ul>

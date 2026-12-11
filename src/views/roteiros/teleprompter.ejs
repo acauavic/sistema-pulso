@@ -2,6 +2,7 @@
 <%# Teleprompter: tela preta, só o texto do roteiro, faixa de leitura e quatro controles grandes. Ajustes (velocidade, letra,
     espelho) ficam no aparelho. Toque no texto pausa; teclas: espaço, setas, Home, Esc. %>
 <% var voltar = typeof short !== 'undefined' && short ? rt.base + '/shorts/' + short.id : rt.base + '/' + item.id; %>
+<h1 class="oculto">Teleprompter: <%= item.title %></h1>
 <div class="tp" data-tp data-voltar="<%= voltar %>">
   <header class="nav tp-nav">
     <a class="bt" href="<%= voltar %>" aria-label="Fechar o teleprompter" title="Fechar (Esc)"><%- icon('x', 24) %></a>

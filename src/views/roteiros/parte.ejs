@@ -33,7 +33,7 @@
     <% (meta.thumb_briefs || []).forEach(function (t, i) { %><section class="cartao"><div class="rot"><span class="letra"><%= i + 1 %></span>Versão <%= i + 1 %></div><div class="val leve"><%- texto('<p>' + esc(t) + '</p>') %></div></section><% }); %>
     <p class="dica2">Sempre pelo menos duas versões, para o teste A/B.</p>
   <% } else if (parte === 'telao') { %>
-    <% if (!(meta.telao || []).length) { %><p class="vazio">Ainda sem números para o telão.</p><% } %>
+    <% if (!(meta.telao || []).length) { %><p class="vazio">Ainda sem números para o telão.</p><% if (podeEditar) { %><a class="pilula" href="<%= aqui %>?editar=1">Escrever números</a><% } %><% } %>
     <% if ((meta.telao || []).length) { %><ul class="lista simples"><% meta.telao.forEach(function (r) { %><li><span class="tx"><strong><%= r.dado %></strong><br><span class="fino"><%= r.fonte %></span></span></li><% }); %></ul><% } %>
   <% } else if (parte === 'descricao') { %>
     <section class="cartao"><div class="rot">Primeira linha da descrição<% if (meta.yt_description) { %><%- copia(meta.yt_description) %><% } %></div><div class="val leve"><%= meta.yt_description || 'Ainda sem descrição.' %></div></section>

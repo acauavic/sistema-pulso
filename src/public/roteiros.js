@@ -57,6 +57,11 @@
   $$('details.menu').forEach(function (d) {
     var sum = $('summary', d); var folha = $('.folha', d);
     var topo = folha && $('.topo', folha);
+    if (folha) {
+      folha.setAttribute('role', 'dialog'); folha.setAttribute('aria-modal', 'true');
+      var tit = topo && $('strong', topo);
+      if (tit) { tit.id = tit.id || 'folha-' + Math.random().toString(36).slice(2, 8); folha.setAttribute('aria-labelledby', tit.id); }
+    }
     if (topo && !$('[data-fecha]', topo)) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'bt'; b.setAttribute('data-fecha', ''); b.textContent = 'Fechar';
       b.addEventListener('click', function () { fechar(d); });
@@ -67,6 +72,7 @@
         $$('details.menu[open]').forEach(function (o) { if (o !== d) fechar(o); });
         body.classList.add('travado');
         $$('main, #lado, .ctl, .vista').forEach(function (el) { if (!el.contains(d)) el.inert = true; });
+        var barra = d.closest('.nav'); if (barra) Array.prototype.forEach.call(barra.children, function (el) { if (el !== d) el.inert = true; });
         var primeiro = folha && $('a, button:not([data-fecha]), input, select, textarea', folha);
         if (primeiro) primeiro.focus();
       } else {
