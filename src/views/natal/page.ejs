@@ -1,0 +1,250 @@
+<%- include('_head', { title: 'Natal que Pulsa · Pulso Podcast em prol do CEPAC Barueri' }) %>
+<%
+  const icon = (name, size) => include('_icons', { name, size });
+  // três momentos: há cartinha livre; todas foram adotadas; nenhuma foi cadastrada ainda (não é "todas adotadas")
+  const temCartinha = livres > 0;
+  const semCadastro = totalCartinhas === 0;
+  const cartaHref = temCartinha ? `${base}/cartinha` : `${base}/pix`;
+  const cartaFlow = temCartinha ? 'cartinha' : 'pix';
+  const base10 = [];
+  const fonte = nomes.concat(['o seu nome aqui']);
+  while (base10.length < 10) fonte.forEach((n) => { if (base10.length < Math.max(10, fonte.length)) base10.push(n); });
+  const loop = base10.concat(base10);
+  const comFila = s.aberta && new Set(amostra.map((c) => c.presente)).size >= 3; // tudo igual não vira vitrine
+  const foto = (f) => `${base}/a/natal/img/fotos/${f}?v=${assetV}`;
+%>
+<body class="np">
+<a class="np-skip" href="#topo">Pular para o conteúdo</a>
+
+<header class="np-header">
+  <div class="np-wrap np-header-in">
+    <a class="np-brand" href="#topo"><%- icon('batimento') %><%- include('_wordmark') %></a>
+    <nav class="np-nav" aria-label="Seções">
+      <a href="#quem">Para quem vai</a>
+      <a href="#participar">Como participar</a>
+      <a href="#empresas">Empresas</a>
+    </nav>
+    <% if (s.aberta) { %><a class="np-btn np-btn-main np-btn-sm np-head-cta" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><span class="np-cta-long">Adotar uma cartinha</span><span class="np-cta-short">Doar</span></a><% } %>
+  </div>
+</header>
+
+<main>
+<section id="topo" class="np-hero<%= fotos.hero ? ' np-hero-photo' : '' %>">
+  <% if (fotos.hero) { %><img class="np-hero-img" src="<%= foto(fotos.hero) %>" alt="Duas meninas sorrindo numa oficina do CEPAC Barueri" fetchpriority="high" decoding="async"><% } %>
+  <div class="np-wrap np-hero-in">
+  <div class="np-hero-main">
+    <span class="np-eyebrow">Natal que Pulsa · CEPAC Barueri · até 31/12</span>
+    <% if (!s.aberta) { %>
+    <h1 class="np-display np-h1">Faça um Natal <em>pulsar.</em></h1>
+    <p class="np-closed">A campanha está encerrada. Obrigado a todo mundo que fez um Natal pulsar.</p>
+    <% } else if (semCadastro) { %>
+    <h1 class="np-display np-h1">Mais de 220 crianças e adolescentes esperam o Natal no CEPAC.</h1>
+    <p class="np-lede">Qualquer valor vai direto para a conta do CEPAC Barueri e vira presente de Natal.</p>
+    <div class="np-actions"><a class="np-btn np-btn-main np-btn-lg" href="<%= base %>/pix" data-flow="pix">Doar agora</a></div>
+    <p class="np-soon-note"><%- icon('envelope', 18) %>As cartinhas chegam em breve.</p>
+    <% } else if (temCartinha) { %>
+    <h1 class="np-display np-h1"><span class="np-h1-n"><%= livres %></span> <%= livres === 1 ? 'cartinha ainda está' : 'cartinhas ainda estão' %> sem ninguém.</h1>
+    <p class="np-lede">Cada uma é o presente de Natal de uma criança ou adolescente do CEPAC Barueri. Você doa por PIX, direto para o CEPAC, e seu nome entra na nossa linha de batimento. A gente é só o canal.</p>
+    <div class="np-actions">
+      <a class="np-btn np-btn-main np-btn-lg" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><%- icon('envelope') %>Adotar uma cartinha</a>
+      <a class="np-btn np-btn-ghost np-btn-lg" href="<%= base %>/pix" data-flow="pix">Doar outro valor</a>
+    </div>
+    <% } else { %>
+    <h1 class="np-display np-h1">Todas as cartinhas foram adotadas.</h1>
+    <p class="np-lede">Ainda dá para ajudar: qualquer valor vai direto para a conta do CEPAC Barueri.</p>
+    <div class="np-actions"><a class="np-btn np-btn-main np-btn-lg" href="<%= base %>/pix" data-flow="pix">Doar agora</a></div>
+    <% } %>
+  </div>
+  <aside class="np-countdown">
+    <% if (dias > 0) { %>
+    <span class="np-mono np-accent"><%= s.aberta && temCartinha ? `${livres === 1 ? 'A CARTINHA TEM' : `AS ${livres} CARTINHAS TÊM`}` : 'A CAMPANHA FECHA EM' %></span>
+    <div class="np-count"><span class="np-count-n"><%= dias %></span><span class="np-count-l"><%= dias === 1 ? 'dia' : 'dias' %></span></div>
+    <% } else if (dias === 0) { %>
+    <span class="np-mono np-accent">A CAMPANHA FECHA</span>
+    <div class="np-count"><span class="np-count-l np-count-today">hoje</span></div>
+    <% } else { %>
+    <span class="np-mono np-accent">A CAMPANHA FECHOU EM 31/12</span>
+    <% } %>
+    <svg class="np-count-beat" viewBox="0 0 620 140" fill="none" aria-hidden="true"><path d="M8 100 H176 L200 80 L224 112 L310 30 L396 112 L420 80 L444 100 H612" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="np-star" d="M310 2 L313.2 10.6 L322.4 11 L315.2 16.7 L317.6 25.5 L310 20.5 L302.4 25.5 L304.8 16.7 L297.6 11 L306.8 10.6 Z"/></svg>
+    <% if (dias < 0) { %><p>Obrigado a todo mundo que fez um Natal pulsar.</p><% } %>
+  </aside>
+  </div>
+</section>
+
+<section class="np-line" aria-label="Quem já fez o Natal pulsar">
+  <div class="np-wrap np-line-head">
+    <span class="np-eyebrow np-accent">Linha de batimento · quem já fez pulsar</span>
+    <span class="np-line-aside"><span class="np-voice">Sem ranking. Só gente.</span><button class="np-line-pause" type="button" data-line-pause aria-pressed="false" hidden>Pausar</button></span>
+  </div>
+  <div class="np-line-track">
+    <ul class="np-line-loop" data-line>
+      <% loop.forEach((n, i) => { %>
+      <li class="np-line-item<%= i >= fonte.length ? ' np-line-rep' : '' %>"<%= i >= base10.length ? ' aria-hidden="true"' : '' %>>
+        <svg viewBox="0 0 240 120" fill="none" aria-hidden="true"><path d="M0 84 H70 L88 64 L104 98 L122 40 L140 98 L156 70 L170 84 H240" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle class="np-dot-<%= i % 3 %>" cx="122" cy="40" r="6"/></svg>
+        <span class="np-hand"><%= n %></span>
+      </li>
+      <% }) %>
+    </ul>
+  </div>
+  <div class="np-wrap np-line-foot">Doou? Seu nome entra aqui.</div>
+</section>
+
+<section id="quem" class="np-wrap np-section np-who">
+  <% if (fotos.dia.length) { %>
+  <div class="np-photos np-photos-<%= Math.min(fotos.dia.length, 3) %>">
+    <% fotos.dia.slice(0, 3).forEach((f) => { %><img class="np-rise" src="<%= foto(f) %>" alt="Crianças em atividade no CEPAC Barueri" loading="lazy" decoding="async"><% }) %>
+  </div>
+  <% } %>
+  <div class="np-who-text np-rise">
+    <span class="np-eyebrow np-red">Para quem vai</span>
+    <h2 class="np-display np-h2">Mais de 220 crianças e adolescentes do Parque Imperial, em Barueri.</h2>
+    <p>Têm de 6 a 17 anos. Fora do horário da escola, estão no CEPAC: biblioteca, horta, dança, teatro, coral e rap.</p>
+  </div>
+</section>
+
+<section id="participar" class="np-bone">
+  <div class="np-wrap np-section">
+    <div class="np-section-head">
+      <span class="np-eyebrow np-red">Como participar</span>
+      <h2 class="np-display np-h2"><% if (comFila) { %>Estas ainda estão esperando.<% } else { %>Dois jeitos. <em class="np-red">Escolha o seu.</em><% } %></h2>
+    </div>
+    <% if (comFila) { %>
+    <% const fila = []; while (fila.length < 6) amostra.forEach((c) => fila.push(c)); %>
+    <div class="np-minis-track np-rise">
+      <ul class="np-minis" aria-label="Algumas das cartinhas que ainda esperam">
+        <% fila.concat(fila).forEach((c, i) => { %>
+        <li class="np-mini"<%= i >= amostra.length ? ' aria-hidden="true"' : '' %>>
+          <span class="np-mono np-red">CARTINHA•<%= c.numero %></span>
+          <span class="np-kid">Meu Natal vai pulsar com…</span>
+          <span class="np-kid np-mini-presente"><%= c.presente %></span>
+          <span class="np-kid np-mini-who"><%= c.nome %>, <%= c.faixa %></span>
+        </li>
+        <% }) %>
+      </ul>
+    </div>
+    <% } %>
+    <div class="np-ways np-rise">
+      <div class="np-way np-way-cartinha">
+        <div class="np-way-top"><span class="np-eyebrow">A cartinha</span><span class="np-accent"><%- icon('envelope', 48) %></span></div>
+        <h3 class="np-display np-h3">Adote uma <em>cartinha.</em></h3>
+        <p>Cada cartinha é de uma criança que está pedindo um presente. Você doa o valor e ele chega até a mão dela.</p>
+        <ol class="np-steps">
+          <li><span class="np-mono np-accent">01</span><span>Você pega uma cartinha e vê o pedido</span></li>
+          <li><span class="np-mono np-accent">02</span><span>Doa o valor do presente por PIX</span></li>
+          <li><span class="np-mono np-accent">03</span><span>O CEPAC compra e entrega para ela</span></li>
+        </ol>
+        <p class="np-way-note">O nome na cartinha é inventado, para proteger a criança.</p>
+        <% if (s.aberta && semCadastro) { %><span class="np-mono np-accent np-soon-tag">AS CARTINHAS CHEGAM EM BREVE</span><% } else if (s.aberta) { %><a class="np-btn np-btn-main" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><% if (temCartinha) { %>Pegar uma cartinha<% } else { %><%- icon('arvore') %>Todas as cartinhas foram adotadas<% } %></a><% } %>
+      </div>
+      <div class="np-way np-way-pix">
+        <div class="np-way-top"><span class="np-eyebrow np-red">Outro valor</span><span class="np-red"><%- icon('pulso', 48) %></span></div>
+        <h3 class="np-display np-h3">Prefere escolher <em class="np-red">o valor?</em></h3>
+        <p>Qualquer quantia vai direto para a conta do CEPAC Barueri (CNPJ 65.698.052/0001-29). O Pulso não recebe nada.</p>
+        <% if (s.aberta) { %><div class="np-chips" aria-label="Escolha um valor para doar">
+          <% ['50', '100', '200'].forEach((v) => { %><a class="np-chip" href="<%= base %>/pix?valor=<%= v %>" data-flow="pix" data-valor="<%= v %>">R$ <%= v %></a><% }) %>
+          <a class="np-chip" href="<%= base %>/pix?valor=outro" data-flow="pix" data-valor="outro">Outro valor</a>
+        </div><% } %>
+        <% if (s.aberta) { %><a class="np-btn np-btn-main np-push" href="<%= base %>/pix" data-flow="pix">Doar agora</a><% } %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cepac" class="np-wrap np-section np-rise">
+  <div class="np-cepac">
+    <div class="np-cepac-text">
+      <div class="np-cepac-tag"><% if (s.linkCepac) { %><a class="np-logo-plate" href="<%= s.linkCepac %>" target="_blank" rel="noopener"><% } else { %><span class="np-logo-plate"><% } %><img src="<%= base %>/a/natal/img/cepac.webp?v=<%= assetV %>" alt="CEPAC Barueri" width="91" height="72"><%- s.linkCepac ? '</a>' : '</span>' %><span class="np-mono np-accent">PARA QUEM VAI</span></div>
+      <h2 class="np-display np-h2">CEPAC <em>Barueri.</em></h2>
+      <p class="np-voice np-voice-lg">Há 33 anos protegendo crianças e adolescentes dos riscos sociais.</p>
+      <p>A Associação para Proteção das Crianças e Adolescentes nasceu em 1993, no Parque Imperial, e trabalha com convivência, educação e preparo para o primeiro emprego.</p>
+      <div class="np-seals"><span>SELO DOAR 2024</span><span>100 MELHORES ONGS PARA DOAR</span><span>CEBAS</span></div>
+    </div>
+    <div class="np-video">
+      <iframe src="https://www.youtube-nocookie.com/embed/AsPbgbMiDzw?rel=0" title="Vídeo institucional do CEPAC Barueri" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    </div>
+  </div>
+  <div class="np-stats">
+    <div><span class="np-stat">33 anos</span><span>de trabalho em Barueri, desde 1993</span></div>
+    <div><span class="np-stat">220+</span><span>crianças e adolescentes de 6 a 17 anos nos serviços de convivência</span></div>
+    <div><span class="np-stat">100%</span><span>das crianças atendidas matriculadas no ensino regular</span></div>
+    <div><span class="np-stat">91%</span><span>dos jovens aprendizes têm ali o primeiro emprego</span></div>
+  </div>
+</section>
+
+<section id="empresas" class="np-bone">
+  <div class="np-wrap np-section np-biz">
+    <div class="np-biz-text">
+      <span class="np-mono np-red">PARA EMPRESAS</span>
+      <h2 class="np-display np-h2">Sua empresa fazendo o Natal <em class="np-red">pulsar.</em></h2>
+      <p>Escolha uma cota, faça a doação direto ao CEPAC e apareça como apoiadora em toda a campanha.</p>
+      <ul class="np-perks">
+        <li><span class="np-red"><%- icon('check') %></span><span><b>Sua marca nos materiais</b> da campanha</span></li>
+        <li><span class="np-red"><%- icon('check') %></span><span><b>Post no Instagram do Pulso</b> como empresa apoiadora</span></li>
+        <li><span class="np-red"><%- icon('check') %></span><span><b>Logo neste site</b>, na seção de apoiadores</span></li>
+      </ul>
+    </div>
+    <div class="np-quotas">
+      <div class="np-quota"><div><span class="np-mono np-red">COTA BATIMENTO</span><span class="np-muted">Para entrar na linha</span></div><span class="np-display np-quota-v">R$ 1.000</span></div>
+      <div class="np-quota np-quota-main"><div><span class="np-mono np-accent">COTA PULSO FORTE</span><span>Para quem quer ir além</span></div><span class="np-display np-quota-v">R$ 2.500<small>+</small></span></div>
+      <div class="np-quota"><div><span class="np-mono np-red">COTA DO SEU JEITO</span><span class="np-muted">Você define o valor</span></div><span class="np-voice np-quota-free">valor livre</span></div>
+      <% if (empresaWa) { %><a class="np-btn np-btn-main np-btn-wide" href="<%= empresaWa %>" target="_blank" rel="noopener"><span class="np-accent"><%- icon('whatsapp', 24) %></span>Falar com a produtora no WhatsApp</a><% } %>
+      <span class="np-muted np-center">A doação da cota vai direto ao CEPAC.</span>
+    </div>
+  </div>
+</section>
+
+<section id="apoiadoras" class="np-wrap np-section" aria-label="Empresas apoiadoras">
+  <div class="np-supp-head">
+    <div><span class="np-mono np-accent">EMPRESAS APOIADORAS</span><h2 class="np-display np-h2s">Quem faz o Natal <em>pulsar com a gente.</em></h2></div>
+    <a class="np-link" href="#empresas">Quero minha empresa aqui →</a>
+  </div>
+  <div class="np-supp-grid">
+    <% apoiadoras.forEach((a) => { %>
+    <% if (a.link) { %><a class="np-supp" href="<%= a.link %>" target="_blank" rel="noopener"><% } else { %><div class="np-supp"><% } %>
+      <img src="<%= base %>/apoiadora/<%= a.id %>/logo?v=<%= encodeURIComponent(a.logo_key) %>" alt="<%= a.nome %>" loading="lazy" decoding="async">
+    <% if (a.link) { %></a><% } else { %></div><% } %>
+    <% }) %>
+    <% for (let i = 0; i < Math.max(4, 8 - apoiadoras.length); i++) { %>
+    <a class="np-supp np-supp-empty" href="#empresas"><%- icon('mais') %>sua marca aqui</a>
+    <% } %>
+  </div>
+</section>
+
+<section class="np-faq" aria-labelledby="duvidas">
+  <h2 id="duvidas" class="np-display np-h2s">Dúvidas</h2>
+  <div>
+    <details><summary>O dinheiro passa pelo Pulso?</summary><p>Não. O PIX cai direto na conta do CEPAC Barueri. O Pulso Podcast é só o canal da campanha.</p></details>
+    <details><summary>Como sei que o CEPAC é sério?</summary><p>São 33 anos de trabalho, com certificação CEBAS, registro nos conselhos municipais e o Selo Doar de Gestão e Transparência 2024. Assista ao vídeo institucional e conheça a instituição em cepacbarueri.org.br.</p></details>
+    <details><summary>Como a criança recebe o presente da cartinha?</summary><p>O CEPAC usa o valor doado para comprar o presente pedido e entrega para a criança. As cartinhas são preparadas junto com a instituição.</p></details>
+    <details><summary>Posso adotar mais de uma cartinha?</summary><p>Pode. Depois de doar, é só pegar outra.</p></details>
+    <details><summary>Como meu nome entra na linha de batimento?</summary><p>Com o nome que você informar antes de doar, assim que o CEPAC confirmar o PIX. Se preferir ficar anônimo, é só desmarcar a opção no formulário.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="np-footer">
+  <div class="np-wrap">
+    <% if (fotos.fim) { %><img class="np-final-img" src="<%= foto(fotos.fim) %>" alt="Menina sorrindo numa sala do CEPAC Barueri" loading="lazy" decoding="async"><% } %>
+    <div class="np-final">
+      <div class="np-final-text"><h2 class="np-display np-h1s"><% if (dias >= 0) { %>A campanha vai até 31 de dezembro.<% } else { %>Faça um Natal <em>pulsar.</em><% } %></h2><% if (s.aberta && dias >= 0) { %><p class="np-voice">Ainda dá tempo de fazer um Natal pulsar.</p><% } %></div>
+      <% if (s.aberta) { %><div class="np-actions">
+        <% if (semCadastro) { %><a class="np-btn np-btn-main" href="<%= base %>/pix" data-flow="pix">Doe via PIX</a><% } else { %>
+        <a class="np-btn np-btn-main" href="<%= cartaHref %>" data-flow="<%= cartaFlow %>"><%= temCartinha ? 'Adotar uma cartinha' : 'Todas as cartinhas foram adotadas' %></a>
+        <a class="np-btn np-btn-ghost" href="<%= base %>/pix" data-flow="pix">Doar outro valor</a><% } %>
+      </div><% } %>
+    </div>
+    <div class="np-credits">
+      <div><span class="np-mono np-dim">REALIZAÇÃO</span><div class="np-credits-logos">
+        <% [['linkHealthscale', 'healthscale.svg', 'HealthScale', 'np-logo-hs', ''], ['linkBlackhouse', 'black-house.webp', 'Estúdio Black House', 'np-logo-bh', ''], ['linkIgreja640', 'igreja-640.webp', 'Igreja 640', 'np-logo-640', ' width="480" height="136"']].forEach(([key, file, alt, cls, size]) => { const href = s[key]; %>
+        <% if (href) { %><a class="np-logo-link" href="<%= href %>" target="_blank" rel="noopener"><% } %><img src="<%= base %>/a/natal/img/<%= file %>?v=<%= assetV %>" alt="<%= alt %>" class="<%= cls %>"<%- size %> loading="lazy"><% if (href) { %></a><% } %>
+        <% }) %>
+      </div></div>
+      <div><span class="np-mono np-dim">EM PROL DE</span><% if (s.linkCepac) { %><a class="np-logo-plate np-logo-plate-sm" href="<%= s.linkCepac %>" target="_blank" rel="noopener"><% } else { %><span class="np-logo-plate np-logo-plate-sm"><% } %><img src="<%= base %>/a/natal/img/cepac.webp?v=<%= assetV %>" alt="CEPAC Barueri" width="66" height="52" loading="lazy"><%- s.linkCepac ? '</a>' : '</span>' %></div>
+    </div>
+    <div class="np-mono np-dim np-foot-line"><span>UMA CAMPANHA DO <a href="https://instagram.com/pulsopodcast" target="_blank" rel="noopener">@PULSOPODCAST</a></span><span>#NATALQUEPULSA · 2026</span></div>
+  </div>
+</footer>
+
+<%- include('_flow') %>
+</body>
+</html>

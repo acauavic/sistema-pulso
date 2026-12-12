@@ -1,0 +1,16 @@
+<%# Janela de follow-up. Variáveis: id, done (contato feito), followCtx (quick, today, base, subjectId, name). %>
+<dialog class="modal" id="<%= id %>" aria-labelledby="<%= id %>-h" <%= (!done && openModal === 'followup') ? 'data-open-on-load' : '' %>>
+  <form method="post" action="<%= followCtx.base %>/<%= followCtx.subjectId %>/follow-up" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <% if (done) { %><input type="hidden" name="feito" value="1"><% } %>
+    <h2 id="<%= id %>-h"><%= done ? 'Contato registrado. Quando falar de novo?' : 'Quando falar de novo?' %></h2>
+    <p class="small muted"><%= followCtx.name %>. No dia você recebe um aviso; se passar, o cartão fica vermelho até alguém agir.</p>
+    <div class="stage-pick" role="radiogroup" aria-label="Quando">
+      <% followCtx.quick.forEach(function (q, i) { %>
+      <label class="choice"><input type="radio" name="quando" value="<%= q.date %>" <%= i === 1 ? 'checked' : '' %>><span><strong><%= q.label %></strong><span class="small muted"><%= q.weekday %>, <%= q.short %></span></span></label>
+      <% }) %>
+    </div>
+    <label>Ou escolha outra data<input type="date" name="outra" min="<%= followCtx.today %>"></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit"><%= done ? 'Agendar próximo' : 'Marcar follow-up' %></button><button class="btn ghost" type="button" data-modal-close>Agora não</button></div>
+  </form>
+</dialog>

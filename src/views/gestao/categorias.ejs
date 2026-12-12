@@ -1,0 +1,80 @@
+<%- include('../partials/head') %>
+<%
+  // Gestão > Sistema > Categorias: tipos de vídeo (pedidos de conteúdo, rotinas e a meta "Vídeos entregues") e categorias de tarefa.
+  // Os que já existiam vêm marcados "padrão"; tudo se renomeia e se desativa (não se apaga: o histórico continua com o nome).
+  var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
+  var section = function (type, list, use, cfg) { %>
+  <div class="pane" id="pane-<%= type %>" data-pane-id="<%= type %>">
+    <section class="card">
+      <div class="row spread">
+        <div><h2><%= cfg.title %></h2><p class="small muted m-0"><%= cfg.lead %></p></div>
+        <button class="btn primary" type="button" data-modal-open="cat-novo-<%= type %>"><%- icon('plus') %> <%= cfg.add %></button>
+      </div>
+      <ul class="plain cat-list">
+        <% list.forEach(function (c) { var n = use[c.key] || 0; %>
+        <li class="cat-row <%= c.active ? '' : 'off' %>">
+          <span class="cat-name"><strong><%= c.label %></strong><% if (c.builtin) { %> <span class="badge b-gray">padrão</span><% } %><% if (!c.active) { %> <span class="badge b-gray">desativado</span><% } %><% if (type === 'video') { var sm = rules.summary(c.key); %><span class="cat-rules mono small muted"><%= sm ? sm.toUpperCase() : 'SEM REGRA · TODOS OS FORMATOS · REDES DE SEMPRE' %></span><% } %></span>
+          <span class="mono small muted"><%= n %> <%= n === 1 ? cfg.one : cfg.many %></span>
+          <span class="row cat-actions">
+            <% if (type === 'video') { %><button class="btn sm ghost" type="button" data-modal-open="cat-regras-<%= c.key %>"><%- icon('sliders-horizontal', 14) %> Regras</button><% } %>
+            <button class="btn sm ghost" type="button" data-fill-modal="cat-renomear" data-fill-action="/gestao/categorias/<%= cfg.slug %>/<%= c.key %>" data-fill="<%= JSON.stringify({ label: c.label }) %>"><%- icon('pencil', 14) %> Renomear</button>
+            <form method="post" action="/gestao/categorias/<%= cfg.slug %>/<%= c.key %>" class="inline"><%- csrfField %><input type="hidden" name="ativo" value="<%= c.active ? '0' : '1' %>">
+              <label class="switch" title="<%= c.active ? 'Desativar: some das listas de escolha; o que já existe continua com o nome' : 'Ativar de novo' %>"><input type="checkbox" role="switch" <%= c.active ? 'checked' : '' %> data-autosubmit aria-label="<%= c.label %> ativo"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= c.active ? 'ATIVO' : 'DESATIVADO' %></span></label>
+            </form>
+          </span>
+        </li>
+        <% }) %>
+      </ul>
+    </section>
+    <% if (type === 'video') list.forEach(function (c) { var r = rules.of(c.key); %>
+    <dialog class="modal" id="cat-regras-<%= c.key %>" aria-labelledby="cat-regras-<%= c.key %>-h">
+      <form method="post" action="/gestao/categorias/video/<%= c.key %>/regras" class="stack"><%- csrfField %>
+        <h2 id="cat-regras-<%= c.key %>-h">Regras de <%= c.label %></h2>
+        <fieldset class="stack-sm"><legend>Formatos aceitos</legend>
+          <div class="rules-list"><% rules.FORMATS.forEach(function (f) { %><label class="chip-radio"><input type="checkbox" name="formatos" value="<%= f %>" <%= r.formats.indexOf(f) >= 0 ? 'checked' : '' %>><span><%= rules.LABELS[f] %></span></label><% }) %></div>
+          <p class="field-help">Vídeo em outro formato recebe um aviso no corte e na hora de publicar. Nenhum marcado: aceita todos.</p>
+        </fieldset>
+        <fieldset class="stack-sm"><legend>Capas que nascem</legend>
+          <div class="rules-list"><% rules.SIZES.forEach(function (z) { %><label class="chip-radio"><input type="checkbox" name="capas" value="<%= z %>" <%= r.sizes.indexOf(z) >= 0 ? 'checked' : '' %>><span><%= rules.SIZE_LABELS[z] %></span></label><% }) %></div>
+          <p class="field-help">Em pé vai para Reels, TikTok e Shorts; deitada é a miniatura do YouTube. Nenhuma marcada: a capa segue o formato do vídeo (horizontal ganha a 16:9; vertical e quadrado, a 9:16). Corte horizontal que vai também para Instagram e TikTok pede as duas.</p>
+        </fieldset>
+        <fieldset class="stack-sm"><legend>Redes já marcadas ao publicar</legend>
+          <div class="rules-list"><% rules.networks.forEach(function (n) { %><label class="chip-radio"><input type="checkbox" name="redes" value="<%= n.key %>" <%= r.networks.indexOf(n.key) >= 0 ? 'checked' : '' %>><span><%= n.label %></span></label><% }) %></div>
+          <p class="field-help">As outras continuam disponíveis na janela de publicar. No Publicar em massa e na agenda da semana, o corte sai só nas redes marcadas aqui. Nenhuma marcada: <%= rules.defaults.map(function (k) { return (rules.networks.find(function (n) { return n.key === k; }) || { label: k }).label; }).join(', ') %>.</p>
+        </fieldset>
+        <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+      </form>
+    </dialog>
+    <% }); %>
+    <dialog class="modal" id="cat-novo-<%= type %>" aria-labelledby="cat-novo-<%= type %>-h">
+      <form method="post" action="/gestao/categorias/<%= cfg.slug %>" class="stack"><%- csrfField %>
+        <h2 id="cat-novo-<%= type %>-h"><%= cfg.add %></h2>
+        <label>Nome<input type="text" name="label" maxlength="60" required placeholder="<%= cfg.ph %>"></label>
+        <p class="small muted"><%= cfg.after %></p>
+        <div class="row modal-actions"><button class="btn primary" type="submit">Criar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+      </form>
+    </dialog>
+  </div>
+<% }; %>
+<div class="page-head"><div><span class="kicker">Gestão · Sistema</span><h1>Categorias</h1></div></div>
+<%- include('../partials/gestao-nav', { active: 'categorias' }) %>
+<p class="lead">Os tipos de vídeo que o editor faz e as categorias das tarefas. Crie os seus, renomeie e desative o que não usa mais: o que já existe continua com o nome.</p>
+
+<div class="tabs-wrap" data-tabs data-default="video">
+  <div class="seg seg-tabs" role="tablist" aria-label="O que configurar">
+    <button type="button" role="tab" data-tab-btn="video">Tipos de vídeo <span class="mono"><%= videos.filter(function (v) { return v.active; }).length %></span></button>
+    <button type="button" role="tab" data-tab-btn="tarefa">Categorias de tarefa <span class="mono"><%= tasks.filter(function (t) { return t.active; }).length %></span></button>
+  </div>
+  <% section('video', videos, vUse, { slug: 'video', title: 'Tipos de vídeo', lead: 'Aparecem em Pedir conteúdo, nas rotinas que se repetem e na meta "Vídeos entregues".', add: 'Novo tipo de vídeo', ph: 'ex.: Vídeo de bastidor', one: 'pedido', many: 'pedidos', after: 'O tipo novo já aparece em Pedir conteúdo, nas rotinas e nas metas.' }) %>
+  <% section('tarefa', tasks, tUse, { slug: 'tarefa', title: 'Categorias de tarefa', lead: 'Aparecem ao criar uma tarefa e nas rotinas.', add: 'Nova categoria', ph: 'ex.: Financeiro', one: 'tarefa', many: 'tarefas', after: 'A categoria nova já aparece ao criar uma tarefa e nas rotinas.' }) %>
+</div>
+
+<dialog class="modal" id="cat-renomear" aria-labelledby="cat-renomear-h">
+  <form method="post" action="" class="stack" data-fill-form><%- csrfField %>
+    <h2 id="cat-renomear-h">Renomear</h2>
+    <label>Nome<input type="text" name="label" maxlength="60" required></label>
+    <p class="small muted">O nome novo vale em todo o sistema, inclusive no que já existe.</p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<%- include('../partials/foot') %>
