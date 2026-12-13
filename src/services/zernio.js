@@ -131,12 +131,19 @@ function buildPhotoPost({ id, media, platforms, title, description, photoUrls, a
 
 // Resultados por rede no formato do painel (o mesmo do Upload-Post).
 const STATES = { published: 'completed', failed: 'failed', cancelled: 'failed' };
+// A Zernio segura o post (pending) quando a conta está sem saldo e explica em errorMessage: vira falha com o motivo, em vez de
+// "processando" por até 24 h sem dizer nada (ela mesma desiste depois). Saldo posto depois: reenviar pelo painel.
+const HELD = /balance (?:was|is) \$?0\b|add funds/i;
 function normalizeResults(post) {
-  return (post?.platforms || []).map((p) => ({
-    platform: FROM_ZERNIO[p.platform] || p.platform, ok: p.status === 'published', skipped: false,
-    status: STATES[p.status] || 'processing', url: p.platformPostUrl || null, post_id: p.platformPostId || null,
-    error: ['failed', 'cancelled'].includes(p.status) ? (p.errorMessage || 'falhou') : null,
-  }));
+  return (post?.platforms || []).map((p) => {
+    const held = p.status === 'pending' && HELD.test(String(p.errorMessage || ''));
+    const failed = ['failed', 'cancelled'].includes(p.status) || held;
+    return {
+      platform: FROM_ZERNIO[p.platform] || p.platform, ok: p.status === 'published', skipped: false,
+      status: held ? 'failed' : (STATES[p.status] || 'processing'), url: p.platformPostUrl || null, post_id: p.platformPostId || null,
+      error: failed ? (p.errorMessage || 'falhou') : null,
+    };
+  });
 }
 
 // Envia. Devolve { simulated, request_id (id do post na Zernio), results, done, fieldNames }. Sem ZERNIO_LIVE não chama nada.
@@ -161,7 +168,10 @@ async function status({ request_id }) {
   }
   const post = json.post || json;
   const results = normalizeResults(post);
-  const state = { published: 'publicado', partial: 'parcial', failed: 'erro', cancelled: 'erro' }[post.status] || 'enviando';
+  let state = { published: 'publicado', partial: 'parcial', failed: 'erro', cancelled: 'erro' }[post.status] || 'enviando';
+  if (state === 'enviando' && results.length && results.every((r) => r.status !== 'processing')) { // nada mais andando (ex.: segurado sem saldo)
+    state = results.every((r) => r.ok) ? 'publicado' : results.some((r) => r.ok) ? 'parcial' : 'erro';
+  }
   const error = state === 'erro' ? (results.find((r) => r.error)?.error || 'O envio falhou.') : null;
   return { state, results, error };
 }

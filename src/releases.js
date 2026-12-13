@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.20.3', date: '2026-12-13', title: 'Rede desligada fica de fora também do que já estava agendado; o motivo do X sem saldo aparece',
+    items: [
+      { kind: 'correcao', text: 'Post agendado antes de a rede ser desativada ia para ela mesmo assim. Agora, na hora de sair, a rede desativada fica de fora (aparece como "Desativada", sem falha e sem nova tentativa), e o que estava esperando resposta dela para de esperar.' },
+      { kind: 'correcao', text: 'Quando a Zernio está sem saldo (cada post no X é cobrado lá), o painel dizia "A rede recusou sem dizer o motivo" e tentava de novo. Agora diz que o provedor está sem saldo, não tenta de novo sozinho e não deixa a publicação presa em "enviando" por um dia.' },
+      { kind: 'ajuste', text: 'Conteúdo: a falha numa rede desativada não aparece mais como "Falhou em …" no cartão nem no filtro "Falha ao publicar".' },
+    ],
+  },
+  {
     version: '2.20.2', date: '2026-12-10', title: 'Natal que Pulsa só online',
     items: [
       { kind: 'ajuste', text: 'A página da campanha (/natal) fala só da arrecadação online. O Pulso ao vivo de 15/12, os ingressos e os benefícios de evento para empresas saíram dela, e os campos de ingresso e endereço saíram do painel.' },

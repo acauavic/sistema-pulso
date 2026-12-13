@@ -23,6 +23,9 @@ const YT_REASON = {
 
 // Regras na ordem: a primeira que casa decide. wait(tries, m) devolve ms de espera ou um Date absoluto.
 const RULES = [
+  // provedor sem saldo (a Zernio cobra cada post no X e segura o post até 24 h esperando crédito): não adianta tentar de novo
+  { re: /balance (?:was|is) \$?0\b|add funds in billing|insufficient (?:balance|funds|credits?)|no (?:remaining )?credits?/i, code: 'provedor_saldo', kind: 'conta',
+    hint: () => 'O provedor desta rede está sem saldo (na Zernio, cada post no X é cobrado). Ponha crédito no painel do provedor ou desative a rede em Integrações > Contas das redes' },
   // a vaga sai na hora exata e é disputada por todos os clientes da Outstand (cerca de uma a cada 15 min): chegar logo depois dela
   { re: /\[youtube_upload_error:([a-z_]+)(?:;\s*retryAt=([0-9T:.\-+Z]+))?\]/i, code: 'youtube_fila', kind: 'espera',
     wait: (tries, m) => { const t = m[2] && Date.parse(m[2]); return Number.isFinite(t) && t > Date.now() ? new Date(t + 3_000 + Math.floor(Math.random() * 7_000)) : 15 * MIN; },

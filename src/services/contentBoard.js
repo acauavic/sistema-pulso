@@ -39,20 +39,21 @@ const FAIL_REASONS = [
   ['arquivo', 'Arquivo ou formato do vídeo'], ['conteudo', 'A rede recusou o post (perfil, marcação, texto)'], ['outro', 'Outro motivo'],
 ];
 const REASON_OF = {
-  provedor_chave: 'provedor', sem_conta: 'provedor', provedor_fora: 'provedor', conta: 'provedor', travado: 'provedor', interrompido: 'provedor', sem_resposta: 'provedor', tiktok_bloqueado: 'provedor', tiktok_privado: 'provedor',
+  provedor_chave: 'provedor', provedor_saldo: 'provedor', sem_conta: 'provedor', provedor_fora: 'provedor', conta: 'provedor', travado: 'provedor', interrompido: 'provedor', sem_resposta: 'provedor', tiktok_bloqueado: 'provedor', tiktok_privado: 'provedor',
   tiktok_limite_diario: 'limite', tiktok_cota: 'limite', limite: 'limite', youtube_fila: 'limite',
   arquivo_indisponivel: 'arquivo', arquivo_sumiu: 'arquivo', arquivo_incompleto: 'arquivo', formato: 'arquivo', tiktok_dominio: 'arquivo', em_preparo: 'arquivo', removido: 'arquivo',
   ig_perfil: 'conteudo', ig_marcacao: 'conteudo', texto_longo: 'conteudo', repetido: 'conteudo', recusado: 'conteudo',
 };
 // Falha ainda não resolvida de um conteúdo: rede que falhou numa publicação (erro ou parcial) e não saiu em nenhuma publicação
 // dele. { state: 'tentativa' (nova tentativa marcada) | 'acao', reasons, platforms (chaves), retryAt, pubId } ou null.
-function failOf(pubs) {
+// isOff(pub, rede): a rede foi desativada no projeto da publicação (Integrações > Contas das redes): não é falha a resolver.
+function failOf(pubs, isOff = () => false) {
   if (!pubs?.length) return null;
   const live = new Set(pubs.flatMap((p) => (p.results || []).filter((r) => r.ok).map((r) => r.platform)));
   const open = [];
   for (const p of pubs) {
     if (!['erro', 'parcial'].includes(p.status)) continue;
-    for (const r of p.results || []) if (!r.ok && !r.skipped && !live.has(r.platform)) open.push({ ...r, pubId: p.id });
+    for (const r of p.results || []) if (!r.ok && !r.skipped && !live.has(r.platform) && !isOff(p, r.platform)) open.push({ ...r, pubId: p.id });
   }
   if (!open.length) return null;
   const waiting = open.filter((r) => r.retry_at);
@@ -63,11 +64,16 @@ function failOf(pubs) {
 }
 async function failureIndex() {
   const { rows } = await db.query(
-    "SELECT id, clip_id, cover_ids, status, results FROM episode_publications WHERE status IN ('erro','parcial','publicado') AND (clip_id IS NOT NULL OR cardinality(cover_ids) > 0) ORDER BY updated_at");
+    `SELECT p.id, p.clip_id, p.cover_ids, p.status, p.results, coalesce(cl.project_id, e.project_id) AS project_id FROM episode_publications p
+       LEFT JOIN episode_clips cl ON cl.id = p.clip_id LEFT JOIN episodes e ON e.id = p.episode_id
+      WHERE p.status IN ('erro','parcial','publicado') AND (p.clip_id IS NOT NULL OR cardinality(p.cover_ids) > 0) ORDER BY p.updated_at`);
+  const sw = require('./networkSwitch'); const off = new Map();
+  for (const id of new Set(rows.map((r) => r.project_id))) off.set(id, await sw.offOf(id));
+  const isOff = (p, net) => (off.get(p.project_id) || []).includes(net);
   const byClip = new Map(); const byCover = new Map();
   const put = (map, key, p) => { const list = map.get(key) || []; list.push(p); map.set(key, list); };
   for (const p of rows) { if (p.clip_id) put(byClip, p.clip_id, p); for (const id of p.cover_ids || []) put(byCover, id, p); }
-  return { byClip, byCover, ofClip: (id) => failOf(byClip.get(id)), ofCovers: (ids) => failOf([...new Map(ids.flatMap((id) => byCover.get(id) || []).map((p) => [p.id, p])).values()]) };
+  return { byClip, byCover, ofClip: (id) => failOf(byClip.get(id), isOff), ofCovers: (ids) => failOf([...new Map(ids.flatMap((id) => byCover.get(id) || []).map((p) => [p.id, p])).values()], isOff) };
 }
 
 // Leitura pela IA que não terminou: o corte deu erro, ou ficou sem capa ou sem transcrição porque a IA falhou ("Ler de novo" resolve).

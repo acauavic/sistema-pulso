@@ -238,12 +238,30 @@ async function dispatchSoon(pubId, opts) {
   return pub ? { ...pub, background: true } : null;
 }
 
+// O projeto de uma publicação (para as contas e as redes ativas dele).
+async function pubProject(pub) {
+  const { rows: [r] } = await db.query(
+    `SELECT coalesce((SELECT project_id FROM episode_clips WHERE id = $1), (SELECT project_id FROM episodes WHERE id = $2), (SELECT c.project_id FROM episode_covers c WHERE c.id = $3)) AS id`,
+    [pub.clip_id || null, pub.episode_id || null, (pub.cover_ids || [])[0] || pub.cover_id || null]).catch(() => ({ rows: [{}] }));
+  return r?.id ?? null;
+}
+// Linha de uma rede desativada em Integrações > Contas das redes: fica de fora, sem falha e sem nova tentativa.
+const OFF_HINT = 'Rede desativada em Integrações > Contas das redes: ficou de fora.';
+const offRow = (p, provider = null) => ({ platform: p, ok: false, skipped: true, status: 'skipped', url: null, error: null, hint: OFF_HINT, code: 'desativada', retry_at: null, action: false, provider });
+
 async function dispatch(pubId, { only = null, keep = [], trigger = 'agora' } = {}) {
   await social.syncLive();
   const { rows: [pub] } = await db.query(
     "UPDATE episode_publications SET status = 'enviando', retry_at = NULL, request_id = NULL, job_id = NULL, attempts = attempts + 1, updated_at = now() WHERE id = $1 AND status IN ('enviando','agendado') RETURNING *", [pubId]);
   if (!pub) return null;
-  const platforms = only || pub.platforms;
+  let platforms = only || pub.platforms;
+  // agendado antes de a gestão desligar uma rede: ela fica de fora agora, na hora de sair
+  const offNow = (await require('./networkSwitch').offOf(await pubProject(pub))).filter((p) => platforms.includes(p));
+  if (offNow.length) {
+    platforms = platforms.filter((p) => !offNow.includes(p));
+    keep = [...keep.filter((r) => !offNow.includes(r.platform)), ...offNow.map((p) => offRow(p, pub.options?.routes?.[p] || null))];
+    if (!platforms.length) return finalize(pub, keep, await startAttempt(pub.id, trigger, offNow));
+  }
   const attempt = await startAttempt(pub.id, trigger, platforms);
   let outcomes = [];
   try {
@@ -400,8 +418,10 @@ const finishAttempt = (attempt, results) => (!attempt ? Promise.resolve() : db.q
 async function finalize(pub, results, attempt) {
   const inAttempt = attempt ? attempt.platforms : pub.platforms;
   const tries = { ...(pub.options?.tries || {}) };
+  const off = await require('./networkSwitch').offOf(await pubProject(pub));
   const out = results.map((r) => {
     if (!inAttempt.includes(r.platform) || r.simulated || r.skipped) return r;
+    if (!r.ok && off.includes(r.platform)) return { ...offRow(r.platform, r.provider || null), error: r.error || null }; // desligada: sem nova tentativa e sem aviso
     const n = (tries[r.platform] || 0) + 1; tries[r.platform] = n;
     if (r.ok) return { ...r, code: null, hint: null, retry_at: null, tries: n };
     const c = E.classify(r.error, { code: r.code, tries: n });
