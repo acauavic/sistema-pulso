@@ -45,6 +45,16 @@ const TOPICS = [
     ],
   },
   {
+    key: 'capas_lote_imagem', title: 'Trocar a imagem nas capas em lote', words: ['capas em lote', 'trocar imagem', 'trocar a imagem', 'trocar foto da capa', 'fotografia na capa', 'quadro do vídeo', 'frame do vídeo', 'imagem da capa'],
+    where: 'Conteúdo > Cortes > Selecionar > Capas e textos', perm: 'covers.edit',
+    steps: [
+      'Em cada corte, "Trocar a imagem" abre a janela Ajustar capa na aba Foto.',
+      'Escolha em "Quadros do vídeo" ou "Fotos da gravação" (as fotografias do Material do episódio); toque no rosto se o recorte ficou fora do lugar e use Aproximar ou Afastar.',
+      'Salvar troca a imagem na hora e a miniatura muda na própria linha; o texto escrito nas outras linhas continua lá. Se a capa não era a escolhida, use "Salvar as capas" para deixá-la escolhida.',
+      'Capa enviada pronta (sem modelo) não troca a imagem por aqui: o botão usa uma das capas do corte montadas pelos modelos.',
+    ],
+  },
+  {
     key: 'tarefas', title: 'Tarefas', words: ['tarefa', 'tarefas', 'to-do', 'afazer', 'prazo', 'hora', 'vencimento', 'atrasada', 'quadro de tarefas', 'rotina de tarefa', 'rotinas'],
     where: '/tarefas', perm: 'tasks.write',
     steps: [

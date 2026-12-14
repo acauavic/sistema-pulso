@@ -180,7 +180,7 @@ const canPublishNow = (role) => can(role, 'production.review');
 const canAskPublish = (role) => canPublishNow(role) || can(role, 'social.request');
 const canCover = (role) => can(role, 'covers.edit');
 const platformsOf = (body) => [...new Set([].concat(body.platforms || []).map(String).filter((p) => up.PLATFORMS[p]?.clip))];
-const coverList = (ids, kinds = ['reel_cover']) => db.query('SELECT id, clip_id, kind, label, spec, updated_at, approved FROM episode_covers WHERE clip_id = ANY($1) AND kind = ANY($2) ORDER BY clip_id, position, id', [ids, kinds]).then((r) => r.rows);
+const coverList = (ids, kinds = ['reel_cover']) => db.query('SELECT id, clip_id, kind, label, spec, model, updated_at, approved FROM episode_covers WHERE clip_id = ANY($1) AND kind = ANY($2) ORDER BY clip_id, position, id', [ids, kinds]).then((r) => r.rows);
 
 // 1) Agenda para conferir: horários distribuídos, quais vão como Reel de teste e o que ficou de fora (e por quê).
 router.post('/conteudo/em-massa/publicar/previa', requirePerm('episodes.read'), wrap(async (req, res) => {
@@ -277,7 +277,9 @@ router.get('/conteudo/capas-em-lote', requirePerm('episodes.read'), wrap(async (
   const rows = list.sort((a, b) => order.get(a.id) - order.get(b.id)).map((c) => {
     const mine = covers.filter((v) => v.clip_id === c.id);
     const chosen = mine.find((v) => v.id === c.cover_id || v.id === c.cover_alt_id) || mine[0] || null;
-    return { ...c, covers: mine, chosen, text: clips.coverTextOf(chosen) };
+    // "Trocar a imagem" abre a janela Ajustar (aba Foto) numa capa dos modelos: a escolhida, ou a primeira do corte que tenha modelo
+    const photoCover = chosen?.model ? chosen : (mine.find((v) => v.model) || null);
+    return { ...c, covers: mine, chosen, photoCover, text: clips.coverTextOf(chosen) };
   });
   res.render('content/bulk-covers', { title: 'Capas em lote', coverModels: require('../public/design/models').MODELS, rows, episodio: isIntId(req.query.episodio) ? req.query.episodio : '', aiOn: require('../config').geminiConfigured });
 }));

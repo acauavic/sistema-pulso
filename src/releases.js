@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.22.0', date: '2026-12-14', title: 'Capas em lote: trocar a imagem por um quadro do vídeo ou uma fotografia; categoria Cortes de teste',
+    items: [
+      { kind: 'novo', text: 'Capas em lote: cada corte ganhou "Trocar a imagem", que abre a janela Ajustar capa já na aba Foto. Dá para escolher um quadro do vídeo ou uma fotografia da gravação (Material > Fotografias), marcar o rosto, aproximar e salvar sem sair da página: a miniatura troca na própria linha e o que foi escrito nas outras fica.' },
+      { kind: 'novo', text: 'Nova categoria de vídeo "Cortes de teste" (Gestão > Sistema > Categorias). Os 79 cortes com "teste" no nome (TESTE VIRAL, TESTE MANCHETE, TESTE HORIZONTAL…) já estão nela.' },
+      { kind: 'ajuste', text: 'Os 27 cortes horizontais (16:9) com mais de 1 minuto que estavam em "Cortes do episódio" passaram para "Corte Longo Horizontal".' },
+    ],
+  },
+  {
     version: '2.20.4', date: '2026-12-14', title: 'Material do estúdio não fica mais "enviando" quando o estúdio esquece de avisar',
     items: [
       { kind: 'correcao', text: 'Quando o estúdio subia tudo pelo link e não clicava "Terminei o envio", o vídeo ficava como "O estúdio está enviando" por até 7 dias. Agora, depois de 2 horas sem nada subindo e com tudo inteiro, o sistema dá o material como recebido, fecha o link e avisa a equipe, como faria o botão do estúdio.' },

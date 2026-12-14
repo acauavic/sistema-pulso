@@ -2251,6 +2251,8 @@ body:has(.chat) .assist-fab { display: none; } /* o botão do assistente cobriri
 @media (prefers-reduced-motion: reduce) { .bulk-cover-row .cover-pick img { transition: none; } }
 .bulk-cover-row .cover-pick input:checked + img { border-color: var(--text); }
 .bulk-cover-row .cover-pick input:focus-visible + img { outline: 2px solid var(--text); outline-offset: 2px; }
+/* "Trocar a imagem": numa linha própria, embaixo das capas (abre a janela Ajustar na aba Foto) */
+.bulk-cover-photo { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
 @media (max-width: 900px) {
   .bulk-cover-row { grid-template-columns: 1fr; }
   .agenda-row { grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: "img txt" "img when" "img trial"; row-gap: 6px; align-items: start; }

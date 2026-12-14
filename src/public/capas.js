@@ -242,7 +242,10 @@
       st = {
         cover: json.cover, data: { ...json.data }, frames: json.frames, photos: json.photos || [], photoUrl: json.photoUrl, saveUrl: json.saveUrl, special: json.special, quoteFound: json.quoteFound,
         model: json.cover.model, frame: json.cover.photo?.ref || json.frames[0]?.ref || null, flip: json.cover.flip, faces: {}, images: {}, srcTab: 'quadros', back,
+        // capas em lote: salvar troca a capa na própria linha, sem sair da página (o que foi escrito nas outras linhas fica)
+        stay: opener?.dataset.ajustarStay || null,
       };
+      $('[data-aj-error]').textContent = '';
       $('[data-aj-edited]').hidden = !json.cover.edited;
       if (json.cover.photo?.face && st.frame) st.faces[st.frame] = json.cover.photo.face;
       const cur = frameNow();
@@ -250,7 +253,7 @@
       dlg.querySelectorAll('[data-aj-src]').forEach((x) => x.classList.toggle('on', x.dataset.ajSrc === st.srcTab));
       $('[data-aj-kicker]').textContent = json.cover.angle ? M.ANGLES[json.cover.angle].toUpperCase() : json.cover.kind === 'spotify_cover' ? 'SPOTIFY' : 'CORTE';
       await Promise.all([...FONTS.map((f) => document.fonts.load(f)), loadImage(cur)]);
-      renderFields(); showTab('texto');
+      renderFields(); showTab(['texto', 'modelo', 'foto'].includes(opener?.dataset.ajustarTab) ? opener.dataset.ajustarTab : 'texto');
       if (!dlg.open) dlg.showModal();
       draw();
     } catch (err) { window.alert(err.message); } finally { opener?.removeAttribute('aria-busy'); }
@@ -259,6 +262,27 @@
     const b = e.target.closest('[data-ajustar-open]');
     if (b) { e.preventDefault(); open(b.dataset.ajustarOpen, b); }
   });
+
+  // Capas em lote: a capa foi gravada no mesmo lugar (mesmo id). Atualiza a miniatura, deixa ela marcada e acerta o texto da linha.
+  function stayOnPage(json) {
+    const id = String(json.cover.id); const clip = String(st.stay);
+    const v = String(new Date(json.cover.updated_at).getTime());
+    document.querySelectorAll('img[src^="/capas/"]').forEach((img) => {
+      const u = new URL(img.getAttribute('src'), window.location.href);
+      if (u.pathname !== `/capas/${id}/imagem`) return;
+      u.searchParams.set('v', v); img.setAttribute('src', u.pathname + u.search);
+    });
+    const radio = [...document.querySelectorAll(`input[type="radio"][name="capa_${clip}"]`)].find((r) => r.value === id);
+    const wasChosen = Boolean(radio && radio.defaultChecked);
+    if (radio) radio.checked = true;
+    const before = document.querySelector(`input[name="antes_${clip}"]`); const text = document.querySelector(`input[name="texto_${clip}"]`);
+    if (typeof json.text === 'string' && before && text) {
+      if (text.value === before.value) text.value = json.text; // o que a pessoa já tinha escrito na linha fica
+      before.value = json.text;
+    }
+    const note = document.querySelector(`[data-photo-note="${clip}"]`);
+    if (note) note.textContent = `Imagem trocada: a capa já foi salva com ela.${wasChosen ? '' : ' Use Salvar as capas para ela ficar escolhida.'}`;
+  }
 
   $('[data-aj-save]').addEventListener('click', async () => {
     const btn = $('[data-aj-save]'); const err = $('[data-aj-error]');
@@ -269,11 +293,12 @@
       const f = frameNow();
       const res = await fetch(st.saveUrl, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-csrf-token': csrf },
-        body: JSON.stringify({ model: st.model, fields: Object.fromEntries(m.fields.map((k) => [k, st.data[k] || ''])), frame: st.frame, flip: st.flip, face: f ? (st.faces[f.ref] || null) : null }),
+        body: JSON.stringify({ model: st.model, fields: Object.fromEntries(m.fields.map((k) => [k, st.data[k] || ''])), frame: st.frame, flip: st.flip, face: f ? (st.faces[f.ref] || null) : null, stay: Boolean(st.stay) }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) throw new Error(json.error || 'Não consegui salvar. Tente de novo.');
       window.dispatchEvent(new CustomEvent('pulso:capa-ajustada')); // o editor completo, se estiver aberto, não pergunta "sair sem salvar?"
+      if (st.stay && json.cover) { stayOnPage(json); btn.disabled = false; btn.textContent = 'Salvar'; dlg.close(); return; }
       const to = new URL(st.back || json.back, window.location.href);
       if (to.pathname + to.search === window.location.pathname + window.location.search) { window.location.hash = to.hash; window.location.reload(); } else window.location.assign(to.href);
     } catch (e2) { err.textContent = e2.message; btn.disabled = false; btn.textContent = 'Salvar'; }

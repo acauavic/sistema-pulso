@@ -345,8 +345,10 @@ router.post(ADJUST, requirePerm('episodes.read'), wrap(async (req, res) => {
     const done = await pieces.adjustClip(c, { model: String(b.model || ''), fields, frame: typeof b.frame === 'string' ? b.frame : null, face: b.face }, req.user.id);
     if (done.error) return res.status(422).json({ ok: false, error: done.error.join(' ') });
     if (c.episode_id) await prod.addEvent(c.episode_id, req.user.id, 'capas', `Capa de corte ajustada: ${done.row.label || ''}`);
+    const cover = { id: done.row.id, updated_at: done.row.updated_at };
+    if (b.stay === true) return res.json({ ok: true, cover, text: require('../services/clips').coverTextOf(done.row) }); // capas em lote: fica na página
     await req.flash('ok', 'Capa ajustada.');
-    return res.json({ ok: true, back: homeOf(c) });
+    return res.json({ ok: true, back: homeOf(c), cover });
   }
   const out = await pieces.adjust(c, { model: String(b.model || ''), fields, frame: typeof b.frame === 'string' ? b.frame : null, flip: b.flip === undefined ? undefined : b.flip === true, face: b.face }, req.user.id);
   if (out.error) return res.status(422).json({ ok: false, error: out.error.join(' ') });

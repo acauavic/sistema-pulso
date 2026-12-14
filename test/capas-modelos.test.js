@@ -240,6 +240,16 @@ describe('Ficha do episódio e as peças na Finalização', () => {
     assert.equal(res.status, 200);
     const [now] = await q('SELECT model, spec, auto, label FROM episode_covers WHERE id = $1', [made[0].id]);
     assert.deepEqual([now.model, now.auto, now.spec.photo.ref, now.label], ['RL-C', false, info.frames[1].ref, 'Capa: A burocracia pode fechar sua clínica']);
+    // capas em lote: "Trocar a imagem" abre a mesma janela na aba Foto e, ao salvar, fica na página (a linha troca a miniatura)
+    await q('UPDATE episode_clips SET cover_id = $2 WHERE id = $1', [clip.id, made[0].id]);
+    const lote = (await as.prod.get(`/conteudo/capas-em-lote?ids=${clip.id}`)).text;
+    assert.match(lote, new RegExp(`data-ajustar-open="/capas/${made[0].id}/ajustar" data-ajustar-tab="foto" data-ajustar-stay="${clip.id}"`));
+    assert.match(lote, /Trocar a imagem/); assert.match(lote, /id="modal-ajustar"/); assert.match(lote, /Fotos da gravação/);
+    res = await post({ model: 'RL-C', fields: { pre: 'A burocracia pode', hl: 'fechar', post: 'sua clínica' }, frame: info.frames[2].ref, stay: true });
+    assert.equal(res.status, 200);
+    const stay = await res.json();
+    assert.deepEqual([stay.cover.id, stay.text, stay.back], [made[0].id, 'A burocracia pode fechar sua clínica', undefined]);
+    assert.equal((await q('SELECT spec FROM episode_covers WHERE id = $1', [made[0].id]))[0].spec.photo.ref, info.frames[2].ref, 'a imagem trocou na mesma capa');
     // capas em lote: o texto novo vira uma capa nova no modelo da capa de base (ou no gancho, se não couber)
     const out = await clips.coverWithText(clip.id, { baseCoverId: made[2].id, text: 'Reforma não salva imóvel errado nunca' });
     assert.equal(out.model, 'RL-B'); assert.equal(out.approved, true);
