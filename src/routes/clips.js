@@ -164,7 +164,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   const pedir = Object.prototype.hasOwnProperty.call(R.KINDS, req.query.pedir) ? req.query.pedir : (req.query.pedir === '1' ? 'trailer' : null);
   await require('../services/catalog').refresh();
   res.render('content/index', {
-    filterUi, videoTypes: require('../services/catalog').videoOptions(), cardUi: vista === 'quadro' || vista === 'cortes' ? require('../services/cardFields').forList(vista === 'quadro' ? 'conteudo' : 'cortes') : null,
+    filterUi, videoTypes: require('../services/catalog').videoOptions(), catRules: require('../services/autoCategory').forClient(), cardUi: vista === 'quadro' || vista === 'cortes' ? require('../services/cardFields').forList(vista === 'quadro' ? 'conteudo' : 'cortes') : null,
     netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
     uploadPost: up, autoDefaults: vista === 'cortes' ? await require('../services/commentAutomation').formDefaults({}) : null, situacao, ordem, readyCount, clipPager, clipTotals,
     tabCounts: { cortes: allClips.length, posts: postCountRow.rows[0].n, agenda: agendaCount }, agenda, statusLabel: require('../services/social').STATUS_LABEL,
@@ -178,6 +178,21 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
 }));
 
 // ---------------------------------------------------------------- envio dos cortes (vários vídeos de uma vez)
+// Antes de subir: algum destes arquivos (mesmo nome e mesmo tamanho) já virou corte? A janela de envio avisa e deixa de fora.
+router.post('/cortes/conferir', requirePerm('episodes.read'), wrap(async (req, res) => {
+  if (!canCut(req.user.role)) return res.status(403).json({ ok: false, error: 'Só o editor e a gestão enviam cortes.' });
+  const safeName = require('../services/production').safeName;
+  const files = (Array.isArray(req.body.arquivos) ? req.body.arquivos : []).slice(0, 200)
+    .map((f) => ({ nome: safeName(String(f?.nome || '')), tamanho: Number(f?.tamanho) })).filter((f) => f.nome && Number.isSafeInteger(f.tamanho) && f.tamanho > 0);
+  if (!files.length) return res.json({ ok: true, repetidos: [] });
+  const { rows } = await db.query(
+    `SELECT c.id, c.title, c.post_title, c.filename, c.size_bytes, c.created_at FROM episode_clips c
+      WHERE c.status <> 'enviando' AND (c.filename, c.size_bytes) IN (SELECT * FROM unnest($1::text[], $2::bigint[]))
+        AND (c.project_id IS NULL OR c.project_id = ANY($3::int[])) ORDER BY c.id DESC`,
+    [files.map((f) => f.nome), files.map((f) => f.tamanho), req.scope.ids]);
+  res.json({ ok: true, repetidos: rows.map((r) => ({ nome: r.filename, tamanho: Number(r.size_bytes), id: r.id, titulo: r.post_title || r.title, em: r.created_at })) });
+}));
+
 router.post('/cortes/iniciar', requirePerm('episodes.read'), wrap(async (req, res) => {
   if (!canCut(req.user.role)) return uploadError(res, 403, 'Só o editor e a gestão enviam cortes.');
   if (!config.storageConfigured) return uploadError(res, 503, 'Armazenamento (Backblaze) não configurado.');
@@ -186,8 +201,25 @@ router.post('/cortes/iniciar', requirePerm('episodes.read'), wrap(async (req, re
   if (!Number.isSafeInteger(size) || size <= 0) return uploadError(res, 400, 'Arquivo vazio.');
   if (size > clips.MAX_BYTES) return uploadError(res, 400, 'Arquivo grande demais para um corte.');
   if (!clips.VIDEO_EXT.includes(extOf(filename))) return uploadError(res, 400, `Envie vídeo (${clips.VIDEO_EXT.join(', ')}).`);
-  // corte solto: nasce no projeto escolhido no menu (em "Todos os projetos", no padrão); ao ser atribuído a um episódio, vai para o dele
-  const { clip, partSize, totalParts } = await clips.startUpload({ filename, size, contentType: req.body.tipo, userId: req.user.id, projectId: require('../services/scope').target(req, req.body) });
+  // A janela de envio manda o episódio do lote e a categoria de cada vídeo (sugerida pela regra da categoria e conferida por quem envia).
+  let episodeId = null;
+  if (req.body.episodio !== undefined && req.body.episodio !== null && req.body.episodio !== '') {
+    if (!isIntId(String(req.body.episodio))) return uploadError(res, 400, 'Escolha o episódio.');
+    const { rows: [ep] } = await db.query('SELECT id, status, project_id FROM episodes WHERE id = $1', [req.body.episodio]);
+    if (!ep || !clips.ELIGIBLE_STATUSES.includes(ep.status) || !require('../services/scope').canSee(req, ep.project_id)) return uploadError(res, 400, 'Escolha um episódio já gravado.');
+    episodeId = ep.id;
+  }
+  let videoType = null;
+  if (req.body.categoria) {
+    const catalog = require('../services/catalog'); await catalog.refresh();
+    if (!catalog.isVideoType(String(req.body.categoria))) return uploadError(res, 400, 'Escolha uma categoria da lista.');
+    videoType = String(req.body.categoria);
+  }
+  // corte solto: nasce no projeto escolhido no menu (em "Todos os projetos", no padrão); com episódio, no projeto dele
+  const { clip, partSize, totalParts } = await clips.startUpload({
+    filename, size, contentType: req.body.tipo, userId: req.user.id, projectId: require('../services/scope').target(req, req.body), episodeId,
+    videoType, videoTypeBy: req.body.categoria_por === 'sugestao' ? 'sugestao' : 'pessoa', videoTypeReason: req.body.categoria_por === 'sugestao' ? String(req.body.motivo || '').slice(0, 120) || null : null,
+  });
   res.json({ ok: true, id: clip.id, partSize, totalParts });
 }));
 
@@ -383,8 +415,9 @@ router.post('/cortes/:id/categoria', requirePerm('episodes.read'), wrap(async (r
   const c = await findClip(req); if (!c) return notFound(res);
   const out = await clips.setCategory([c.id], req.body.video_type, req.user);
   if (out.error) await req.flash('error', out.error);
-  else await req.flash('ok', `Categoria: ${out.label}.`);
-  res.redirect(`/cortes/${c.id}`);
+  else if (!out.n && c.video_type === req.body.video_type) await req.flash('ok', `Categoria confirmada: ${out.label}.`);
+  else await req.flash('ok', `Categoria: ${out.label}.${out.covers ? ' A capa no tamanho que a categoria pede está sendo montada.' : ''}`);
+  res.redirect(`/cortes/${c.id}#categoria`);
 }));
 
 router.post('/cortes/:id/atribuir', requirePerm('episodes.read'), wrap(async (req, res) => {

@@ -11,7 +11,7 @@ const TTL = 30_000;
 let loadedAt = 0; let loading = null;
 const off = { task: new Set(), video: new Set() };
 const order = { task: [], video: [] };
-const rules = {}; // tipo de vídeo -> { formats, sizes, networks } (services/videoFormats)
+const rules = {}; // tipo de vídeo -> { formats, sizes, networks, auto } (services/videoFormats, services/autoCategory)
 
 async function refresh(force = false) {
   if (!force && Date.now() - loadedAt < TTL) return undefined;
@@ -31,7 +31,12 @@ async function refresh(force = false) {
     off.video = new Set(types.filter((t) => !t.active).map((t) => t.key));
     order.video = types.map((t) => t.key);
     for (const k of Object.keys(rules)) delete rules[k];
-    for (const t of types) rules[t.key] = { formats: t.formats || [], sizes: t.cover_sizes || [], networks: t.networks || [] };
+    for (const t of types) {
+      rules[t.key] = {
+        formats: t.formats || [], sizes: t.cover_sizes || [], networks: t.networks || [],
+        auto: { words: t.auto_words || [], formats: t.auto_formats || [], minSeconds: t.auto_min_seconds || null },
+      };
+    }
     loadedAt = Date.now();
   })().finally(() => { loading = null; });
   return loading;
@@ -87,17 +92,36 @@ async function usage(type) {
 }
 
 // Regras de um tipo de vídeo (formatos aceitos, capas que nascem, redes já marcadas). Listas vazias = sem regra.
+// auto ("Entra sozinho quando"): palavras no nome do arquivo (texto separado por vírgula ou lista), formatos e duração mínima em
+// segundos. undefined = não mexe; tudo vazio = sem entrada automática.
 const LISTS = { formats: ['vertical', 'quadrado', 'horizontal'], sizes: ['vertical', 'horizontal'] };
-async function setRules(key, { formats = [], sizes = [], networks = [] } = {}) {
+const cleanWords = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\n]/))
+  .map((w) => String(w).replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 40)).filter((w) => w.length >= 2))].slice(0, 12);
+async function setRules(key, { formats = [], sizes = [], networks = [], auto } = {}) {
   const pick = (list, ok) => [...new Set([].concat(list || []).map(String).filter(ok))];
   const nets = Object.keys(require('./uploadPost').PLATFORMS);
   const f = pick(formats, (x) => LISTS.formats.includes(x)); const s = pick(sizes, (x) => LISTS.sizes.includes(x)); const n = pick(networks, (x) => nets.includes(x));
-  const { rowCount } = await db.query('UPDATE video_types SET formats = $2, cover_sizes = $3, networks = $4 WHERE key = $1',
-    [key, f.length ? f : null, s.length ? s : null, n.length ? n : null]);
+  let a = null;
+  if (auto !== undefined) {
+    const min = auto.minSeconds === '' || auto.minSeconds == null ? null : Number(auto.minSeconds);
+    if (min !== null && (!Number.isInteger(min) || min < 1 || min > 86400)) return { error: 'Duração mínima: um número inteiro de segundos (ex.: 60).' };
+    a = { words: cleanWords(auto.words), formats: pick(auto.formats, (x) => LISTS.formats.includes(x)), minSeconds: min };
+  }
+  const { rowCount } = await db.query(
+    `UPDATE video_types SET formats = $2, cover_sizes = $3, networks = $4,
+            auto_words = CASE WHEN $5 THEN $6::text[] ELSE auto_words END, auto_formats = CASE WHEN $5 THEN $7::text[] ELSE auto_formats END,
+            auto_min_seconds = CASE WHEN $5 THEN $8::int ELSE auto_min_seconds END
+      WHERE key = $1`,
+    [key, f.length ? f : null, s.length ? s : null, n.length ? n : null, Boolean(a), a?.words.length ? a.words : null, a?.formats.length ? a.formats : null, a?.minSeconds ?? null]);
   if (!rowCount) return { error: 'Não encontrado.' };
   await refresh(true);
   return { ok: true };
 }
-const rulesOf = (key) => rules[key] || { formats: [], sizes: [], networks: [] };
+const NO_AUTO = { words: [], formats: [], minSeconds: null };
+const rulesOf = (key) => rules[key] || { formats: [], sizes: [], networks: [], auto: NO_AUTO };
+// As regras de entrada automática dos tipos ativos que têm alguma, na ordem das categorias (services/autoCategory).
+const autoRules = () => order.video.filter((k) => !off.video.has(k))
+  .map((k) => ({ key: k, label: require('./contentRequests').KINDS[k]?.label || k, ...(rules[k]?.auto || NO_AUTO) }))
+  .filter((r) => r.words.length || r.formats.length || r.minSeconds);
 
-module.exports = { setRules, rulesOf, refresh, taskOptions, videoOptions, isTaskKind, isVideoType, list, create, update, usage, TABLES };
+module.exports = { setRules, rulesOf, autoRules, cleanWords, refresh, taskOptions, videoOptions, isTaskKind, isVideoType, list, create, update, usage, TABLES };

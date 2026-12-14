@@ -25,18 +25,22 @@ const NOT_CUSTOM = "NOT (coalesce(analysis, '{}'::jsonb) ? 'custom')";
 // ---------------------------------------------------------------- envio em partes (mesmo esquema dos arquivos do episódio)
 // requestId/episodeId: entrega de um pedido de conteúdo (o vídeo já nasce ligado ao pedido e, se houver, ao episódio).
 // projectId: só vale para o corte solto; com episódio ou pedido, o corte é do projeto dele.
-async function startUpload({ filename, size, contentType, userId, requestId = null, episodeId = null, projectId = null }) {
+// videoType/videoTypeBy/videoTypeReason: a categoria escolhida na janela de envio ('pessoa' trocou, 'sugestao' aceitou a sugestão).
+// Sem categoria: a do pedido ('pedido') ou "Cortes do episódio" sem dono (o servidor ainda aplica a regra depois de ler o vídeo).
+async function startUpload({ filename, size, contentType, userId, requestId = null, episodeId = null, projectId = null, videoType = null, videoTypeBy = null, videoTypeReason = null }) {
   const type = String(contentType || 'video/mp4').split(';')[0].trim().toLowerCase().slice(0, 100) || 'video/mp4';
   const name = prod.safeName(filename);
   const ext = (name.match(/\.([A-Za-z0-9]{1,6})$/)?.[1] || 'mp4').toLowerCase();
   const partSize = prod.partSizeFor(size);
   const { rows: [clip] } = await db.query(
     // a categoria nasce do tipo do pedido (quando é um tipo de vídeo); sem pedido, "Cortes do episódio"
-    `INSERT INTO episode_clips (title, source, status, filename, content_type, part_size, size_bytes, created_by, request_id, episode_id, video_type, project_id)
+    `INSERT INTO episode_clips (title, source, status, filename, content_type, part_size, size_bytes, created_by, request_id, episode_id, video_type, project_id,
+                                video_type_by, video_type_reason)
      VALUES ('Corte', 'upload', 'enviando', $1, $2, $3, $4, $5, $6, $7,
-             coalesce((SELECT r.kind FROM content_requests r JOIN video_types t ON t.key = r.kind WHERE r.id = $6), 'cortes'),
-             coalesce((SELECT project_id FROM episodes WHERE id = $7), (SELECT project_id FROM content_requests WHERE id = $6), $8)) RETURNING id`,
-    [name, type, partSize, size, userId, requestId, episodeId, projectId || require('./projects').defaultId()]);
+             coalesce($9::text, (SELECT r.kind FROM content_requests r JOIN video_types t ON t.key = r.kind WHERE r.id = $6), 'cortes'),
+             coalesce((SELECT project_id FROM episodes WHERE id = $7), (SELECT project_id FROM content_requests WHERE id = $6), $8),
+             CASE WHEN $9::text IS NOT NULL THEN $10::text WHEN $6::int IS NOT NULL THEN 'pedido' ELSE NULL END, $11::text) RETURNING id`,
+    [name, type, partSize, size, userId, requestId, episodeId, projectId || require('./projects').defaultId(), videoType, videoType ? (videoTypeBy === 'sugestao' ? 'sugestao' : 'pessoa') : null, videoType ? videoTypeReason : null]);
   const key = await b2.keyFor('cortes', clip.id, `video-${crypto.randomBytes(6).toString('hex')}.${ext}`);
   let uploadId;
   try { uploadId = await b2.createMultipart(key, type); } catch (err) { await db.query('DELETE FROM episode_clips WHERE id = $1', [clip.id]); throw err; }
@@ -380,7 +384,8 @@ async function coversForRules(clipId, userId = null) {
   const { rows: kinds } = await db.query("SELECT DISTINCT kind FROM episode_covers WHERE clip_id = $1 AND kind IN ('reel_cover', 'youtube_thumb')", [clipId]);
   const missing = vf.sizesFor(clip).some((s) => !kinds.some((k) => k.kind === vf.SIZE_KIND[s]));
   const { rows: [fr] } = await db.query('SELECT 1 FROM episode_frames WHERE clip_id = $1 LIMIT 1', [clipId]);
-  if (missing && fr) await jobs.enqueue('capas_corte', { refId: Number(clipId), payload: { userId } });
+  if (missing && fr) { await jobs.enqueue('capas_corte', { refId: Number(clipId), payload: { userId } }); return true; }
+  return false;
 }
 
 async function setCategory(ids, type, user = null) {
@@ -389,13 +394,15 @@ async function setCategory(ids, type, user = null) {
   const key = String(type || '');
   if (!catalog.isVideoType(key)) return { error: 'Escolha uma categoria da lista.' };
   const recordChanges = require('./recordChanges');
-  let n = 0;
+  let n = 0; let covers = 0;
   for (const id of ids) {
     const before = await recordChanges.snapshot('clip', id);
-    const { rowCount } = await db.query('UPDATE episode_clips SET video_type = $2, updated_at = now() WHERE id = $1 AND video_type <> $2', [id, key]);
-    if (rowCount) { n += 1; if (before && user) await recordChanges.updated({ type: 'clip', before, actor: user }); await coversForRules(id, user?.id || null); }
+    // a pessoa decidiu: sai o "conferir" da categoria escolhida pelo sistema (mesmo quando confirma a mesma)
+    await db.query("UPDATE episode_clips SET video_type_by = 'pessoa', video_type_reason = NULL WHERE id = $1 AND video_type = $2 AND video_type_by = 'sistema'", [id, key]);
+    const { rowCount } = await db.query("UPDATE episode_clips SET video_type = $2, video_type_by = 'pessoa', video_type_reason = NULL, updated_at = now() WHERE id = $1 AND video_type <> $2", [id, key]);
+    if (rowCount) { n += 1; if (before && user) await recordChanges.updated({ type: 'clip', before, actor: user }); if (await coversForRules(id, user?.id || null)) covers += 1; }
   }
-  return { n, label: require('./contentRequests').KINDS[key]?.label || key };
+  return { n, covers, label: require('./contentRequests').KINDS[key]?.label || key };
 }
 
 // Atribui o corte a um episódio (só se ele já foi gravado). Refaz as capas para levar o nome do convidado e o número do episódio.
@@ -432,9 +439,21 @@ async function runProcess(job, { update }) {
     let info;
     try { info = await media.probe(src); } catch { throw new Error('Não consegui ler este vídeo. Confira se o arquivo abre normalmente e envie de novo.'); }
     if (!info.width || !info.height || !info.duration_ms) throw new Error('O arquivo não tem vídeo legível.');
-    if (info.width > info.height) notes.push('Este corte é horizontal; para Reels, TikTok e Shorts o ideal é vertical (9:16).');
-    if (info.duration_ms > 3 * 60_000) notes.push('Mais de 3 minutos: Reels e Shorts podem não aceitar.');
     await db.query('UPDATE episode_clips SET width = $2, height = $3, duration_ms = $4, updated_at = now() WHERE id = $1', [clip.id, info.width, info.height, info.duration_ms]);
+    // Ninguém escolheu a categoria (ficou a de sempre): a regra "Entra sozinho quando" vale agora, com o formato e a duração de verdade,
+    // e o cartão pede para conferir. Quem escolheu na janela de envio, trocou depois ou veio de um pedido não é mexido.
+    if (!clip.video_type_by && !clip.request_id) {
+      await require('./catalog').refresh();
+      const s = require('./autoCategory').suggest({ filename: clip.filename, width: info.width, height: info.height, durationMs: info.duration_ms });
+      if (s && s.key !== clip.video_type) {
+        await db.query("UPDATE episode_clips SET video_type = $2, video_type_by = 'sistema', video_type_reason = $3, updated_at = now() WHERE id = $1", [clip.id, s.key, s.reason.slice(0, 120)]);
+        clip.video_type = s.key; clip.video_type_by = 'sistema';
+      }
+    }
+    // O formato só vira aviso quando a categoria não aceita (a regra da categoria); sem regra, horizontal é escolha, não erro.
+    const fmtNote = require('./videoFormats').mismatch({ ...clip, width: info.width, height: info.height });
+    if (fmtNote) notes.push(fmtNote);
+    if (info.duration_ms > 3 * 60_000 && require('./videoFormats').clipFormat({ width: info.width, height: info.height }) !== 'horizontal') notes.push('Mais de 3 minutos: Reels e Shorts podem não aceitar.');
 
     // lote (cortes importados): a fala já foi transcrita na importação e ninguém precisa de aviso por corte
     const batch = Boolean(job.payload?.lote);

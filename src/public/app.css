@@ -476,6 +476,25 @@ input[type="file"] { padding: 8px 12px; }
 .restrict { border-left: 3px solid var(--bad); padding-left: 10px; }
 .uploader { display: grid; gap: 10px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-card); }
 .upload-queue { display: grid; gap: 8px; }
+/* Enviar cortes: a conferência antes de subir (uma linha por vídeo: nome e medidas | categoria; o porquê da sugestão embaixo) */
+.clip-file { display: inline-block; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.clip-cat-check { color: var(--warn); text-decoration: underline; text-underline-offset: 2px; }
+.triage { width: 100%; }
+.uploader.is-checking { border: 0; padding: 0; } /* conferindo: a moldura de "escolher arquivos" sai, a lista ocupa a janela */
+.triage-ep { max-width: 480px; }
+.triage-sum { letter-spacing: .06em; }
+.triage-list { display: grid; }
+.triage-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 260px); gap: 2px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.triage-list > .triage-row:first-child { border-top: 0; }
+.triage-file { display: grid; gap: 2px; min-width: 0; }
+.triage-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.triage-row select { width: 100%; }
+.triage-why { grid-column: 2; letter-spacing: .06em; }
+.triage-why:empty { display: none; }
+.triage-row.is-skipped { opacity: .55; }
+.triage-more > summary { cursor: pointer; color: var(--text-2); padding: 6px 0; }
+.triage-more[open] > summary { margin-bottom: 4px; }
+@media (max-width: 700px) { .triage-row { grid-template-columns: 1fr; } .triage-why { grid-column: 1; } }
 .upload-item { display: grid; gap: 4px; } .upload-item .bar { height: 4px; background: var(--raised); border-radius: var(--r-tag); overflow: hidden; }
 .upload-item .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
 .upload-item.ok .u-state { color: var(--accent); } .upload-item.err .u-state { color: var(--bad); }
@@ -622,6 +641,7 @@ dialog.modal.modal-adjust { width: min(1080px, calc(100vw - 32px)); max-height: 
 .clip-cover-group .kicker .mono { letter-spacing: .08em; }
 .cover-upload-busy { opacity: .7; pointer-events: none; }
 .rules-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.auto-min input { max-width: 160px; }
 .cat-rules { display: block; }
 .channels { border: 1px solid var(--line); border-radius: var(--r-field); padding: 8px 12px; display: grid; gap: 4px; } .channels legend { font: 500 11px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0 6px; }
 label.check.off { color: var(--muted); }

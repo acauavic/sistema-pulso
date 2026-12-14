@@ -2,7 +2,8 @@
 <% var st = { enviando: ['b-amber', 'enviando'], processando: ['b-amber', 'lendo'], pronto: ['b-st-pronto_publicar', 'pronto para postar'], erro: ['b-red', 'erro'] }[c.status];
    if (c.status === 'pronto' && c.pub) st = c.pub.stage === 'publicado' ? ['b-st-publicado', 'publicado'] : ['b-st-agendado', c.pub.label];
    if (c.status === 'pronto' && !c.episode_id && !c.request_id) st = ['b-gray', 'sem episódio'];
-   var chosen = c.covers.find(function (x) { return x.id === c.cover_id; }) || c.covers[0]; %>
+   var chosen = c.covers.find(function (x) { return x.id === c.cover_id; }) || c.covers[0];
+   var fileLabel = c.filename ? String(c.filename).replace(/\.[A-Za-z0-9]{2,4}$/, '') : ''; /* o nome que quem enviou deu ao arquivo */ %>
 <% var pick = typeof pick !== 'undefined' && pick;
    var cfa = function (k) { return typeof cardUi !== 'undefined' && cardUi && cardUi.list === 'cortes' ? cardUi.attr(k) : ''; }; /* Campos do cartão (Conteúdo > Cortes) */ %>
 <article class="clip-card" data-clip="<%= c.id %>"<% if (pick) { %> data-dl-item data-id="<%= c.id %>"<% if (c.status === 'pronto' && c.storage_key) { %> data-zip="c<%= c.id %>" data-href="/cortes/<%= c.id %>/video?baixar=1" data-name="<%= c.title %>.mp4" data-bytes="<%= Number(c.size_bytes || 0) %>"<% } %><% } %>>
@@ -11,10 +12,10 @@
     <% if (chosen) { %><img src="/capas/<%= chosen.id %>/imagem?v=<%= new Date(chosen.updated_at).getTime() %>&w=640" alt="Capa de <%= c.title %>" loading="lazy" width="108" height="192"><% } else { %><span class="poster-empty"><%- icon('film', 28) %></span><% } %>
   </a>
   <div class="clip-body">
-    <div class="row spread clip-head"><a href="/cortes/<%= c.id %>"><strong><%= c.post_title || c.title %></strong></a><span class="badge <%= st[0] %>" data-clip-badge><%= st[1] %></span></div>
+    <div class="row spread clip-head"><a href="/cortes/<%= c.id %>"><strong><%= c.post_title || fileLabel || c.title %></strong></a><span class="badge <%= st[0] %>" data-clip-badge><%= st[1] %></span></div>
     <p class="handle muted"<%- cfa('dados') %>>
       <%- include('../partials/project-tag', { id: c.project_id }) %>
-      <% if (typeof K !== 'undefined' && K[c.video_type]) { %><span class="clip-cat"><%= K[c.video_type].label %></span> · <% } %><%= c.post_title ? c.title + ' · ' : '' %><%= c.duration_ms ? fmt.formatClock(c.duration_ms) : '—' %><%= c.width ? ' · ' + c.width + '×' + c.height : '' %><%= c.size_bytes ? ' · ' + fmt.formatBytes(c.size_bytes) : '' %>
+      <% if (typeof K !== 'undefined' && K[c.video_type]) { %><span class="clip-cat"><%= K[c.video_type].label %></span><% if (c.video_type_by === 'sistema') { %> <a class="clip-cat-check" href="/cortes/<%= c.id %>#categoria" title="Categoria escolhida pelo sistema<%= c.video_type_reason ? ' (' + c.video_type_reason + ')' : '' %>. Confira na página do corte.">conferir</a><% } %> · <% } %><% if (c.post_title) { %><span class="clip-file" title="<%= c.filename || c.title %>"><%= fileLabel || c.title %></span> · <% } %><%= c.duration_ms ? fmt.formatClock(c.duration_ms) : '—' %><%= c.width ? ' · ' + c.width + '×' + c.height : '' %><%= c.size_bytes ? ' · ' + fmt.formatBytes(c.size_bytes) : '' %>
     </p>
     <% if (c.pub) { %><p class="handle muted"<%- cfa('redes') %>><%= c.pub.platforms.join(' · ') %><% if (c.views && c.views.views) { %> · <span class="clip-views" title="<%= c.views.likes %> curtidas · <%= c.views.comments %> comentários · <%= c.views.shares %> compartilhamentos"><%= fmt.compact(c.views.views) %> views</span><% } %></p><% } %>
     <% if (c.fail) { %><p class="small <%= c.fail.state === 'acao' ? 'err' : 'warn-text' %>"<%- cfa('redes') %>><%= c.fail.state === 'acao' ? 'Falhou em' : 'Nova tentativa em' %> <%= c.fail.labels.join(', ') %><% if (c.fail.retryAt) { %> · <span class="mono"><%= fmt.formatSoon(c.fail.retryAt) %></span><% } %> · <a href="/social/publicacoes/<%= c.fail.pubId %>">ver</a></p><% } %>

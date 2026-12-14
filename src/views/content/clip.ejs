@@ -28,7 +28,7 @@
     <span class="kicker"><%= clip.title %> · <%= episode ? epLabel(episode) : 'sem episódio ainda' %></span>
     <h1><%= clip.post_title || clip.title %> <span class="badge <%= ST[0] %>" data-clip-badge><%= ST[1] %></span> <%- include('../partials/project-tag', { id: clip.project_id }) %></h1>
     <p class="handle muted"><%= clip.duration_ms ? fmt.formatClock(clip.duration_ms) : '—' %><%= formats.label ? ' · ' + formats.label.toUpperCase() : '' %><%= clip.width ? ' · ' + clip.width + '×' + clip.height : '' %><%= clip.size_bytes ? ' · ' + fmt.formatBytes(clip.size_bytes) : '' %><%= clip.filename ? ' · ' + clip.filename : '' %></p>
-    <p class="clip-category small"><span class="mono muted">CATEGORIA</span> <span class="badge b-gray"><%= (K[clip.video_type] && K[clip.video_type].label) || clip.video_type %></span><% if (perm.cut) { %> <button class="link small" type="button" data-modal-open="modal-categoria">mudar</button><% } %></p>
+    <p class="clip-category small" id="categoria"><span class="mono muted">CATEGORIA</span> <span class="badge b-gray"><%= (K[clip.video_type] && K[clip.video_type].label) || clip.video_type %></span><% if (clip.video_type_by === 'sistema') { %> <span class="mono small warn-text">ESCOLHIDA PELO SISTEMA<%= clip.video_type_reason ? ' · ' + clip.video_type_reason.toUpperCase() : '' %></span><% if (perm.cut) { %> <form method="post" action="/cortes/<%= clip.id %>/categoria" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="video_type" value="<%= clip.video_type %>"><button class="link small" type="submit">confirmar</button></form><% } %><% } %><% if (perm.cut) { %> <button class="link small" type="button" data-modal-open="modal-categoria" aria-label="Mudar a categoria do vídeo">mudar</button><% } %></p>
   </div>
   <div class="row">
     <a class="btn ghost" href="/conteudo<%= episode ? '?episodio=' + episode.id : '' %>" data-back-memory><%- icon('arrow-left') %> <span data-back-label>Conteúdo</span></a>
@@ -280,7 +280,7 @@
         <% videoTypes.forEach(function (k) { %><option value="<%= k %>" <%= clip.video_type === k ? 'selected' : '' %>><%= (K[k] && K[k].label) || k %></option><% }) %>
       </select>
     </label>
-    <p class="small muted">As categorias são os tipos de vídeo de Gestão &gt; Sistema &gt; Categorias. Servem para achar e filtrar os vídeos em Conteúdo &gt; Cortes.</p>
+    <p class="small muted">A categoria decide as capas que nascem e as redes que já vêm marcadas ao publicar, e serve para achar e filtrar os vídeos em Conteúdo &gt; Cortes. Trocar refaz as capas que faltarem para a regra nova. As categorias e as regras ficam em Gestão &gt; Sistema &gt; Categorias.</p>
     <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
   </form>
 </dialog>

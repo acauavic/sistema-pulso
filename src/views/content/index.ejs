@@ -400,15 +400,39 @@
 </dialog>
 <% } %>
 <% if (perm.cut && storageReady) { %>
+<%# Jornada: o editor termina uma leva de cortes, abre "Enviar cortes", escolhe os arquivos e, antes de subir, confere o episódio do
+    lote (obrigatório) e a categoria de cada vídeo (já sugerida pela regra da categoria: nome, formato e duração lidos aqui no computador).
+    Só as exceções aparecem abertas; o resto fica num grupo. Enviar fecha a janela e a bandeja mostra o andamento. (public/producao.js) %>
 <dialog class="modal modal-wide" id="modal-cortes" aria-labelledby="mc-h">
   <div class="stack">
     <h2 id="mc-h">Enviar cortes</h2>
-    <p class="small muted">Selecione vários vídeos de uma vez (MP4, MOV, M4V, WebM ou MKV). Cada um recebe um nome interno (Corte 1, Corte 2…) que você pode trocar.<%= aiReady ? ' O sistema lê cada vídeo e sugere título, legenda e capas.' : ' A leitura por IA (fala, rostos, título e capas) não está completa neste servidor.' %> Para um pedido (trailer, vídeo avulso), envie pela página do pedido.</p>
-    <div class="uploader" data-uploader data-base="/cortes/" data-csrf="<%= csrf %>" data-edited="0" data-mode="clip" data-where="Cortes" data-hash="cortes">
-      <input type="file" multiple accept="video/*,.mp4,.mov,.m4v,.mkv,.webm" data-files>
-      <button class="btn primary" type="button" data-start><%- icon('upload') %> Escolher os vídeos</button>
+    <div class="uploader stack" data-uploader data-triage data-close-on-start="1" data-base="/cortes/" data-csrf="<%= csrf %>" data-edited="0" data-mode="clip" data-where="Cortes" data-hash="cortes" data-default-type="cortes">
+      <div class="stack" data-triage-pick>
+        <p class="small muted m-0">Selecione vários vídeos de uma vez (MP4, MOV, M4V, WebM ou MKV). Antes de subir, você confere o episódio e a categoria de cada um.<%= aiReady ? ' Depois, o sistema lê cada vídeo e sugere título, legenda e capas.' : ' A leitura por IA (fala, rostos, título e capas) não está ligada neste servidor.' %></p>
+        <input type="file" multiple accept="video/*,.mp4,.mov,.m4v,.mkv,.webm" data-files>
+        <div class="row"><button class="btn primary" type="button" data-start><%- icon('upload') %> Escolher os vídeos</button></div>
+      </div>
+      <div class="triage stack" data-triage-panel hidden>
+        <label class="triage-ep">Episódio
+          <select data-triage-ep required>
+            <option value="">Escolha o episódio…</option>
+            <% episodes.forEach(function (e) { %><option value="<%= e.id %>"><%= fmt.epLabel(e.number, e.title, prefixOf(e.project_id)) %></option><% }) %>
+          </select>
+        </label>
+        <p class="mono small muted m-0 triage-sum" data-triage-sum role="status" aria-live="polite"></p>
+        <div class="notice small" data-triage-dupes hidden></div>
+        <ul class="plain triage-list" data-triage-list></ul>
+        <details class="triage-more" data-triage-more hidden><summary data-triage-more-sum></summary><ul class="plain triage-list" data-triage-rest></ul></details>
+        <p class="small bad-text m-0" data-triage-err role="alert"></p>
+        <div class="row">
+          <button class="btn primary" type="button" data-triage-send><%- icon('upload') %> <span data-triage-send-label>Enviar</span></button>
+          <button class="btn ghost" type="button" data-triage-reset>Escolher outros vídeos</button>
+        </div>
+      </div>
       <ul class="plain upload-queue" data-queue aria-live="polite"></ul>
       <p class="flash flash-ok small" data-refresh-note hidden>Envio concluído. <button class="link" type="button" data-refresh>Atualizar a página</button></p>
+      <select hidden aria-hidden="true" tabindex="-1" data-native data-triage-cats><% videoTypes.forEach(function (k) { %><option value="<%= k %>"><%= (K[k] && K[k].label) || k %></option><% }) %></select>
+      <script type="application/json" data-triage-rules><%- JSON.stringify(catRules).replace(/</g, '\\u003c') %></script>
     </div>
     <div class="row modal-actions"><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
   </div>

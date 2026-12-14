@@ -4,6 +4,15 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.24.0', date: '2026-12-14', title: 'Enviar cortes: episódio e categoria conferidos antes de subir',
+    items: [
+      { kind: 'novo', text: 'Enviar cortes: antes de subir, a janela mostra cada vídeo com o formato e a duração e a categoria já sugerida, com o porquê ("nome tem teste", "horizontal · 9:12"). O episódio do lote é obrigatório e vale para todos: os cortes já nascem no episódio, sem o "atribuir" depois. Só o que foge do comum aparece aberto; arquivo que já subiu fica de fora, com "Enviar mesmo assim".' },
+      { kind: 'novo', text: 'Gestão > Sistema > Categorias > Regras: "Entra sozinho quando" (palavras no nome do arquivo, formato e duração mínima). Já vêm: nome com "teste" vai para Cortes de teste, horizontal com mais de 1 minuto para Corte Longo Horizontal e "bastidores" para Bastidores. Quando ninguém escolhe a categoria, o sistema aplica a regra depois de ler o vídeo e o cartão mostra "conferir" até alguém confirmar.' },
+      { kind: 'ajuste', text: 'O cartão do corte mostra o nome do arquivo (antes, só "Corte 641"). O aviso "o ideal é vertical" só aparece quando a categoria do vídeo não aceita horizontal. A janela da categoria diz o que ela decide: as capas que nascem e as redes já marcadas ao publicar.' },
+      { kind: 'ajuste', text: 'Os pedidos automáticos que nasciam com cada episódio (Cortes do episódio, Q&A, Bastidores e Conteúdo extra) foram desligados em Gestão > Rotinas, e os 20 do editor que venceram sem começar foram para a lixeira.' },
+    ],
+  },
+  {
     version: '2.23.0', date: '2026-12-14', title: 'O sino só com o que pede você; o resto vira aviso na tela',
     items: [
       { kind: 'ajuste', text: 'Notificações: o sino agora recebe só o que pede uma pessoa (menção, comentário, tarefa para você, revisão, ajustes, aprovação e falha que precisa de alguém). Nos últimos 30 dias, essa regra teria deixado 61% menos avisos: o editor passaria de 20 para 4 por dia, e a gestão de 36 para 14.' },

@@ -45,6 +45,16 @@ const TOPICS = [
     ],
   },
   {
+    key: 'enviar_cortes', title: 'Enviar cortes: episódio e categoria', words: ['enviar cortes', 'subir cortes', 'categoria do corte', 'categoria errada', 'cortes de teste', 'corte longo', 'episódio do corte', 'atribuir episódio', 'entra sozinho'],
+    where: 'Conteúdo > Enviar cortes; Gestão > Sistema > Categorias > Regras', perm: 'production.edit',
+    steps: [
+      'Em Conteúdo, "Enviar cortes" e escolha os vídeos. Antes de subir, a janela mostra cada um com o formato, a duração e a categoria já sugerida (com o porquê).',
+      'Escolha o episódio do lote (obrigatório): todos os cortes já nascem nele. Confira as categorias que aparecem abertas e troque se precisar; as da categoria de sempre ficam num grupo que abre.',
+      'Arquivo que já subiu fica de fora, com "Enviar mesmo assim". Depois de enviar, a janela fecha e a bandeja mostra o andamento.',
+      'As regras de sugestão ficam em cada categoria, em Regras > "Entra sozinho quando" (palavras no nome do arquivo, formato e duração mínima). Quando ninguém escolhe, o sistema aplica a regra depois de ler o vídeo e o cartão mostra "conferir" até alguém confirmar na página do corte.',
+    ],
+  },
+  {
     key: 'capas_lote_imagem', title: 'Trocar a imagem nas capas em lote', words: ['capas em lote', 'trocar imagem', 'trocar a imagem', 'trocar foto da capa', 'fotografia na capa', 'quadro do vídeo', 'frame do vídeo', 'imagem da capa'],
     where: 'Conteúdo > Cortes > Selecionar > Capas e textos', perm: 'covers.edit',
     steps: [

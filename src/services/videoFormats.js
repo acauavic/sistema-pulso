@@ -64,13 +64,24 @@ function allowedOf(clip, chosen) {
 // Resumo legível da regra (linha mono da lista de categorias). null = sem regra.
 function summary(type) {
   const r = rulesOf(type);
-  if (!r.formats.length && !r.sizes.length && !r.networks.length) return null;
+  const auto = autoSummary(r.auto);
+  if (!r.formats.length && !r.sizes.length && !r.networks.length && !auto) return null;
   const UP = require('./uploadPost').PLATFORMS;
   return [
+    auto,
     r.formats.length ? r.formats.map((f) => LABELS[f]).join(', ') : 'Todos os formatos',
     r.sizes.length ? `capa ${r.sizes.map((s) => SIZE_LABELS[s].toLowerCase()).join(' e ')}` : 'capa do formato do vídeo',
     r.networks.length ? r.networks.map((p) => UP[p]?.label || p).join(', ') : 'redes de sempre',
-  ].join(' · ');
+  ].filter(Boolean).join(' · ');
+}
+// "Entra sozinho: nome com teste" / "entra sozinho: horizontal com mais de 60 s". null = sem entrada automática.
+function autoSummary(auto) {
+  if (!auto || (!auto.words?.length && !auto.formats?.length && !auto.minSeconds)) return null;
+  const parts = [];
+  if (auto.words?.length) parts.push(`nome com ${auto.words.map((w) => `"${w}"`).join(' ou ')}`);
+  if (auto.formats?.length) parts.push(auto.formats.map((f) => LABELS[f].split(' ')[0].toLowerCase()).join(' ou '));
+  if (auto.minSeconds) parts.push(`mais de ${auto.minSeconds} s`);
+  return `entra sozinho: ${parts.join(', ')}`;
 }
 
 module.exports = { FORMATS, LABELS, SIZES, SIZE_LABELS, SIZE_HINT, SIZE_KIND, KIND_SIZE, SIZE_PX, formatOf, clipFormat, rulesOf, ready, naturalSize, sizesFor, primaryKind, slotFor, accepts, mismatch, networksFor, allowedOf, summary };
