@@ -79,7 +79,7 @@ describe('link do estúdio: o material da gravação sobe direto para o episódi
     assert.equal((await pub('POST', `/estudio/${token}/arquivos/iniciar`, { json: { nome: 'CAM_A/C0001.MP4', caminho: 'CAM_A/C0001.MP4', tamanho: a.length } })).json.code, 'ja_enviado', 'o mesmo arquivo não sobe duas vezes');
     assert.equal((await pub('POST', `/estudio/${token}/arquivos/iniciar`, { json: { caminho: 'CAM_A/.DS_Store', tamanho: 10 } })).status, 400, 'arquivo de sistema não sobe');
     const notes = await q("SELECT title FROM notifications WHERE type = 'episodio'");
-    assert.ok(notes.some((n) => /O estúdio começou a enviar o material do EP\.001/.test(n.title)), 'a equipe sabe que começou a chegar');
+    assert.ok(!notes.some((n) => /O estúdio começou a enviar/.test(n.title)), '"começou a enviar" é aviso na tela, não vai para o sino');
     assert.match((await as.prod.get(`/episodios/${epId}`)).text, /estúdio<\/span>/, 'o arquivo leva a marca do estúdio');
   });
 

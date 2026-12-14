@@ -4,6 +4,18 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.23.0', date: '2026-12-14', title: 'O sino só com o que pede você; o resto vira aviso na tela',
+    items: [
+      { kind: 'ajuste', text: 'Notificações: o sino agora recebe só o que pede uma pessoa (menção, comentário, tarefa para você, revisão, ajustes, aprovação e falha que precisa de alguém). Nos últimos 30 dias, essa regra teria deixado 61% menos avisos: o editor passaria de 20 para 4 por dia, e a gestão de 36 para 14.' },
+      { kind: 'novo', text: 'Aviso na tela: "corte pronto", "publicado" e "o estúdio começou a enviar" aparecem no canto da tela, com X para fechar; somem sozinhos em 10 segundos e esperam enquanto o mouse está em cima. Vários cortes prontos em seguida viram um aviso só ("3 cortes prontos"). Não vão para o sino nem para o celular.' },
+      { kind: 'ajuste', text: 'Falha ao publicar: um "Precisa de ação" por post, com todas as redes que falharam, em vez de um por rede e por erro. Ele sai do sino sozinho quando alguém reenvia, posta por fora ou o post sai; se falhar de novo, volta. A nova tentativa automática não avisa mais (a publicação mostra).' },
+      { kind: 'ajuste', text: 'Cortes novos: quem publica recebe um aviso por dia de cada pessoa que sobe ("8 cortes novos de Adriel hoje"), que se atualiza a cada corte, em vez de um aviso por corte.' },
+      { kind: 'ajuste', text: 'Tarefa atrasada avisa uma vez e depois uma vez por semana ("atrasada há 2 semanas"), e não mais todo dia. "Comentário precisa de você" é um aviso por post e por dia e sai do sino quando a equipe cuida de todos.' },
+      { kind: 'correcao', text: 'Ao publicar esta versão, os avisos que já não valiam saíram do sino (ficam lidos na lista "Todas"): falhas de posts que já estão no ar, falhas só no X (desligado), avisos repetidos e os "corte disponível" antigos, um por corte.' },
+      { kind: 'correcao', text: 'Comentários: "Aprovar todas" e "Tentar de novo todas" mexem só no projeto escolhido, como a contagem do botão.' },
+    ],
+  },
+  {
     version: '2.22.0', date: '2026-12-14', title: 'Capas em lote: trocar a imagem por um quadro do vídeo ou uma fotografia; categoria Cortes de teste',
     items: [
       { kind: 'novo', text: 'Capas em lote: cada corte ganhou "Trocar a imagem", que abre a janela Ajustar capa já na aba Foto. Dá para escolher um quadro do vídeo ou uma fotografia da gravação (Material > Fotografias), marcar o rosto, aproximar e salvar sem sair da página: a miniatura troca na própria linha e o que foi escrito nas outras fica.' },

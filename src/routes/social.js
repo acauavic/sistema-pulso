@@ -540,7 +540,7 @@ router.post('/social/comentarios/buscar', requirePerm('social.automate'), wrap(a
 
 router.post('/social/comentarios/aprovar-todas', requirePerm('social.comments'), wrap(async (req, res) => {
   const pubId = isIntId(String(req.body.pub || '')) ? Number(req.body.pub) : null;
-  const n = await replies.approveAll({ userId: req.user.id, pubId });
+  const n = await replies.approveAll({ userId: req.user.id, pubId, pids: require('../services/scope').idsOf(req) });
   await audit(req, 'respostas_ia.aprovadas', 'publication', pubId, { n });
   await req.flash('ok', n ? `${fmt.plural(n, 'resposta foi', 'respostas foram')} para a fila. Saem aos poucos, no ritmo configurado.` : 'Nada para aprovar.');
   res.redirect(backTo(req));
@@ -548,7 +548,7 @@ router.post('/social/comentarios/aprovar-todas', requirePerm('social.comments'),
 
 router.post('/social/comentarios/tentar-todas', requirePerm('social.comments'), wrap(async (req, res) => {
   const pubId = isIntId(String(req.body.pub || '')) ? Number(req.body.pub) : null;
-  const { replies: n, dms } = await replies.retryAll({ userId: req.user.id, pubId });
+  const { replies: n, dms } = await replies.retryAll({ userId: req.user.id, pubId, pids: require('../services/scope').idsOf(req) });
   await audit(req, 'respostas_ia.tentar_todas', 'publication', pubId, { n, dms });
   const parts = [n ? fmt.plural(n, 'resposta voltou', 'respostas voltaram') : '', dms ? fmt.plural(dms, 'direct voltou', 'directs voltaram') : ''].filter(Boolean);
   await req.flash('ok', parts.length ? `${parts.join(' e ')} para a fila. Saem aos poucos, no ritmo configurado.` : 'Nada com erro para tentar de novo.');

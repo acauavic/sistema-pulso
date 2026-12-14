@@ -182,9 +182,11 @@ async function applyRoutines(trigger, episodeId, user = null, { requests = null 
   return made;
 }
 
-// Rotina do sistema (roda junto com o agendador): avisa o responsável das tarefas que vencem hoje e das atrasadas, uma vez por dia.
-// Avisos de prazo (a cada 15 min): atrasada; vence hoje (de manhã); e, quando a tarefa tem hora, "vence em breve" na última hora antes
-// dela e "atrasada" assim que a hora passa. Cada aviso sai uma vez por dia (dedupe).
+// Rotina do sistema (roda junto com o agendador): avisa o responsável das tarefas que vencem hoje e das atrasadas.
+// Avisos de prazo (a cada 15 min): vence hoje (de manhã, uma vez no dia); quando a tarefa tem hora, "falta pouco" na última hora antes
+// dela; e "atrasada" uma vez quando o prazo passa. Enquanto continuar atrasada, um lembrete por semana ("atrasada há 2 semanas"), que
+// troca o da semana anterior: antes era um aviso por dia, e a mesma tarefa chegava a lembrar 21 vezes. A tarefa atrasada continua
+// em vermelho em Tarefas e no Seu dia.
 async function dueTick(now = new Date()) {
   const today = todayISO(now);
   const hhmm = nowTime(now);
@@ -197,7 +199,16 @@ async function dueTick(now = new Date()) {
     const late = isLate({ status: 'a_fazer', due_on: due, due_time: t.due_time }, today, hhmm);
     const base = { type: 'tarefa', users: [t.assignee_id], url: `/tarefas/${t.id}`, entity: { type: 'task', id: t.id }, topic: 'prazo' };
     if (late) {
-      sent += (await notify({ ...base, title: `Tarefa atrasada: ${t.title}`, body: due < today ? `Venceu em ${formatDay(due)}${at ? ` às ${at}` : ''}.` : `Venceu hoje às ${at}.`, dedupe: `late-${t.id}-${today}` })).length;
+      const week = Math.floor(Math.max(0, Math.round((Date.parse(today) - Date.parse(due)) / 86_400_000)) / 7);
+      const key = `late-${t.id}-${due}${week ? `-s${week}` : ''}`;
+      const made = await notify({
+        ...base, dedupe: key,
+        title: week ? `Tarefa atrasada há ${week === 1 ? '1 semana' : `${week} semanas`}: ${t.title}` : `Tarefa atrasada: ${t.title}`,
+        body: `${due < today ? `Venceu em ${formatDay(due)}${at ? ` às ${at}` : ''}.` : `Venceu hoje às ${at}.`}${week ? ' Se já foi feita, marque como feita; se mudou, troque o prazo.' : ''}`,
+      });
+      // o lembrete da semana troca o anterior: fica um aviso de atraso por tarefa, não um por semana empilhado
+      if (made.length && week) await db.query("UPDATE notifications SET read_at = now() WHERE entity_type = 'task' AND entity_id = $1 AND topic = 'prazo' AND read_at IS NULL AND dedupe_key LIKE 'late-%' AND dedupe_key <> $2", [t.id, key]);
+      sent += made.length;
       continue;
     }
     sent += (await notify({ ...base, title: `Tarefa vence hoje${at ? ` às ${at}` : ''}: ${t.title}`, body: null, dedupe: `due-${t.id}-${today}` })).length;

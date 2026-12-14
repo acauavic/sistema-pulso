@@ -187,13 +187,19 @@ const users = async (link) => {
   return [...new Set([...rows.map((r) => r.id), ...(link.created_by ? [link.created_by] : [])])];
 };
 const epTag = (n) => (n ? `EP.${String(n).padStart(3, '0')}` : 'episódio');
-// Avisos para a produção, a gestão e quem gerou o link (o estúdio não é usuário: ninguém é pulado).
+// Avisos para a produção, a gestão e quem gerou o link (o estúdio não é usuário: ninguém é pulado). "Começou a enviar" é aviso na
+// tela (informa, ninguém precisa agir; o cartão do link mostra o andamento); "material recebido" vai para o sino (é o próximo passo).
 async function notifyTeam(link, kind) {
   const s = await summary(link.id);
   const tag = epTag(link.episode_number);
-  const title = kind === 'inicio' ? `O estúdio começou a enviar o material do ${tag}` : `Material do ${tag} recebido pelo link do estúdio`;
-  const body = kind === 'inicio' ? (link.guest_name || link.episode_title || '') : `${s.ready} arquivo${s.ready === 1 ? '' : 's'} · ${link.guest_name || link.episode_title || ''}`;
-  await require('./notify').notify({ type: 'episodio', users: await users(link), title, body, url: `/episodios/${link.episode_id}#material`, entity: { type: 'episode', id: link.episode_id }, dedupe: `estudio-${kind}-${link.id}` });
+  const url = `/episodios/${link.episode_id}#material`;
+  if (kind === 'inicio') {
+    await require('./notify').toast(await users(link), { title: `O estúdio começou a enviar o material do ${tag}`, body: link.guest_name || link.episode_title || null, url });
+    return;
+  }
+  const title = `Material do ${tag} recebido pelo link do estúdio`;
+  const body = `${s.ready} arquivo${s.ready === 1 ? '' : 's'} · ${link.guest_name || link.episode_title || ''}`;
+  await require('./notify').notify({ type: 'episodio', users: await users(link), title, body, url, entity: { type: 'episode', id: link.episode_id }, dedupe: `estudio-${kind}-${link.id}` });
 }
 
 module.exports = { IDLE_DAYS, QUIET_HOURS, autoFinishTick, markReceived, withInfo, MAX_TOTAL_BYTES, MAX_FILES, TOKEN_RE, kindFor, isJunk, splitPath, urlOf, isOpen, create, current, byToken, touch, files, summary, fits, finish, close, expire, resend, panelState, notifyTeam, epTag };

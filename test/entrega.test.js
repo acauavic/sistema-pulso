@@ -31,7 +31,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     h.b2Store.set(key, { body: Buffer.alloc(bytes, 7), contentType: 'video/mp4' });
     return (await q("INSERT INTO episode_clips (title, source, status, episode_id, storage_key, size_bytes, content_type, width, height, duration_ms) VALUES ('Corte', 'upload', 'pronto', $1, $2, $3, 'video/mp4', 1080, 1920, $4) RETURNING *", [ep.id, key, bytes, durationMs]))[0];
   };
-  const notes = (titleLike) => q("SELECT n.title, n.body, u.name FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.title LIKE $1 ORDER BY n.id", [titleLike]);
+  const notes = (titleLike) => q("SELECT n.title, n.body, n.read_at, u.name FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.title LIKE $1 ORDER BY n.id", [titleLike]);
 
   before(async () => {
     await h.resetDb(); app = await h.startServer();
@@ -108,7 +108,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     assert.match(pub.error, /parou de entregar o arquivo em 0,0 MB de 0,0 MB: terminated \(UND_ERR_SOCKET: other side closed\)/);
     const [att] = await publishing.attemptsOf(pub.id);
     assert.equal(att.trigger, 'agora'); assert.ok(att.finished_at); assert.match(att.error, /parou de entregar/);
-    assert.equal((await notes('Tentando de novo:%')).length, 1, 'quem pediu sabe que vai tentar de novo (um aviso só)');
+    assert.equal((await notes('Tentando de novo:%')).length, 0, 'nova tentativa automática não vai para o sino (a publicação mostra)');
     // antes da hora, a rotina não mexe
     await publishing.tick(); assert.equal(posts('outstand').length, 0);
     // o Backblaze volta a entregar o arquivo inteiro; a hora chega
@@ -130,8 +130,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     assert.deepEqual(list.map((a) => a.trigger), ['automatico', 'agora']);
     assert.ok(list[0].outcome.every((x) => x.ok));
     assert.equal(list[0].media.files[0].onde, 'outstand');
-    const [pubNote] = await notes('Publicado:%');
-    assert.match(pubNote.body, /depois de 2 tentativas/);
+    assert.equal((await notes('Publicado:%')).length, 0, '"Publicado" é aviso na tela de quem pediu, não do sino');
   });
 
   it('o editor envia o vídeo de novo: enquanto o corte processa a publicação espera, e depois sai com o arquivo novo', async () => {
@@ -205,12 +204,33 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     assert.equal(ig.code, 'conta'); assert.equal(ig.action, true); assert.match(ig.hint, /precisa ser reconectada em Integrações/);
     let n = await notes('Precisa de ação: Conta vencida');
     assert.deepEqual(n.map((x) => x.name).sort(), ['admin', 'gestao', 'prod'], 'quem pediu e a gestão');
-    // reenviar na mão e falhar do mesmo jeito não repete o aviso
+    // reenviar na mão tira o aviso do sino; falhar do mesmo jeito reabre o mesmo aviso (não cria outro)
     const again = await publishing.retry(pub.id);
+    n = await notes('Precisa de ação: Conta vencida');
+    assert.ok(n.every((x) => x.read_at), 'reenviou: o aviso sai do sino enquanto tenta');
     setO(again.request_id, { instagram: ['failed', 'Access token has expired'] });
     await publishing.refresh(pub.id);
     n = await notes('Precisa de ação: Conta vencida');
-    assert.equal(n.length, 3);
+    assert.equal(n.length, 3, 'um aviso por pessoa, mesmo falhando de novo');
+    assert.ok(n.every((x) => !x.read_at), 'falhou de novo: volta a ficar não lido');
+    assert.match(n[0].body, /^Instagram: .*reconectada/);
+  });
+
+  it('a mesma publicação falhando em duas redes vira um aviso só, com as duas, e sai do sino quando o post sai', async () => {
+    const clip = await mkClip('pp/cortes/7/video-d2.mp4');
+    const pub = await publishing.create({ clipId: clip.id, platforms: ['instagram', 'tiktok'], title: 'Duas contas', description: 'L', userId: u.prod.id });
+    setO(pub.request_id, { instagram: ['failed', 'Access token has expired'], tiktok: ['failed', 'Access token has expired'] });
+    await publishing.refresh(pub.id);
+    let n = await notes('Precisa de ação: Duas contas');
+    assert.equal(n.length, 3, 'um por pessoa, não um por rede');
+    assert.match(n[0].body, /Instagram: .* · TikTok: /);
+    // resolvido: reenviou e saiu, e o aviso sai do sino sozinho
+    const again = await publishing.retry(pub.id);
+    setO(again.request_id, { instagram: ['published'], tiktok: ['published'] });
+    await publishing.refresh(pub.id);
+    assert.equal((await pubRow(pub.id)).status, 'publicado');
+    n = await notes('Precisa de ação: Duas contas');
+    assert.ok(n.length === 3 && n.every((x) => x.read_at), 'post no ar: ninguém fica com o aviso pendente');
   });
 
   it('tentativas esgotadas param e pedem ação (sem insistir para sempre)', async () => {
@@ -328,7 +348,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     } finally { st.ttMax = 600; }
   });
 
-  it('agendado com o arquivo ilegível: a conferência antes do horário avisa a equipe com antecedência (uma vez por dia)', async () => {
+  it('agendado com o arquivo ilegível: a conferência antes do horário avisa a equipe com antecedência (uma vez por publicação)', async () => {
     const key = 'pp/cortes/12/video-j.mp4';
     const clip = await mkClip(key);
     st.broken.set(key, 500);

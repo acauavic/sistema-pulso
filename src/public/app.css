@@ -945,8 +945,13 @@ dialog.modal.modal-wide { width: min(720px, calc(100vw - 32px)); max-height: cal
 
 /* ---- avisos flutuantes (tempo real) ---- */
 .toasts { position: fixed; right: 16px; bottom: 88px; z-index: 60; display: grid; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
-.toast { pointer-events: auto; display: grid; gap: 2px; padding: 12px 14px; background: var(--raised); border: 1px solid var(--line-strong); border-left: 2px solid var(--line-strong); border-radius: var(--r-card); color: var(--text); font-size: 13px; transition: opacity var(--t) var(--ease), transform var(--t) var(--ease); }
-.toast span { color: var(--text-2); } .toast:hover { text-decoration: none; border-color: var(--text); border-left-color: var(--text); }
+.toast { pointer-events: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 12px 8px 12px 14px; background: var(--raised); border: 1px solid var(--line-strong); border-left: 2px solid var(--line-strong); border-radius: var(--r-card); color: var(--text); font-size: 13px; transition: opacity var(--t) var(--ease), transform var(--t) var(--ease); }
+.toast-main { display: grid; gap: 2px; min-width: 0; color: inherit; } a.toast-main:hover { text-decoration: none; }
+.toast span { color: var(--text-2); } .toast:hover, .toast:focus-within { border-color: var(--text); border-left-color: var(--text); }
+/* o X do aviso: discreto, do tamanho do toque no celular */
+.toast-close { display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--muted); cursor: pointer; }
+.toast-close:hover, .toast-close:focus-visible { color: var(--text); background: var(--surface); }
+@media (pointer: coarse) { .toast-close { width: 44px; height: 44px; margin: -12px -4px -12px 0; } }
 .toast.out { opacity: 0; transform: translateY(6px); } .toast.bad { border-left-color: var(--bad); }
 .toast.chat { padding: 14px 16px; border-left-width: 4px; font-size: 14px; animation: toast-in 240ms var(--ease); } .toast.chat strong { font: 600 15px var(--f-display); } .toast.chat .kicker { order: -1; color: var(--muted); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }

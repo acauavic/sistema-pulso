@@ -61,7 +61,7 @@ describe('avisos de tarefa que já não fazem sentido ficam lidos', () => {
     assert.deepEqual(await unread(u.prod.id, id), ['Gil Gestão criou uma tarefa para você: Editar o teaser']);
   });
 
-  it('voltar para A fazer não mexe em nada; o prazo continua avisando nos dias seguintes', async () => {
+  it('voltar para A fazer não mexe em nada; o atraso avisa uma vez e depois uma vez por semana', async () => {
     const id = await make('Revisar o corte');
     await tasks.dueTick(at('09:00'));
     await setStatus(as.prod, id, 'fazendo');
@@ -69,6 +69,11 @@ describe('avisos de tarefa que já não fazem sentido ficam lidos', () => {
     assert.deepEqual(await unread(u.prod.id, id), [], 'o que foi lido não volta a ser pendente');
     await setStatus(as.prod, id, 'fazendo');
     await tasks.dueTick(at('09:00', tasks.addDays(today, 1)));
-    assert.deepEqual(await unread(u.prod.id, id), ['Tarefa atrasada: Revisar o corte'], 'em Fazendo, o aviso do dia seguinte chega como hoje');
+    assert.deepEqual(await unread(u.prod.id, id), ['Tarefa atrasada: Revisar o corte'], 'em Fazendo, o atraso avisa (uma vez)');
+    await tasks.dueTick(at('09:00', tasks.addDays(today, 2)));
+    await tasks.dueTick(at('09:00', tasks.addDays(today, 5)));
+    assert.deepEqual(await unread(u.prod.id, id), ['Tarefa atrasada: Revisar o corte'], 'não repete todo dia');
+    await tasks.dueTick(at('09:00', tasks.addDays(today, 8)));
+    assert.deepEqual(await unread(u.prod.id, id), ['Tarefa atrasada há 1 semana: Revisar o corte'], 'o lembrete da semana troca o anterior');
   });
 });

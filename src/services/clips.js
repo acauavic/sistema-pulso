@@ -504,8 +504,9 @@ async function runProcess(job, { update }) {
       return { clip_id: clip.id, version: clip.version, duration_ms: info.duration_ms, covers };
     }
     if (batch) return { clip_id: clip.id, duration_ms: info.duration_ms, covers, lote: true };
-    await require('./notify').notify({ type: 'rotina', users: [clip.created_by], title: `${clip.title} está pronto`, body: notes.length ? notes.join(' ') : `${covers} capas sugeridas. Falta atribuir ao episódio e publicar.`, url: `/cortes/${clip.id}`, entity: { type: 'clip', id: clip.id } }).catch(() => {});
-    await announceToReview(clip, covers).catch((err) => console.error('[corte] aviso à gestão:', err.message));
+    await announceReady(clip, covers, notes).catch((err) => console.error('[corte] aviso de pronto:', err.message));
+    // a gestão fica sabendo só da primeira vez que o corte fica pronto ("Ler de novo" não avisa de novo)
+    if (clip.status !== 'pronto') await announceToReview(clip, covers).catch((err) => console.error('[corte] aviso à gestão:', err.message));
     return { clip_id: clip.id, duration_ms: info.duration_ms, width: info.width, height: info.height, covers, transcript: Boolean(transcript) };
   } catch (err) {
     if (job.payload?.lote) { // lote: o corte já estava pronto; continua pronto, com a nota de origem, e quem rodou o lote vê o erro
@@ -539,22 +540,48 @@ async function momentsFor(episodeId) {
   return (m?.suggestions?.moments || []).filter((x) => Number.isFinite(x.start_ms) && Number.isFinite(x.end_ms));
 }
 
-// Corte disponível: a gestão (quem aprova e publica) fica sabendo uma vez por corte, na primeira vez que ele fica pronto
-// ("Ler de novo" não repete o aviso). Quem subiu já recebe o próprio "está pronto" e não entra aqui.
+// O corte ficou pronto: quem subiu fica sabendo por um aviso na tela (não no sino: foi ele mesmo que subiu). Vários prontos em
+// seguida viram um aviso só ("3 cortes prontos"). O que falta continua à vista em Conteúdo > Cortes ("sem episódio" no cartão).
+async function announceReady(clip, covers, notes = []) {
+  const { rows: [now] } = await db.query('SELECT episode_id, filename FROM episode_clips WHERE id = $1', [clip.id]);
+  const name = String(now?.filename || '').replace(/\.[a-z0-9]{2,4}$/i, '').trim().slice(0, 80) || clip.title;
+  const noEpisode = !now?.episode_id;
+  await require('./notify').toast([clip.created_by], {
+    title: `Pronto: ${name}`,
+    body: notes.length ? notes.join(' ') : `${covers ? `${covers} capas sugeridas.` : 'Sem capas ainda.'}${noEpisode ? ' Falta escolher o episódio.' : ''}`,
+    url: `/cortes/${clip.id}`,
+    group: 'cortes-prontos', groupTitle: '{n} cortes prontos', groupUrl: '/conteudo?vista=cortes',
+    groupBody: noEpisode ? 'Os que estão sem episódio ficam em Conteúdo > Cortes, em "Sem episódio".' : 'Estão em Conteúdo > Cortes.',
+  });
+}
+
+// Corte disponível: quem aprova e publica fica sabendo num aviso só por pessoa e por dia ("8 cortes novos de Adriel"), que se
+// atualiza a cada corte novo em vez de virar um aviso por corte (eram mais de mil por mês). Quem subiu não entra aqui.
 async function announceToReview(clip, covers) {
   const { can, ROLES } = require('../permissions');
   const roles = Object.keys(ROLES).filter((r) => can(r, 'production.review'));
   const { rows: users } = await db.query('SELECT id FROM users WHERE active AND role = ANY($1)', [roles]);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
   const { rows: [info] } = await db.query(
-    `SELECT u.name AS who, e.number, e.title AS ep_title FROM episode_clips c LEFT JOIN users u ON u.id = c.created_by
-       LEFT JOIN episodes e ON e.id = c.episode_id WHERE c.id = $1`, [clip.id]);
+    `SELECT u.name AS who, e.number, e.title AS ep_title, c.post_title, c.episode_id, c.project_id,
+            (SELECT count(*)::int FROM episode_clips o WHERE o.created_by IS NOT DISTINCT FROM c.created_by AND o.status = 'pronto' AND o.version = 1
+                AND (o.created_at AT TIME ZONE 'America/Sao_Paulo')::date = $2::date) AS today,
+            (SELECT count(*)::int FROM episode_clips o WHERE o.created_by IS NOT DISTINCT FROM c.created_by AND o.status = 'pronto' AND o.episode_id IS NULL
+                AND (o.created_at AT TIME ZONE 'America/Sao_Paulo')::date = $2::date) AS loose
+       FROM episode_clips c LEFT JOIN users u ON u.id = c.created_by LEFT JOIN episodes e ON e.id = c.episode_id WHERE c.id = $1`, [clip.id, day]);
+  const n = Math.max(1, info?.today || 0);
+  const who = info?.who ? info.who.split(' ')[0] : null;
   const ep = info?.ep_title ? ` · ${info.number ? `EP.${String(info.number).padStart(3, '0')} ` : ''}${info.ep_title}` : '';
-  const next = clip.episode_id ? 'Falta escolher a capa e publicar.' : 'Falta atribuir ao episódio, escolher a capa e publicar.';
+  const last = `${info?.post_title || clip.title}${ep}`;
   await require('./notify').notify({
     type: 'episodio', users: users.map((u) => u.id), actorId: clip.created_by,
-    title: `Corte disponível: ${clip.title}${ep}`,
-    body: `${info?.who ? `${info.who} subiu o corte. ` : ''}${covers ? `${covers} capas sugeridas. ` : ''}${next}`,
-    url: `/cortes/${clip.id}`, entity: { type: 'clip', id: clip.id }, dedupe: `corte-disponivel-${clip.id}`,
+    title: n === 1 ? `Corte novo${who ? ` de ${who}` : ''}: ${info?.post_title || clip.title}` : `${n} cortes novos${who ? ` de ${who}` : ''} hoje`,
+    body: n === 1
+      ? `${covers ? `${covers} capas sugeridas. ` : ''}${info?.episode_id ? `${ep.slice(3)}. Falta escolher a capa e publicar.` : 'Falta atribuir ao episódio, escolher a capa e publicar.'}`
+      : `O último: ${last}.${info?.loose ? ` ${info.loose} sem episódio ainda.` : ''}`,
+    url: n === 1 ? `/cortes/${clip.id}` : '/conteudo?vista=cortes&ordem=recentes',
+    entity: { type: 'clip', id: clip.id }, projectId: info?.project_id || null,
+    dedupe: `cortes-novos-${clip.created_by || 'x'}-${day}`, merge: 'quiet',
   });
 }
 

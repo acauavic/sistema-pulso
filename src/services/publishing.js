@@ -436,6 +436,7 @@ async function finalize(pub, results, attempt) {
     "UPDATE episode_publications SET status = $2, results = $3, retry_at = $4, error = $5, options = options || $6, updated_at = now() WHERE id = $1 RETURNING *",
     [pub.id, state, JSON.stringify(out), retryAt, error, JSON.stringify({ tries })]);
   await finishAttempt(attempt, out);
+  await settle(saved, ['atencao']); // a conferência de antes do horário deixou de valer: agora vale o que aconteceu no envio
   const failed = out.filter((r) => inAttempt.includes(r.platform) && !r.ok && !r.skipped);
   if (failed.length) console.warn(`[publicação ${pub.id}] ${failed.map((r) => `${r.platform}: ${r.code}${r.retry_at ? ` → nova tentativa ${r.retry_at}` : ' → precisa de ação'} (${String(r.error).slice(0, 160)})`).join(' | ')}`);
   // fila do YouTube: a vaga sai na hora exata e quem chega 30 s depois perde; além da rotina (a cada 30 s), um despertador neste processo
@@ -455,25 +456,30 @@ function finalState(results) {
 }
 
 // ---------------------------------------------------------------- avisos
-// Quem pediu a publicação sabe quando saiu (e por onde) e quando vai tentar de novo; quem pediu e a gestão sabem quando precisa de ação.
-// Cada aviso sai uma vez por publicação (dedupe), não a cada tentativa; a linha do tempo do episódio ganha só o que mudou.
+// A regra do sino: aviso só quando uma pessoa precisa agir, uma vez por publicação, e ele sai do sino sozinho quando deixa de valer.
+// - "Precisa de ação" (falha que não se resolve sozinha): quem pediu e a gestão, um aviso por publicação que junta as redes com problema.
+//   Some quando nenhuma rede precisa mais de ação (reenviou, postou por fora, saiu) e volta a avisar se o problema voltar.
+// - Nova tentativa automática: sem aviso (é o sistema trabalhando); a publicação e o cartão do corte mostram "Nova tentativa em …".
+// - Saiu: aviso na tela para quem pediu (se estiver com o painel aberto); a agenda e a publicação mostram "No ar".
+// A linha do tempo do episódio continua ganhando o que mudou.
+const settle = (pub, topics) => require('./notify').clearTopics({ entity: { type: 'publication', id: pub.id }, topics }).catch((err) => console.error('Aviso de publicação:', err.message));
 async function tell(pub, results, failed, { inAttempt = pub.platforms, auto = false } = {}) {
   const ok = results.filter((r) => r.ok && !r.simulated);
   const newlyOk = ok.filter((r) => inAttempt.includes(r.platform));
   const waiting = results.filter((r) => !r.ok && r.retry_at);
   const action = failed.filter((r) => r.action);
   if (ok.length && !waiting.length) { if (newlyOk.length) await afterPublished(pub, results); } else if (newlyOk.length) await addEvent(pub.episode_id, pub.created_by, `Publicado em ${names(newlyOk.map((r) => r.platform))}: ${pub.title}`);
-  if (waiting.length && failed.some((r) => r.retry_at)) {
-    if (!auto) await addEvent(pub.episode_id, pub.created_by, `Falha passageira em ${names(waiting.map((r) => r.platform))}: nova tentativa automática às ${E.hhmm(new Date(pub.retry_at))}.`);
-    await tellCreator(pub, `Tentando de novo: ${pub.title}`, `${ok.length ? `Já saiu em ${names(ok.map((r) => r.platform))}. ` : ''}${waiting.map((r) => `${labelOf(r.platform)}: ${r.hint}`).join(' ')}`, `pub-${pub.id}-tentando`);
+  if (waiting.length && failed.some((r) => r.retry_at) && !auto) {
+    await addEvent(pub.episode_id, pub.created_by, `Falha passageira em ${names(waiting.map((r) => r.platform))}: nova tentativa automática às ${E.hhmm(new Date(pub.retry_at))}.`);
   }
-  for (const r of action) {
-    await addEvent(pub.episode_id, pub.created_by, `Falha ao publicar em ${labelOf(r.platform)}: ${r.hint}`);
-    await alertTeam(pub, `Precisa de ação: ${pub.title}`, `${labelOf(r.platform)}: ${r.hint}`, `pub-${pub.id}-acao-${r.platform}-${r.code}`);
-  }
+  for (const r of action) await addEvent(pub.episode_id, pub.created_by, `Falha ao publicar em ${labelOf(r.platform)}: ${r.hint}`);
+  const open = results.filter((r) => !r.ok && !r.skipped && r.action);
+  if (action.length) {
+    await alertTeam(pub, { title: `Precisa de ação: ${pub.title}`, body: open.map((r) => `${labelOf(r.platform)}: ${r.hint}`).join(' · '), dedupe: `pub-${pub.id}-acao`, topic: 'acao' });
+  } else if (!open.length) await settle(pub, ['acao']);
 }
 
-// Saiu em todas as redes que restavam: guarda o link do YouTube no episódio (só se estiver vazio) e avisa quem pediu.
+// Saiu em todas as redes que restavam: guarda o link do YouTube no episódio (só se estiver vazio) e avisa quem pediu, na tela.
 async function afterPublished(pub, results = pub.results || []) {
   const okList = results.filter((r) => r.ok).map((r) => r.platform);
   if (!pub.clip_id && pub.media === 'video') {
@@ -481,17 +487,20 @@ async function afterPublished(pub, results = pub.results || []) {
     if (yt) await db.query("UPDATE episodes SET youtube_url = $2, updated_at = now() WHERE id = $1 AND coalesce(youtube_url, '') = ''", [pub.episode_id, yt.url]);
   }
   await addEvent(pub.episode_id, pub.created_by, `Publicado: ${pub.title}`);
-  await tellCreator(pub, `Publicado: ${pub.title}`, `${okList.join(', ')}${pub.attempts > 1 ? ` (depois de ${pub.attempts} tentativas)` : ''}`);
+  await require('./notify').toast([pub.created_by], {
+    title: `Publicado: ${pub.title}`, body: `${names(okList)}${pub.attempts > 1 ? ` (depois de ${pub.attempts} tentativas)` : ''}`, url: `/social/publicacoes/${pub.id}`,
+    group: 'publicados', groupTitle: '{n} posts publicados', groupUrl: '/conteudo?vista=agenda',
+  });
 }
 
-// Rotina do sistema: avisa quem pediu a publicação.
-async function tellCreator(pub, title, body, dedupe = null) {
-  await require('./notify').notify({ type: 'rotina', users: [pub.created_by], title, body, url: `/social/publicacoes/${pub.id}`, entity: { type: pub.clip_id ? 'clip' : 'episode', id: pub.clip_id || pub.episode_id }, dedupe: dedupe || `pub-${pub.id}-${title.slice(0, 20)}` }).catch((err) => console.error('Aviso de publicação:', err.message));
-}
-// Precisa de ação: quem pediu e a gestão (que cuida das contas e do provedor).
-async function alertTeam(pub, title, body, dedupe) {
+// Precisa de ação / atenção antes de publicar: quem pediu e a gestão (que cuida das contas e do provedor). Um aviso por publicação e
+// assunto (dedupe + merge 'reopen'): atualiza no lugar e só avisa de novo se a pessoa já tinha lido ou o problema tinha passado.
+async function alertTeam(pub, { title, body, dedupe, topic }) {
   const { rows } = await db.query("SELECT id FROM users WHERE active AND role IN ('superadmin','gestao')");
-  await require('./notify').notify({ type: 'rotina', users: [pub.created_by, ...rows.map((r) => r.id)], title, body, url: `/social/publicacoes/${pub.id}`, entity: { type: 'publication', id: pub.id }, dedupe }).catch((err) => console.error('Aviso de publicação:', err.message));
+  await require('./notify').notify({
+    type: 'rotina', users: [pub.created_by, ...rows.map((r) => r.id)], title, body, url: `/social/publicacoes/${pub.id}`,
+    entity: { type: 'publication', id: pub.id }, dedupe, topic, merge: 'reopen',
+  }).catch((err) => console.error('Aviso de publicação:', err.message));
 }
 
 // ---------------------------------------------------------------- andamento
@@ -756,9 +765,10 @@ async function precheckScheduled() {
     Object.assign(precheck, { ok: false, error: String(err.message).slice(0, 300), code: err.code || null });
     const c = E.classify(err.message, { code: err.code });
     console.warn(`[publicação ${pub.id}] conferência antes do horário: ${err.message}`);
-    await alertTeam(pub, `Atenção antes de publicar: ${pub.title}`, `Agendado para ${E.hhmm(new Date(pub.scheduled_at))}. ${c.hint}. Conferimos de novo a cada hora${c.terminal ? '' : '; se continuar, envie o arquivo de novo'}.`, `pub-${pub.id}-confere-${new Date().toISOString().slice(0, 10)}`);
+    await alertTeam(pub, { title: `Atenção antes de publicar: ${pub.title}`, body: `Agendado para ${E.hhmm(new Date(pub.scheduled_at))}. ${c.hint}. Conferimos de novo a cada hora${c.terminal ? '' : '; se continuar, envie o arquivo de novo'}.`, dedupe: `pub-${pub.id}-confere`, topic: 'atencao' });
   }
   await db.query("UPDATE episode_publications SET options = options || $2 WHERE id = $1", [pub.id, JSON.stringify({ precheck })]);
+  if (precheck.ok) await settle(pub, ['atencao']); // conferiu de novo e está tudo certo: o aviso de antes sai do sino
   return precheck;
 }
 
@@ -817,6 +827,7 @@ async function sendAgain(cur, targets, extra, from) {
       WHERE id = $1 AND status = ANY($3) RETURNING *`,
     [cur.id, JSON.stringify({ tries, ...extra }), from, platforms]);
   if (!claimed) return null;
+  await settle(claimed, ['acao']); // alguém agiu (reenviou): o "Precisa de ação" sai do sino; se falhar de novo, volta a avisar
   const keep = (cur.results || []).filter((r) => !targets.includes(r.platform));
   return dispatchSoon(claimed.id, { only: keep.length ? targets : null, keep, trigger: 'manual' });
 }
@@ -864,6 +875,7 @@ async function markManual(pubId, { platform, url, user }) {
     [pub.id, state, JSON.stringify(results), platforms, E.nextRetry(results)]);
   await addEvent(pub.episode_id, user?.id, `Postado por fora no ${labelOf(platform)}: ${pub.title}`);
   if (state === 'publicado' && pub.status !== 'publicado') await afterPublished(saved, results);
+  if (!results.some((r) => !r.ok && !r.skipped && r.action)) await settle(saved, ['acao']);
   return { pub: saved };
 }
 
@@ -893,6 +905,7 @@ async function stopRetries(pubId) {
 async function cancel(pubId) {
   const { rows: [pub] } = await db.query("DELETE FROM episode_publications WHERE id = $1 AND status IN ('agendado','revisao','recusado') RETURNING *", [pubId]);
   if (pub) await addEvent(pub.episode_id, null, pub.status === 'agendado' ? `Agendamento cancelado: ${pub.title}` : `Pedido de publicação retirado: ${pub.title}`);
+  if (pub) await settle(pub, ['acao', 'atencao']);
   return pub || null;
 }
 
