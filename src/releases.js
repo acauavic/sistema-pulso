@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.20.4', date: '2026-12-14', title: 'Material do estúdio não fica mais "enviando" quando o estúdio esquece de avisar',
+    items: [
+      { kind: 'correcao', text: 'Quando o estúdio subia tudo pelo link e não clicava "Terminei o envio", o vídeo ficava como "O estúdio está enviando" por até 7 dias. Agora, depois de 2 horas sem nada subindo e com tudo inteiro, o sistema dá o material como recebido, fecha o link e avisa a equipe, como faria o botão do estúdio.' },
+      { kind: 'novo', text: 'Aba Material do vídeo: "Marcar como recebido" no cartão do link do estúdio, para quem já conferiu o material e não quer esperar. O que tiver ficado pela metade é cancelado (com confirmação).' },
+      { kind: 'ajuste', text: 'Envio que parou no meio aparece como "O envio parou" (chip "parado"), e não mais como "enviando". O convidado gravado só mostra "Copiar link do estúdio" enquanto o estúdio ainda não começou a enviar.' },
+    ],
+  },
+  {
     version: '2.20.3', date: '2026-12-13', title: 'Rede desligada fica de fora também do que já estava agendado; o motivo do X sem saldo aparece',
     items: [
       { kind: 'correcao', text: 'Post agendado antes de a rede ser desativada ia para ela mesmo assim. Agora, na hora de sair, a rede desativada fica de fora (aparece como "Desativada", sem falha e sem nova tentativa), e o que estava esperando resposta dela para de esperar.' },

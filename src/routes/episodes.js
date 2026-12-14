@@ -446,6 +446,12 @@ const studioRoute = (action) => wrap(async (req, res) => {
       await audit(req, 'estudio.link_fechado', 'episode', ep.id, {});
     }
     await req.flash('ok', 'Link do estúdio fechado.');
+  } else if (action === 'recebido') {
+    const r = await studioLinks.markReceived(ep.id, req.user);
+    if (r.error) { await req.flash('error', r.error); return res.redirect(back(ep.id, '#link-estudio')); }
+    await prod.addEvent(ep.id, req.user.id, 'arquivo', `Material do link do estúdio marcado como recebido por ${req.user.name}: ${r.ready} arquivo${r.ready === 1 ? '' : 's'}${r.canceled ? ` (${r.canceled} pela metade cancelado${r.canceled === 1 ? '' : 's'})` : ''}`);
+    await audit(req, 'estudio.material_recebido', 'episode', ep.id, { arquivos: r.ready, cancelados: r.canceled });
+    await req.flash('ok', 'Material marcado como recebido. O link do estúdio foi fechado.');
   } else {
     const fresh = action === 'reenvio' ? await studioLinks.resend(ep.id, req.user.id) : await studioLinks.create(ep.id, req.user.id);
     const msg = action === 'reenvio' ? `Reenvio do material pedido por ${req.user.name}: link novo do estúdio` : `Link do estúdio gerado por ${req.user.name}`;
@@ -457,6 +463,7 @@ const studioRoute = (action) => wrap(async (req, res) => {
 router.post('/episodios/:id/estudio/gerar', requirePerm('production.upload'), studioRoute('gerar'));
 router.post('/episodios/:id/estudio/reenvio', requirePerm('production.upload'), studioRoute('reenvio'));
 router.post('/episodios/:id/estudio/fechar', requirePerm('production.upload'), studioRoute('fechar'));
+router.post('/episodios/:id/estudio/recebido', requirePerm('production.upload'), studioRoute('recebido'));
 
 // Organizar um arquivo do material bruto: tipo e rótulo (o estúdio só envia; a equipe organiza depois).
 router.post('/episodios/:id/arquivos/:fid/organizar', requirePerm('production.upload'), wrap(async (req, res) => {

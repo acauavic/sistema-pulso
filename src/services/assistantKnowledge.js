@@ -366,7 +366,7 @@ const TOPICS = [
     steps: [
       'Quando o convidado é marcado como gravado, o episódio ganha um link para o estúdio subir o material da gravação. Ele aparece no próximo passo do convidado ("Copiar link do estúdio") e na aba Material do episódio.',
       'Copie o link e mande ao estúdio pelo WhatsApp (ou use "Mandar no WhatsApp", se o número do estúdio estiver em Gestão > WhatsApp dos convites). O estúdio abre sem login, arrasta as pastas ou os arquivos e espera subir; se a internet cair, continua de onde parou.',
-      'No fim, o estúdio clica "Terminei o envio": o link fecha e a equipe recebe o aviso. O material aparece na aba Material, com a marca "estúdio".',
+      'No fim, o estúdio clica "Terminei o envio": o link fecha e a equipe recebe o aviso. Se o estúdio esquecer, o sistema dá o material como recebido depois de 2 horas sem nada subindo (com tudo inteiro) e avisa do mesmo jeito. A equipe também pode usar "Marcar como recebido" no cartão do link. O material aparece na aba Material, com a marca "estúdio".',
       'Precisa de mais material? "Pedir reenvio" na aba Material gera um link novo (o antigo deixa de funcionar); o que já chegou continua. O link também fecha sozinho depois de 7 dias sem uso.',
       'Para organizar, use o lápis de cada arquivo: muda o tipo (vídeo bruto, áudio, bastidores, foto, outro) e o rótulo (ex.: Câmera 2).',
     ],

@@ -1,12 +1,13 @@
 // Link do estúdio: o estúdio sobe o material da gravação direto para o episódio, por um link público (/estudio/<token>), sem login.
-// Nasce com o episódio (gravação feita). Fica aberto até o estúdio clicar "Terminei o envio", alguém fechar no painel ou passar
-// 7 dias sem uso. "Pedir reenvio" fecha o atual e cria outro (o material que já chegou continua no episódio).
+// Nasce com o episódio (gravação feita). Fica aberto até o estúdio clicar "Terminei o envio", a equipe marcar "recebido" ou fechar
+// no painel, ou o sistema dar o material como recebido (2 horas sem nada subindo, com algo já pronto). Sem nada enviado, 7 dias sem uso fecham. "Pedir reenvio" fecha o atual e cria outro (o material que já chegou continua no episódio).
 // O link só deixa enviar: não mostra nem baixa nada, e só enxerga os arquivos que ele mesmo criou (episode_files.upload_link_id).
 const crypto = require('crypto');
 const db = require('../db/pool');
 const config = require('../config');
 
 const IDLE_DAYS = 7;
+const QUIET_HOURS = 2; // nada subindo há 2 horas, com arquivos prontos: o material chegou, mesmo sem "Terminei o envio"
 const MAX_TOTAL_BYTES = 1024 ** 4; // 1 TB somados por link
 const MAX_FILES = 500;
 const TOKEN_RE = /^[A-Za-z0-9_-]{40,60}$/;
@@ -62,18 +63,25 @@ async function current(episodeId) {
   return l || null;
 }
 
-// Link pelo token, só se estiver aberto (fechado, concluído, vencido ou inexistente = null, sem dizer qual).
-async function byToken(token) {
-  if (!TOKEN_RE.test(String(token || ''))) return null;
+// O link com o que a página e os avisos mostram (número e título do vídeo, convidado; no link da sessão, a sessão).
+async function withInfo(column, value) {
   const { rows: [l] } = await db.query(
     `SELECT l.*, e.project_id, e.number AS episode_number, e.title AS episode_title, g.name AS guest_name
-       FROM episode_upload_links l JOIN episodes e ON e.id = l.episode_id LEFT JOIN guests g ON g.id = e.guest_id WHERE l.token = $1`, [token]);
+       FROM episode_upload_links l JOIN episodes e ON e.id = l.episode_id LEFT JOIN guests g ON g.id = e.guest_id WHERE l.${column} = $1`, [value]);
   if (!l) return null;
-  if (!isOpen(l)) { if (!l.finished_at && !l.closed_at) await expire(l); return null; }
   if (l.session_id) { // link da sessão de gravação: a página fala da sessão, não de um vídeo
     const { rows: [s] } = await db.query('SELECT starts_at, (SELECT count(*)::int FROM episodes WHERE session_id = $1) AS n FROM recording_sessions WHERE id = $1', [l.session_id]);
     if (s) { l.episode_number = null; l.episode_title = `Sessão de gravação de ${new Date(s.starts_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`; l.guest_name = `${s.n} vídeo${s.n === 1 ? '' : 's'}`; }
   }
+  return l;
+}
+
+// Link pelo token, só se estiver aberto (fechado, concluído, vencido ou inexistente = null, sem dizer qual).
+async function byToken(token) {
+  if (!TOKEN_RE.test(String(token || ''))) return null;
+  const l = await withInfo('token', token);
+  if (!l) return null;
+  if (!isOpen(l)) { if (!l.finished_at && !l.closed_at) await expire(l); return null; }
   return l;
 }
 
@@ -110,7 +118,8 @@ async function closeOut(link, fields, params) {
   return { link: l, canceled: half.length };
 }
 const expire = (link) => closeOut(link, "closed_at = now(), close_reason = 'expirado'", []);
-const finish = (link) => closeOut(link, 'finished_at = now()', []);
+// Material recebido: pelo estúdio ("Terminei o envio"), pelo sistema (parado com tudo pronto) ou por alguém da equipe.
+const finish = (link, { reason = 'estudio', userId = null } = {}) => closeOut(link, 'finished_at = now(), finish_reason = $2, finished_by = $3', [reason, userId]);
 const close = (link, userId, reason = 'fechado') => closeOut(link, 'closed_at = now(), closed_by = $2, close_reason = $3', [userId || null, reason]);
 
 // Pedir reenvio: fecha o aberto (se houver) e cria outro.
@@ -130,7 +139,47 @@ async function panelState(episodeId) {
   if (l.finished_at) state = 'concluido';
   else if (l.closed_at || !isOpen(l)) state = 'fechado';
   else if (s.ready || s.sending) state = 'enviando';
-  return { link: l, url: urlOf(l, ep && ep.project_id), state, ...s };
+  // enviando, mas nada se mexe há 2 horas: o que estava subindo parou no meio (a página do estúdio foi fechada, em geral)
+  const quiet = state === 'enviando' && Date.now() - lastUse(l) >= QUIET_HOURS * 3600000;
+  let finishedBy = null;
+  if (l.finished_by) finishedBy = (await db.query('SELECT name FROM users WHERE id = $1', [l.finished_by])).rows[0]?.name || null;
+  return { link: l, url: urlOf(l, ep && ep.project_id), state, quiet, finishedBy, ...s };
+}
+
+// Dá o material como recebido nos links abertos em que nada sobe há 2 horas, com algo pronto e nada pela metade
+// (o estúdio que esquece o "Terminei o envio" deixava o episódio "enviando" por 7 dias). Avisa a equipe como o botão do estúdio.
+async function autoFinishTick() {
+  const { rows } = await db.query(
+    `SELECT l.id FROM episode_upload_links l
+      WHERE l.finished_at IS NULL AND l.closed_at IS NULL
+        AND coalesce(l.last_activity_at, l.created_at) < now() - make_interval(hours => $1)
+        AND coalesce(l.last_activity_at, l.created_at) > now() - make_interval(days => $2)
+        AND EXISTS (SELECT 1 FROM episode_files f WHERE f.upload_link_id = l.id AND f.status = 'pronto')
+        AND NOT EXISTS (SELECT 1 FROM episode_files f WHERE f.upload_link_id = l.id AND f.status = 'enviando')
+      ORDER BY l.id LIMIT 50`, [QUIET_HOURS, IDLE_DAYS]);
+  let done = 0;
+  for (const { id } of rows) {
+    const link = await withInfo('id', id);
+    if (!link) continue;
+    const s = await summary(link.id);
+    if (!(await finish(link, { reason: 'automatico' }))) continue; // outro processo fechou antes
+    done += 1;
+    await require('./production').addEvent(link.episode_id, null, 'arquivo',
+      `Material dado como recebido: ${s.ready} arquivo${s.ready === 1 ? '' : 's'} e nada subindo há ${QUIET_HOURS} horas (o estúdio não clicou "Terminei o envio")`);
+    await notifyTeam(link, 'fim').catch((err) => console.error('Aviso do link do estúdio:', err.message));
+  }
+  return done;
+}
+
+// "Marcar como recebido" no painel: fecha o link (o que ficou pela metade é cancelado) sem avisar ninguém, porque quem marcou já sabe.
+async function markReceived(episodeId, user) {
+  const cur = await current(episodeId);
+  if (!cur || !isOpen(cur)) return { error: 'O link do estúdio deste vídeo já não está aberto.' };
+  const s = await summary(cur.id);
+  if (!s.ready) return { error: 'Nenhum arquivo chegou inteiro por este link ainda.' };
+  const done = await finish(cur, { reason: 'equipe', userId: user.id });
+  if (!done) return { error: 'O link do estúdio deste vídeo já não está aberto.' };
+  return { ready: s.ready, canceled: done.canceled };
 }
 
 const users = async (link) => {
@@ -147,4 +196,4 @@ async function notifyTeam(link, kind) {
   await require('./notify').notify({ type: 'episodio', users: await users(link), title, body, url: `/episodios/${link.episode_id}#material`, entity: { type: 'episode', id: link.episode_id }, dedupe: `estudio-${kind}-${link.id}` });
 }
 
-module.exports = { IDLE_DAYS, MAX_TOTAL_BYTES, MAX_FILES, TOKEN_RE, kindFor, isJunk, splitPath, urlOf, isOpen, create, current, byToken, touch, files, summary, fits, finish, close, expire, resend, panelState, notifyTeam, epTag };
+module.exports = { IDLE_DAYS, QUIET_HOURS, autoFinishTick, markReceived, withInfo, MAX_TOTAL_BYTES, MAX_FILES, TOKEN_RE, kindFor, isJunk, splitPath, urlOf, isOpen, create, current, byToken, touch, files, summary, fits, finish, close, expire, resend, panelState, notifyTeam, epTag };
