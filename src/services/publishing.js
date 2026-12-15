@@ -238,11 +238,15 @@ async function dispatchSoon(pubId, opts) {
   return pub ? { ...pub, background: true } : null;
 }
 
-// O projeto de uma publicação (para as contas e as redes ativas dele).
+// O projeto de uma publicação (para as contas, as redes ativas e quem publica direto): o do corte, senão o do episódio, senão o
+// da imagem (a capa não tem projeto: vale o do corte ou do episódio dela).
 async function pubProject(pub) {
   const { rows: [r] } = await db.query(
-    `SELECT coalesce((SELECT project_id FROM episode_clips WHERE id = $1), (SELECT project_id FROM episodes WHERE id = $2), (SELECT c.project_id FROM episode_covers c WHERE c.id = $3)) AS id`,
-    [pub.clip_id || null, pub.episode_id || null, (pub.cover_ids || [])[0] || pub.cover_id || null]).catch(() => ({ rows: [{}] }));
+    `SELECT coalesce((SELECT project_id FROM episode_clips WHERE id = $1), (SELECT project_id FROM episodes WHERE id = $2),
+            (SELECT coalesce(cl.project_id, e.project_id) FROM episode_covers c LEFT JOIN episode_clips cl ON cl.id = c.clip_id
+               LEFT JOIN episodes e ON e.id = coalesce(c.episode_id, cl.episode_id) WHERE c.id = $3)) AS id`,
+    [pub.clip_id || null, pub.episode_id || null, (pub.cover_ids || [])[0] || pub.cover_id || null])
+    .catch((err) => { console.error('Projeto da publicação:', err.message); return { rows: [{}] }; });
   return r?.id ?? null;
 }
 // Linha de uma rede desativada em Integrações > Contas das redes: fica de fora, sem falha e sem nova tentativa.
@@ -969,4 +973,4 @@ async function resubmit(pubId, user) {
   return pub || null;
 }
 
-module.exports = { clipCovers, isWide, resumeAfterOutage, stallCheck, giveUpSilent, orphanClip, networkOf, parseLinks, markManual, createManual, loadTarget, create, dispatch, refresh, tick, retry, resend, textOf, retryDue, stopRetries, recoverInterrupted, precheckScheduled, fillLinks, attemptsOf, cancel, approve, reject, resubmit, finalState, MEDIA_LABEL };
+module.exports = { clipCovers, isWide, pubProject, resumeAfterOutage, stallCheck, giveUpSilent, orphanClip, networkOf, parseLinks, markManual, createManual, loadTarget, create, dispatch, refresh, tick, retry, resend, textOf, retryDue, stopRetries, recoverInterrupted, precheckScheduled, fillLinks, attemptsOf, cancel, approve, reject, resubmit, finalState, MEDIA_LABEL };

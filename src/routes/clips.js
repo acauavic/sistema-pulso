@@ -22,7 +22,10 @@ const router = express.Router();
 const MAX_PART = 70 * 1024 * 1024;
 const POST_KINDS = ['post_quote', 'post_split', 'carousel'];
 const canCut = (role) => can(role, 'production.review') || can(role, 'production.edit');
-const canPublish = (role) => can(role, 'production.review');
+// Publicar o corte direto nas redes: a caixa "Publicar direto e aprovar posts" na função da pessoa, no projeto do corte (Gestão >
+// Equipe > Funções). Sem ela, quem monta posts pede, e o post vai para a revisão da gestão. `who` é a pessoa (req.user).
+const canPublish = (who, projectId = null) => can(who, 'social.publish', projectId);
+const NO_PUBLISH = 'Sua função não publica nas redes.';
 const canCover = (role) => can(role, 'covers.edit'); // escolher e editar a capa (a produtora também)
 const wantsJson = (req) => /json/.test(req.get('accept') || '');
 const notFound = (res) => res.status(404).render('error', { title: 'Não encontrado', message: 'Não encontrado.' });
@@ -173,7 +176,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
     pedir, today: new Date().toISOString().slice(0, 10), isLate: R.isLate, stageLabel: board.STAGE_LABEL,
     title: 'Conteúdo', clips: list, episodes: episodes.rows, postGroups, only, onlyEpisode: only ? byEpisode[only] || null : null,
     moments, running, storageReady: config.storageConfigured, aiReady: config.groqConfigured && config.geminiConfigured && config.storageConfigured,
-    perm: { cut: canCut(req.user.role), publish: canPublish(req.user.role) || can(req.user, 'social.request'), direct: canPublish(req.user.role), request: R.canRequest(req.user.role), review: R.canReview(req.user.role), approve: can(req.user, 'production.review') || can(req.user, 'production.manage'), cover: canCover(req.user.role) }, C,
+    perm: { cut: canCut(req.user.role), publish: canPublish(req.user) || can(req.user, 'social.request'), direct: canPublish(req.user), request: R.canRequest(req.user.role), review: R.canReview(req.user.role), approve: can(req.user, 'production.review') || can(req.user, 'production.manage'), cover: canCover(req.user.role) }, C,
   });
 }));
 
@@ -369,7 +372,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   // independentes entre si: saem juntas (antes, uma depois da outra)
   const [provider, ls, social, thread, request, versions, replace] = await Promise.all([
     socialApi.active(), socialApi.liveState(),
-    canPublish(req.user.role) ? socialApi.connectedAll({ projectId: c.project_id }) : null, // cada rede com a conta do projeto, no provedor dela
+    canPublish(req.user, c.project_id) ? socialApi.connectedAll({ projectId: c.project_id }) : null, // cada rede com a conta do projeto, no provedor dela
     require('../services/comments').list('clip', c.id),
     c.request_id ? require('../services/contentRequests').get(c.request_id) : null,
     clips.versionsOf(c.id), clips.replaceState(c),
@@ -392,7 +395,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
     title: c.title, clip: c, covers: covers.rows, publications: pubs.rows, episodes: episodes.rows, episode: ep.rows[0] || null, social,
     uploadPost: up, uploadLive: ls.live, testAt: ls.testAt, provider, L, C, videoTags: await socialApi.videoTags(),
     running: ['enviando', 'processando'].includes(c.status) || pubs.rows.some((p) => p.status === 'enviando'),
-    perm: { cut: canCut(req.user.role), publish: canPublish(req.user.role) || can(req.user, 'social.request'), direct: canPublish(req.user.role), guest: can(req.user, 'guests.write'), cover: canCover(req.user.role) },
+    perm: { cut: canCut(req.user.role), publish: canPublish(req.user, c.project_id) || can(req.user, 'social.request', c.project_id), direct: canPublish(req.user, c.project_id), guest: can(req.user, 'guests.write'), cover: canCover(req.user.role) },
   });
 }));
 
@@ -519,11 +522,13 @@ function readPublishForm(req) {
   return { platforms, title, description, scheduledAt };
 }
 
-async function publish(req, res, { episodeId, clipId }) {
+async function publish(req, res, { episodeId, clipId, projectId }) {
   const home = clipId ? `/cortes/${clipId}` : `/episodios/${episodeId}#publicacao`;
-  // corte: a produtora pode pedir (vai para a revisão da gestão); o episódio inteiro só a gestão publica
-  const review = !canPublish(req.user.role) && Boolean(clipId) && can(req.user, 'social.request');
-  if (!canPublish(req.user.role) && !review) return deny(req, res, 'Só a gestão publica nas redes.');
+  // corte: sai direto pela função naquele projeto; quem só monta posts pede (vai para a revisão da gestão). O episódio inteiro é
+  // passo da finalização: publica quem revisa e finaliza o vídeo ("Revisar, aprovar e publicar").
+  const direct = clipId ? canPublish(req.user, projectId) : can(req.user, 'production.review', projectId);
+  const review = !direct && Boolean(clipId) && can(req.user, 'social.request', projectId);
+  if (!direct && !review) return deny(req, res, NO_PUBLISH);
   const form = readPublishForm(req);
   const fail = async (msg) => { if (wantsJson(req)) return res.status(422).json({ ok: false, error: msg }); await req.flash('error', msg); return res.redirect(home); };
   if (form.scheduledAt === 'invalid') return fail('Data de agendamento inválida.');
@@ -546,11 +551,13 @@ async function publish(req, res, { episodeId, clipId }) {
 }
 router.post('/episodios/:id/publicar', requirePerm('episodes.read'), wrap(async (req, res) => {
   if (!isIntId(req.params.id)) return notFound(res);
-  return publish(req, res, { episodeId: req.params.id, clipId: null });
+  const { rows: [e] } = await db.query('SELECT id, project_id FROM episodes WHERE id = $1', [req.params.id]);
+  if (!e) return notFound(res);
+  return publish(req, res, { episodeId: e.id, clipId: null, projectId: e.project_id });
 }));
 router.post('/cortes/:id/publicar', requirePerm('episodes.read'), wrap(async (req, res) => {
   const c = await findClip(req); if (!c) return notFound(res);
-  return publish(req, res, { episodeId: c.episode_id, clipId: c.id });
+  return publish(req, res, { episodeId: c.episode_id, clipId: c.id, projectId: c.project_id });
 }));
 
 async function findPub(req) {
@@ -559,20 +566,25 @@ async function findPub(req) {
   return p || null;
 }
 const pubHome = (p) => (p.clip_id ? `/cortes/${p.clip_id}` : `/episodios/${p.episode_id}#publicacao`);
+// Reenviar e cancelar: quem publica direto no projeto da publicação (como no Social); a do episódio inteiro, também quem o finaliza.
+const canRun = async (req, p) => {
+  const pid = await publishing.pubProject(p);
+  return canPublish(req.user, pid) || (!p.clip_id && can(req.user, 'production.review', pid));
+};
 router.post('/episodios/:id/publicacoes/:pid/atualizar', requirePerm('episodes.read'), wrap(async (req, res) => {
   const p = await findPub(req); if (!p) return notFound(res);
   await publishing.refresh(p.id);
   res.redirect(pubHome(p));
 }));
 router.post('/episodios/:id/publicacoes/:pid/repetir', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canPublish(req.user.role)) return deny(req, res, 'Só a gestão publica nas redes.');
   const p = await findPub(req); if (!p) return notFound(res);
+  if (!(await canRun(req, p))) return deny(req, res, NO_PUBLISH);
   await publishing.retry(p.id);
   res.redirect(pubHome(p));
 }));
 router.post('/episodios/:id/publicacoes/:pid/cancelar', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canPublish(req.user.role)) return deny(req, res, 'Só a gestão publica nas redes.');
   const p = await findPub(req); if (!p) return notFound(res);
+  if (!(await canRun(req, p))) return deny(req, res, NO_PUBLISH);
   await publishing.cancel(p.id);
   res.redirect(pubHome(p));
 }));

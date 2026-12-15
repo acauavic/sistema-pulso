@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.25.1', date: '2026-12-15', title: 'Publicar direto segue a função da pessoa',
+    items: [
+      { kind: 'correcao', text: 'Gestão > Equipe > Funções: a caixa "Publicar direto e aprovar posts" agora vale em todo lugar onde um corte vira post: na página do corte, no Publicar em massa, na Agenda da semana e no reenviar e cancelar da publicação. Antes, só o Novo post seguia a função; nas outras telas, só quem trabalha como Gestão publicava direto, e o post de quem tinha a caixa marcada ia para a revisão mesmo assim. As funções de fábrica não mudam: a Gestão publica direto e a Produtora pede.' },
+      { kind: 'ajuste', text: 'Vale a função daquele projeto: com a caixa marcada só no Pulso ("Função neste projeto"), o post de um corte do Projeto 100 vai para a revisão. No Publicar em massa, se algum corte do lote é de um projeto sem a caixa, o lote todo vai para a revisão.' },
+      { kind: 'correcao', text: 'Na hora de sair, a publicação segue as redes desligadas do próprio projeto. Antes, valia sempre a lista do Pulso; como até aqui só o Pulso publicou, nenhum post foi afetado.' },
+    ],
+  },
+  {
     version: '2.25.0', date: '2026-12-14', title: 'Cortes de teste já saem como Reel de teste',
     items: [
       { kind: 'novo', text: 'Os vídeos da categoria Cortes de teste já vêm com "Reel de teste" marcado onde se publica: na janela do corte, no Novo post, no Publicar em massa e na Agenda da semana. No Instagram, eles aparecem primeiro só para quem ainda não segue o perfil e viram Reel normal sozinhos se forem bem. Dá para desmarcar na hora.' },

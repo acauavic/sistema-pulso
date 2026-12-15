@@ -176,8 +176,10 @@ router.post('/conteudo/em-massa/pedidos', requirePerm('episodes.read'), wrap(asy
 // ---------------------------------------------------------------- cortes: publicar em massa (agenda) e capas em lote
 const bulk = require('../services/bulkPublish');
 const up = require('../services/uploadPost');
-const canPublishNow = (role) => can(role, 'production.review');
-const canAskPublish = (role) => canPublishNow(role) || can(role, 'social.request');
+// Publicar direto: a caixa "Publicar direto e aprovar posts" na função da pessoa, no projeto de cada corte do lote (Gestão > Equipe >
+// Funções). Se faltar em algum, o lote inteiro vai para a revisão da gestão: um pedido só, conferido de uma vez.
+const directIn = (who, clips) => clips.every((c) => can(who, 'social.publish', c.project_id));
+const canAskPublish = (who) => can(who, 'social.publish') || can(who, 'social.request');
 const canCover = (role) => can(role, 'covers.edit');
 const platformsOf = (body) => [...new Set([].concat(body.platforms || []).map(String).filter((p) => up.PLATFORMS[p]?.clip))];
 const coverList = (ids, kinds = ['reel_cover']) => db.query('SELECT id, clip_id, kind, label, spec, model, updated_at, approved FROM episode_covers WHERE clip_id = ANY($1) AND kind = ANY($2) ORDER BY clip_id, position, id', [ids, kinds]).then((r) => r.rows);
@@ -187,7 +189,7 @@ const trialByCategory = (clips) => new Set(clips.filter((c) => require('../servi
 
 // 1) Agenda para conferir: horários distribuídos, quais vão como Reel de teste e o que ficou de fora (e por quê).
 router.post('/conteudo/em-massa/publicar/previa', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canAskPublish(req.user.role)) return deny(res, 'Sua função não publica nas redes.');
+  if (!canAskPublish(req.user)) return deny(res, 'Sua função não publica nas redes.');
   const ids = idsOf(req.body); const to = back(req, 'cortes');
   if (!ids.length) { await req.flash('error', 'Marque pelo menos um corte.'); return res.redirect(to); }
   const platforms = platformsOf(req.body);
@@ -205,22 +207,23 @@ router.post('/conteudo/em-massa/publicar/previa', requirePerm('episodes.read'), 
   res.render('content/bulk-publish', {
     netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
     title: 'Publicar em massa', rows, skipped, platforms, opts, days, auto, keywordOf: (c) => (auto ? auto.keyword || automation.keywordFor(c.guest_name || 'Episódio') : null), labelOf: (p) => up.PLATFORMS[p]?.clipLabel || up.PLATFORMS[p]?.label || p,
-    review: !canPublishNow(req.user.role), episodio: isIntId(req.body.episodio) ? req.body.episodio : '', hhmm: bulk.hhmm,
+    review: !directIn(req.user, ok), episodio: isIntId(req.body.episodio) ? req.body.episodio : '', hhmm: bulk.hhmm,
   });
 }));
 
 // 2) Confirmado: uma publicação agendada por corte (a produtora manda para a revisão da gestão).
 router.post('/conteudo/em-massa/publicar', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canAskPublish(req.user.role)) return deny(res, 'Sua função não publica nas redes.');
-  const review = !canPublishNow(req.user.role);
+  if (!canAskPublish(req.user)) return deny(res, 'Sua função não publica nas redes.');
   const to = back(req, 'cortes');
-  if (!review && req.body.confirmar !== '1') { await req.flash('error', 'Confirme marcando "Entendi que isto agenda as publicações nas redes escolhidas".'); return res.redirect(to); }
   const platforms = platformsOf(req.body);
   const items = idsOf(req.body).map((id) => {
     const d = fmt.parseInputDateTime(String(req.body[`at_${id}`] || ''));
     return d ? { clipId: id, at: d.toISOString(), trial: req.body[`teste_${id}`] === '1' } : null;
   }).filter(Boolean);
   if (!items.length || !platforms.length) { await req.flash('error', 'Nada para agendar.'); return res.redirect(to); }
+  const { rows: inBatch } = await db.query('SELECT project_id FROM episode_clips WHERE id = ANY($1::int[])', [items.map((i) => i.clipId)]);
+  const review = !directIn(req.user, inBatch);
+  if (!review && req.body.confirmar !== '1') { await req.flash('error', 'Confirme marcando "Entendi que isto agenda as publicações nas redes escolhidas".'); return res.redirect(to); }
   const auto = require('../services/commentAutomation').readForm(req.body);
   const { created, failed } = await bulk.schedule(items, { platforms, trialMode: req.body.teste_modo === 'manual' ? 'manual' : 'auto', userId: req.user.id, review, auto });
   await audit(req, review ? 'publicacao.pedida' : 'publicacao.criada', 'publication', null, { em_massa: true, ids: created.map((x) => x.pub.id), redes: platforms });
@@ -236,7 +239,7 @@ router.post('/conteudo/em-massa/publicar', requirePerm('episodes.read'), wrap(as
 // Piloto automático da semana: a agenda montada com os prontos para postar (mistura os episódios), para conferir e agendar.
 // Mesma página e mesma confirmação de "Publicar em massa". ?ajustar=1 abre as escolhas (redes, por dia, horários, Reel de teste).
 router.get('/conteudo/semana', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canAskPublish(req.user.role)) return deny(res, 'Sua função não publica nas redes.');
+  if (!canAskPublish(req.user)) return deny(res, 'Sua função não publica nas redes.');
   const st = await bulk.pilotSettings();
   const opts = bulk.readOptions({ inicio: bulk.nextMonday(), de: st.from, ate: st.to, por_dia: String(st.perDay), teste_por_dia: String(st.trialPerDay), teste_modo: st.trialMode });
   const picks = await bulk.weekPicks(opts.perDay * 7, require('../services/scope').idsOf(req));
@@ -254,11 +257,11 @@ router.get('/conteudo/semana', requirePerm('episodes.read'), wrap(async (req, re
     title: 'Agenda da semana', week: true, pilot: st, weekEnd: bulk.addDays(opts.start, 6), uploadPost: up,
     autoDefaults: { ...defaults, on: st.auto, keyword: st.autoWord || '', message: st.autoMessage || defaults.message, days: st.autoDays }, rows, skipped, platforms: st.platforms, opts, days, auto,
     keywordOf: (c) => (auto ? auto.keyword || automation.keywordFor(c.guest_name || 'Episódio') : null),
-    labelOf: (p) => up.PLATFORMS[p]?.clipLabel || up.PLATFORMS[p]?.label || p, review: !canPublishNow(req.user.role), episodio: '', hhmm: bulk.hhmm, openSettings: req.query.ajustar === '1',
+    labelOf: (p) => up.PLATFORMS[p]?.clipLabel || up.PLATFORMS[p]?.label || p, review: !directIn(req.user, ok), episodio: '', hhmm: bulk.hhmm, openSettings: req.query.ajustar === '1',
   });
 }));
 router.post('/conteudo/semana/ajustes', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canAskPublish(req.user.role)) return deny(res, 'Sua função não publica nas redes.');
+  if (!canAskPublish(req.user)) return deny(res, 'Sua função não publica nas redes.');
   const r = await bulk.savePilot(req.body);
   if (r.error) { await req.flash('error', r.error); return res.redirect('/conteudo/semana?ajustar=1'); }
   await audit(req, 'piloto_semana.ajustado', 'settings', null, r.settings);
