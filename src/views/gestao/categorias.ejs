@@ -54,6 +54,10 @@
           <div class="rules-list"><% rules.networks.forEach(function (n) { %><label class="chip-radio"><input type="checkbox" name="redes" value="<%= n.key %>" <%= r.networks.indexOf(n.key) >= 0 ? 'checked' : '' %>><span><%= n.label %></span></label><% }) %></div>
           <p class="field-help">As outras continuam disponíveis na janela de publicar. No Publicar em massa e na agenda da semana, o corte sai só nas redes marcadas aqui. Nenhuma marcada: <%= rules.defaults.map(function (k) { return (rules.networks.find(function (n) { return n.key === k; }) || { label: k }).label; }).join(', ') %>.</p>
         </fieldset>
+        <fieldset class="stack-sm"><legend>No Instagram</legend>
+          <div class="rules-list"><label class="chip-radio"><input type="checkbox" name="reel_teste" value="1" <%= r.igTrial ? 'checked' : '' %>><span>Reel de teste</span></label></div>
+          <p class="field-help">Onde se publica (janela do corte, Novo post, Publicar em massa e agenda da semana), o corte desta categoria já vem marcado como Reel de teste: aparece primeiro só para quem ainda não segue o perfil e vira Reel normal sozinho se for bem. Dá para desmarcar na hora. Reel de teste não aceita collab.</p>
+        </fieldset>
         <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
       </form>
     </dialog>

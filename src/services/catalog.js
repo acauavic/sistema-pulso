@@ -11,7 +11,7 @@ const TTL = 30_000;
 let loadedAt = 0; let loading = null;
 const off = { task: new Set(), video: new Set() };
 const order = { task: [], video: [] };
-const rules = {}; // tipo de vídeo -> { formats, sizes, networks, auto } (services/videoFormats, services/autoCategory)
+const rules = {}; // tipo de vídeo -> { formats, sizes, networks, auto, igTrial } (services/videoFormats, services/autoCategory)
 
 async function refresh(force = false) {
   if (!force && Date.now() - loadedAt < TTL) return undefined;
@@ -35,6 +35,7 @@ async function refresh(force = false) {
       rules[t.key] = {
         formats: t.formats || [], sizes: t.cover_sizes || [], networks: t.networks || [],
         auto: { words: t.auto_words || [], formats: t.auto_formats || [], minSeconds: t.auto_min_seconds || null },
+        igTrial: Boolean(t.ig_trial),
       };
     }
     loadedAt = Date.now();
@@ -94,10 +95,11 @@ async function usage(type) {
 // Regras de um tipo de vídeo (formatos aceitos, capas que nascem, redes já marcadas). Listas vazias = sem regra.
 // auto ("Entra sozinho quando"): palavras no nome do arquivo (texto separado por vírgula ou lista), formatos e duração mínima em
 // segundos. undefined = não mexe; tudo vazio = sem entrada automática.
+// igTrial ("Reel de teste no Instagram"): onde se publica, a caixa Reel de teste já vem marcada. undefined = não mexe.
 const LISTS = { formats: ['vertical', 'quadrado', 'horizontal'], sizes: ['vertical', 'horizontal'] };
 const cleanWords = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\n]/))
   .map((w) => String(w).replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 40)).filter((w) => w.length >= 2))].slice(0, 12);
-async function setRules(key, { formats = [], sizes = [], networks = [], auto } = {}) {
+async function setRules(key, { formats = [], sizes = [], networks = [], auto, igTrial } = {}) {
   const pick = (list, ok) => [...new Set([].concat(list || []).map(String).filter(ok))];
   const nets = Object.keys(require('./uploadPost').PLATFORMS);
   const f = pick(formats, (x) => LISTS.formats.includes(x)); const s = pick(sizes, (x) => LISTS.sizes.includes(x)); const n = pick(networks, (x) => nets.includes(x));
@@ -110,15 +112,16 @@ async function setRules(key, { formats = [], sizes = [], networks = [], auto } =
   const { rowCount } = await db.query(
     `UPDATE video_types SET formats = $2, cover_sizes = $3, networks = $4,
             auto_words = CASE WHEN $5 THEN $6::text[] ELSE auto_words END, auto_formats = CASE WHEN $5 THEN $7::text[] ELSE auto_formats END,
-            auto_min_seconds = CASE WHEN $5 THEN $8::int ELSE auto_min_seconds END
+            auto_min_seconds = CASE WHEN $5 THEN $8::int ELSE auto_min_seconds END, ig_trial = coalesce($9, ig_trial)
       WHERE key = $1`,
-    [key, f.length ? f : null, s.length ? s : null, n.length ? n : null, Boolean(a), a?.words.length ? a.words : null, a?.formats.length ? a.formats : null, a?.minSeconds ?? null]);
+    [key, f.length ? f : null, s.length ? s : null, n.length ? n : null, Boolean(a), a?.words.length ? a.words : null, a?.formats.length ? a.formats : null, a?.minSeconds ?? null,
+      igTrial === undefined ? null : Boolean(igTrial)]);
   if (!rowCount) return { error: 'Não encontrado.' };
   await refresh(true);
   return { ok: true };
 }
 const NO_AUTO = { words: [], formats: [], minSeconds: null };
-const rulesOf = (key) => rules[key] || { formats: [], sizes: [], networks: [], auto: NO_AUTO };
+const rulesOf = (key) => rules[key] || { formats: [], sizes: [], networks: [], auto: NO_AUTO, igTrial: false };
 // As regras de entrada automática dos tipos ativos que têm alguma, na ordem das categorias (services/autoCategory).
 const autoRules = () => order.video.filter((k) => !off.video.has(k))
   .map((k) => ({ key: k, label: require('./contentRequests').KINDS[k]?.label || k, ...(rules[k]?.auto || NO_AUTO) }))

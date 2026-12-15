@@ -33,15 +33,16 @@ router.post(`${PATH}/:slug`, requirePerm('catalog.manage'), wrap(async (req, res
   return res.redirect(back(req.params.slug));
 }));
 
-// Regras do tipo de vídeo: formatos aceitos, capas que nascem e redes já marcadas ao publicar (services/videoFormats).
+// Regras do tipo de vídeo: formatos aceitos, capas que nascem, redes já marcadas ao publicar e Reel de teste (services/videoFormats).
 router.post(`${PATH}/video/:key/regras`, requirePerm('catalog.manage'), wrap(async (req, res) => {
   if (!/^[a-z0-9_]{1,50}$/.test(req.params.key)) return res.redirect(PATH);
   const list = (v) => [].concat(v || []).map(String);
   const auto = { words: String(req.body.auto_palavras || ''), formats: list(req.body.auto_formatos), minSeconds: String(req.body.auto_minimo || '').trim() };
-  const r = await catalog.setRules(req.params.key, { formats: list(req.body.formatos), sizes: list(req.body.capas), networks: list(req.body.redes), auto });
+  const igTrial = String(req.body.reel_teste || '') === '1';
+  const r = await catalog.setRules(req.params.key, { formats: list(req.body.formatos), sizes: list(req.body.capas), networks: list(req.body.redes), auto, igTrial });
   if (r.error) await req.flash('error', r.error);
   else {
-    await audit(req, 'categoria.regras', 'catalog', req.params.key, { formatos: list(req.body.formatos), capas: list(req.body.capas), redes: list(req.body.redes), entra_sozinho: auto });
+    await audit(req, 'categoria.regras', 'catalog', req.params.key, { formatos: list(req.body.formatos), capas: list(req.body.capas), redes: list(req.body.redes), entra_sozinho: auto, reel_de_teste: igTrial });
     await req.flash('ok', 'Regras salvas. Valem para os próximos envios e para a janela de publicar; os cortes e as capas que já existem continuam.');
   }
   return res.redirect(back('video'));

@@ -194,13 +194,27 @@
     trialOn?.addEventListener('change', syncTrial);
     syncTrial();
 
+    // ---- corte de teste (a categoria sai como Reel de teste): no "Novo post", escolher o corte marca ou desmarca sozinho, até a
+    // pessoa mexer na caixa; a frase do porquê some quando ela mexe
+    const trialNote = fs.querySelector('[data-igp-trial-note]');
+    let trialTouched = false;
+    trialOn?.addEventListener('change', () => { trialTouched = true; if (trialNote) trialNote.hidden = true; });
+    const applyTrialDefault = () => {
+      const r = chosen();
+      if (!trialOn || initial || trialTouched || !r || r.name !== 'clip_id') return;
+      const on = r.dataset.trial === '1';
+      trialOn.checked = on;
+      if (trialNote) trialNote.hidden = !on;
+      syncTrial();
+    };
+
     // ---- aparece só com o Instagram marcado
     const ig = () => form.querySelector('input[name="platforms"][value="instagram"]');
     const toggle = () => { const on = Boolean(ig()?.checked); fs.hidden = !on; fs.disabled = !on; }; // desligado: nada vai no formulário
     form.addEventListener('change', (e) => {
       if (e.target.matches('input[name="platforms"]')) toggle();
-      if (e.target.matches('input[type="radio"][name="clip_id"], input[type="radio"][name="cover_ids"]')) { syncTarget(); suggestGuest(); }
+      if (e.target.matches('input[type="radio"][name="clip_id"], input[type="radio"][name="cover_ids"]')) { syncTarget(); suggestGuest(); applyTrialDefault(); }
     });
-    syncTarget(); toggle(); if (!initial) suggestGuest();
+    syncTarget(); toggle(); if (!initial) suggestGuest(); applyTrialDefault();
   });
 }());

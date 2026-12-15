@@ -33,7 +33,7 @@
       <label>Até<input type="time" name="ate" value="<%= pilot.to %>" step="300" required></label>
     </div>
     <div class="grid-2">
-      <label>Reel de teste por dia <small class="muted">(Instagram)</small><input type="number" name="teste_por_dia" min="0" max="24" value="<%= pilot.trialPerDay %>" class="num-input"></label>
+      <label>Reel de teste por dia <small class="muted">(Instagram)</small><input type="number" name="teste_por_dia" min="0" max="24" value="<%= pilot.trialPerDay %>" class="num-input"><span class="field-help">Conta só os outros cortes: os Cortes de teste já vão como Reel de teste.</span></label>
       <label>Reel de teste libera
         <select name="teste_modo"><option value="auto" <%= pilot.trialMode === 'auto' ? 'selected' : '' %>>Sozinho, se for bem</option><option value="manual" <%= pilot.trialMode === 'manual' ? 'selected' : '' %>>Eu libero no app</option></select>
       </label>
@@ -76,7 +76,7 @@
         <a href="/cortes/<%= c.id %>" target="_blank" rel="noopener"><strong><%= c.post_title || c.title %></strong></a>
         <p class="handle muted m-0"><%= c.ep_number ? videoNo(c.ep_number, c.project_id) + ' · ' : '' %><%= c.title %><%= c.duration_ms ? ' · ' + fmt.formatClock(c.duration_ms) : '' %><%= r.cover ? '' : ' · sem capa' %><%= auto && (!c.nets || c.nets.indexOf('instagram') >= 0) ? ' · comente ' + keywordOf(c) : '' %><%= c.nets && c.nets.length < platforms.length ? ' · só ' + c.nets.map(labelOf).join(', ') : '' %></p>
       </div>
-      <% if (ig) { %><label class="check small trial-cell"><input type="checkbox" name="teste_<%= c.id %>" value="1" <%= r.trial ? 'checked' : '' %>> Reel de teste</label><% } %>
+      <% if (ig) { %><label class="check small trial-cell"<%- r.byCategory ? ' title="Corte de teste: a categoria sai como Reel de teste no Instagram. Desmarque para sair como Reel normal."' : '' %>><input type="checkbox" name="teste_<%= c.id %>" value="1" <%= r.trial ? 'checked' : '' %>> Reel de teste<% if (r.byCategory) { %> <span class="muted">· corte de teste</span><% } %></label><% } %>
     </div>
     <% }) %>
   </section>

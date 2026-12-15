@@ -740,6 +740,9 @@ imagem para posicionar cada marcação. Vai pelos dois provedores. Código: `src
 **Reel de teste** (só em Reel): o Instagram mostra primeiro a quem não segue a conta. Duas formas: "Libera sozinho se for bem" (`SS_PERFORMANCE`) ou "Eu libero no
 app" (`MANUAL`). Não aceita collab. Fica em `options.instagram.trial`; cada provedor recebe o campo dele (Outstand `trialReel`, Zernio `trialParams`, Upload-Post
 `share_mode`). Liberar depois de publicado é no app do Instagram (a API não faz). A publicação, a lista, o corte e o Conteúdo mostram o chip "Reel de teste".
+A categoria pode sair como Reel de teste (Gestão > Sistema > Categorias > Regras > No Instagram; `video_types.ig_trial`, ligado em Cortes de teste): a caixa
+já vem marcada na janela do corte, no Novo post (`data-trial` no item), no Publicar em massa e na agenda da semana (`bulkPublish.plan(..., { alwaysTrial })`,
+que deixa o "Reel de teste por dia" para os outros cortes). Dá para desmarcar.
 
 ## Conteúdos do episódio (pedidos)
 

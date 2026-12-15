@@ -367,6 +367,7 @@ const TOPICS = [
       'Abra o corte e clique em publicar. Com o Instagram marcado, marque "Reel de teste" no bloco do Instagram.',
       'Escolha como liberar para os seguidores: "Libera sozinho se for bem" (o Instagram decide nas primeiras 72 horas) ou "Eu libero no app".',
       'Reel de teste não aceita collab: com a opção marcada, o collab sai do formulário.',
+      'Os vídeos da categoria Cortes de teste já vêm com "Reel de teste" marcado na janela de publicar, no Novo post, no Publicar em massa e na Agenda da semana (dá para desmarcar). Outra categoria pode fazer o mesmo: Gestão > Sistema > Categorias > Regras > No Instagram > Reel de teste. Na agenda, o "Reel de teste por dia" conta só os outros cortes.',
       'Depois de publicado, a marca "Reel de teste" aparece na publicação, na lista de publicações, no corte e no quadro do Conteúdo. Para mostrar aos seguidores, abra o Reel no app do Instagram e escolha compartilhar com os seguidores.',
     ],
   },

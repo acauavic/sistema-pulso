@@ -383,7 +383,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   ]);
   await require('../services/catalog').refresh();
   const vf = require('../services/videoFormats');
-  const formats = { sizes: vf.sizesFor(c), label: vf.LABELS[vf.clipFormat(c)] || null, format: vf.clipFormat(c), mismatch: vf.mismatch(c), networks: vf.networksFor(c), ruled: vf.rulesOf(c.video_type).networks.length > 0, wideCover: covers.rows.some((cv) => cv.kind === 'youtube_thumb' && (cv.id === c.cover_id || cv.id === c.cover_alt_id)), KIND_SIZE: vf.KIND_SIZE, SIZE_LABELS: vf.SIZE_LABELS, SIZE_HINT: vf.SIZE_HINT };
+  const formats = { sizes: vf.sizesFor(c), label: vf.LABELS[vf.clipFormat(c)] || null, format: vf.clipFormat(c), mismatch: vf.mismatch(c), networks: vf.networksFor(c), ruled: vf.rulesOf(c.video_type).networks.length > 0, igTrial: vf.igTrial(c), wideCover: covers.rows.some((cv) => cv.kind === 'youtube_thumb' && (cv.id === c.cover_id || cv.id === c.cover_alt_id)), KIND_SIZE: vf.KIND_SIZE, SIZE_LABELS: vf.SIZE_LABELS, SIZE_HINT: vf.SIZE_HINT };
   res.render('content/clip', {
     formats, netOff: await require('../services/networkSwitch').offOf(c.project_id),
     videoTypes: require('../services/catalog').videoOptions(c.video_type), K: require('../services/contentRequests').KINDS,
@@ -416,7 +416,7 @@ router.post('/cortes/:id/categoria', requirePerm('episodes.read'), wrap(async (r
   const out = await clips.setCategory([c.id], req.body.video_type, req.user);
   if (out.error) await req.flash('error', out.error);
   else if (!out.n && c.video_type === req.body.video_type) await req.flash('ok', `Categoria confirmada: ${out.label}.`);
-  else await req.flash('ok', `Categoria: ${out.label}.${out.covers ? ' A capa no tamanho que a categoria pede está sendo montada.' : ''}`);
+  else await req.flash('ok', `Categoria: ${out.label}.${out.covers ? ' A capa no tamanho que a categoria pede está sendo montada.' : ''}${(require('../services/videoFormats').igTrial({ video_type: req.body.video_type }) ? ' Ao publicar, sai como Reel de teste no Instagram (dá para desmarcar na hora).' : '')}`);
   res.redirect(`/cortes/${c.id}#categoria`);
 }));
 

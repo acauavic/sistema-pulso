@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.25.0', date: '2026-12-14', title: 'Cortes de teste já saem como Reel de teste',
+    items: [
+      { kind: 'novo', text: 'Os vídeos da categoria Cortes de teste já vêm com "Reel de teste" marcado onde se publica: na janela do corte, no Novo post, no Publicar em massa e na Agenda da semana. No Instagram, eles aparecem primeiro só para quem ainda não segue o perfil e viram Reel normal sozinhos se forem bem. Dá para desmarcar na hora.' },
+      { kind: 'ajuste', text: 'Na agenda, o "Reel de teste por dia" passa a contar só os outros cortes: os Cortes de teste vão como Reel de teste e a linha mostra "corte de teste".' },
+      { kind: 'novo', text: 'Gestão > Sistema > Categorias > Regras: a opção "No Instagram: Reel de teste" vale para qualquer categoria (vem ligada em Cortes de teste). Trocar um vídeo para uma categoria assim avisa que ele vai sair como Reel de teste.' },
+    ],
+  },
+  {
     version: '2.24.1', date: '2026-12-14', title: 'Posts que saíram não aparecem mais como "o provedor não respondeu"',
     items: [
       { kind: 'correcao', text: 'Publicações: com muitos posts em andamento ao mesmo tempo (o X ficava até 24 h esperando saldo na Zernio), a rotina consultava sempre os mesmos 20 e não chegava nos mais novos. Depois de 2 dias, eles apareciam como "o provedor não respondeu" em todas as redes, mesmo tendo saído. Agora a rotina consulta todos em rodízio e, antes de desistir, pergunta ao provedor mais uma vez.' },

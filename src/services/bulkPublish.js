@@ -45,19 +45,25 @@ function readOptions(body, { today = todayBR() } = {}) {
 }
 
 // Distribui os cortes (na ordem dada) pelas vagas, a partir do dia de início, pulando o que já passou. Devolve [{ clipId, at, trial }].
-function plan(clipIds, { start, from, to, perDay, trialPerDay }, now = new Date()) {
+// alwaysTrial: cortes cuja categoria sai como Reel de teste (Cortes de teste): vão sempre como Reel de teste (byCategory) e não
+// entram na conta do "por dia", que vale para os outros cortes do dia, espalhados (trialMask).
+function plan(clipIds, { start, from, to, perDay, trialPerDay }, now = new Date(), { alwaysTrial = new Set() } = {}) {
   const minutes = daySlots(from, to, perDay);
-  const mask = trialMask(minutes.length, Math.min(trialPerDay, minutes.length));
   const earliest = now.getTime() + LEAD_MIN * 60_000;
   const out = [];
   for (let day = 0; out.length < clipIds.length && day < 400; day += 1) {
     const ymd = addDays(start, day);
-    minutes.forEach((m, i) => {
-      if (out.length >= clipIds.length) return;
+    const today = [];
+    for (const m of minutes) {
+      if (out.length + today.length >= clipIds.length) break;
       const at = fmt.parseInputDateTime(`${ymd}T${hhmm(m)}`);
-      if (!at || at.getTime() < earliest) return;
-      out.push({ clipId: clipIds[out.length], at: at.toISOString(), trial: mask[i] });
-    });
+      if (at && at.getTime() >= earliest) today.push({ clipId: clipIds[out.length + today.length], at: at.toISOString(), trial: false });
+    }
+    const others = today.filter((s) => !alwaysTrial.has(s.clipId));
+    const mask = trialMask(others.length, Math.min(trialPerDay, others.length));
+    others.forEach((s, i) => { s.trial = mask[i]; });
+    for (const s of today) if (alwaysTrial.has(s.clipId)) Object.assign(s, { trial: true, byCategory: true });
+    out.push(...today);
   }
   return out;
 }

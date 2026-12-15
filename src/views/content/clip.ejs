@@ -181,7 +181,7 @@
           <p class="field-help m-0"><%= formats.ruled ? 'Já marcadas pela regra da categoria ' + ((K[clip.video_type] && K[clip.video_type].label) || '') + '. As outras continuam disponíveis.' : 'As de sempre. A gestão define as redes de cada categoria em Gestão > Categorias.' %><%= formats.format === 'horizontal' ? ' Corte horizontal: no YouTube vai como vídeo normal' + (formats.wideCover ? ', com a capa 16:9' : '') + '; no Facebook, como vídeo.' : '' %></p>
         </fieldset>
         <% if (formats.mismatch) { %><p class="notice small m-0"><%= formats.mismatch %> Dá para publicar mesmo assim.</p><% } %>
-        <%- include('../partials/ig-people', { episodeId: clip.episode_id, photo: false, videoTags }) %>
+        <%- include('../partials/ig-people', { episodeId: clip.episode_id, photo: false, videoTags, trialDefault: formats.igTrial ? 'auto' : null }) %>
         <label>Título <small class="counter" data-counter-for="pub_title" data-max="<%= L.LIMITS.shorts.title.max %>" data-ideal="<%= L.LIMITS.shorts.title.ideal %>"></small><input type="text" id="pub_title" name="title" data-ai="titulo" data-ai-clip="<%= clip.id %>" value="<%= clip.post_title || '' %>" maxlength="100" required placeholder="O gancho do corte (use Sugerir com IA)"></label>
         <label>Legenda <small class="counter" data-counter-for="pub_desc" data-max="<%= L.LIMITS.instagram.caption %>"></small><textarea id="pub_desc" name="description" data-ai="descricao" data-ai-clip="<%= clip.id %>" rows="5"><%= clip.caption || '' %></textarea></label>
         <%- include('../partials/cta-fields', { ctas: ctas, nets: boxes.map(function (b) { return { key: b.key, label: UP[b.key].label }; }) }) %>
@@ -280,7 +280,7 @@
         <% videoTypes.forEach(function (k) { %><option value="<%= k %>" <%= clip.video_type === k ? 'selected' : '' %>><%= (K[k] && K[k].label) || k %></option><% }) %>
       </select>
     </label>
-    <p class="small muted">A categoria decide as capas que nascem e as redes que já vêm marcadas ao publicar, e serve para achar e filtrar os vídeos em Conteúdo &gt; Cortes. Trocar refaz as capas que faltarem para a regra nova. As categorias e as regras ficam em Gestão &gt; Sistema &gt; Categorias.</p>
+    <p class="small muted">A categoria decide as capas que nascem, as redes que já vêm marcadas ao publicar e se o Instagram recebe como Reel de teste, e serve para achar e filtrar os vídeos em Conteúdo &gt; Cortes. Trocar refaz as capas que faltarem para a regra nova. As categorias e as regras ficam em Gestão &gt; Sistema &gt; Categorias.</p>
     <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
   </form>
 </dialog>

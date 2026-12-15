@@ -2,15 +2,18 @@
   Instagram: collab (até 3) e marcação de pessoas, com busca e seleção múltipla. Só aparece quando o Instagram está marcado
   (o JS liga e desliga). Variáveis: episodeId (sugere o @ do convidado), photo (true = post/carrossel: marcação com posição na imagem),
   img (endereço da imagem para posicionar; no "Novo post" vem do item escolhido), initial (collab e marcações atuais, ao reenviar),
-  videoTags (false = o Instagram sai pela Outstand, que não marca pessoas em vídeo: no vídeo só aparece o collab).
+  videoTags (false = o Instagram sai pela Outstand, que não marca pessoas em vídeo: no vídeo só aparece o collab),
+  trialDefault ('auto' = a categoria do corte sai como Reel de teste: a caixa já vem marcada, com a frase do porquê).
   No vídeo (Reel) também aparece "Reel de teste": marcado, abre a escolha de como liberar e tira o collab (o Instagram não aceita).
+  No "Novo post", cada corte da lista leva data-trial="1" quando a categoria dele sai como Reel de teste (igpeople.js marca sozinho).
 %>
-<% var trialNow = locals.initial && locals.initial.trial ? locals.initial.trial : null; %>
+<% var trialNow = locals.initial && locals.initial.trial ? locals.initial.trial : (locals.initial ? null : locals.trialDefault || null); %>
 <fieldset class="igp" data-ig-people data-episode="<%= locals.episodeId || '' %>" data-photo="<%= locals.photo ? '1' : '0' %>" data-img="<%= locals.img || '' %>"<% if (locals.initial) { %> data-initial="<%= JSON.stringify(locals.initial) %>"<% } %> hidden>
   <legend><%- icon('instagram', 14) %> Instagram</legend>
   <% if (!locals.photo) { %>
   <div class="igp-trial" data-igp-trial>
     <label class="check"><input type="checkbox" name="ig_trial" value="1" data-igp-trial-on<%= trialNow ? ' checked' : '' %>> <strong>Reel de teste</strong> <span class="small muted">aparece primeiro só para quem ainda não segue o perfil</span></label>
+    <p class="small muted m-0" data-igp-trial-note<%= !locals.initial && locals.trialDefault ? '' : ' hidden' %>>Corte de teste: vem marcado pela regra da categoria. Desmarque para sair como Reel normal.</p>
     <div class="igp-trial-mode" data-igp-trial-mode<%= trialNow ? '' : ' hidden' %>>
       <div class="seg-radio" role="radiogroup" aria-label="Como liberar para os seguidores">
         <label><input type="radio" name="ig_trial_modo" value="auto"<%= trialNow !== 'manual' ? ' checked' : '' %>> Libera sozinho se for bem</label>

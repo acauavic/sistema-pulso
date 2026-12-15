@@ -65,15 +65,18 @@ function allowedOf(clip, chosen) {
 function summary(type) {
   const r = rulesOf(type);
   const auto = autoSummary(r.auto);
-  if (!r.formats.length && !r.sizes.length && !r.networks.length && !auto) return null;
+  if (!r.formats.length && !r.sizes.length && !r.networks.length && !auto && !r.igTrial) return null;
   const UP = require('./uploadPost').PLATFORMS;
   return [
     auto,
     r.formats.length ? r.formats.map((f) => LABELS[f]).join(', ') : 'Todos os formatos',
     r.sizes.length ? `capa ${r.sizes.map((s) => SIZE_LABELS[s].toLowerCase()).join(' e ')}` : 'capa do formato do vídeo',
     r.networks.length ? r.networks.map((p) => UP[p]?.label || p).join(', ') : 'redes de sempre',
+    r.igTrial ? 'Reel de teste no Instagram' : null,
   ].filter(Boolean).join(' · ');
 }
+// A categoria do corte sai como Reel de teste no Instagram? (a caixa já vem marcada onde se publica; dá para desmarcar)
+const igTrial = (clip) => Boolean(clip && rulesOf(clip.video_type).igTrial);
 // "Entra sozinho: nome com teste" / "entra sozinho: horizontal com mais de 60 s". null = sem entrada automática.
 function autoSummary(auto) {
   if (!auto || (!auto.words?.length && !auto.formats?.length && !auto.minSeconds)) return null;
@@ -84,4 +87,4 @@ function autoSummary(auto) {
   return `entra sozinho: ${parts.join(', ')}`;
 }
 
-module.exports = { FORMATS, LABELS, SIZES, SIZE_LABELS, SIZE_HINT, SIZE_KIND, KIND_SIZE, SIZE_PX, formatOf, clipFormat, rulesOf, ready, naturalSize, sizesFor, primaryKind, slotFor, accepts, mismatch, networksFor, allowedOf, summary };
+module.exports = { FORMATS, LABELS, SIZES, SIZE_LABELS, SIZE_HINT, SIZE_KIND, KIND_SIZE, SIZE_PX, formatOf, clipFormat, rulesOf, ready, naturalSize, sizesFor, primaryKind, slotFor, accepts, mismatch, networksFor, allowedOf, summary, igTrial };
