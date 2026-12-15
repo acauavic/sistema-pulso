@@ -73,7 +73,7 @@ const OWN = {
   sem_conta: { kind: 'conta', hint: 'Não há conta conectada para esta rede no provedor' },
   tiktok_privado: { kind: 'conta', hint: 'O app do TikTok só publica como privado: em Integrações, mande o TikTok como rascunho' },
   interrompido: { kind: 'rede', hint: 'O envio foi interrompido (o servidor reiniciou no meio)' },
-  sem_resposta: { kind: 'conteudo', hint: 'O provedor não respondeu sobre este envio por mais de 2 dias' },
+  sem_resposta: { kind: 'conteudo', hint: 'Depois de 2 dias, o provedor ainda não confirmou o post nesta rede: confira no app da rede e, se não saiu, reenvie' },
   travado: { kind: 'rede', hint: 'A Outstand não andou com o envio por mais de 30 minutos (o normal é sair em segundos): cancelamos lá, e a próxima tentativa manda de novo' },
 };
 

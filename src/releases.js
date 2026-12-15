@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.24.1', date: '2026-12-14', title: 'Posts que saíram não aparecem mais como "o provedor não respondeu"',
+    items: [
+      { kind: 'correcao', text: 'Publicações: com muitos posts em andamento ao mesmo tempo (o X ficava até 24 h esperando saldo na Zernio), a rotina consultava sempre os mesmos 20 e não chegava nos mais novos. Depois de 2 dias, eles apareciam como "o provedor não respondeu" em todas as redes, mesmo tendo saído. Agora a rotina consulta todos em rodízio e, antes de desistir, pergunta ao provedor mais uma vez.' },
+      { kind: 'correcao', text: 'Os 30 posts de 03 a 13/12 que estavam assim (14 da Valeska Bruzzi, os outros do EP.023 e do EP.024) foram conferidos um a um com a Zernio e a Outstand: 17 saíram em todas as redes e 13 em todas menos no TikTok, que tinha limitado os posts do dia. Cada rede agora mostra o link do post, e o TikTok que não saiu mostra o motivo.' },
+      { kind: 'ajuste', text: 'Quando um post fica 2 dias sem confirmação de uma rede, a frase diz o que fazer: "confira no app da rede e, se não saiu, reenvie".' },
+    ],
+  },
+  {
     version: '2.24.0', date: '2026-12-14', title: 'Enviar cortes: episódio e categoria conferidos antes de subir',
     items: [
       { kind: 'novo', text: 'Enviar cortes: antes de subir, a janela mostra cada vídeo com o formato e a duração e a categoria já sugerida, com o porquê ("nome tem teste", "horizontal · 9:12"). O episódio do lote é obrigatório e vale para todos: os cortes já nascem no episódio, sem o "atribuir" depois. Só o que foge do comum aparece aberto; arquivo que já subiu fica de fora, com "Enviar mesmo assim".' },

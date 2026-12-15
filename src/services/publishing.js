@@ -546,6 +546,8 @@ async function refresh(pubId) {
     return final;
   } catch (err) {
     console.error(`[publicação ${pub.id}] não consegui consultar o status:`, err.message);
+    // vai para o fim da fila da rotina (ela consulta quem está há mais tempo sem consulta): uma que sempre falha não toma a vez das outras
+    await db.query('UPDATE episode_publications SET updated_at = now() WHERE id = $1', [pub.id]).catch(() => {});
     return pub;
   }
 }
@@ -591,7 +593,9 @@ async function tick() {
       RETURNING id`);
   for (const p of due) await dispatch(p.id, { trigger: 'agendado' });
   await retryDue();
-  const { rows: running } = await db.query("SELECT id FROM episode_publications WHERE status = 'enviando' AND (request_id IS NOT NULL OR job_id IS NOT NULL) AND updated_at < now() - interval '10 seconds' ORDER BY id LIMIT 20");
+  // em rodízio: primeiro quem está há mais tempo sem consulta (cada consulta mexe em updated_at). Por id, com mais de 20 em andamento
+  // (o X ficava 24 h esperando saldo na Zernio), os mais novos nunca eram consultados e, depois de 2 dias, viravam "sem resposta".
+  const { rows: running } = await db.query("SELECT id FROM episode_publications WHERE status = 'enviando' AND (request_id IS NOT NULL OR job_id IS NOT NULL) AND updated_at < now() - interval '10 seconds' ORDER BY updated_at, id LIMIT 20");
   for (const p of running) await refresh(p.id);
   await recoverInterrupted();
   await giveUpSilent();
@@ -731,15 +735,19 @@ async function recoverInterrupted() {
   }
 }
 
-// Sem resposta do provedor por 2 dias: as redes que seguem "enviando" ficam com o motivo e pedem ação (não reenvia às cegas).
+// Envio que não fechou em 2 dias: antes de desistir, pergunta ao provedor mais uma vez (o post pode ter saído sem que a rotina tenha
+// consultado). As redes que ele ainda não fechou ficam com o motivo e pedem ação (não reenvia às cegas: pode estar no ar).
+const NOT_CONFIRMED = 'Depois de 2 dias, o provedor ainda não confirmou este post.';
 async function giveUpSilent() {
   const { rows } = await db.query(
-    `SELECT p.* FROM episode_publications p
+    `SELECT p.id FROM episode_publications p
       WHERE p.status = 'enviando' AND (p.request_id IS NOT NULL OR p.job_id IS NOT NULL)
         AND (SELECT max(started_at) FROM publication_attempts a WHERE a.publication_id = p.id) < now() - interval '48 hours'
       LIMIT 5`);
-  for (const pub of rows) {
-    const results = (pub.results || []).map((r) => (r.ok || r.status === 'failed' ? r : { ...r, ok: false, status: 'failed', error: 'O provedor não respondeu sobre este envio por mais de 2 dias.', code: 'sem_resposta' }));
+  for (const { id } of rows) {
+    const pub = await refresh(id);
+    if (!pub || pub.status !== 'enviando') continue; // o provedor respondeu: refresh já gravou o que saiu e o que falhou
+    const results = (pub.results || []).map((r) => (r.ok || r.status === 'failed' ? r : { ...r, ok: false, status: 'failed', error: NOT_CONFIRMED, code: 'sem_resposta' }));
     await finalize(pub, results, await openAttempt(pub.id));
   }
 }
@@ -961,4 +969,4 @@ async function resubmit(pubId, user) {
   return pub || null;
 }
 
-module.exports = { clipCovers, isWide, resumeAfterOutage, stallCheck, orphanClip, networkOf, parseLinks, markManual, createManual, loadTarget, create, dispatch, refresh, tick, retry, resend, textOf, retryDue, stopRetries, recoverInterrupted, precheckScheduled, fillLinks, attemptsOf, cancel, approve, reject, resubmit, finalState, MEDIA_LABEL };
+module.exports = { clipCovers, isWide, resumeAfterOutage, stallCheck, giveUpSilent, orphanClip, networkOf, parseLinks, markManual, createManual, loadTarget, create, dispatch, refresh, tick, retry, resend, textOf, retryDue, stopRetries, recoverInterrupted, precheckScheduled, fillLinks, attemptsOf, cancel, approve, reject, resubmit, finalState, MEDIA_LABEL };
