@@ -1,4 +1,5 @@
-// Gestão > Convites e parcerias > Links curtos: criar, mudar o destino, baixar o QR Code e dar destino ao que chegou sem.
+// Gestão > Ferramentas > QR Codes e links: criar o QR Code de um link curto, trocar o destino sem mudar o QR Code, baixar e dar
+// destino ao endereço que chegou sem. Ferramenta nova entra no grupo Ferramentas de partials/gestao-nav.ejs.
 const express = require('express');
 const { requirePerm } = require('../middleware');
 const { wrap } = require('../utils/wrap');
@@ -6,17 +7,24 @@ const { audit } = require('../services/audit');
 const links = require('../services/shortLinks');
 
 const router = express.Router();
-const PATH = '/gestao/links';
+const PATH = '/gestao/ferramentas/qr-codes';
 const PERM = requirePerm('integrations.manage');
 
+router.get(['/gestao/ferramentas', '/gestao/links'], PERM, (req, res) => res.redirect(PATH)); // a tela nasceu em /gestao/links
+
 router.get(PATH, PERM, wrap(async (req, res) => {
-  res.render('gestao/links', { title: 'Links curtos', ...(await links.list()), active: links.active(), linkHost: links.host(), shortUrlOf: links.shortUrlOf, targetOf: links.targetOf });
+  const shown = /^\d{1,9}$/.test(String(req.query.qr || '')) ? await links.byId(req.query.qr) : null; // ?qr=12 abre a janela daquele QR Code
+  res.render('gestao/links', { title: 'QR Codes e links', path: PATH, shown, ...(await links.list()), active: links.active(), linkHost: links.host(), shortUrlOf: links.shortUrlOf, targetOf: links.targetOf });
 }));
 
-router.get(`${PATH}/:id(\\d+)/qr.png`, PERM, wrap(async (req, res, next) => {
-  const { rows: [row] } = await require('../db/pool').query('SELECT keyword FROM short_links WHERE id = $1', [req.params.id]);
+// A imagem: PNG para arte e vídeo, SVG para gráfica (e para as miniaturas da tela). ?baixar=1 salva o arquivo.
+router.get(`${PATH}/:id(\\d+)/qr.:format(png|svg)`, PERM, wrap(async (req, res, next) => {
+  const row = await links.byId(req.params.id);
   if (!row) return next();
-  return res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="qr-${row.keyword}.png"` }).send(await links.qrPng(row.keyword));
+  const svg = req.params.format === 'svg';
+  res.set({ 'Content-Type': svg ? 'image/svg+xml' : 'image/png', 'Cache-Control': 'private, max-age=86400' });
+  if (req.query.baixar) res.set('Content-Disposition', `attachment; filename="qr-${row.keyword}.${req.params.format}"`);
+  return res.send(await (svg ? links.qrSvg(row.keyword) : links.qrPng(row.keyword)));
 }));
 
 const saveRoute = wrap(async (req, res) => {
@@ -24,7 +32,8 @@ const saveRoute = wrap(async (req, res) => {
   if (r.error) await req.flash('error', r.error);
   else {
     await audit(req, req.params.id ? 'link_curto.editado' : 'link_curto.criado', 'short_link', r.link.id, { nome: r.link.keyword, destino: r.link.url });
-    await req.flash('ok', req.params.id ? `Destino salvo. ${links.host()}/${r.link.keyword} e o QR Code dele já levam para lá.` : `Link criado: ${links.shortUrlOf(r.link.keyword)}`);
+    if (!req.params.id) return res.redirect(`${PATH}?qr=${r.link.id}`); // nasce com o QR Code na tela, pronto para baixar
+    await req.flash('ok', `Destino salvo. O QR Code de ${links.host()}/${r.link.keyword} continua o mesmo e já leva para lá.`);
   }
   return res.redirect(PATH);
 });

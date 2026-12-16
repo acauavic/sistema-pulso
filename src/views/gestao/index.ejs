@@ -9,6 +9,7 @@
   <% if (can('reminders.manage')) { %><a class="card gestao-card" href="/gestao/lembretes"><%- icon('bell', 20) %><h2>Lembretes da gravação</h2><p class="stat-line">3 dias · 1 dia · no dia · 3 horas antes</p><p class="small muted">Endereço do estúdio, horário e os textos que a produtora manda.</p></a><% } %>
   <% if (can('contacts.manage')) { %><a class="card gestao-card" href="/gestao/whatsapp"><%- icon('whatsapp', 20) %><h2>WhatsApp dos convites</h2><p class="stat-line">Número e mensagens dos botões do convite e do media kit</p><p class="small muted">Para onde vai quem aceita</p></a><% } %>
   <% if (can('plans.manage')) { %><a class="card gestao-card" href="/gestao/patrocinios"><%- icon('shield-check', 20) %><h2>Planos de patrocínio</h2><p class="stat-line">Ouro e Diamond</p><p class="small muted">Nome, valor e entregáveis: valem no media kit e no portal.</p></a><% } %>
+  <% if (can('integrations.manage')) { %><a class="card gestao-card" href="/gestao/ferramentas/qr-codes"><%- icon('qr-code', 20) %><h2>Ferramentas</h2><p class="stat-line">QR Codes e links</p><p class="small muted">Crie um QR Code e troque o destino dele quando quiser.</p></a><% } %>
   <% if (can('integrations.manage')) { %><a class="card gestao-card" href="/integracoes"><%- icon('plug', 20) %><h2>Integrações</h2><p class="stat-line">E-mail, links curtos, armazenamento, IA e redes</p><p class="small muted">Status e testes seguros.</p></a><% } %>
 </div>
 <%- include('../partials/foot') %>

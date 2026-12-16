@@ -67,7 +67,9 @@ async function shorten(longUrl, { title, keywords = [], projectId = null, guestI
   throw new Error('Não achei um nome livre para o link curto. Tente de novo.');
 }
 
-// Link criado ou mudado à mão (Gestão > Links curtos).
+const byId = async (id) => (await db.query('SELECT * FROM short_links WHERE id = $1', [id])).rows[0] || null;
+
+// Link criado ou mudado à mão (Gestão > Ferramentas > QR Codes e links).
 async function save(id, { keyword, url, title, userId = null }) {
   const to = cleanUrl(url);
   if (!to) return { error: 'Destino inválido. Use um endereço como https://site.com/pagina, que não seja um link curto do próprio painel.' };
@@ -122,5 +124,6 @@ async function middleware(req, res, next) {
 
 const stats = async () => (await db.query('SELECT count(*)::int AS total_links, coalesce(sum(clicks), 0)::int AS total_clicks FROM short_links')).rows[0];
 const qrPng = (keyword) => QRCode.toBuffer(shortUrlOf(keyword), { type: 'png', width: 1200, margin: 4, errorCorrectionLevel: 'M' });
+const qrSvg = (keyword) => QRCode.toString(shortUrlOf(keyword), { type: 'svg', margin: 4, errorCorrectionLevel: 'M' });
 
-module.exports = { active, host, shortUrlOf, cleanKeyword, cleanUrl, targetOf, find, shorten, save, list, miss, middleware, stats, qrPng };
+module.exports = { byId, qrSvg, active, host, shortUrlOf, cleanKeyword, cleanUrl, targetOf, find, shorten, save, list, miss, middleware, stats, qrPng };

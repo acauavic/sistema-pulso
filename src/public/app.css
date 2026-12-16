@@ -2627,5 +2627,11 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
 .followup h3 { font-size: 14px; font-weight: 600; }
 .followup .next-actions { margin-top: 0; }
 
-/* Gestão > Links curtos: endereço e destino numa linha que quebra onde couber */
+/* Gestão > Ferramentas > QR Codes e links: o QR Code fica sempre sobre branco, nos dois temas (a câmera precisa do contraste) */
 .link-line { overflow-wrap: anywhere; min-width: 0; }
+.qr-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.qr-thumb { display: block; line-height: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.qr-thumb:hover { border-color: var(--line-strong); }
+.qr-thumb img { width: 56px; height: 56px; }
+.qr-big { width: 260px; max-width: 100%; height: auto; justify-self: center; align-self: center; border: 1px solid var(--line); border-radius: 6px; }
+@media (max-width: 640px) { .qr-row { grid-template-columns: auto minmax(0, 1fr); } .qr-row > .mono { grid-column: 2; } }

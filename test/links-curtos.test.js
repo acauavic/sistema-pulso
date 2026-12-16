@@ -8,6 +8,8 @@ const config = require('../src/config');
 const yourls = require('../src/services/yourls');
 const links = require('../src/services/shortLinks');
 
+const TOOL = '/gestao/ferramentas/qr-codes';
+
 describe('links curtos no painel', () => {
   let app; let gil; const was = { ...config.yourls };
   const q = (sql, p) => h.db.query(sql, p).then((r) => r.rows);
@@ -53,8 +55,8 @@ describe('links curtos no painel', () => {
     for (let i = 0; i < 2; i++) assert.equal((await open('/america')).headers.get('location'), config.siteBaseUrl);
     await open('/wp-login'); await open('/robo', { ua: 'Googlebot/2.1' });
     assert.deepEqual((await q("SELECT keyword, hits FROM short_link_misses WHERE keyword IN ('america','wp-login','robo')")), [{ keyword: 'america', hits: 2 }]);
-    assert.match((await gil.get('/gestao/links')).text, /link\.teste\.com\/america/);
-    await gil.act('/gestao/links', { nome: 'america', destino: 'https://patrocinador.com.br/pulso', titulo: 'QR da moldura' }, { from: '/gestao/links' });
+    assert.match((await gil.get(TOOL)).text, /link\.teste\.com\/america/);
+    await gil.act(TOOL, { nome: 'america', destino: 'https://patrocinador.com.br/pulso', titulo: 'QR da moldura' }, { from: TOOL });
     assert.equal((await open('/america')).headers.get('location'), 'https://patrocinador.com.br/pulso');
     assert.equal((await q("SELECT 1 FROM short_link_misses WHERE keyword = 'america'")).length, 0);
   });
@@ -81,7 +83,7 @@ describe('links curtos no painel', () => {
 
   it('editar muda o destino e mantém o QR Code; destino ruim, nome repetido e convite são recusados', async () => {
     const [l] = await q("SELECT id FROM short_links WHERE keyword = 'america'");
-    await gil.act(`/gestao/links/${l.id}`, { destino: 'patrocinador.com.br/novo', titulo: 'QR' }, { from: '/gestao/links' });
+    await gil.act(`${TOOL}/${l.id}`, { destino: 'patrocinador.com.br/novo', titulo: 'QR' }, { from: TOOL });
     assert.equal((await open('/america')).headers.get('location'), 'https://patrocinador.com.br/novo');
     for (const u of ['javascript:alert(1)', '', 'ftp://x.com', 'https://link.teste.com/america']) assert.ok((await links.save(l.id, { url: u })).error, u);
     assert.match((await links.save(null, { keyword: 'America', url: 'https://a.com' })).error, /já existe/);
@@ -89,11 +91,26 @@ describe('links curtos no painel', () => {
     const [m] = await q("SELECT id FROM short_links WHERE keyword = 'maria'");
     assert.ok((await links.save(m.id, { url: 'https://a.com' })).error);
     const png = await links.qrPng('america'); assert.equal(png.subarray(1, 4).toString(), 'PNG');
-    const r = await gil.get(`/gestao/links/${l.id}/qr.png`); assert.equal(r.status, 200);
+    const r = await gil.get(`${TOOL}/${l.id}/qr.png`); assert.equal(r.status, 200);
+  });
+
+  it('a ferramenta: criar mostra o QR Code na hora; trocar o destino não muda a imagem', async () => {
+    assert.match((await gil.get('/gestao')).text, /href="\/gestao\/ferramentas\/qr-codes"/);
+    assert.equal((await gil.get('/gestao/links')).location, TOOL);
+    const r = await gil.act(TOOL, { nome: 'cartaz', destino: 'https://a.com/um', titulo: 'Cartaz da recepção' }, { from: TOOL });
+    const [l] = await q("SELECT id FROM short_links WHERE keyword = 'cartaz'");
+    assert.equal(r.location, `${TOOL}?qr=${l.id}`);
+    const page = (await gil.get(r.location)).text;
+    assert.match(page, /data-open-on-load/); assert.match(page, /Cartaz da recepção/); assert.match(page, /qr\.png\?baixar=1/);
+    assert.doesNotMatch((await gil.get(`${TOOL}?qr=abc`)).text, /data-open-on-load/);
+    const before = (await gil.get(`${TOOL}/${l.id}/qr.svg`)).text; assert.match(before, /^<svg/);
+    await gil.act(`${TOOL}/${l.id}`, { destino: 'https://b.com/dois', titulo: 'Cartaz da recepção' }, { from: TOOL });
+    assert.equal((await gil.get(`${TOOL}/${l.id}/qr.svg`)).text, before);
+    assert.equal((await open('/cartaz')).headers.get('location'), 'https://b.com/dois');
   });
 
   it('só a gestão entra', async () => {
     const edu = h.client(app.base); await edu.login('edu@t.com');
-    assert.equal((await edu.get('/gestao/links')).status, 403);
+    assert.equal((await edu.get(TOOL)).status, 403);
   });
 });

@@ -15,11 +15,11 @@ const TOPICS = [
     ],
   },
   {
-    key: 'links-curtos', title: 'Links curtos e QR Codes', words: ['link curto', 'links curtos', 'encurtador', 'encurtar', 'qr code do link', 'yourls', 'link.podcastpulso.com', 'trocar destino do qr'],
-    where: 'Gestão > Convites e parcerias > Links curtos', perm: 'integrations.manage',
+    key: 'links-curtos', title: 'QR Codes e links curtos', words: ['ferramentas', 'gerar qr code', 'criar qr code', 'qr code dinâmico', 'link curto', 'links curtos', 'encurtador', 'encurtar', 'qr code do link', 'yourls', 'link.podcastpulso.com', 'trocar destino do qr'],
+    where: 'Gestão > Ferramentas > QR Codes e links', perm: 'integrations.manage',
     steps: [
-      'Em "Novo link", cole o destino e escolha o endereço curto (em branco, o sistema escolhe). "QR Code" baixa a imagem.',
-      'Para mudar para onde um QR Code leva, use Editar e troque o destino: o endereço curto e o QR Code já impresso continuam os mesmos.',
+      'Em "Novo QR Code", cole para onde ele leva e escolha o endereço curto (em branco, o sistema escolhe). O QR Code aparece na hora, para baixar em PNG (arte e vídeo) ou SVG (gráfica).',
+      'Para mudar para onde um QR Code leva, use "Trocar destino": vale na hora, e o QR Code já impresso continua o mesmo.',
       'A aba Convites mostra o link curto de cada convidado e os cliques. Ele nasce sozinho quando o convite é gerado.',
       'A aba Sem destino mostra endereços que alguém abriu e o painel não conhece (quem abre vai para o site). "Definir destino" faz o link voltar a funcionar.',
     ],

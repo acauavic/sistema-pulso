@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.27.0', date: '2026-12-16', title: 'Ferramentas: QR Code com destino que você troca',
+    items: [
+      { kind: 'novo', text: 'O Painel de gestão ganhou o grupo Ferramentas. A primeira é QR Codes e links: cole o destino, e o QR Code aparece na hora para baixar em PNG (arte e vídeo) ou SVG (gráfica).' },
+      { kind: 'novo', text: 'Em "Trocar destino", você muda para onde o QR Code leva quando quiser, e ele continua o mesmo: o que já foi impresso ou está num vídeo segue valendo.' },
+      { kind: 'ajuste', text: 'A tela Links curtos, que ficava em Convites e parcerias, virou essa ferramenta. Os links dos convites e os endereços sem destino continuam nela, em abas.' },
+    ],
+  },
+  {
     version: '2.26.0', date: '2026-12-16', title: 'Links curtos no próprio painel',
     items: [
       { kind: 'novo', text: 'O painel passa a responder pelos links curtos (link.podcastpulso.com). O servidor antigo deles saiu do ar; os links dos convites foram refeitos com os mesmos nomes, então o que já foi enviado volta a abrir.' },

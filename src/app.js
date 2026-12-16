@@ -82,7 +82,7 @@ function createApp() {
   app.use(require('./routes/attachments')); // anexos (imagem, PDF, HTML, ZIP, áudio) e miniatura de links
   app.use(require('./routes/tasks'));
   app.use(require('./routes/outreach')); // Cadência de abordagem: registro por canal, follow-ups e painel da gestão
-  app.use(require('./routes/shortLinks')); // Gestão > Links curtos: destino, QR Code e endereços sem destino
+  app.use(require('./routes/shortLinks')); // Gestão > Ferramentas > QR Codes e links: destino, imagem e endereços sem destino
   app.use(require('./routes/catalog')); // Gestão > Sistema > Categorias
   app.use(require('./routes/projects')); // Gestão > Sistema > Projetos: nome, sigla e quem participa
   app.use(require('./routes/roles')); // Gestão > Equipe > Funções: o que cada função acessa
