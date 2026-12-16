@@ -197,10 +197,11 @@
     </form>
   </section>
   <section class="card">
-    <h2>Encurtador (YOURLS)</h2>
+    <h2>Links curtos</h2>
     <p><span class="badge <%= yourls.ok ? 'b-green' : 'b-red' %>"><%= yourls.ok ? 'Configurado' : 'Não configurado' %></span></p>
     <ul class="plain small">
       <li>Endereço: <code><%= yourls.base || '—' %></code></li>
+      <li>Quem responde: <%= yourls.internal ? 'o próprio painel' : 'YOURLS (servidor de fora)' %><% if (yourls.internal) { %> · <a href="/gestao/links">ver os links</a><% } %></li>
       <li>Links dos convites apontam para: <code><%= appBaseUrl %>/convite/…</code></li>
     </ul>
     <form method="post" action="/integracoes/yourls">

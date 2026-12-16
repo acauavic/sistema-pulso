@@ -505,6 +505,9 @@ Veja `.env.example` (comentado). Resumo:
 - **Obrigatórias em produção**: `PODCAST_DATABASE_URL`, `APP_BASE_URL`, `SESSION_SECRET`.
 - **Brevo (SMTP)**: `BREVO_SERVER`, `BREVO_PORT`, `BREVO_USER` (login SMTP), `BREVO_CHAVE_SMTP` (chave SMTP,
   não a chave de API), `BREVO_EMAIL` (remetente validado), `BREVO_FROM_NAME` (opcional).
+- **Links curtos**: `SHORT_LINK_HOST` (ex.: `link.podcastpulso.com`) faz o próprio painel responder por esse domínio: aponte o DNS para o
+  servidor e acrescente o domínio em `DOMINIOS_EXTRAS`. Tela em Gestão > Convites e parcerias > Links curtos (destino, QR Code, cliques e
+  os endereços sem destino). Sem ela, vale um YOURLS de fora:
 - **YOURLS**: `YOURLS_LINK` (host), `YOURLS_KEY` (signature da página *Tools* do YOURLS).
 - **Patrocinadores**: `BB_KEY_ID`, `BB_APPLICATION_KEY`, `BUCKET_NAME` (Backblaze B2; `BB_ENDPOINT` e `BB_PREFIX` são descobertos pela chave, só informe para forçar), `GROQ_APIKEY` (transcrição de voz; `GROQ_WHISPER_MODEL` opcional) e `PATROCINIO_WHATSAPP`.
 - **Episódios**: `GEMINI_KEY` (`GEMINI_MODEL` opcional), `UPLOAD_POST_KEY`, `UPLOAD_POST_USER` (padrão `default`), `UPLOAD_POST_LIVE` (**padrão `false`: só simula**), `ROLE` (`web`, `worker` ou `all`, padrão `all`; ver Arquitetura), `VIDEO_FORMAT_CHECK` (padrão `true`; `false` só em teste), `UPLOAD_PART_BYTES` (só em teste).

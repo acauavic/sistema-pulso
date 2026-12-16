@@ -4,6 +4,15 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.26.0', date: '2026-12-16', title: 'Links curtos no próprio painel',
+    items: [
+      { kind: 'novo', text: 'O painel passa a responder pelos links curtos (link.podcastpulso.com). O servidor antigo deles saiu do ar; os links dos convites foram refeitos com os mesmos nomes, então o que já foi enviado volta a abrir.' },
+      { kind: 'novo', text: 'Gestão > Convites e parcerias > Links curtos: criar um link, baixar o QR Code, ver os cliques e trocar o destino sem mudar o QR Code já impresso.' },
+      { kind: 'novo', text: 'Link curto que o painel não conhece leva para o site do Pulso, em vez de dar erro, e aparece na aba "Sem destino" para receber o endereço certo.' },
+      { kind: 'ajuste', text: 'A contagem de cliques dos links recomeça do zero: o histórico ficou no servidor antigo.' },
+    ],
+  },
+  {
     version: '2.25.1', date: '2026-12-15', title: 'Publicar direto segue a função da pessoa',
     items: [
       { kind: 'correcao', text: 'Gestão > Equipe > Funções: a caixa "Publicar direto e aprovar posts" agora vale em todo lugar onde um corte vira post: na página do corte, no Publicar em massa, na Agenda da semana e no reenviar e cancelar da publicação. Antes, só o Novo post seguia a função; nas outras telas, só quem trabalha como Gestão publicava direto, e o post de quem tinha a caixa marcada ia para a revisão mesmo assim. As funções de fábrica não mudam: a Gestão publica direto e a Produtora pede.' },

@@ -1,0 +1,84 @@
+<%- include('../partials/head') %>
+<%
+  // Links curtos do painel (link.podcastpulso.com/nome). O QR Code leva ao link curto: mudar o destino não muda o QR Code.
+  var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
+  var n = function (c) { return c === 1 ? '1 CLIQUE' : c.toLocaleString('pt-BR') + ' CLIQUES'; };
+%>
+<div class="page-head"><div><span class="kicker">Gestão · Convites e parcerias</span><h1>Links curtos</h1></div>
+  <button class="btn primary" type="button" data-modal-open="link-novo"><%- icon('plus') %> Novo link</button></div>
+<%- include('../partials/gestao-nav', { active: 'links' }) %>
+<p class="lead">Cada link curto tem o seu QR Code. Mudar o destino não muda o QR Code: o que já foi impresso ou está num vídeo continua valendo.</p>
+<% if (!active) { %><p class="notice">Os links curtos ainda não são respondidos pelo painel neste servidor: falta a variável SHORT_LINK_HOST.</p><% } %>
+
+<div class="tabs-wrap" data-tabs data-default="links">
+  <div class="seg seg-tabs" role="tablist" aria-label="Quais links">
+    <button type="button" role="tab" data-tab-btn="links">Links <span class="mono"><%= links.length %></span></button>
+    <button type="button" role="tab" data-tab-btn="convites">Convites <span class="mono"><%= invites.length %></span></button>
+    <button type="button" role="tab" data-tab-btn="sem-destino">Sem destino <span class="mono"><%= misses.length %></span></button>
+  </div>
+
+  <div class="pane" data-pane-id="links"><section class="card">
+    <% if (!links.length) { %><p class="muted m-0">Nenhum link ainda. Use Novo link para criar um endereço curto com QR Code.</p><% } else { %>
+    <ul class="plain cat-list">
+      <% links.forEach(function (l) { %>
+      <li class="cat-row">
+        <span class="cat-name"><strong><%= l.title || l.keyword %></strong><span class="cat-rules mono small muted link-line"><%= linkHost %>/<%= l.keyword %> → <%= targetOf(l) %></span></span>
+        <span class="mono small muted"><%= n(l.clicks) %></span>
+        <span class="row cat-actions">
+          <button class="btn sm ghost" type="button" data-copy="<%= shortUrlOf(l.keyword) %>"><%- icon('copy', 14) %> Copiar</button>
+          <a class="btn sm ghost" href="/gestao/links/<%= l.id %>/qr.png" download data-no-skeleton><%- icon('qr-code', 14) %> QR Code</a>
+          <button class="btn sm ghost" type="button" data-fill-modal="link-editar" data-fill-action="/gestao/links/<%= l.id %>" data-fill="<%= JSON.stringify({ titulo: l.title, destino: targetOf(l) }) %>"><%- icon('pencil', 14) %> Editar</button>
+        </span>
+      </li>
+      <% }) %>
+    </ul><% } %>
+  </section></div>
+
+  <div class="pane" data-pane-id="convites"><section class="card">
+    <% if (!invites.length) { %><p class="muted m-0">O link curto de cada convite aparece aqui quando ele é gerado no cadastro do convidado.</p><% } else { %>
+    <ul class="plain cat-list">
+      <% invites.forEach(function (l) { %>
+      <li class="cat-row">
+        <span class="cat-name"><strong><a href="/convidados/<%= l.guest_id %>"><%= l.guest_name %></a></strong><span class="cat-rules mono small muted link-line"><%= linkHost %>/<%= l.keyword %></span></span>
+        <span class="mono small muted"><%= n(l.clicks) %></span>
+        <span class="row cat-actions"><button class="btn sm ghost" type="button" data-copy="<%= shortUrlOf(l.keyword) %>"><%- icon('copy', 14) %> Copiar</button></span>
+      </li>
+      <% }) %>
+    </ul><% } %>
+  </section></div>
+
+  <div class="pane" data-pane-id="sem-destino"><section class="card">
+    <p class="small muted m-0">Endereços que alguém abriu e o painel não conhece. Por enquanto, quem abre vai para o site do projeto. Dê o destino e o link (e o QR Code dele) volta a funcionar.</p>
+    <% if (misses.length) { %>
+    <ul class="plain cat-list">
+      <% misses.forEach(function (m) { %>
+      <li class="cat-row">
+        <span class="cat-name"><strong class="mono"><%= linkHost %>/<%= m.keyword %></strong><% if (m.note) { %><span class="cat-rules small muted"><%= m.note %></span><% } %></span>
+        <span class="mono small muted"><%= m.hits === 1 ? 'ABERTO 1 VEZ' : 'ABERTO ' + m.hits + ' VEZES' %></span>
+        <span class="row cat-actions"><button class="btn sm" type="button" data-fill-modal="link-novo" data-fill-action="/gestao/links" data-fill="<%= JSON.stringify({ nome: m.keyword }) %>">Definir destino</button></span>
+      </li>
+      <% }) %>
+    </ul><% } %>
+  </section></div>
+</div>
+
+<dialog class="modal" id="link-novo" aria-labelledby="link-novo-h">
+  <form method="post" action="/gestao/links" class="stack" data-fill-form><%- csrfField %>
+    <h2 id="link-novo-h">Novo link</h2>
+    <label>Destino<input type="text" name="destino" maxlength="2000" required inputmode="url" placeholder="ex.: https://site.com/pagina" autocapitalize="off" spellcheck="false"></label>
+    <div><label for="link-nome">Endereço curto</label><input type="text" id="link-nome" name="nome" maxlength="80" placeholder="ex.: promo-natal" autocapitalize="off" spellcheck="false" autocomplete="off">
+      <p class="field-help">O que vem depois de <%= linkHost || 'link.podcastpulso.com' %>/. Em branco, o sistema escolhe. Depois de criado, não muda: o QR Code depende dele.</p></div>
+    <label>Para que é<input type="text" name="titulo" maxlength="160" placeholder="ex.: QR Code da moldura do patrocinador"></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Criar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="link-editar" aria-labelledby="link-editar-h">
+  <form method="post" action="" class="stack" data-fill-form><%- csrfField %>
+    <h2 id="link-editar-h">Editar link</h2>
+    <label>Destino<input type="text" name="destino" maxlength="2000" required inputmode="url" autocapitalize="off" spellcheck="false"></label>
+    <label>Para que é<input type="text" name="titulo" maxlength="160"></label>
+    <p class="small muted">O endereço curto e o QR Code continuam os mesmos.</p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<%- include('../partials/foot') %>

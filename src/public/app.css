@@ -2626,3 +2626,6 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
 .followup { display: grid; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .followup h3 { font-size: 14px; font-weight: 600; }
 .followup .next-actions { margin-top: 0; }
+
+/* Gestão > Links curtos: endereço e destino numa linha que quebra onde couber */
+.link-line { overflow-wrap: anywhere; min-width: 0; }

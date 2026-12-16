@@ -48,6 +48,7 @@ const ACTIONS = [
   { id: 'auditoria', label: 'Logs (auditoria)', keywords: 'logs auditoria historico acoes', url: '/auditoria', perm: 'audit.read', group: 'Gestão' },
   { id: 'config-notificacoes', label: 'Configurar notificações', keywords: 'notificacoes email avisos configuracao', url: '/gestao/notificacoes', perm: 'notifications.manage', group: 'Gestão' },
   { id: 'rotinas', label: 'Rotinas de tarefas (vencimentos)', keywords: 'rotinas prazos vencimento padrao tarefas automaticas', url: '/gestao/rotinas', perm: 'routines.manage', group: 'Gestão' },
+  { id: 'links', label: 'Links curtos', keywords: 'link curto qr code qrcode encurtador yourls', url: '/gestao/links', perm: 'integrations.manage', group: 'Gestão' },
   { id: 'integracoes', label: 'Integrações', keywords: 'brevo email yourls backblaze groq gemini upload-post', url: '/integracoes', perm: 'integrations.manage', group: 'Gestão' },
   { id: 'perfil', label: 'Meu perfil e senha', keywords: 'perfil senha conta', url: '/perfil', group: 'Conta' },
   { id: 'tema', label: 'Alternar tema claro/escuro', keywords: 'tema escuro claro modo', js: 'theme', group: 'Conta' },

@@ -138,7 +138,7 @@ router.get('/integracoes', requirePerm('integrations.manage'), wrap(async (req, 
     calTypes: require('../services/googleCalendar').MIRROR_TYPES(), timed: require('../services/googleCalendar').TIMED,
     title: 'Integrações',
     smtp: { ok: config.mailConfigured, dry: config.mailDryRun, host: config.brevo.host, port: config.brevo.port, from: config.brevo.from },
-    yourls: { ok: config.yourlsConfigured, base: config.yourls.base },
+    yourls: { ok: config.yourlsConfigured, base: config.yourls.base, internal: config.yourls.internal },
     rabbit: { ...await require('../services/chatBus').status(), pending: (await require('../db/pool').query('SELECT count(*)::int AS n FROM chat_outbox WHERE published_at IS NULL')).rows[0].n, last: (await require('../db/pool').query("SELECT via, count(*)::int AS n FROM chat_outbox WHERE published_at > now() - interval '24 hours' GROUP BY via")).rows },
     infinitepay: { ok: config.infinitepayConfigured, handle: config.infinitepay.handle, webhook: config.infinitepayConfigured ? require('../services/infinitePay').webhookUrl() : '' },
     appBaseUrl: config.appBaseUrl,
@@ -345,9 +345,9 @@ router.post('/integracoes/google', requirePerm('integrations.manage'), wrap(asyn
 router.post('/integracoes/yourls', requirePerm('integrations.manage'), wrap(async (req, res) => {
   try {
     const stats = await yourls.ping();
-    await req.flash('ok', `YOURLS respondeu: ${stats.total_links ?? '?'} links cadastrados.`);
+    await req.flash('ok', `O encurtador respondeu: ${stats.total_links ?? '?'} links cadastrados.`);
   } catch (err) {
-    await req.flash('error', `YOURLS falhou: ${err.message}`);
+    await req.flash('error', `O encurtador falhou: ${err.message}`);
   }
   res.redirect('/integracoes');
 }));

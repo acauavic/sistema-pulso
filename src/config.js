@@ -96,9 +96,12 @@ const config = {
   // derivado do SESSION_SECRET (ou INFINITEPAY_WEBHOOK_SECRET). Sem o handle, a integração fica desligada.
   infinitepay: { handle: String(env.INFINITEPAY_HANDLE || '').replace(/^\$/, '').trim(), webhookSecret: env.INFINITEPAY_WEBHOOK_SECRET || '' },
 
+  // SHORT_LINK_HOST: o próprio painel responde pelos links curtos nesse domínio (services/shortLinks.js) e YOURLS_LINK/KEY não
+  // são usados no projeto padrão. Vazio = encurtador de fora (YOURLS).
   yourls: {
-    base: normalizeBase(env.YOURLS_LINK),
+    base: normalizeBase(env.SHORT_LINK_HOST || env.YOURLS_LINK),
     key: env.YOURLS_KEY,
+    internal: Boolean(env.SHORT_LINK_HOST),
   },
   // Encurtador de um projeto específico: YOURLS_LINK_<SLUG>/YOURLS_KEY_<SLUG> (ex.: YOURLS_LINK_PROJETO_100).
   // O projeto padrão usa as variáveis sem sufixo. Chave nenhuma fica no banco.
@@ -132,7 +135,7 @@ config.outstandConfigured = Boolean(config.outstand.key);
 config.googleConfigured = Boolean(config.google.calendarId && config.google.serviceAccount);
 config.googleMeetConfigured = Boolean(config.googleConfigured && config.google.subject);
 config.infinitepayConfigured = Boolean(config.infinitepay.handle);
-config.yourlsConfigured = Boolean(config.yourls.base && config.yourls.key);
+config.yourlsConfigured = Boolean(config.yourls.base && (config.yourls.key || config.yourls.internal));
 
 function assertConfig() {
   const missing = [];
