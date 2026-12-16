@@ -2635,3 +2635,31 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
 .qr-thumb img { width: 56px; height: 56px; }
 .qr-big { width: 260px; max-width: 100%; height: auto; justify-self: center; align-self: center; border: 1px solid var(--line); border-radius: 6px; }
 @media (max-width: 640px) { .qr-row { grid-template-columns: auto minmax(0, 1fr); } .qr-row > .mono { grid-column: 2; } }
+
+/* Calendário > Ajustar agenda: um dia de publicação por linha; o dia vago é tracejado e recebe a estreia arrastada */
+.cal-page-actions { gap: 12px; align-items: center; }
+.est { max-width: 860px; }
+.est-month { margin-bottom: 24px; } .est-month h2 { margin: 0 0 8px; font-size: 12px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
+.est-none { display: grid; gap: 8px; }
+.est-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: center; padding: 4px 0; }
+.est-day { font-size: 13px; color: var(--text-2); } .est-row.is-past .est-day { color: var(--bad); }
+.est-cell { display: grid; gap: 6px; min-width: 0; border-radius: var(--r-card); }
+.est-open { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border: 1px dashed var(--line); border-radius: var(--r-card); }
+.est-row.over .est-cell { outline: 2px solid var(--text); outline-offset: 2px; }
+.est-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 48px; padding: 8px 12px 8px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); cursor: grab; }
+.est-card:hover { background: var(--raised); } .est-card.dragging { opacity: .5; }
+.est-card.is-moved { border-color: var(--text); }
+.est-card.is-fixed { cursor: default; opacity: .65; } .est-card.is-fixed .est-grip { visibility: hidden; }
+.est-grip { display: inline-flex; color: var(--muted); }
+.est-main { display: grid; gap: 1px; min-width: 0; } .est-main > a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; } .est-warn:not(.warn) { color: var(--muted); } .est-warn a { text-decoration: underline; }
+.est-bar { align-items: center; gap: 12px; } .est-bar [data-est-count] { margin-right: auto; }
+.est-free { flex-wrap: wrap; gap: 8px; }
+.est-choices { display: grid; gap: 8px; justify-items: start; } .est-choices .btn { white-space: normal; text-align: left; }
+.est-diff { display: grid; gap: 12px; max-height: 46vh; overflow-y: auto; } .est-diff li { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); } .est-diff li:last-child { border-bottom: 0; padding-bottom: 0; }
+[data-estreias] [hidden], #est-soltar [hidden], #est-mudar [hidden], #est-revisar [hidden] { display: none; }
+@media (max-width: 640px) {
+  .est-row { grid-template-columns: 1fr; gap: 4px; padding: 6px 0; }
+  .est-card { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; } .est-grip { display: none; } .est-card [data-c-move] { justify-self: start; margin-left: -10px; }
+  .est-bar { flex-wrap: wrap; } .est-bar .btn.primary { flex: 1 1 100%; }
+  body:has([data-est-bar]:not([hidden])) .assist-fab { display: none; } /* não cobre o Revisar e salvar */
+}

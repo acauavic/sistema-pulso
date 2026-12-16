@@ -4,6 +4,15 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.28.0', date: '2026-12-16', title: 'Ajustar agenda: arraste as estreias e salve de uma vez',
+    items: [
+      { kind: 'novo', text: 'Calendário > Ajustar agenda: as estreias dos próximos episódios, uma por linha, com os dias vagos à vista. Arraste para outro dia ou use Mudar data. Ao soltar sobre outro episódio, escolha entre trocar os dois ou encaixar e empurrar os seguintes uma semana.' },
+      { kind: 'novo', text: 'Nada muda até salvar: a revisão mostra cada data antes e depois e avisa sobre patrocinador no episódio, gravação depois da estreia, dia fora do costume e dois episódios no mesmo dia. Se alguém mudou a agenda nesse meio-tempo, nada é gravado por cima.' },
+      { kind: 'novo', text: 'Episódio com posts já agendados avisa na hora de mover, com o caminho para eles. Os posts continuam nos dias em que estavam.' },
+      { kind: 'ajuste', text: 'A equipe recebe um aviso só, com o resumo das mudanças. Nada é enviado ao convidado.' },
+    ],
+  },
+  {
     version: '2.27.0', date: '2026-12-16', title: 'Ferramentas: QR Code com destino que você troca',
     items: [
       { kind: 'novo', text: 'O Painel de gestão ganhou o grupo Ferramentas. A primeira é QR Codes e links: cole o destino, e o QR Code aparece na hora para baixar em PNG (arte e vídeo) ou SVG (gráfica).' },

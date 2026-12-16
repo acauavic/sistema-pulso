@@ -1,0 +1,61 @@
+<%- include('../partials/head') %>
+<%# Ajustar agenda: um dia de publicação por linha. A lista é montada por agenda-estreias.js com data-estreias; nada grava antes da revisão. %>
+<div class="page-head"><div><span class="kicker">Calendário</span><h1>Ajustar agenda</h1></div>
+  <a class="btn ghost" href="/calendario?f=1&visao=mes&tipos=episodio"><%- icon('chevron-left') %> Calendário</a></div>
+<p class="lead">Arraste uma estreia para outro dia ou use Mudar data. Nada muda no site, no media kit nem nos portais até você revisar e salvar.</p>
+<noscript><p class="notice">Esta tela precisa de JavaScript. Para mudar uma data sem ele, edite o episódio.</p></noscript>
+
+<div class="est" data-estreias="<%= JSON.stringify(data) %>">
+  <p class="sr-only" aria-live="polite" data-est-live></p>
+  <div data-est-list></div>
+  <div class="empty" data-est-empty hidden><%- include('../partials/signal') %><strong>Nenhuma estreia para ajustar</strong><span>Os episódios que ainda não saíram e os convidados com estreia prevista aparecem aqui.</span></div>
+  <div class="sticky-actions row est-bar" data-est-bar hidden>
+    <span class="mono small" data-est-count></span>
+    <button class="btn ghost" type="button" data-est-undo>Desfazer</button>
+    <button class="link small" type="button" data-est-reset>Descartar tudo</button>
+    <button class="btn primary" type="button" data-est-review>Revisar e salvar</button>
+  </div>
+</div>
+
+<template data-est-card>
+  <article class="est-card">
+    <span class="est-grip" aria-hidden="true"><%- icon('grip-vertical', 16) %></span>
+    <div class="est-main">
+      <span class="mono small muted" data-c-meta></span>
+      <a data-c-title></a>
+      <span class="small muted est-was" data-c-was hidden></span>
+      <span class="small est-warn" data-c-posts hidden></span>
+    </div>
+    <button class="btn sm ghost" type="button" data-c-move><%- icon('calendar', 14) %> Mudar data</button>
+  </article>
+</template>
+
+<dialog class="modal" id="est-mudar" aria-labelledby="est-mudar-h"><form method="dialog" class="stack" data-est-form>
+  <h2 id="est-mudar-h" data-m-title></h2>
+  <label>Nova data de estreia<input type="date" name="dia" required></label>
+  <div class="stack-sm" data-m-free-box><span class="small muted">Próximos dias vagos</span><div class="row est-free" data-m-free></div></div>
+  <div class="row modal-actions"><button class="btn primary" type="submit">Mudar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+</form></dialog>
+
+<dialog class="modal" id="est-soltar" aria-labelledby="est-soltar-h"><div class="stack">
+  <h2 id="est-soltar-h" data-d-title></h2>
+  <div class="stack-sm" data-d-notes></div>
+  <div class="est-choices">
+    <button class="btn" type="button" data-d-do="trocar"><%- icon('repeat', 14) %> <span data-d-swap></span></button>
+    <button class="btn" type="button" data-d-do="empurrar"><%- icon('chevron-down', 14) %> Encaixar aqui e empurrar os seguintes</button>
+    <button class="btn" type="button" data-d-do="mover">Mover mesmo assim</button>
+    <button class="link small" type="button" data-d-do="juntos">Deixar os dois no mesmo dia</button>
+  </div>
+  <div class="row modal-actions"><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+</div></dialog>
+
+<dialog class="modal" id="est-revisar" aria-labelledby="est-revisar-h"><div class="stack">
+  <h2 id="est-revisar-h">Revisar a agenda</h2>
+  <ul class="plain est-diff" data-r-list></ul>
+  <p class="small muted m-0">Ao salvar, as datas mudam no site (em até 15 minutos), no media kit, no portal do convidado, no portal do patrocinador, na ordem de edição e no calendário. O convite não mostra data de estreia.</p>
+  <div class="flash flash-error" role="alert" data-r-error hidden></div>
+  <div class="row modal-actions"><button class="btn primary" type="button" data-r-save></button><button class="btn ghost" type="button" data-modal-close>Voltar</button></div>
+</div></dialog>
+
+<script src="/static/agenda-estreias.js?v=<%= assetV %>" defer></script>
+<%- include('../partials/foot') %>

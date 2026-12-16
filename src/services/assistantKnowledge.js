@@ -308,10 +308,11 @@ const TOPICS = [
     ],
   },
   {
-    key: 'calendario', title: 'Calendário e Google Agenda', words: ['calendário', 'calendario', 'agenda', 'google agenda', 'google', 'convite da gravação', 'visualização', 'visualizacao'],
+    key: 'calendario', title: 'Calendário e Google Agenda', words: ['calendário', 'calendario', 'agenda', 'ajustar agenda', 'trocar episódio de data', 'data de estreia', 'google agenda', 'google', 'convite da gravação', 'visualização', 'visualizacao'],
     where: '/calendario', perm: 'calendar.read',
     steps: [
       'O Calendário reúne tudo que tem data (gravações, lembretes, tarefas com hora, publicações, posts, contas e parcerias), com filtros por tipo e responsável e visualizações salvas.',
+      'Para mudar a data de estreia de vários episódios, use "Ajustar agenda" no Calendário: arraste para outro dia ou use "Mudar data"; sobre outro episódio, escolha trocar os dois ou encaixar e empurrar os seguintes. Nada muda até "Revisar e salvar". Os posts já agendados continuam nos mesmos dias: a tela avisa ao mover.',
       'A integração com o Google Agenda (Integrações) envia o que a gestão escolher para a agenda do Pulso (gravações, lembretes, posts e outros tipos; os que têm horário pedem uma duração). O convite da gravação ao e-mail do convidado é opcional (vem desligado).',
       'Pelo assistente: "calendario" lista o que há nos próximos dias.',
     ],

@@ -6,9 +6,11 @@
    var dow = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']; %>
 <div class="page-head">
   <div><span class="kicker">Tudo que tem data</span><h1>Calendário</h1></div>
+  <div class="row cal-page-actions">
+  <% if (canAdjust) { %><a class="btn" href="/calendario/estreias"><%- icon('calendar-clock') %> Ajustar agenda</a><% } %>
   <div class="seg" role="group" aria-label="Modo de exibição">
     <% Object.keys(modes).forEach(function (m) { %><a class="<%= cfg.visao === m ? 'on' : '' %>" href="<%= href({ visao: m }) %>"><%- icon(MODE_ICON[m]) %> <%= modes[m] %></a><% }) %>
-  </div>
+  </div></div>
 </div>
 
 <nav class="cal-views" aria-label="Visualizações">
