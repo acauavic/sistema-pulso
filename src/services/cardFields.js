@@ -21,8 +21,9 @@ const LISTS = {
   episodios: [
     { key: 'numero', label: 'Número, ordem e veiculação', default: true },
     { key: 'convidado', label: 'Convidado', default: true },
+    { key: 'pendencia', label: 'O que falta', default: true },
     { key: 'patrocinadores', label: 'Patrocinadores', default: true },
-    { key: 'arquivos', label: 'Arquivos de material', default: true },
+    { key: 'arquivos', label: 'Arquivos de material', default: false },
     { key: 'tarefas', label: 'Tarefas', default: true },
     { key: 'ajustes', label: 'Ajustes em aberto', default: true },
     { key: 'editor', label: 'Editor', default: true },

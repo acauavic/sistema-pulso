@@ -140,7 +140,13 @@ router.get('/episodios', requirePerm('episodes.read'), wrap(async (req, res) => 
             (SELECT count(*)::int FROM episode_files f WHERE f.episode_id = e.id AND f.status = 'pronto') AS files,
             (SELECT count(*)::int FROM tasks t WHERE t.episode_id = e.id) AS tasks,
             (SELECT count(*)::int FROM tasks t WHERE t.episode_id = e.id AND t.status = 'feito') AS tasks_done,
-            (SELECT count(*)::int FROM episode_comments c WHERE c.episode_id = e.id AND NOT c.resolved) AS open_comments
+            (SELECT count(*)::int FROM episode_comments c WHERE c.episode_id = e.id AND NOT c.resolved) AS open_comments,
+            -- para a pendência do cartão (services/episodePending.js)
+            (SELECT count(*)::int FROM episode_files f WHERE f.episode_id = e.id AND f.kind = 'bruto_video' AND f.status = 'pronto') AS raw_files,
+            (SELECT p.state FROM pautas p WHERE p.episode_id = e.id AND p.kind = 'roteiro' LIMIT 1) AS roteiro_state,
+            EXISTS (SELECT 1 FROM episode_metadata m WHERE m.episode_id = e.id AND coalesce(m.yt_title, '') <> '' AND coalesce(m.thumb_text, '') <> '') AS has_texts,
+            (SELECT count(*)::int FROM episode_covers c WHERE c.episode_id = e.id AND c.clip_id IS NULL AND c.kind = 'youtube_thumb') AS covers,
+            (SELECT count(*)::int FROM episode_covers c WHERE c.episode_id = e.id AND c.clip_id IS NULL AND c.kind = 'youtube_thumb' AND c.approved) AS covers_ok
        FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id LEFT JOIN users u ON u.id = e.editor_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY e.number DESC NULLS LAST, e.id DESC LIMIT 500`, params);
@@ -166,7 +172,7 @@ router.get('/episodios', requirePerm('episodes.read'), wrap(async (req, res) => 
   res.render('episodes/index', { filterUi: f.ui, cardUi: require('../services/cardFields').forList('episodios'), title: res.locals.videoLabel || 'Episódios',
     videoFirst: chosen.default_format === 'video', ...created,
     view, mine, episodes: rows, columns, order, stages: C.EPISODE_STAGES, statuses: C.EPISODE_STATUSES,
-    pautaCols, pautaSvc, today: require('../services/tasks').todayISO() });
+    pautaCols, pautaSvc, pending: require('../services/episodePending').pending, today: require('../services/tasks').todayISO() });
 }));
 
 router.get('/episodios/novo', requirePerm('episodes.write'), wrap(async (req, res) => {

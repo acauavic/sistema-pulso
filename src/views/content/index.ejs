@@ -9,7 +9,7 @@
 <div class="page-head">
   <div><span class="kicker">Do pedido ao post publicado</span><h1>Conteúdo<%= onlyEpisode ? ' · ' + epLabel(onlyEpisode) : '' %></h1></div>
   <div class="row">
-    <% if (only) { %><a class="btn ghost" href="/episodios/<%= only %>"><%- icon('arrow-left') %> Voltar ao episódio</a><a class="btn" href="/conteudo">Ver tudo</a><% } %>
+    <% if (only) { %><a class="btn ghost" href="/episodios/<%= only %>" aria-label="Voltar ao episódio"><%- icon('arrow-left') %> <span class="lbl-desk">Voltar ao episódio</span></a><a class="btn" href="/conteudo">Ver tudo</a><% } %>
     <% if (perm.cut && storageReady) { %><button class="btn <%= perm.request ? '' : 'primary' %>" type="button" data-modal-open="modal-cortes"><%- icon('upload') %> Enviar cortes</button><% } %>
     <% if (perm.request) { %><button class="btn primary" type="button" data-modal-open="modal-pedido"><%- icon('plus') %> Pedir conteúdo</button><% } %>
   </div>
@@ -50,6 +50,15 @@
       <% if (hiddenOld) { %><a class="link small" href="<%= boardHref(tipo) %>&publicados=todos">Ver publicados há mais de 60 dias <span class="mono">(<%= hiddenOld %>)</span></a><% } %>
     </div>
     <div class="board-tools"><%- include('../partials/filter-builder') %><%- include('../partials/card-fields') %></div>
+    <% if (attention.length) { var attRow = function (a) { %>
+      <a class="att-row" href="<%= a.card.href %>"><span class="att-ico <%= a.tone %>"><%- icon(a.icon, 14) %></span><span class="att-txt"><strong><%= a.card.title %></strong><span class="att-why <%= a.tone %>"><%= a.reason %></span></span><span class="att-meta mono"><%= a.card.kind %><%= a.card.episode ? ' · ' + String(a.card.episode).split(' · ')[0] : '' %></span></a>
+    <% }; %>
+    <section class="attention" aria-labelledby="att-h">
+      <header><h2 id="att-h">Precisa de você</h2><span class="mono small muted"><%= attention.length %></span></header>
+      <div class="att-list"><% attention.slice(0, 4).forEach(attRow) %></div>
+      <% if (attention.length > 4) { %><details class="att-more"><summary class="link small">Ver mais <span class="mono"><%= attention.length - 4 %></span></summary><div class="att-list"><% attention.slice(4).forEach(attRow) %></div></details><% } %>
+    </section>
+    <% } %>
     <div class="board board-wide pboard">
       <% columns.forEach(function (col) { %>
       <section class="column" data-stage="<%= col.key %>">
@@ -62,7 +71,7 @@
             <span class="ktype"<%- cardUi.attr('tipo') %>><%- include('../partials/project-tag', { id: k.projectId }) %> <%= k.kind %><%= k.episode ? ' · ' + k.episode.split(' · ')[0] : (k.type !== 'pedido' && k.media === 'video' && !k.warn ? ' · avulso' : '') %></span>
             <strong><%= kTitle %></strong>
             <span class="meta">
-              <% if (k.type === 'pedido') { %><% if (k.priority) { %><span class="warn"<%- cardUi.attr('pedido') %>>prioridade</span><% } %><span<%- cardUi.attr('pedido') %>><%- icon('user', 12) %><%= k.who %></span><% if (k.due) { %><span class="<%= k.late ? 'late' : '' %>"<%- cardUi.attr('pedido') %>><%- icon('calendar', 12) %><%= dueShort(k.due) %><%= k.late ? ' · atrasado' : '' %></span><% } %><% if (k.rounds) { %><span<%- cardUi.attr('pedido') %>><%= k.rounds %>ª volta</span><% } %><% } %>
+              <% if (k.type === 'pedido') { %><% if (k.priority) { %><span class="warn"<%- cardUi.attr('pedido') %>>prioridade</span><% } %><span class="who"<%- cardUi.attr('pedido') %>><%- icon('user', 12) %><%= k.who %></span><% if (k.due) { %><span class="<%= k.late ? 'late' : '' %>"<%- cardUi.attr('pedido') %>><%- icon('calendar', 12) %><%= dueShort(k.due) %><%= k.late ? ' · atrasado' : '' %></span><% } %><% if (k.rounds) { %><span<%- cardUi.attr('pedido') %>><%= k.rounds %>ª volta</span><% } %><% } %>
               <% if (k.chip) { %><span class="<%= k.chip === 'erro' ? 'late' : '' %>"<%- cardUi.attr('situacao') %>><%= k.chip %></span><% } %>
               <% if (k.warn) { %><span class="warn"<%- cardUi.attr('situacao') %>><%= k.warn %></span><% } %>
               <% if (k.fail) { %><span class="<%= k.fail.state === 'acao' ? 'late' : 'warn' %>" title="<%= k.fail.state === 'acao' ? 'Falhou ao publicar e precisa de ação' : 'Falhou ao publicar; nova tentativa marcada' %>"<%- cardUi.attr('situacao') %>><%= k.fail.state === 'acao' ? 'falhou' : 'nova tentativa' %> · <%= k.fail.labels.join(' · ') %></span><% } %>
@@ -101,31 +110,36 @@
     <div class="empty top-gap"><%- include('../partials/signal') %><p><strong>Nenhum corte <%= only ? 'neste episódio' : 'ainda' %>.</strong></p><p class="muted small">Os vídeos editados aparecem aqui já com título, legenda e capas sugeridos.</p><% if (perm.cut && storageReady) { %><p><button class="btn sm" type="button" data-modal-open="modal-cortes"><%- icon('upload', 14) %> Enviar cortes</button></p><% } %></div>
     <% } %>
 
-    <div class="board-filter cuts-filter">
-      <div class="seg" role="group" aria-label="Situação dos cortes">
-        <a class="<%= situacao ? '' : 'on' %>" href="<%= cutsHref('') %>">Todos</a><a class="<%= situacao === 'pronto' ? 'on' : '' %>" href="<%= cutsHref('pronto') %>">Prontos para postar <span class="mono"><%= readyCount %></span></a>
-      </div>
-      <form method="get" action="/conteudo" class="inline ep-filter"><input type="hidden" name="vista" value="cortes"><% if (situacao) { %><input type="hidden" name="situacao" value="<%= situacao %>"><% } %>
-        <% if (fq) { new URLSearchParams(fq).forEach(function (v, k) { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }); } %>
-        <select name="episodio" data-autosubmit aria-label="Filtrar por episódio">
-          <option value="">Todos os episódios</option>
-          <% episodes.forEach(function (e) { %><option value="<%= e.id %>" <%= only === e.id ? 'selected' : '' %>><%= fmt.epLabel(e.number, e.title, prefixOf(e.project_id)) %></option><% }) %>
-        </select>
-        <select name="ordem" data-autosubmit aria-label="Ordenar">
-          <% [['recentes', 'Mais recentes'], ['antigos', 'Mais antigos'], ['episodio', 'Por episódio'], ['duracao', 'Mais curtos primeiro']].forEach(function (o) { %><option value="<%= o[0] %>" <%= ordem === o[0] ? 'selected' : '' %>><%= o[1] %></option><% }) %>
-        </select>
-      </form>
-    </div>
-    <div class="board-tools"><%- include('../partials/filter-builder') %><% if (clips.length) { %><%- include('../partials/card-fields') %><% } %></div>
-    <% if (filterUi.count && !clips.length) { %><div class="empty top-gap"><%- include('../partials/signal') %><p><strong>Nenhum vídeo com esses filtros.</strong></p><p class="muted small">Tire algum filtro ou troque para "qualquer um" (OU) no painel.</p></div><% } %>
-
     <% var clipPick = perm.cut && clips.length > 1; %>
     <div<%- clipPick ? ' data-dl data-dl-zip="cortes"' : '' %>>
-    <% if (clipPick) { %>
-    <div class="row dl-toolbar">
-      <button class="btn sm ghost" type="button" data-dl-select><%- icon('check-square', 14) %> Selecionar</button>
-      <% if (perm.publish && readyCount > 1) { %><a class="btn sm" href="/conteudo/semana" title="A semana montada com os prontos para postar, um episódio de cada vez"><%- icon('calendar', 14) %> Agenda da semana</a><% } %>
+    <%# Uma linha só: situação, episódio, ordem e Filtros à esquerda; campos do cartão, Selecionar e a agenda à direita. %>
+    <div class="cuts-bar">
+      <div class="cuts-filter">
+        <div class="seg" role="group" aria-label="Situação dos cortes">
+          <a class="<%= situacao ? '' : 'on' %>" href="<%= cutsHref('') %>">Todos</a><a class="<%= situacao === 'pronto' ? 'on' : '' %>" href="<%= cutsHref('pronto') %>">Prontos para postar <span class="mono"><%= readyCount %></span></a>
+        </div>
+        <form method="get" action="/conteudo" class="inline ep-filter"><input type="hidden" name="vista" value="cortes"><% if (situacao) { %><input type="hidden" name="situacao" value="<%= situacao %>"><% } %>
+          <% if (fq) { new URLSearchParams(fq).forEach(function (v, k) { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }); } %>
+          <select name="episodio" data-autosubmit aria-label="Filtrar por episódio">
+            <option value="">Todos os episódios</option>
+            <% episodes.forEach(function (e) { %><option value="<%= e.id %>" <%= only === e.id ? 'selected' : '' %>><%= fmt.epLabel(e.number, e.title, prefixOf(e.project_id)) %></option><% }) %>
+          </select>
+          <select name="ordem" data-autosubmit data-native aria-label="Ordenar" class="sort-select">
+            <% [['recentes', 'Mais recentes'], ['antigos', 'Mais antigos'], ['episodio', 'Por episódio'], ['duracao', 'Mais curtos primeiro']].forEach(function (o) { %><option value="<%= o[0] %>" <%= ordem === o[0] ? 'selected' : '' %>><%= o[1] %></option><% }) %>
+          </select>
+        </form>
+        <%- include('../partials/filter-builder') %>
+      </div>
+      <div class="cuts-tools">
+        <% if (clips.length) { %><%- include('../partials/card-fields') %><% } %>
+        <% if (clipPick) { %>
+        <button class="btn sm ghost" type="button" data-dl-select><%- icon('check-square', 14) %> Selecionar</button>
+        <% if (perm.publish && readyCount > 1) { %><a class="btn sm" href="/conteudo/semana" title="A semana montada com os prontos para postar, um episódio de cada vez"><%- icon('calendar', 14) %> <span class="lbl-desk">Agenda da semana</span><span class="lbl-mob">Semana</span></a><% } %>
+        <% } %>
+      </div>
     </div>
+    <% if (filterUi.count && !clips.length) { %><div class="empty top-gap"><%- include('../partials/signal') %><p><strong>Nenhum vídeo com esses filtros.</strong></p><p class="muted small">Tire algum filtro ou troque para "qualquer um" (OU) no painel.</p></div><% } %>
+    <% if (clipPick) { %>
     <div class="dl-bar" data-dl-bar role="group" aria-label="Ações nos cortes marcados" hidden>
       <span class="mono small" data-dl-count aria-live="polite">Nenhum item marcado</span>
       <span class="row dl-actions">
@@ -153,7 +167,8 @@
 
     <% if (assigned.length) { %>
     <% var assignedTotal = typeof clipTotals !== 'undefined' && clipTotals ? clipTotals.assigned : assigned.length; %>
-    <h2 class="top-gap">Atribuídos <span class="mono muted">(<%= assignedTotal %>)</span><% if (assignedTotal > assigned.length) { %> <span class="small muted">mostrando <%= assigned.length %></span><% } %></h2>
+    <% if (unassigned.length) { %><h2 class="top-gap">Com episódio <span class="mono muted">(<%= assignedTotal %>)</span></h2><% } %>
+    <% if (assignedTotal > assigned.length) { %><p class="small muted mono cuts-count"><%= assigned.length %> de <%= assignedTotal %> cortes</p><% } %>
     <div class="clip-grid">
       <% assigned.forEach(function (c) { %><%- include('_clip_card', { c: c, pick: clipPick }) %><% }) %>
     </div>

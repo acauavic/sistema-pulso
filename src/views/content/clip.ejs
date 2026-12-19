@@ -33,7 +33,15 @@
   <div class="row">
     <a class="btn ghost" href="/conteudo<%= episode ? '?episodio=' + episode.id : '' %>" data-back-memory><%- icon('arrow-left') %> <span data-back-label>Conteúdo</span></a>
     <% if (episode) { %><a class="btn" href="/episodios/<%= episode.id %>">Episódio</a><% } %>
-    <% if (ready) { %><a class="btn" href="/cortes/<%= clip.id %>/video?baixar=1"><%- icon('download') %> Baixar</a><% } %>
+    <% if (ready) { %><a class="btn" href="/cortes/<%= clip.id %>/video?baixar=1" aria-label="Baixar o vídeo"><%- icon('download') %> <span class="lbl-desk">Baixar</span></a><% } %>
+    <% if (perm.cut) { /* destrutivo e raro: fica no menu da linha, longe de "Refazer a leitura" */ %>
+    <details class="row-menu">
+      <summary class="btn icon-only" aria-label="Mais ações"><%- icon('ellipsis') %></summary>
+      <div class="row-menu-list">
+        <form method="post" action="/cortes/<%= clip.id %>/excluir" data-confirm="Mandar este corte para a lixeira? Fica 15 dias lá, com as capas e o vídeo, e dá para restaurar."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link danger-link" type="submit"><%- icon('trash-2', 14) %> Mandar para a lixeira</button></form>
+      </div>
+    </details>
+    <% } %>
   </div>
 </div>
 
@@ -220,14 +228,11 @@
     </section>
     <% } %>
 
-    <% if (perm.cut) { %>
+    <% if (perm.cut && (clip.status === 'pronto' || clip.status === 'erro')) { %>
     <section class="card">
       <h2>Ações</h2>
       <div class="row">
-        <% if (clip.status === 'pronto' || clip.status === 'erro') { %>
         <form method="post" action="/cortes/<%= clip.id %>/reprocessar" class="inline" data-confirm="Refazer a leitura? A IA lê o vídeo de novo e sugere título, legenda e capas novos."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%- icon('refresh-cw', 14) %> Refazer a leitura</button></form>
-        <% } %>
-        <form method="post" action="/cortes/<%= clip.id %>/excluir" class="inline push-right" data-confirm="Mandar este corte para a lixeira? Fica 15 dias lá, com as capas e o vídeo, e dá para restaurar."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small danger-link" type="submit">mandar para a lixeira</button></form>
       </div>
       <p class="small muted">Refazer a leitura: a IA ouve a fala, olha os quadros e sugere título, legenda e capas de novo.</p>
     </section>

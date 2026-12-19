@@ -78,7 +78,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   let filterUi = null;
 
   // Quadro
-  let columns = []; let hiddenOld = 0;
+  let columns = []; let hiddenOld = 0; let attention = [];
   const tipo = ['video', 'imagem', 'pedido'].includes(req.query.tipo) ? req.query.tipo : '';
   if (vista === 'quadro') {
     const built = await board.build({ episodeId: only, projectIds: pids, recentDays: req.query.publicados === 'todos' || only ? null : 60 }); // de um episódio: tudo o que já saiu
@@ -94,6 +94,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
       const cap = col.key === 'pronto' ? 30 : cards.length;
       return { ...col, total: cards.length, cards: cards.slice(0, cap) };
     });
+    attention = board.attention(built.cards.filter(keep));
   }
 
   // Cortes: situação (só os prontos para postar), ordem e páginas de 60
@@ -171,7 +172,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
     netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
     uploadPost: up, autoDefaults: vista === 'cortes' ? await require('../services/commentAutomation').formDefaults({}) : null, situacao, ordem, readyCount, clipPager, clipTotals,
     tabCounts: { cortes: allClips.length, posts: postCountRow.rows[0].n, agenda: agendaCount }, agenda, statusLabel: require('../services/social').STATUS_LABEL,
-    columns, hiddenOld, tipo, vista,
+    columns, hiddenOld, attention, tipo, vista,
     requests: shownRequests, openRequests: shownRequests.filter((r) => R.OPEN.includes(r.status)), people: people.rows, episodeList: episodeList.rows, K: R.KINDS, S: R.STATUSES, F: R.FORMATS,
     pedir, today: new Date().toISOString().slice(0, 10), isLate: R.isLate, stageLabel: board.STAGE_LABEL,
     title: 'Conteúdo', clips: list, episodes: episodes.rows, postGroups, only, onlyEpisode: only ? byEpisode[only] || null : null,

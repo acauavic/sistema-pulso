@@ -638,3 +638,21 @@ document.addEventListener('click', (e) => {
   btn.textContent = original ? 'Ver na versão leve' : 'Ver no original';
   const label = btn.parentElement.querySelector('[data-video-label]'); if (label) label.textContent = original ? 'Original' : 'Versão leve · 720p';
 });
+
+// Celular: o botão do assistente sai do caminho enquanto a pessoa rola para baixo (cobria abas e itens de lista) e volta ao
+// subir ou ao chegar ao fim da página. Só esconde depois do primeiro pedaço da tela.
+(() => {
+  const fab = document.querySelector('.assist-fab'); if (!fab) return;
+  const narrow = window.matchMedia('(max-width: 860px)');
+  let last = window.scrollY; let ticking = false;
+  const update = () => {
+    ticking = false;
+    const y = window.scrollY; const dy = y - last;
+    if (Math.abs(dy) < 8) return;
+    const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+    const away = narrow.matches && dy > 0 && y > 120 && !atEnd && fab.getAttribute('aria-expanded') !== 'true';
+    document.documentElement.classList.toggle('fab-away', away);
+    last = y;
+  };
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+})();

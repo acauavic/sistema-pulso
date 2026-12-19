@@ -4,6 +4,17 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.29.0', date: '2026-12-19', title: 'Episódios e Conteúdo mais diretos, no computador e no celular',
+    items: [
+      { kind: 'novo', text: 'O cartão do episódio no quadro diz o que falta para ele andar: "faltam os textos", "esperando revisão", "3 ajustes em aberto · Adriel", "esperando editor". Em âmbar quando está parado esperando alguém.' },
+      { kind: 'novo', text: 'Conteúdo > Quadro ganhou "Precisa de você" no topo: post que falhou ao publicar, vídeo que não terminou de subir, pedido atrasado e corte sem episódio, cada um com o motivo e o caminho.' },
+      { kind: 'ajuste', text: 'Na lista de cortes, situação, episódio, ordem e Filtros ficam numa linha só, com Selecionar e Agenda da semana à direita.' },
+      { kind: 'ajuste', text: 'No celular, o topo de Episódios, da página do episódio e da página do corte ficou mais curto: "Só os meus", "Sessões de gravação", Convidado, Editar e a lixeira foram para o menu "…", e as etapas do episódio viram uma linha ("06 de 08 · Em finalização").' },
+      { kind: 'ajuste', text: 'No celular, o botão do assistente sai do caminho enquanto você rola a página para baixo e volta ao subir.' },
+      { kind: 'ajuste', text: 'Página do episódio: com o próximo passo ainda bloqueado, o verde fica no que falta fazer; e o botão Conteúdo diz "1 de 11 no ar". No cartão do corte, o selo fica acima do título. "Mandar para a lixeira" do corte saiu de perto de "Refazer a leitura" e foi para o menu "…".' },
+    ],
+  },
+  {
     version: '2.28.0', date: '2026-12-16', title: 'Ajustar agenda: arraste as estreias e salve de uma vez',
     items: [
       { kind: 'novo', text: 'Calendário > Ajustar agenda: as estreias dos próximos episódios, uma por linha, com os dias vagos à vista. Arraste para outro dia ou use Mudar data. Ao soltar sobre outro episódio, escolha entre trocar os dois ou encaixar e empurrar os seguintes uma semana.' },

@@ -21,15 +21,26 @@
     <% if (orderPos) { %><p class="order-note mono"><b class="order-n"><%= orderPos.rank %>º</b> na ordem de edição · <span class="air-<%= orderPos.air.tone || 'ok' %>"><%= orderPos.air.line %></span></p><% } %>
     <p class="muted top-gap"><%= ep.guest_name ? ep.guest_name : (!isPodcast ? (sponsors.length ? sponsors.map(function (s) { return s.company; }).join(', ') : '') : (sponsors.length ? 'Só os hosts · ' + sponsors.map(function (s) { return s.company; }).join(', ') : 'Só os hosts')) %><%= ep.editor_name ? ' · editor: ' + ep.editor_name : '' %></p>
   </div>
-  <div class="row">
-    <a class="btn ghost" href="/episodios"><%- icon('arrow-left') %> Voltar</a>
-    <a class="btn" href="/conteudo?episodio=<%= ep.id %>" title="<%= content.total ? content.total + ' peças, ' + content.published + ' publicadas' + (content.requests ? ', ' + fmt.plural(content.requests, 'pedido', 'pedidos') + ' em aberto' : '') : 'Cortes, posts e pedidos deste episódio' %>"><%- icon('layers') %> Conteúdo<% if (content.total || content.requests) { %> <span class="mono small"><%= content.published %>/<%= content.total %></span><% } %></a>
-    <% if (ep.guest_id && can('guests.read')) { %><a class="btn" href="/convidados/<%= ep.guest_id %>"><%- icon('mic') %> Convidado</a><% } %>
-    <% if (perm.write) { %><a class="btn" href="/episodios/<%= ep.id %>/editar"><%- icon('pencil') %> Editar</a><% } %>
+  <div class="row head-compact">
+    <a class="btn ghost" href="/episodios" aria-label="Voltar"><%- icon('arrow-left') %> <span class="lbl-desk">Voltar</span></a>
+    <a class="btn" href="/conteudo?episodio=<%= ep.id %>" title="<%= content.total ? content.total + ' peças, ' + content.published + ' publicadas' + (content.requests ? ', ' + fmt.plural(content.requests, 'pedido', 'pedidos') + ' em aberto' : '') : 'Cortes, posts e pedidos deste episódio' %>"><%- icon('layers') %> Conteúdo<% if (content.total || content.requests) { %> <span class="mono small"><%= content.published %> de <%= content.total %> no ar</span><% } %></a>
+    <% var guestLink = ep.guest_id && can('guests.read'); %>
+    <% if (guestLink) { %><a class="btn desk-only" href="/convidados/<%= ep.guest_id %>"><%- icon('mic') %> Convidado</a><% } %>
+    <% if (perm.write) { %><a class="btn desk-only" href="/episodios/<%= ep.id %>/editar"><%- icon('pencil') %> Editar</a><% } %>
+    <% if (guestLink || perm.write) { /* no celular, Convidado e Editar vão para o "…": o topo fica com Voltar e Conteúdo */ %>
+    <details class="row-menu mob-only">
+      <summary class="btn icon-only" aria-label="Mais ações"><%- icon('ellipsis') %></summary>
+      <div class="row-menu-list">
+        <% if (guestLink) { %><a class="link" href="/convidados/<%= ep.guest_id %>"><%- icon('mic', 14) %> Convidado</a><% } %>
+        <% if (perm.write) { %><a class="link" href="/episodios/<%= ep.id %>/editar"><%- icon('pencil', 14) %> Editar</a><% } %>
+      </div>
+    </details>
+    <% } %>
   </div>
 </div>
 
-<ol class="stepper s8" aria-label="Etapas da produção">
+<p class="stepper-line mob-only mono"><b><%= String(stageIndex + 1).padStart(2, '0') %></b> de <%= String(C.EPISODE_STAGES.length).padStart(2, '0') %> · <%= C.EPISODE_STATUSES[ep.status] %></p>
+<ol class="stepper s8 desk-only" aria-label="Etapas da produção">
   <% C.EPISODE_STAGES.forEach(function (s, i) { %>
   <li class="<%= i < stageIndex ? 'done' : (i === stageIndex ? 'now' : '') %>"><span class="step-n mono"><%= String(i + 1).padStart(2, '0') %></span><span class="step-l"><%= s.label %></span></li>
   <% }) %>
@@ -41,7 +52,7 @@
   <div class="move-list">
     <% var semPauta = ep.status === 'pre_producao' && !pautaDocs.some(function (d) { return d.state === 'aprovada'; }); %>
     <% moves.filter(function (m) { return m.allowed; }).forEach(function (m) { var askDate = m.to === 'disponivel_edicao' && ep.status === 'gravado' && !ep.aired_on && !m.missing.length;
-         var tone = semPauta && m.to === 'gravado' ? '' : m.tone; /* sem pauta aprovada, o passo verde é escrever a pauta */ %>
+         var tone = (semPauta && m.to === 'gravado') || m.missing.length ? '' : m.tone; /* sem pauta aprovada, o passo verde é escrever a pauta; com pendência, o verde é o que falta fazer (ex.: Escrever textos) */ %>
     <div class="move">
       <% if (askDate) { %><button class="btn <%= tone %>" type="button" data-modal-open="modal-liberar"><%= m.label %></button><% } else { %>
       <form method="post" action="/episodios/<%= ep.id %>/etapa" class="inline">

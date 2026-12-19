@@ -171,4 +171,17 @@ async function build({ episodeId = null, projectIds = null, recentDays = 60, tod
   return { columns, cards, hiddenOld };
 }
 
-module.exports = { STAGES, STAGE_LABEL, COUNTS, FAIL_REASONS, publicationIndex, failureIndex, failOf, aiIncomplete, stateOf, stateOfCovers, build };
+// "Precisa de você" no topo do quadro: o que está parado esperando alguém agir, para não se perder no meio das colunas.
+// Vermelho: falha ao publicar que pede ação, vídeo com erro. Âmbar: pedido atrasado, corte sem episódio. Os cartões continuam nas colunas.
+function attention(cards) {
+  const out = [];
+  for (const c of cards) {
+    if (c.fail && c.fail.state === 'acao') out.push({ card: c, tone: 'bad', icon: 'unlink', reason: `Falhou em ${c.fail.labels.join(', ')}` });
+    else if (c.chip === 'erro') out.push({ card: c, tone: 'bad', icon: 'x', reason: 'O vídeo não terminou de subir ou de ser lido' });
+    else if (c.type === 'pedido' && c.late) out.push({ card: c, tone: 'warn', icon: 'clock', reason: `Pedido atrasado${c.who && c.who !== 'sem responsável' ? ` · ${c.who}` : ''}` });
+    else if (c.warn === 'atribuir episódio') out.push({ card: c, tone: 'warn', icon: 'link', reason: 'Sem episódio: atribua para publicar' });
+  }
+  return out.sort((a, b) => (a.tone === b.tone ? new Date(b.card.at) - new Date(a.card.at) : a.tone === 'bad' ? -1 : 1));
+}
+
+module.exports = { STAGES, STAGE_LABEL, COUNTS, FAIL_REASONS, publicationIndex, failureIndex, failOf, aiIncomplete, stateOf, stateOfCovers, build, attention };

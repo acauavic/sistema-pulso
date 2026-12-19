@@ -251,9 +251,9 @@ ul.plain { list-style: none; padding: 0; margin: 0; display: grid; grid-template
 .kcard .meta .icon { margin-right: 3px; vertical-align: -2px; width: 12px; height: 12px; }
 .kcard .owner { color: var(--external); font-weight: 500; }
 .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-full); padding: 3px; background: var(--surface); }
-.seg a { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; height: 32px; border-radius: var(--r-full); color: var(--text-2); font-weight: 600; font-size: 13px; }
+.seg a { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 0 14px; height: 32px; border-radius: var(--r-full); color: var(--text-2); font-weight: 600; font-size: 13px; }
 .seg a.on { background: var(--raised); color: var(--text); } .seg a:hover { text-decoration: none; color: var(--text); }
-.seg > button { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; height: 32px; border: 0; border-radius: var(--r-full); background: none; color: var(--text-2); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
+.seg > button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 0 14px; height: 32px; border: 0; border-radius: var(--r-full); background: none; color: var(--text-2); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
 .seg > button.on { background: var(--raised); color: var(--text); } .seg > button:hover { color: var(--text); } .seg > button .mono { font-weight: 400; color: var(--muted); }
 .req-filter { margin: 4px 0 12px; }
 /* Integrações: cada cartão é uma coluna; o formulário de teste (último) desce para o pé, alinhado com o vizinho */
@@ -673,6 +673,7 @@ details > summary { cursor: pointer; color: var(--text-2); font-weight: 600; fon
 .clip-poster { display: block; width: 108px; height: 192px; border-radius: var(--r-card); overflow: hidden; background: var(--raised); } .clip-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .poster-empty { display: grid; place-items: center; height: 100%; color: var(--muted); }
 .clip-body { display: grid; gap: 6px; align-content: start; min-width: 0; } .clip-body p { margin: 0; }
+.clip-body .clip-head { flex-direction: column-reverse; align-items: flex-start; gap: 6px; } .clip-head .badge { white-space: nowrap; } /* a etiqueta em cima: o título usa a largura toda e a etiqueta não vaza do cartão */
 .moment-list { display: grid; gap: 6px; }
 .stack-lg { display: grid; gap: 16px; align-content: start; }
 @media (max-width: 700px) { .clip-card { grid-template-columns: 84px 1fr; } .clip-poster { width: 84px; height: 150px; } .task-quick { flex-wrap: wrap; } }
@@ -722,6 +723,28 @@ span.dot:not([data-dot]) { cursor: default; }
 .dot-pop button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: var(--r-field); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
 .dot-pop button:hover, .dot-pop button.on { background: var(--raised); }
 .card-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
+/* Conteúdo > Quadro: "Precisa de você" (contentBoard.attention). Uma linha por peça parada; os cartões seguem nas colunas. */
+.attention { margin: 0 0 16px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+.attention > header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; } .attention h2 { margin: 0; font-size: 15px; }
+.att-list { display: grid; }
+.att-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 6px 8px; margin: 0 -8px; border-radius: var(--r-tag); color: var(--text); }
+.att-row:hover { background: var(--raised); text-decoration: none; color: var(--text); }
+.att-row + .att-row { border-top: 1px solid var(--line); }
+.att-ico { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--raised); color: var(--text-2); }
+.att-ico.bad { background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); } .att-ico.warn { background: var(--st-edicao-bg); color: var(--st-edicao-fg); }
+.att-txt { display: grid; min-width: 0; } .att-txt strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.att-why { font-size: 12px; color: var(--text-2); } .att-why.bad { color: var(--bad); } .att-why.warn { color: var(--st-edicao-fg); }
+.att-meta { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.att-more > summary { margin-top: 6px; cursor: pointer; list-style: none; } .att-more > summary::-webkit-details-marker { display: none; }
+@media (max-width: 640px) { .att-row { grid-template-columns: 28px minmax(0, 1fr); } .att-meta { grid-column: 2; } }
+@media (min-width: 861px) { .mob-only { display: none !important; } }
+/* O que falta para o episódio andar (services/episodePending.js): texto normal, não mono; âmbar parado, vermelho com ajustes */
+.kcard .pending { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.35; color: var(--text-2); }
+.kcard .pending .icon { flex: none; width: 12px; height: 12px; }
+.kcard .pending.warn { color: var(--st-edicao-fg); } .kcard .pending.bad { color: var(--bad); }
+.card-foot .dot.with-label .dot-name { font-size: 12px; }
+/* nome de pessoa no cartão é texto, não dado: sem caixa alta nem mono */
+.kcard .meta .who { font: 400 12px var(--f-body, inherit); letter-spacing: 0; text-transform: none; color: var(--text-2); }
 
 /* comentários */
 .comment-thread { display: grid; gap: 14px; margin: 6px 0 16px; }
@@ -1542,6 +1565,8 @@ dialog[data-material-dialog] .modal-actions { position: sticky; bottom: -20px; z
   /* o que flutua sobe acima da barra de baixo */
   .main { padding-bottom: calc(var(--tabnav-h) + var(--safe-b) + 80px); overflow-x: clip; }
   .assist-fab { bottom: calc(var(--tabnav-h) + var(--safe-b) + 12px); }
+  .assist-fab { transition: transform 200ms var(--ease), opacity 200ms var(--ease); }
+  html.fab-away .assist-fab { transform: translateY(24px); opacity: 0; pointer-events: none; } /* rolando para baixo: sai do caminho (app.js) */
   .toasts { left: 16px; right: 16px; width: auto; bottom: calc(var(--tabnav-h) + var(--safe-b) + 76px); }
   .upl-tray { bottom: calc(var(--tabnav-h) + var(--safe-b) + 76px); }
   .release-toast { top: auto; bottom: calc(var(--tabnav-h) + var(--safe-b) + 76px); } /* embaixo, acima do assistente: em cima cobria os botões do topo da página */
@@ -1561,6 +1586,13 @@ dialog[data-material-dialog] .modal-actions { position: sticky; bottom: -20px; z
   /* cabeçalhos: botões em uma linha só e menores; título e ação descem quando não cabem */
   .btn { white-space: nowrap; }
   .page-head > .row { gap: 6px; } .page-head > .row .btn { padding: 0 14px; }
+  /* o que é secundário no topo vai para o menu "…" no celular (.desk-only some, .mob-only aparece) */
+  .desk-only { display: none !important; }
+  .cf .cf-label { display: none; }
+  .page-head .lbl-desk { display: none; } .page-head .btn[aria-label^="Voltar"] { padding: 0 12px; }
+  /* etapas da produção: no celular, uma linha ("06 de 08 · Em finalização") no lugar da régua que rola */
+  .stepper-line { margin: -12px 0 16px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .stepper-line b { color: var(--text); font-weight: 600; }
   .row.spread { flex-wrap: wrap; }
 }
 .offline-card { display: grid; gap: 12px; } .offline-card h1 { font-size: 24px; } .offline-card p { margin: 0; }
@@ -1832,6 +1864,20 @@ dialog.modal.gallery[open] { display: flex; flex-direction: column; }
 .kcard .late { color: var(--bad); }
 .kcard .nets { font: 500 11px var(--f-mono); letter-spacing: .08em; color: var(--text-2); }
 .board-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+/* Conteúdo > Cortes: os controles numa linha (situação, episódio, ordem, Filtros | campos, Selecionar, semana) */
+.cuts-bar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; margin: 16px 0 12px; }
+.cuts-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; }
+.cuts-filter select[name="episodio"], .cuts-filter .combo { width: 220px; min-width: 0; max-width: 100%; } .cuts-filter .sort-select { width: 150px; } .cuts-tools .cf .cf-label { display: none; } /* "Campos do cartão" fica no ícone (com a dica): a linha cabe inteira */
+.cuts-filter .ep-filter { display: flex; gap: 10px; flex-wrap: wrap; } .cuts-filter .fb-bar { margin: 0; }
+.cuts-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.cuts-count { margin: 8px 0 0; }
+.lbl-mob { display: none; }
+@media (max-width: 640px) {
+  .cuts-filter { display: contents; } /* no celular: situação e selects numa linha cada; Filtros e as ferramentas dividem a última */
+  .cuts-filter > .seg, .cuts-filter .ep-filter { flex: 1 1 100%; } .cuts-filter .ep-filter > * { flex: 1 1 140px; min-width: 0; }
+  .cuts-bar { justify-content: flex-start; align-items: center; } .cuts-tools { margin-left: auto; } .cuts-tools .cf { display: none; } /* uma coluna de cartões: escolher campos fica para o computador */
+  .lbl-mob { display: inline; } .cuts-tools .lbl-desk { display: none; }
+}
 .req-list { display: grid; gap: 8px; } .req-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); color: var(--text); }
 .req-row:hover { border-color: var(--line-strong); text-decoration: none; color: var(--text); }
 .req-row strong { font-family: var(--f-display); font-weight: 600; letter-spacing: -.02em; }
