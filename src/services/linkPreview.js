@@ -6,6 +6,7 @@ const net = require('net');
 const http = require('http');
 const https = require('https');
 const db = require('../db/pool');
+const scan = require('../utils/htmlScan');
 
 const TTL_OK = 7 * 24 * 3600;
 const TTL_FAIL = 24 * 3600;
@@ -100,31 +101,26 @@ function safeGet(rawUrl, { accept = 'text/html,application/xhtml+xml', maxBytes 
   });
 }
 
+// Limite total de uma busca (o de cada conexão é só de silêncio: página que pinga bytes passaria dele).
+function within(promise, ms) {
+  let t;
+  return Promise.race([promise, new Promise((_, reject) => { t = setTimeout(() => reject(Object.assign(new Error('A página demorou demais.'), { code: 'ETIMEDOUT' })), ms); })]).finally(() => clearTimeout(t));
+}
+
 let fetcher = safeGet; // trocável nos testes (o teste não sai para a internet)
 const setFetcher = (fn) => { fetcher = fn || safeGet; };
 
-const decode = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
-  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(parseInt(n, 16), 0x10ffff)));
-const clip = (s, n) => { const t = decode(s).replace(/\s+/g, ' ').trim(); return t ? t.slice(0, n) : null; };
-
-function meta(html, ...names) {
-  for (const name of names) {
-    const re = new RegExp(`<meta\\s[^>]*(?:property|name)=["']${name}["'][^>]*>`, 'i');
-    const tag = html.match(re)?.[0];
-    const content = tag?.match(/content=(?:"([^"]*)"|'([^']*)')/i);
-    if (content) return content[1] ?? content[2];
-  }
-  return null;
-}
+const clip = (s, n) => { const t = scan.decode(s).replace(/\s+/g, ' ').trim(); return t ? t.slice(0, n) : null; };
 
 function parse(html, pageUrl) {
-  const head = String(html).slice(0, 200_000);
-  const title = clip(meta(head, 'og:title', 'twitter:title') || head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1], 160);
-  const description = clip(meta(head, 'og:description', 'twitter:description', 'description'), 280);
+  const head = String(html).slice(0, 200_000); const m = scan.metas(head);
+  const first = (...names) => names.map((k) => m[k]).find(Boolean);
+  const title = clip(first('og:title', 'twitter:title') || scan.blocks(head, 'title')[0]?.html, 160);
+  const description = clip(first('og:description', 'twitter:description', 'description'), 280);
   let image = null;
-  const rawImg = meta(head, 'og:image:secure_url', 'og:image', 'twitter:image');
-  if (rawImg) { try { const i = new URL(decode(rawImg), pageUrl); if (i.protocol === 'https:' && i.href.length <= 1000) image = i.href; } catch { /* imagem inválida */ } }
-  const site = clip(meta(head, 'og:site_name'), 60) || new URL(pageUrl).hostname.replace(/^www\./, '');
+  const rawImg = first('og:image:secure_url', 'og:image', 'twitter:image');
+  if (rawImg) { try { const i = new URL(scan.decode(rawImg), pageUrl); if (i.protocol === 'https:' && i.href.length <= 1000) image = i.href; } catch { /* imagem inválida */ } }
+  const site = clip(m['og:site_name'], 60) || new URL(pageUrl).hostname.replace(/^www\./, '');
   return { title, description, image, site };
 }
 
@@ -145,10 +141,10 @@ async function previewNow(rawUrl) {
   let result = { ok: false, title: null, description: null, image: null, site: null };
   try {
     // limite total (DNS, redirecionamentos e página que manda os bytes aos poucos): 8 s; o limite de cada conexão é só de silêncio
-    let t; const res = await Promise.race([fetcher(url), new Promise((_, reject) => { t = setTimeout(() => reject(Object.assign(new Error('A página demorou demais.'), { code: 'ETIMEDOUT' })), 8000); })]).finally(() => clearTimeout(t));
+    const res = await within(fetcher(url), 8000);
     const type = String(res.headers['content-type'] || '');
     if (res.status >= 200 && res.status < 300 && /html/i.test(type)) {
-      const p = parse(res.body.toString('utf8'), res.url || url);
+      const p = parse(scan.toText(res), res.url || url);
       result = { ok: Boolean(p.title || p.description || p.image), ...p };
     }
   } catch (err) { if (err.code !== 'EBLOCKED') console.error('[previa-link]', err.message); }
@@ -161,7 +157,7 @@ async function previewNow(rawUrl) {
 
 const purge = () => db.query("DELETE FROM link_previews WHERE fetched_at < now() - interval '30 days'");
 
-// Baixa um arquivo (a foto da notícia) pelo mesmo caminho blindado; nos testes, pelo fetcher trocado.
-const fetchBytes = (url, opts) => fetcher(url, opts);
+// Baixa uma matéria ou a foto dela pelo mesmo caminho blindado, com 20 s no total; nos testes, pelo fetcher trocado.
+const fetchBytes = (url, opts) => within(fetcher(url, opts), 20_000);
 
 module.exports = { preview, parse, fetchBytes, safeGet, safeLookup, isPrivateIp, cleanUrl, setFetcher, purge };

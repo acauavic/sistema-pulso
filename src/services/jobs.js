@@ -14,13 +14,15 @@ const CHANNEL = 'pulso_jobs';
 // - cortes: a leitura de cada corte (quadros, IA, capas) leva ~1 min e quase todo esse tempo é espera de rede (IA, armazenamento),
 //   então vários correm juntos: 10 cortes enviados de uma vez ficam prontos em ~3 min, não em ~12. Padrão 5 (CORTES_EM_PARALELO).
 // - pesada: episódio inteiro (finalização, transcrição), um por vez. - video: versão leve dos vídeos, uma por vez.
+// - noticias: busca do dia e geração dos posts (1 a 2 min de espera da IA e dos sites), duas por vez.
 // - leve: o resto (e-mails, ideias), que nunca espera as outras.
 const CUTS = ['corte', 'capas_corte'];
 const HEAVY = ['finalizacao', 'transcricao'];
 const VIDEO = ['video_leve'];
-const SPECIAL = [...CUTS, ...HEAVY, ...VIDEO];
+const NEWS = ['noticia_busca', 'noticia_imagens', 'noticia_carrossel'];
+const SPECIAL = [...CUTS, ...HEAVY, ...VIDEO, ...NEWS];
 const cutSlots = () => Math.min(10, Math.max(1, Number(process.env.CORTES_EM_PARALELO) || 5));
-const LANE_KINDS = { cortes: CUTS, pesada: HEAVY, video: VIDEO };
+const LANE_KINDS = { cortes: CUTS, pesada: HEAVY, video: VIDEO, noticias: NEWS };
 // onError(job, err): avisar alguém quando o trabalho falha de vez (ex.: notificação de rotina do sistema).
 const register = (kind, fn, { onError } = {}) => { handlers.set(kind, fn); if (onError) errorHooks.set(kind, onError); };
 
@@ -49,7 +51,7 @@ async function enqueue(kind, { episodeId = null, refId = null, payload = {}, max
 const update = (id, { message, progress }) => db.query(
   'UPDATE jobs SET message = coalesce($2, message), progress = coalesce($3, progress), heartbeat_at = now() WHERE id = $1', [id, message ?? null, progress ?? null]);
 
-// lane: 'cortes', 'pesada', 'video' (só os tipos dela), 'leve' (o resto) ou null (qualquer um).
+// lane: 'cortes', 'pesada', 'video', 'noticias' (só os tipos dela), 'leve' (o resto) ou null (qualquer um).
 async function claim(lane = null) {
   const filter = LANE_KINDS[lane] ? 'AND kind = ANY($2::text[])' : lane === 'leve' ? 'AND NOT (kind = ANY($2::text[]))' : '';
   const { rows } = await db.query(
@@ -116,7 +118,9 @@ async function recoverStuck({ olderThanMs = 3 * 60_000 } = {}) {
             error = coalesce(error, 'O processo que rodava este trabalho parou.'), worker = NULL,
             message = CASE WHEN attempts < max_attempts THEN 'Retomando: o processo anterior parou' ELSE 'Falhou' END,
             finished_at = CASE WHEN attempts < max_attempts THEN NULL ELSE now() END
-      WHERE status = 'running' AND coalesce(heartbeat_at, started_at) < now() - ($1 || ' milliseconds')::interval RETURNING id, status`, [String(olderThanMs)]);
+      WHERE status = 'running' AND coalesce(heartbeat_at, started_at) < now() - ($1 || ' milliseconds')::interval RETURNING *`, [String(olderThanMs)]);
+  // esgotou as tentativas: quem espera o resultado fica sabendo, como em qualquer outra falha
+  for (const job of rows) if (job.status === 'error' && errorHooks.has(job.kind)) await Promise.resolve(errorHooks.get(job.kind)(job, new Error(job.error))).catch((e) => console.error(`[job ${job.id}] aviso de falha:`, e.message));
   return rows;
 }
 
@@ -131,6 +135,7 @@ const lanes = {
   cortes: { slots: cutSlots(), active: 0, running: new Set() },
   pesada: { slots: 1, active: 0, running: new Set() },
   video: { slots: 1, active: 0, running: new Set() },
+  noticias: { slots: 2, active: 0, running: new Set() },
   leve: { slots: 1, active: 0, running: new Set() },
 };
 // Uma volta: reserva um trabalho; se conseguiu, abre outra volta (até `slots`) antes de executar, então a pista enche sozinha

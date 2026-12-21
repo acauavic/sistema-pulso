@@ -9,6 +9,7 @@ CREATE TABLE news_runs (
   status      TEXT NOT NULL DEFAULT 'buscando' CHECK (status IN ('buscando', 'pronta', 'erro')),
   trigger     TEXT NOT NULL DEFAULT 'rotina' CHECK (trigger IN ('rotina', 'manual')),
   found       INTEGER NOT NULL DEFAULT 0,
+  attempts    INTEGER NOT NULL DEFAULT 0, -- quantas vezes a rotina tentou neste dia (até 3)
   error       TEXT,
   started_by  UUID REFERENCES users(id) ON DELETE SET NULL,
   started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),

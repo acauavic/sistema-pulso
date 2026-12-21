@@ -8,6 +8,7 @@ const usage = require('../src/services/aiUsage');
 const lp = require('../src/services/linkPreview');
 const auto = require('../src/services/commentAutomation');
 const nd = require('../src/services/newsDesigns');
+const page = require('../src/services/newsPage');
 
 // Notícias da saúde (pulso.news): busca do dia com o Claude, aprovação, carrossel por pedido de conteúdo e o Novo post com NEWS.
 describe('notícias da saúde', () => {
@@ -42,7 +43,7 @@ describe('notícias da saúde', () => {
   const geminiReply = (body) => ({
     usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 700, totalTokenCount: 1600 },
     candidates: [{ finishReason: 'STOP', content: { parts: [{ text: body.tools ? `\`\`\`json\n${JSON.stringify({ noticias: [
-      { url: MALARIA, titulo: 'Brasil deve registrar menor número de casos de malária em 48 anos', fonte: 'Agência Brasil', publicada_em: '2026-12-21', resumo: 'Queda forte.', por_que: 'Saúde pública.', editoria: 'Malária', numero: '48 anos' },
+      { url: MALARIA, titulo: 'Brasil deve registrar menor número de casos de malária em 48 anos', fonte: 'Agência Brasil', publicada_em: '2026-12-24', resumo: 'Queda forte.', por_que: 'Saúde pública.', editoria: 'Malária', numero: '48 anos' },
       { url: 'https://agenciabrasil.ebc.com.br/saude/noticia/2026-12/quebrado', titulo: 'Notícia com link errado', fonte: 'Agência Brasil', resumo: 'x', por_que: 'x', editoria: 'x', numero: '' },
       { url: 'https://exemplo.com.br/outro-assunto', titulo: 'Anvisa aprova remédio para obesidade', fonte: 'Exemplo', resumo: 'x', por_que: 'x', editoria: 'x', numero: '' },
       { url: 'https://exemplo.com.br/antiga-malaria', titulo: 'Brasil deve registrar menor número de casos de malária em 48 anos', fonte: 'Exemplo', resumo: 'x', por_que: 'x', editoria: 'x', numero: '' },
@@ -231,12 +232,12 @@ describe('notícias da saúde', () => {
   it('foto da matéria: card de texto fica de fora, crédito vem da página e agência restrita não entra', async () => {
     assert.equal(await news.isGraphic(CARD), true, 'card com fundo de uma cor só');
     assert.equal(await news.isGraphic(PHOTO), false);
-    assert.equal(news.creditOf('<meta name="twitter:image:alt" content="Rio (RJ) – A gestante fala. Foto: Fernando Frazão/Agência Brasil" />'), 'Fernando Frazão/Agência Brasil');
-    assert.equal(news.creditOf('<figcaption class="credito-foto">© Gustavo Gloria/MS</figcaption>'), 'Gustavo Gloria/MS');
-    assert.equal(news.restricted('REUTERS/Arlette Bashizi/Proibida reprodução'), true);
-    assert.equal(news.restricted('Reprodução/TV Globo'), true, 'imagem tirada da TV');
-    assert.equal(news.restricted('Fernando Frazão/Agência Brasil'), false);
-    assert.equal(news.restricted('Divulgação/Ministério da Saúde'), false);
+    assert.equal(page.creditOf('<meta name="twitter:image:alt" content="Rio (RJ) – A gestante fala. Foto: Fernando Frazão/Agência Brasil" />'), 'Fernando Frazão/Agência Brasil');
+    assert.equal(page.creditOf('<figcaption class="credito-foto">© Gustavo Gloria/MS</figcaption>'), 'Gustavo Gloria/MS');
+    assert.equal(page.restricted('REUTERS/Arlette Bashizi/Proibida reprodução'), true);
+    assert.equal(page.restricted('Reprodução/TV Globo'), true, 'imagem tirada da TV');
+    assert.equal(page.restricted('Fernando Frazão/Agência Brasil'), false);
+    assert.equal(page.restricted('Divulgação/Ministério da Saúde'), false);
     const [cover] = nd.buildCarousel('destaque', { headline: 'T', kicker: 'K', source: 'Agência Brasil', credit: 'Fernando Frazão/Agência Brasil', photo: { ref: 'p', w: 10, h: 10 } });
     assert.equal(cover.spec.layers.find((l) => l.id === 'fonte').text, 'Fonte: Agência Brasil · Foto: Fernando Frazão');
     // foto 2:1 no Destaque (mostra 40% da largura): rosto principal no meio, outro na ponta direita
@@ -274,15 +275,99 @@ describe('notícias da saúde', () => {
     assert.ok(small.spec.layers.find((l) => l.id === 'foto').h < 1350, 'foto pequena não estica até o pé da capa');
     assert.equal(nd.tooSmall('destaque', { w: 400, h: 250 }), true, 'pequena demais: fica de fora');
     assert.equal(nd.tooSmall('boletim', { w: 800, h: 421 }), false, 'na moldura do boletim cabe');
-    const page = '<meta property="og:image" content="https://x.gov.br/n/@@images/image-800.jpeg"><meta property="og:image:width" content="800"><meta property="og:image:height" content="421">'
+    const html = '<meta property="og:image" content="https://x.gov.br/n/@@images/image-800.jpeg"><meta property="og:image:width" content="800"><meta property="og:image:height" content="421">'
       + '<img src="/n/@@images/image-4096.jpeg" width="4096" height="2160" srcset="/n/@@images/image-1600.jpeg 1600w, /n/@@images/image-2048.jpeg 2048w"><img src="/logo.png" width="300" height="80">';
-    assert.equal(news.bestImage(page, 'https://x.gov.br/n'), 'https://x.gov.br/n/@@images/image-1600.jpeg', 'a mesma foto, maior, achada no corpo da matéria');
+    assert.equal(page.bestImage(html, 'https://x.gov.br/n'), 'https://x.gov.br/n/@@images/image-1600.jpeg', 'a mesma foto, maior, achada no corpo da matéria');
   });
 
   it('um número em destaque por post', () => {
     const out = news.oneNumber([{ number: '53', title: 'casos' }, { number: '3.291', title: 'no Brasil' }, { number: '24h', title: 'prazo' }]);
     assert.deepEqual(out.map((x) => x.number), ['', '3.291', '']);
     assert.equal(out[0].title, 'casos', 'a frase continua como título');
+  });
+
+  it('título da página: a editoria, a capa do site e a página de erro não passam por matéria', () => {
+    const ai = 'Ministério da Saúde anuncia vacina nova contra a dengue para adolescentes';
+    for (const t of ['Saúde | G1', 'Agência Brasil', 'Página não encontrada - Ministério da Saúde', 'Ministério da Saúde', '', null]) assert.equal(page.sameStory(t, ai), false, String(t));
+    assert.equal(page.sameStory('Vacina nova contra a dengue chega a adolescentes, anuncia ministério | G1', ai), true);
+    assert.equal(page.isHome('https://g1.globo.com/'), true); assert.equal(page.isHome('https://g1.globo.com/saude/noticia/x.ghtml'), false);
+  });
+
+  it('data da matéria: ISO, dd/mm/aaaa, <time> e JSON-LD; sem data na página vale a da IA; sem nenhuma, não entra', async () => {
+    const d = (h) => page.publishedOf(h)?.toISOString().slice(0, 10) || null;
+    assert.equal(d('<meta content="2026-12-10T10:00:00-03:00" property="article:published_time">'), '2026-12-10', 'content antes de property');
+    assert.equal(d('<meta name="date" content="10/12/2026 às 09h30">'), '2026-12-10', 'dia antes do mês');
+    assert.equal(d('<time class="x" datetime="2026-12-10">10 dez</time>'), '2026-12-10');
+    assert.equal(d('<script type="application/ld+json">{"datePublished": "2026-12-10T08:00:00Z"}</script>'), '2026-12-10');
+    assert.equal(d('<meta name="date" content="ontem">'), null);
+    const url = 'https://agenciabrasil.ebc.com.br/saude/noticia/2026-12/sus-teste-hpv'; const title = 'SUS amplia teste de HPV para 1.200 municípios';
+    const n = async (published_at) => (await news.checkPages([{ url, title, published_at }], '2026-12-21')).length;
+    assert.equal(await n('2026-12-20T12:00:00-03:00'), 1); assert.equal(await n('2025-03-10T12:00:00-03:00'), 0); assert.equal(await n(null), 0);
+    assert.equal((await news.checkPages([{ url: 'https://agenciabrasil.ebc.com.br/', title, published_at: '2026-12-21T12:00:00-03:00' }], '2026-12-21')).length, 0, 'capa do site');
+  });
+
+  it('crédito: reconhece os formatos dos sites e barra a foto restrita em qualquer deles', () => {
+    const cap = (t) => page.read(`<figcaption>${t}</figcaption>`, 'https://x.com/a');
+    for (const t of ['Dado Ruvic - 10.mar.2021/Reuters', 'Crédito, Getty Images', 'Reprodução/TV Globo', 'Créditos: AFP', 'Foto de Dado Ruvic/Reuters', 'Foto: Rebecca Blackwell/AP', 'Foto: Reprodu&ccedil;&atilde;o/Instagram', '© REUTERS/Arlette Bashizi/Proibida reprodução']) assert.ok(cap(t).blocked, t);
+    for (const [t, c] of [['Rovena Rosa/Agência Brasil', 'Rovena Rosa/Agência Brasil'], ['Posto de saúde em Brasília. Foto: Marcelo Camargo/Agência Brasil', 'Marcelo Camargo/Agência Brasil'], ['Imagem: médico aplica vacina em criança no posto', ''], ['Clínica de reprodução assistida em São Paulo', ''], ['Equipe da UPA no CAPS', '']]) { assert.equal(cap(t).credit, c, t); assert.equal(cap(t).blocked, '', t); }
+    assert.equal(page.creditOf(`<meta property="og:image:alt" content="Copo d'água > meio cheio. Foto: Ana Sá/MS">`), 'Ana Sá/MS', 'apóstrofo e > dentro das aspas');
+  });
+
+  it('foto maior: só a mesma foto; a de outra matéria da página não entra, e lazy ou http caem na og:image', () => {
+    const og = '<meta property="og:image" content="https://s.com/img/posto-saude-800x450.jpg"><meta property="og:image:width" content="800">';
+    const b = (h) => page.bestImage(og + h, 'https://s.com/a');
+    assert.equal(b('<img src="/img/jogador-gol.jpg" width="1920" height="1080">'), 'https://s.com/img/posto-saude-800x450.jpg');
+    assert.equal(b('<img src="/img/posto-saude-1920x1080.jpg" width="1920" height="1080">'), 'https://s.com/img/posto-saude-1920x1080.jpg');
+    assert.equal(b('<img src="data:image/gif;base64,R0" width="1920" height="1080">'), 'https://s.com/img/posto-saude-800x450.jpg');
+  });
+
+  it('página hostil não prende o processo', () => {
+    const t = Date.now();
+    for (const h of ['<p>'.repeat(130000), '<meta x '.repeat(60000), '<img src="'.repeat(60000), '<'.repeat(600000)]) { page.read(h, 'https://x.com/a'); page.publishedOf(h); lp.parse(h, 'https://x.com/a'); }
+    assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+  });
+
+  it('a rotina retoma busca que parou no meio e repete a que falhou, até 3 vezes; a tela libera e o erro não sai cru', async () => {
+    const day = '2026-12-28'; const now = new Date('2026-12-28T12:00:00Z'); const run = async () => (await q('SELECT * FROM news_runs WHERE day = $1', [day]))[0];
+    const age = () => q("UPDATE news_runs SET started_at = now() - interval '1 hour', finished_at = now() - interval '1 hour' WHERE day = $1", [day]);
+    await q("INSERT INTO news_runs (project_id, day, status, attempts, started_at) VALUES (1, $1, 'buscando', 1, now() - interval '1 hour')", [day]);
+    assert.equal((await news.day([1], day)).run.status, 'erro', 'a tela não fica presa em "buscando"');
+    reply = () => ({ ...writeReply(), content: [{ type: 'text', text: 'não consegui' }] });
+    try {
+      assert.equal((await news.tick(now)).length, 1, 'retoma a que parou');
+      let r = await run(); assert.equal(r.status, 'erro', 'resposta ilegível é falha'); assert.equal(r.attempts, 2); assert.equal(r.error, 'A IA não respondeu no formato esperado.');
+      assert.equal((await news.tick(now)).length, 0, 'espera 20 minutos'); await age();
+      assert.equal((await news.tick(now)).length, 1); await age();
+      assert.equal((await news.tick(now)).length, 0, 'três tentativas no máximo');
+      assert.ok((await q("SELECT count(*)::int AS n FROM notifications WHERE title = 'A busca de notícias de hoje falhou'"))[0].n > 0, 'a equipe fica sabendo');
+      assert.equal(news.parseList('{"noticias":[null,{"url":"x"}]}').length, 1, 'item inválido não derruba a lista');
+    } finally { reply = null; }
+  });
+
+  it('trabalho que morre sem tentativas avisa: o post não fica "gerando" para sempre', async () => {
+    const [a] = await q("SELECT id FROM news_items WHERE status = 'aprovada' LIMIT 1");
+    await q("UPDATE news_items SET gen_status = 'gerando' WHERE id = $1", [a.id]);
+    await q("INSERT INTO jobs (kind, ref_id, payload, status, attempts, max_attempts, heartbeat_at, started_at) VALUES ('noticia_carrossel', $1, '{}', 'running', 2, 2, now() - interval '10 minutes', now() - interval '10 minutes')", [a.id]);
+    await require('../src/services/jobs').recoverStuck();
+    assert.equal((await q('SELECT gen_status FROM news_items WHERE id = $1', [a.id]))[0].gen_status, 'erro');
+  });
+
+  it('refazer que falha no meio mantém as imagens antigas; post com nova tentativa marcada ou devolvido trava', async () => {
+    const [n] = await q("SELECT * FROM news_items WHERE day = '2026-12-24'"); const store = require('../src/services/coverStore');
+    const ids = async () => (await q('SELECT id FROM episode_covers WHERE request_id = $1 ORDER BY id', [n.request_id])).map((x) => x.id);
+    const before = await ids(); const insert = store.insertCover; let k = 0;
+    store.insertCover = async (...a) => { k += 1; if (k === 3) throw new Error('disco cheio'); return insert(...a); };
+    try { await assert.rejects(news.generate(n.id), /disco cheio/); } finally { store.insertCover = insert; }
+    assert.deepEqual(await ids(), before);
+    await news.generate(n.id);
+    const after = await ids(); assert.equal(after.length, before.length); assert.ok(!after.some((x) => before.includes(x)));
+    const [p] = await q("INSERT INTO episode_publications (title, media, status, platforms, cover_ids, project_id) VALUES ('Malária', 'carrossel', 'erro', ARRAY['instagram'], $1, 1) RETURNING id", [after]);
+    assert.equal(await news.inPost(n.request_id), false);
+    await q("UPDATE episode_publications SET retry_at = now() + interval '5 minutes' WHERE id = $1", [p.id]); assert.equal(await news.inPost(n.request_id), true);
+    await q("UPDATE episode_publications SET retry_at = NULL, status = 'recusado' WHERE id = $1", [p.id]); assert.equal(await news.inPost(n.request_id), true);
+    await q("INSERT INTO social_comments (network, comment_id, publication_id, author_username, text, status, commented_at) VALUES ('instagram', 'c-news', $1, 'ana', 'NEWS', 'equipe', now())", [p.id]);
+    const total = async (pids) => Object.values(await require('../src/services/commentReplies').counts({ pids })).reduce((x, y) => x + y, 0);
+    assert.ok(await total([1]) > 0, 'o comentário do post de notícia aparece no recorte do projeto'); assert.equal(await total([999]), 0);
   });
 
   it('os modelos montam a capa, o miolo e a chamada (Destaque: só a capa), com e sem foto', () => {

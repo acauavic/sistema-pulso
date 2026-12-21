@@ -80,7 +80,7 @@ async function watchedPosts({ days = 14, pubId = null } = {}) {
 async function postContext(pubId) {
   const { rows: [r] } = await db.query(
     `SELECT p.id, coalesce(cl.post_title, cl.title, p.title) AS title, left(coalesce(p.description, ''), 600) AS caption,
-            coalesce(cl.project_id, e.project_id) AS project_id,
+            coalesce(cl.project_id, e.project_id, p.project_id) AS project_id,
             g.name AS guest, g.instagram AS guest_ig, e.number AS ep_number, e.title AS ep_title,
             coalesce(p.options->'instagram'->>'trial', 'false') NOT IN ('false', '') AS trial
        FROM episode_publications p LEFT JOIN episode_clips cl ON cl.id = p.clip_id
@@ -676,11 +676,11 @@ async function undo(id) {
 }
 
 // ---------------------------------------------------------------- leitura para as telas
-// Recorte: o comentário é do projeto do post (o corte manda; senão o episódio). Ids inteiros conferidos aqui.
+// Recorte: o comentário é do projeto do post (o corte manda; senão o episódio; senão a própria publicação). Ids inteiros conferidos aqui.
 const inProject = (pids) => {
   if (!pids) return '';
   const ids = pids.map(Number).filter(Number.isInteger);
-  return ` AND coalesce(cl.project_id, e.project_id) = ANY('{${ids.join(',')}}'::int[])`;
+  return ` AND coalesce(cl.project_id, e.project_id, p.project_id) = ANY('{${ids.join(',')}}'::int[])`;
 };
 
 async function counts({ pubId = null, pids = null } = {}) {

@@ -42,9 +42,9 @@ router.post('/social/noticias/buscar', requirePerm('social.request'), wrap(async
   const ids = newsIds(req);
   const pid = ids.includes(scope.target(req, req.body)) ? scope.target(req, req.body) : ids[0];
   if (!pid) return notFound(res);
-  if (!news.aiOn()) { await req.flash('error', 'A busca está desligada: falta a chave da IA no servidor (GEMINI_KEY ou ANTHROPIC_API_KEY).'); return res.redirect('/social/noticias'); }
+  if (!news.aiOn()) { await req.flash('error', 'A busca está desligada: falta a chave da IA no servidor.'); return res.redirect('/social/noticias'); }
   if (await news.manualToday(pid) >= news.MANUAL_PER_DAY) { await req.flash('error', `Hoje já foram ${news.MANUAL_PER_DAY} buscas manuais. A próxima busca sai amanhã de manhã, sozinha.`); return res.redirect('/social/noticias'); }
-  await require('../services/jobs').enqueue('noticia_busca', { refId: pid, payload: { userId: req.user.id }, createdBy: req.user.id, maxAttempts: 1 });
+  await require('../services/jobs').enqueue('noticia_busca', { refId: pid, payload: { userId: req.user.id }, createdBy: req.user.id, maxAttempts: 2 });
   await db.query(
     `INSERT INTO news_runs (project_id, day, status, trigger, started_by) VALUES ($1,$2,'buscando','manual',$3)
      ON CONFLICT (project_id, day) DO UPDATE SET status = 'buscando', trigger = 'manual', started_by = $3, started_at = now(), finished_at = NULL, error = NULL`,
@@ -100,6 +100,7 @@ router.post('/social/noticias/carrossel/:rid/agendar', requirePerm('social.reque
   const c = await carouselOf(req, res);
   if (!c) return;
   if (c.slides.length < ((news.MODELS[c.item.model] || {}).single ? 1 : 2)) { await req.flash('error', 'O post ainda não tem as imagens. Espere ficar pronto ou refaça.'); return res.redirect(`/social/noticias/carrossel/${req.params.rid}`); }
+  if (c.item.gen_status === 'gerando') { await req.flash('error', 'O post está sendo refeito. Espere ficar pronto.'); return res.redirect(`/social/noticias/carrossel/${req.params.rid}`); }
   const url = await news.readyToPost(c.item.request_id);
   await audit(req, 'noticias.agendar', 'content_request', c.item.request_id);
   res.redirect(url);

@@ -45,7 +45,7 @@ async function list({ from, to, media = '', pids = null }) {
             coalesce(p.scheduled_at, p.created_at) AS at, p.scheduled_at IS NOT NULL AS scheduled,
             to_char(coalesce(p.scheduled_at, p.created_at) AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS day,
             to_char(coalesce(p.scheduled_at, p.created_at) AT TIME ZONE '${TZ}', 'HH24:MI') AS hhmm,
-            e.number AS episode_number, e.title AS episode_title, coalesce(c.project_id, e.project_id) AS project_id,
+            e.number AS episode_number, e.title AS episode_title, coalesce(c.project_id, e.project_id, p.project_id) AS project_id,
             c.title AS clip_title, c.post_title, cv.id AS thumb_id, cv.updated_at AS thumb_at
        FROM episode_publications p LEFT JOIN episodes e ON e.id = p.episode_id LEFT JOIN episode_clips c ON c.id = p.clip_id
        LEFT JOIN episode_covers cv ON cv.id = coalesce(p.cover_id, p.cover_ids[1], c.cover_id)
