@@ -30,6 +30,7 @@
     spotify_cover: { label: 'Capa do Spotify (1:1)', w: 1000, h: 1000, safe: { l: 56, r: 56, t: 56, b: 56 }, avoid: [], maxLines: 3, kind: 'square' },
   };
 
+  const SUFFIX_FONT = { family: 'Space Grotesk', weight: 400, italic: false }; // "news" do pulso.news
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const fontString = (f, size) => `${f.italic ? 'italic ' : ''}${f.weight || 400} ${Math.round(size * 100) / 100}px "${f.family}"`;
 
@@ -360,7 +361,8 @@
     }
     if (layer.type === 'wordmark') {
       setFont(ctx, FONTS.display, layer.size, -0.06);
-      const w = ctx.measureText('pulso.').width;
+      let w = ctx.measureText('pulso.').width;
+      if (layer.suffix) { setFont(ctx, SUFFIX_FONT, layer.size, -0.05); w += layer.size * 0.02 + ctx.measureText(layer.suffix).width; }
       return { x: layer.x, y: layer.y, w, h: layer.size * 0.9 };
     }
     if (layer.type === 'tarja') { // palavra dentro de uma tarja: a caixa segue a largura do texto
@@ -520,6 +522,11 @@
     ctx.fillStyle = layer.color || BRAND.white; ctx.fillText('pulso', layer.x, y);
     const w = ctx.measureText('pulso').width;
     ctx.fillStyle = layer.dotColor || BRAND.lime; ctx.fillText('.', layer.x + w, y);
+    if (layer.suffix) { // assinatura de editoria (pulso.news): o ponto vira o separador, o sufixo vem mais leve
+      const end = layer.x + ctx.measureText('pulso.').width + layer.size * 0.02;
+      setFont(ctx, SUFFIX_FONT, layer.size, -0.05);
+      ctx.fillStyle = layer.suffixColor || BRAND.silver; ctx.fillText(layer.suffix, end, y);
+    }
   }
 
   // ---------------------------------------------------------------- camadas dos modelos do guia

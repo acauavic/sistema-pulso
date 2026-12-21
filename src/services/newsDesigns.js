@@ -20,7 +20,7 @@ const MODELS = {
 };
 const THEMES = {
   manchete: { bg: BRAND.black, fg: BRAND.white, accent: BRAND.lime, mute: BRAND.silver, line: '#2A2A2A', alt: BRAND.graphite },
-  boletim: { bg: BRAND.bone, fg: BRAND.black, accent: BRAND.plum, mute: BRAND.steel, line: '#D8D3C4', alt: '#E6E1D3', dot: BRAND.plum },
+  boletim: { bg: BRAND.bone, fg: BRAND.black, accent: BRAND.plum, mute: BRAND.steel, line: '#D8D3C4', alt: '#E6E1D3', dot: BRAND.plum, suffix: BRAND.steel },
   dado: { bg: BRAND.plum, fg: BRAND.white, accent: BRAND.lime, mute: '#B9A6E8', line: '#45306E', alt: '#24153F' },
 };
 
@@ -34,7 +34,8 @@ const text = (id, str, x, y, w, size, o = {}) => ({
 });
 const mono = (id, str, x, y, w, size, color, o = {}) => text(id, str, x, y, w, size, { font: MONO, lh: 1.25, tracking: 0.12, role: 'meta', color, upper: true, ...o });
 const rect = (id, x, y, w, h, color) => ({ id, type: 'rect', role: 'deco', x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), color });
-const wordmark = (x, y, size, color, dotColor = BRAND.lime) => ({ id: 'logo', type: 'wordmark', role: 'meta', x, y, size, color, dotColor });
+// Assinatura das notícias: pulso.news (o ponto lime separa a marca da editoria; no claro, o ponto e o sufixo escurecem).
+const wordmark = (x, y, size, color, dotColor = BRAND.lime, suffixColor = BRAND.silver) => ({ id: 'logo', type: 'wordmark', role: 'meta', x, y, size, color, dotColor, suffix: 'news', suffixColor });
 
 // Foto cobrindo o painel (como object-fit: cover), com o ponto de interesse (focus 0–1) no centro quando dá.
 function photo(p, x, y, w, h, o = {}) {
@@ -61,13 +62,12 @@ function footer(t, index, total, { last = false, logo = true } = {}) {
   const y = H - 92;
   return [
     rect('filete', M, y - 36, W - 2 * M, 2, t.line),
-    ...(logo ? [wordmark(M, y - 6, 40, t.fg, t.dot)] : [mono('assinatura', 'Pulso Podcast', M, y, 500, 24, t.mute)]),
+    ...(logo ? [wordmark(M, y - 6, 40, t.fg, t.dot, t.suffix)] : []),
     mono('pagina', `${pad2(index + 1)}/${pad2(total)}`, W - M - 300 - (last ? 0 : 64), y, 300, 24, t.mute, { align: 'right' }),
     ...(last ? [] : [{ id: 'seta', type: 'arrow', role: 'deco', x: W - M - 40, y: y - 8, size: 40, color: t.fg }]),
   ];
 }
 
-const stamp = (n) => `NOTÍCIAS DA SAÚDE · ${tidy(n.date)}`;
 
 // ------------------------------------------------------------------ capas
 function coverManchete(n, total) {
@@ -80,7 +80,7 @@ function coverManchete(n, total) {
     layers.push({ id: 'topo', type: 'gradient', role: 'deco', x: 0, y: 0, w: W, h: 200, dir: 'down', stops: [[0, 'rgba(10,10,10,0.55)'], [1, 'rgba(10,10,10,0)']] });
   }
   layers.push(wordmark(M, 72, 46, t.fg));
-  layers.push(mono('selo', stamp(n), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }));
+  layers.push(mono('selo', tidy(n.date), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }));
   const top = n.photo ? photoH - 110 : 360;
   layers.push(mono('editoria', `[ ${tidy(n.kicker)} ]`, M, top, W - 2 * M, 30, t.accent));
   const title = fit('titulo', n.headline, { x: M, y: top + 62, w: W - 2 * M, h: H - 220 - (top + 62) - 70 }, { max: n.photo ? 100 : 124, min: 56, color: t.fg, maxLines: n.photo ? 4 : 6 });
@@ -94,8 +94,8 @@ function coverManchete(n, total) {
 function coverBoletim(n, total) {
   const t = THEMES.boletim; const issues = [];
   const layers = [
-    wordmark(M, 72, 46, t.fg, BRAND.plum),
-    mono('selo', stamp(n), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }),
+    wordmark(M, 72, 46, t.fg, BRAND.plum, BRAND.steel),
+    mono('selo', tidy(n.date), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }),
     rect('regua', M, 150, W - 2 * M, 3, t.fg),
   ];
   let y = 196;
@@ -118,7 +118,7 @@ function coverDado(n, total) {
   const layers = [
     { id: 'pontos', type: 'dots', role: 'deco', x: 0, y: 0, w: W, h: H, step: 44, r: 2.5, color: '#3A2663' },
     wordmark(M, 72, 46, t.fg),
-    mono('selo', stamp(n), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }),
+    mono('selo', tidy(n.date), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }),
     mono('editoria', `[ ${tidy(n.kicker)} ]`, M, 250, W - 2 * M, 28, t.mute),
   ];
   const num = fit('numero', n.number || '—', { x: M, y: 310, w: W - 2 * M, h: 330 }, { max: 330, min: 140, color: t.accent, tracking: -0.06, lh: 0.95, maxLines: 1 });
@@ -159,7 +159,7 @@ function ctaSlide(model, n, total) {
   const t = model === 'boletim' ? THEMES.dado : THEMES[model]; // o boletim fecha em plum (rotação do manual)
   const keyword = tidy(n.keyword || 'NEWS').toUpperCase();
   const layers = [
-    mono('secao', 'Newsletter do Pulso', M, 150, W - 2 * M, 28, t.mute),
+    mono('secao', 'Newsletter pulso.news', M, 150, W - 2 * M, 28, t.mute),
     text('chamada', 'As notícias da saúde que importam, todo dia de manhã.', M, 250, W - 2 * M, 92, { color: t.fg, lh: 1.02 }),
     text('comente', 'Comente', M, 690, 500, 64, { color: t.fg, font: { ...BODY, weight: 600 }, tracking: -0.02 }),
     { id: 'palavra', type: 'tarja', role: 'main', text: keyword, x: M, y: 780, size: 170, font: { ...DISPLAY }, color: BRAND.black, bg: BRAND.lime, pad: { t: 14, r: 34, b: 30, l: 24 }, tracking: -0.04, lineHeight: 0.85 },

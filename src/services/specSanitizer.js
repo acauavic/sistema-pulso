@@ -138,7 +138,7 @@ function sanitizeSpec(input, { allowedRefs, base = null }) {
     } else if (l.type === 'pulse') {
       layers.push({ ...base0, ...pos(l), w: num(l.w, 10, 2 * W, 300), color: color(l.color, engine.BRAND.lime), width: num(l.width, 0.5, 16, 2), beat: num(l.beat, 2, 80, 10), at: num(l.at, 0, 1, 0.5) });
     } else if (l.type === 'wordmark') {
-      layers.push({ ...base0, ...pos(l), size: num(l.size, 16, 300, 52), color: color(l.color, engine.BRAND.white), dotColor: color(l.dotColor, engine.BRAND.lime), ...(bool(l.css) ? { css: true } : {}) });
+      layers.push({ ...base0, ...pos(l), size: num(l.size, 16, 300, 52), color: color(l.color, engine.BRAND.white), dotColor: color(l.dotColor, engine.BRAND.lime), ...(bool(l.css) ? { css: true } : {}), ...(l.suffix === 'news' ? { suffix: 'news', suffixColor: color(l.suffixColor, engine.BRAND.silver) } : {}) });
     } else if (l.type === 'rect') {
       layers.push({ ...base0, ...pos(l), w: num(l.w, 1, 2 * W, 100), h: num(l.h, 1, 2 * H, 10), color: color(l.color, engine.BRAND.lime), radius: num(l.radius, 0, 200, 0) });
     } else if (l.type === 'arrow') {
