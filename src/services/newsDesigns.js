@@ -77,7 +77,7 @@ function coverManchete(n, total) {
   if (n.photo) {
     layers.push(photo(n.photo, 0, 0, W, photoH + 120));
     layers.push({ id: 'escurecer', type: 'gradient', role: 'deco', x: 0, y: photoH - 360, w: W, h: 481, dir: 'down', stops: [[0, 'rgba(10,10,10,0)'], [0.75, 'rgba(10,10,10,0.92)'], [1, BRAND.black]] });
-    layers.push({ id: 'topo', type: 'gradient', role: 'deco', x: 0, y: 0, w: W, h: 200, dir: 'down', stops: [[0, 'rgba(10,10,10,0.55)'], [1, 'rgba(10,10,10,0)']] });
+    layers.push({ id: 'topo', type: 'gradient', role: 'deco', x: 0, y: 0, w: W, h: 260, dir: 'down', stops: [[0, 'rgba(10,10,10,0.8)'], [0.45, 'rgba(10,10,10,0.5)'], [1, 'rgba(10,10,10,0)']] });
   }
   layers.push(wordmark(M, 72, 46, t.fg));
   layers.push(mono('selo', tidy(n.date), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }));
