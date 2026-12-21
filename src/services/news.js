@@ -290,10 +290,35 @@ async function articlePage(url) {
     if (!res || res.status >= 400) return { text: '', credit: '' };
     const html = res.body.toString('utf8');
     const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => decode(m[1])).filter((p) => p.length > 60);
-    return { text: paras.join('\n').slice(0, 12_000), credit: creditOf(html) };
-  } catch { return { text: '', credit: '' }; }
+    return { text: paras.join('\n').slice(0, 12_000), credit: creditOf(html), image: bestImage(html, res.url || url) };
+  } catch { return { text: '', credit: '', image: null }; }
 }
 const articleText = async (url) => (await articlePage(url)).text;
+
+// A foto do compartilhamento (og:image) costuma vir pequena; a mesma foto aparece maior no corpo da matéria (<img> com width
+// e height, ou srcset). Fica a maior versão com a mesma proporção (até 2400 px de largura, o que a capa usa), senão a og:image.
+function bestImage(html, pageUrl) {
+  const h = String(html).slice(0, 600_000);
+  const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}=["']([^"']+)["']`, 'i')) || [])[1];
+  const abs = (u) => { try { const x = new URL(u.replace(/&amp;/g, '&'), pageUrl); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
+  const metaOf = (prop) => { const t = h.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, 'i')); return t ? attr(t[0], 'content') : null; };
+  const og = metaOf('og:image') || metaOf('og:image:secure_url') || metaOf('twitter:image');
+  const ow = Number(metaOf('og:image:width')) || 0; const oh = Number(metaOf('og:image:height')) || 0;
+  if (!og || !ow || !oh) return og ? abs(og) : null;
+  const ratio = ow / oh; const cands = [];
+  for (const m of h.matchAll(/<img\b[^>]*>/gi)) {
+    const t = m[0]; const w = Number(attr(t, 'width')); const hh = Number(attr(t, 'height'));
+    if (!w || !hh || Math.abs(w / hh - ratio) / ratio > 0.06) continue;
+    const src = attr(t, 'src'); if (src) cands.push({ url: src, w });
+    for (const part of String(attr(t, 'srcset') || attr(t, 'srcSet') || '').split(',')) {
+      const [u, d] = part.trim().split(/\s+/); const n = Number(String(d || '').replace(/w$/, ''));
+      if (u && n) cands.push({ url: u, w: n });
+    }
+  }
+  const bigger = cands.filter((c) => c.w > ow).sort((a, b) => a.w - b.w);
+  const pick = bigger.find((c) => c.w >= 1600 && c.w <= 2400) || bigger.filter((c) => c.w <= 2400).pop() || bigger[0];
+  return abs(pick ? pick.url : og);
+}
 
 // "Foto: Fernando Frazão/Agência Brasil" na descrição da imagem (og:image:alt, twitter:image:alt) ou na legenda (figcaption).
 function creditOf(html) {
@@ -321,10 +346,10 @@ async function isGraphic(buffer) {
   return Math.max(...count.values()) / 4096 > 0.35;
 }
 
-async function photoOf(item, requestId) {
-  if (!item.image_url) return null;
+async function photoOf(item, requestId, url = item.image_url) {
+  if (!url) return null;
   try {
-    const res = await require('./linkPreview').fetchBytes(item.image_url, { accept: 'image/*', maxBytes: 12 * 1024 * 1024 });
+    const res = await require('./linkPreview').fetchBytes(url, { accept: 'image/*', maxBytes: 12 * 1024 * 1024 });
     if (!res || res.status >= 400 || !res.body?.length) return null;
     if (await isGraphic(res.body)) return { graphic: true };
     const frame = await require('./coverStore').addCustomImage(null, { buffer: res.body, requestId, analyze: true }); // lê os rostos quando o Gemini está ligado
@@ -375,14 +400,14 @@ async function generate(itemId, { userId = null } = {}) {
   const warnings = [];
   const blocked = restricted(page.credit);
   if (blocked) warnings.push(`A foto da matéria tem reprodução restrita (${page.credit}): a capa saiu sem foto. Se quiser uma, ponha no editor, em Foto e fundo.`);
-  const found = blocked ? null : await photoOf(item, requestId);
+  const found = blocked ? null : await photoOf(item, requestId, page.image || item.image_url);
   if (found?.graphic || blocked) {
     if (found?.graphic) warnings.push('A imagem da matéria era um card com texto, não uma foto: a capa saiu sem foto. Se quiser uma, ponha no editor, em Foto e fundo.');
     await db.query('UPDATE news_items SET image_url = NULL WHERE id = $1', [item.id]);
   }
   let photo = found?.graphic ? null : found;
   if (photo && nd.tooSmall(item.model, photo)) {
-    warnings.push(`A foto da matéria é pequena (${photo.w}×${photo.h}) e ficaria borrada neste modelo: a capa saiu sem foto. Ponha uma maior no editor, em Foto e fundo, ou refaça no Boletim, que usa a foto menor.`);
+    warnings.push(`A foto da matéria é pequena demais (${photo.w}×${photo.h}) e ficaria borrada: a capa saiu sem foto. Ponha uma maior no editor, em Foto e fundo.`);
     await db.query('UPDATE news_items SET image_url = NULL WHERE id = $1', [item.id]);
     photo = null;
   }
@@ -445,4 +470,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { oneNumber, ai, aiOn, sameStory, checkPages, publishedOf, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, articlePage, creditOf, restricted, isGraphic, SCHEMA };
+module.exports = { oneNumber, ai, aiOn, sameStory, checkPages, publishedOf, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, articlePage, bestImage, creditOf, restricted, isGraphic, SCHEMA };

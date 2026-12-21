@@ -268,10 +268,15 @@ describe('notícias da saúde', () => {
     } finally { config.anthropicConfigured = before.a; config.geminiConfigured = before.g; config.gemini.key = before.k; }
   });
 
-  it('foto pequena para o modelo não entra (ficaria borrada)', () => {
-    assert.equal(nd.tooSmall('destaque', { w: 800, h: 421 }), true, '3,2× na capa inteira');
+  it('foto pequena: acha a versão maior na matéria; sem ela, o destaque usa a foto só no alto', () => {
+    assert.equal(nd.tooSmall('destaque', { w: 800, h: 421 }), false, 'o destaque usa a foto pequena só no alto');
+    const [small] = nd.buildCarousel('destaque', { headline: 'T', kicker: 'K', source: 'S', photo: { ref: 'p', w: 800, h: 421 } });
+    assert.ok(small.spec.layers.find((l) => l.id === 'foto').h < 1350, 'foto pequena não estica até o pé da capa');
+    assert.equal(nd.tooSmall('destaque', { w: 400, h: 250 }), true, 'pequena demais: fica de fora');
     assert.equal(nd.tooSmall('boletim', { w: 800, h: 421 }), false, 'na moldura do boletim cabe');
-    assert.equal(nd.tooSmall('destaque', { w: 1600, h: 800 }), false);
+    const page = '<meta property="og:image" content="https://x.gov.br/n/@@images/image-800.jpeg"><meta property="og:image:width" content="800"><meta property="og:image:height" content="421">'
+      + '<img src="/n/@@images/image-4096.jpeg" width="4096" height="2160" srcset="/n/@@images/image-1600.jpeg 1600w, /n/@@images/image-2048.jpeg 2048w"><img src="/logo.png" width="300" height="80">';
+    assert.equal(news.bestImage(page, 'https://x.gov.br/n'), 'https://x.gov.br/n/@@images/image-1600.jpeg', 'a mesma foto, maior, achada no corpo da matéria');
   });
 
   it('um número em destaque por post', () => {

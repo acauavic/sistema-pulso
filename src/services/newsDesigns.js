@@ -12,6 +12,7 @@ const { BRAND, FONTS } = engine;
 const W = 1080; const H = 1350; const M = 84; // margem lateral
 const BODY = { family: 'Inter', weight: 500, italic: false };
 const DISPLAY = FONTS.display; const MONO = FONTS.mono;
+const MAX_ZOOM = 2.2; // acima disso a foto fica borrada
 
 const MODELS = {
   manchete: { label: 'Manchete', hint: 'Foto grande e título forte sobre preto. O padrão do dia a dia.' },
@@ -144,8 +145,12 @@ function coverDestaque(n) {
   const t = THEMES.destaque; const issues = [];
   const layers = [];
   if (n.photo) {
-    layers.push(photo(n.photo, 0, 0, W, H));
-    layers.push({ id: 'escurecer', type: 'gradient', role: 'deco', x: 0, y: Math.round(H * 0.36), w: W, h: H - Math.round(H * 0.36), dir: 'down', stops: [[0, 'rgba(10,10,10,0)'], [0.5, 'rgba(10,10,10,0.82)'], [1, BRAND.black]] });
+    // foto pequena: em vez de esticar até borrar, ela ocupa só o alto (o quanto aguenta) e o degradê leva ao preto
+    const ph = Math.min(H, Math.round(n.photo.h * MAX_ZOOM));
+    layers.push(photo(n.photo, 0, 0, W, ph));
+    const g0 = Math.min(Math.round(H * 0.36), ph - 380);
+    const end = (ph - g0) / (H - g0); // onde a foto acaba, na escala do degradê
+    layers.push({ id: 'escurecer', type: 'gradient', role: 'deco', x: 0, y: g0, w: W, h: H - g0, dir: 'down', stops: [[0, 'rgba(10,10,10,0)'], [end * 0.55, 'rgba(10,10,10,0.82)'], [end, BRAND.black], [1, BRAND.black]] });
     layers.push({ id: 'topo', type: 'gradient', role: 'deco', x: 0, y: 0, w: W, h: 240, dir: 'down', stops: [[0, 'rgba(10,10,10,0.7)'], [1, 'rgba(10,10,10,0)']] });
   } else layers.push({ id: 'pontos', type: 'dots', role: 'deco', x: 0, y: 0, w: W, h: H, step: 44, r: 2.5, color: '#1C1C1C' });
   const logo = wordmark(0, 70, 48, t.fg);
@@ -200,8 +205,7 @@ function ctaSlide(model, n, total) {
 const COVERS = { manchete: coverManchete, boletim: coverBoletim, destaque: coverDestaque };
 
 // Quanto a foto precisa ser ampliada para cobrir a moldura do modelo na capa. Acima de MAX_ZOOM fica borrada: a capa sai sem foto.
-const PHOTO_BOX = { manchete: [W, 900], boletim: [W - 2 * M, 560], destaque: [W, H] };
-const MAX_ZOOM = 2.2;
+const PHOTO_BOX = { manchete: [W, 900], boletim: [W - 2 * M, 560], destaque: [W, 760] }; // destaque: o mínimo de foto que ele aceita no alto
 const zoomOf = (model, p) => (p?.w && p?.h && PHOTO_BOX[model] ? Math.max(PHOTO_BOX[model][0] / p.w, PHOTO_BOX[model][1] / p.h) : 0);
 const tooSmall = (model, p) => zoomOf(model, p) > MAX_ZOOM;
 
