@@ -380,7 +380,12 @@ async function generate(itemId, { userId = null } = {}) {
     if (found?.graphic) warnings.push('A imagem da matéria era um card com texto, não uma foto: a capa saiu sem foto. Se quiser uma, ponha no editor, em Foto e fundo.');
     await db.query('UPDATE news_items SET image_url = NULL WHERE id = $1', [item.id]);
   }
-  const photo = found?.graphic ? null : found;
+  let photo = found?.graphic ? null : found;
+  if (photo && nd.tooSmall(item.model, photo)) {
+    warnings.push(`A foto da matéria é pequena (${photo.w}×${photo.h}) e ficaria borrada neste modelo: a capa saiu sem foto. Ponha uma maior no editor, em Foto e fundo, ou refaça no Boletim, que usa a foto menor.`);
+    await db.query('UPDATE news_items SET image_url = NULL WHERE id = $1', [item.id]);
+    photo = null;
+  }
   const slides = slidesFor(item, written, item.model, photo, page.credit);
   const buffers = photo ? await store.imageBuffers([{ ref: photo.ref, storage_key: photo.frame.storage_key }], [photo.ref]) : {};
   for (const [i, s] of slides.entries()) {

@@ -199,6 +199,12 @@ function ctaSlide(model, n, total) {
 
 const COVERS = { manchete: coverManchete, boletim: coverBoletim, destaque: coverDestaque };
 
+// Quanto a foto precisa ser ampliada para cobrir a moldura do modelo na capa. Acima de MAX_ZOOM fica borrada: a capa sai sem foto.
+const PHOTO_BOX = { manchete: [W, 900], boletim: [W - 2 * M, 560], destaque: [W, H] };
+const MAX_ZOOM = 2.2;
+const zoomOf = (model, p) => (p?.w && p?.h && PHOTO_BOX[model] ? Math.max(PHOTO_BOX[model][0] / p.w, PHOTO_BOX[model][1] / p.h) : 0);
+const tooSmall = (model, p) => zoomOf(model, p) > MAX_ZOOM;
+
 // n: { headline, kicker, source, date, number?, photo?: { ref, w, h, focus? }, keyword?, slides: [{ label, title?, text, number? }] }
 // Devolve [{ spec, issues }] na ordem: capa, miolo, chamada. O modelo de post único devolve só a capa.
 function buildCarousel(model, n) {
@@ -213,4 +219,4 @@ function buildCarousel(model, n) {
   ];
 }
 
-module.exports = { MODELS, THEMES, buildCarousel };
+module.exports = { MODELS, THEMES, buildCarousel, zoomOf, tooSmall };

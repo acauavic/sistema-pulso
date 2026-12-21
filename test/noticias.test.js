@@ -268,6 +268,12 @@ describe('notícias da saúde', () => {
     } finally { config.anthropicConfigured = before.a; config.geminiConfigured = before.g; config.gemini.key = before.k; }
   });
 
+  it('foto pequena para o modelo não entra (ficaria borrada)', () => {
+    assert.equal(nd.tooSmall('destaque', { w: 800, h: 421 }), true, '3,2× na capa inteira');
+    assert.equal(nd.tooSmall('boletim', { w: 800, h: 421 }), false, 'na moldura do boletim cabe');
+    assert.equal(nd.tooSmall('destaque', { w: 1600, h: 800 }), false);
+  });
+
   it('um número em destaque por post', () => {
     const out = news.oneNumber([{ number: '53', title: 'casos' }, { number: '3.291', title: 'no Brasil' }, { number: '24h', title: 'prazo' }]);
     assert.deepEqual(out.map((x) => x.number), ['', '3.291', '']);

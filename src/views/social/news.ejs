@@ -64,17 +64,7 @@
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <h2 id="m-n<%= n.id %>-h">Post desta notícia</h2>
         <p class="small muted m-0"><%= n.title %></p>
-        <fieldset class="seg-radio"><legend>Modelo</legend>
-          <% Object.keys(MODELS).forEach(function (k) { var def = n.model || (n.number ? 'manchete' : 'manchete'); %><label><input type="radio" name="modelo" value="<%= k %>" <%= def === k ? 'checked' : '' %>><span><%= MODELS[k].label %></span></label><% }) %>
-        </fieldset>
-        <p class="field-help m-0"><% Object.keys(MODELS).forEach(function (k) { %><strong><%= MODELS[k].label %>:</strong> <%= MODELS[k].hint %> <% }) %></p>
-        <% var multi = Object.keys(MODELS).filter(function (k) { return !MODELS[k].single; }).join(' '); %>
-        <div class="stack" data-when="modelo=<%= multi %>">
-        <fieldset class="seg-radio"><legend>Versão</legend>
-          <% Object.keys(VERSIONS).forEach(function (k) { %><label><input type="radio" name="versao" value="<%= k %>" <%= (n.version || 'completa') === k ? 'checked' : '' %>><span><%= VERSIONS[k].label %></span></label><% }) %>
-        </fieldset>
-        <p class="field-help m-0"><% Object.keys(VERSIONS).forEach(function (k) { %><strong><%= VERSIONS[k].label %>:</strong> <%= VERSIONS[k].hint %>. <% }) %></p>
-        </div>
+        <%- include('_news-pick', { MODELS: MODELS, VERSIONS: VERSIONS, model: n.model || 'manchete', version: n.version, uid: 'n' + n.id }) %>
         <div class="row modal-actions"><button class="btn primary" type="submit">Gerar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
       </form>
     </dialog>

@@ -1,0 +1,16 @@
+<%# Escolha do modelo e da versão (aprovar e refazer). A ajuda mostra só o que está escolhido; a versão só aparece nos carrosséis. %>
+<% var multi = Object.keys(MODELS).filter(function (k) { return !MODELS[k].single; }).join(' '); %>
+<div class="seg-wrap news-pick">
+  <span class="seg-label" id="<%= uid %>-m">Modelo</span>
+  <div class="seg-radio" role="radiogroup" aria-labelledby="<%= uid %>-m">
+    <% Object.keys(MODELS).forEach(function (k) { %><label><input type="radio" name="modelo" value="<%= k %>" <%= model === k ? 'checked' : '' %>><span><%= MODELS[k].label %></span></label><% }) %>
+  </div>
+  <% Object.keys(MODELS).forEach(function (k) { %><p class="field-help m-0" data-when="modelo=<%= k %>"><%= MODELS[k].hint %></p><% }) %>
+</div>
+<div class="seg-wrap news-pick" data-when="modelo=<%= multi %>">
+  <span class="seg-label" id="<%= uid %>-v">Versão</span>
+  <div class="seg-radio" role="radiogroup" aria-labelledby="<%= uid %>-v">
+    <% Object.keys(VERSIONS).forEach(function (k) { %><label><input type="radio" name="versao" value="<%= k %>" <%= (version || 'completa') === k ? 'checked' : '' %>><span><%= VERSIONS[k].label %></span></label><% }) %>
+  </div>
+  <% Object.keys(VERSIONS).forEach(function (k) { %><p class="field-help m-0" data-when="versao=<%= k %>"><%= VERSIONS[k].hint %>.</p><% }) %>
+</div>

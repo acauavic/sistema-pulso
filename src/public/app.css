@@ -2613,8 +2613,13 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
 .news-slide { margin: 0; display: grid; gap: 6px; }
 .news-slide img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--raised); }
 .news-caption { white-space: pre-line; color: var(--text-2); line-height: 1.55; }
+.news-links { gap: 16px; }
+.news-slide figcaption { display: grid; gap: 4px; justify-items: start; }
+.news-slide-label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news-pick { display: grid; gap: 8px; justify-items: start; }
 @media (max-width: 760px) {
   .news-row { grid-template-columns: 1fr; }
   .news-side { flex-direction: row; flex-wrap: wrap; align-items: center; max-width: none; text-align: left; }
   .news-slides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .news-summary { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 }
