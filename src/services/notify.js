@@ -19,7 +19,7 @@ const PROJECT_OF = `(CASE $7::text
   WHEN 'clip' THEN (SELECT project_id FROM episode_clips WHERE id = $8::int)
   WHEN 'content_request' THEN (SELECT project_id FROM content_requests WHERE id = $8::int)
   WHEN 'task' THEN (SELECT project_id FROM tasks WHERE id = $8::int)
-  WHEN 'publication' THEN (SELECT coalesce((SELECT c.project_id FROM episode_clips c WHERE c.id = p.clip_id), (SELECT e.project_id FROM episodes e WHERE e.id = p.episode_id))
+  WHEN 'publication' THEN (SELECT coalesce((SELECT c.project_id FROM episode_clips c WHERE c.id = p.clip_id), (SELECT e.project_id FROM episodes e WHERE e.id = p.episode_id), p.project_id)
                              FROM episode_publications p WHERE p.id = $8::int)
   ELSE NULL END)`;
 

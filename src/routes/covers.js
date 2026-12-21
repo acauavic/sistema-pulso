@@ -57,7 +57,8 @@ async function episodePhotos(episodeId) {
 const THUMB_SIDE = require('../services/coverStore').THUMB_SIDE;
 const fileName = (ep, c) => `${ep?.number ? `ep${String(ep.number).padStart(3, '0')}` : (c.clip_id ? `corte${c.clip_id}` : 'episodio')}-${c.kind.replace(/_/g, '-')}-${c.position + 1}.jpg`;
 // Para onde voltar depois de aprovar/excluir: cada tipo de capa mora num lugar.
-const homeOf = (c) => (c.clip_id ? `/cortes/${c.clip_id}` : (EP_PIECES.includes(c.kind) ? `/episodios/${c.episode_id}?capas=${c.kind === 'spotify_cover' ? 'spotify' : 'youtube'}#capas` : `/conteudo?episodio=${c.episode_id}#posts`));
+const newsCover = (c) => !c.episode_id && !c.clip_id && c.request_id; // slide do carrossel de notícia (pedido sem episódio)
+const homeOf = (c) => (newsCover(c) ? `/social/noticias/carrossel/${c.request_id}` : c.clip_id ? `/cortes/${c.clip_id}` : (EP_PIECES.includes(c.kind) ? `/episodios/${c.episode_id}?capas=${c.kind === 'spotify_cover' ? 'spotify' : 'youtube'}#capas` : `/conteudo?episodio=${c.episode_id}#posts`));
 
 router.get(both('/imagem'), requirePerm('episodes.read'), wrap(async (req, res) => {
   const c = await findCover(req);
@@ -114,8 +115,10 @@ router.get(both('/editar'), requirePerm('episodes.read'), wrap(async (req, res) 
   if (!c) return notFound(res);
   if (c.kind === 'entrega') return res.redirect(`/conteudo/pedidos/${c.request_id}`); // imagem pronta do editor: não passa pelo editor de capa
   const { rows: [ep] } = c.episode_id ? await db.query('SELECT id, number, title, project_id FROM episodes WHERE id = $1', [c.episode_id]) : { rows: [] };
-  const frames = (await store.loadFrames(c.episode_id, { clipId: c.clip_id ?? null, custom: true })).map((f) => ({ id: f.id, ref: f.ref, width: f.width, height: f.height, at_ms: f.at_ms, score: f.score, analysis: { rostos: f.analysis.rostos || [], caixas_de_texto: f.analysis.caixas_de_texto || [], custom: Boolean(f.analysis.custom), unchecked: Boolean(f.analysis.unchecked) } }));
-  const siblings = c.clip_id
+  const frames = (await store.framesOfCover(c)).map((f) => ({ id: f.id, ref: f.ref, width: f.width, height: f.height, at_ms: f.at_ms, score: f.score, analysis: { rostos: f.analysis.rostos || [], caixas_de_texto: f.analysis.caixas_de_texto || [], custom: Boolean(f.analysis.custom), unchecked: Boolean(f.analysis.unchecked) } }));
+  const siblings = newsCover(c)
+    ? await db.query('SELECT id, label, position FROM episode_covers WHERE request_id = $1 AND kind = $2 ORDER BY position', [c.request_id, c.kind])
+    : c.clip_id
     ? await db.query('SELECT id, label, position FROM episode_covers WHERE clip_id = $1 ORDER BY position', [c.clip_id])
     : await db.query('SELECT id, label, position FROM episode_covers WHERE episode_id = $1 AND kind = $2 AND group_key IS NOT DISTINCT FROM $3 ORDER BY position', [c.episode_id, c.kind, c.group_key]);
   const voltar = safeBack(req.query.voltar);
@@ -124,10 +127,10 @@ router.get(both('/editar'), requirePerm('episodes.read'), wrap(async (req, res) 
     title: `Editar — ${KINDS[c.kind]}`, ep, cover: c, kindLabel: KINDS[c.kind], voltar, model,
     // Vindo do post: a capa do corte é a escolhida (as outras sugestões não entram); slides do carrossel continuam com os números.
     siblings: voltar && c.clip_id ? [] : siblings.rows, backUrl: voltar || homeOf(c),
-    backLabel: voltar ? 'Voltar ao post' : (c.clip_id ? 'Voltar ao corte' : (EP_PIECES.includes(c.kind) ? 'Voltar ao episódio' : 'Voltar ao conteúdo')),
+    backLabel: voltar ? 'Voltar ao post' : newsCover(c) ? 'Voltar ao carrossel' : (c.clip_id ? 'Voltar ao corte' : (EP_PIECES.includes(c.kind) ? 'Voltar ao episódio' : 'Voltar ao conteúdo')),
     editUrl: `/capas/${c.id}/editar${voltar ? `?voltar=${encodeURIComponent(voltar)}` : ''}`,
     editorData: {
-      spec: c.spec, ctx: c.ctx, lint: c.lint, frames, format: engine.FORMATS[c.spec.format], saveUrl: `/capas/${c.id}`, uploadUrl: c.clip_id ? `/capas/imagem?corte=${c.clip_id}` : `/capas/imagem?episodio=${c.episode_id}`,
+      spec: c.spec, ctx: c.ctx, lint: c.lint, frames, format: engine.FORMATS[c.spec.format], saveUrl: `/capas/${c.id}`, uploadUrl: c.clip_id ? `/capas/imagem?corte=${c.clip_id}` : newsCover(c) ? `/capas/imagem?pedido=${c.request_id}` : `/capas/imagem?episodio=${c.episode_id}`,
       imageBase: '/quadros/', brand: engine.BRAND, photos: await episodePhotos(await episodeOfCover(c)), photoUrl: `/capas/${c.id}/foto`,
       model: Boolean(model), weights: require('../services/specSanitizer').FONT_WEIGHTS,
     },
@@ -138,6 +141,13 @@ router.get(both('/editar'), requirePerm('episodes.read'), wrap(async (req, res) 
 router.post(['/episodios/:id/capas/imagem', '/capas/imagem'], requirePerm('episodes.read'), express.raw({ type: () => true, limit: MAX_IMAGE }), wrap(async (req, res) => {
   if (!canDesign(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
   const clipId = isIntId(req.query.corte) ? Number(req.query.corte) : null;
+  if (!clipId && isIntId(req.query.pedido)) { // foto própria no carrossel de notícia (pedido sem episódio), no recorte da pessoa
+    const { rows: [r] } = await db.query('SELECT id, project_id, episode_id FROM content_requests WHERE id = $1', [req.query.pedido]);
+    if (!r || r.episode_id || (req.scope?.ids && !req.scope.ids.includes(r.project_id))) return res.status(404).json({ ok: false, error: 'Pedido não encontrado.' });
+    const frame = await store.addCustomImage(null, { buffer: req.body, requestId: r.id, analyze: 'later' });
+    if (frame.error) return res.status(400).json({ ok: false, error: frame.error });
+    return res.json({ ok: true, frame: frameOut(frame) });
+  }
   const episodeId = req.params.id ?? (isIntId(req.query.episodio) ? req.query.episodio : null);
   if (clipId) {
     const { rows: [c] } = await db.query('SELECT episode_id FROM episode_clips WHERE id = $1', [clipId]);
@@ -217,7 +227,7 @@ router.post(both(), requirePerm('episodes.read'), wrap(async (req, res) => {
   if (!canDesign(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
   const c = await findCover(req);
   if (!c) return res.status(404).json({ ok: false });
-  const frames = await store.loadFrames(c.episode_id, { clipId: c.clip_id ?? null, custom: true });
+  const frames = await store.framesOfCover(c);
   let spec;
   try {
     spec = sanitizeSpec(req.body.spec, { allowedRefs: new Set(frames.map((f) => f.ref)), base: c.model ? c.spec : null });
@@ -243,6 +253,10 @@ router.post(both('/aprovar'), requirePerm('episodes.read'), wrap(async (req, res
   const c = await findCover(req);
   if (!c) return notFound(res);
   const approve = req.body.aprovar !== '0';
+  if (newsCover(c)) { // slide de notícia: aprovar é do carrossel inteiro, na tela dele
+    await db.query('UPDATE episode_covers SET approved = $2 WHERE id = $1', [c.id, approve]);
+    return res.redirect(homeOf(c));
+  }
   if (c.clip_id) { // a capa escolhida do corte é uma por tamanho (em pé e deitada)
     if (approve) await require('../services/clips').chooseCover(c.clip_id, c.id);
     else await db.query('UPDATE episode_covers SET approved = false WHERE id = $1', [c.id]);

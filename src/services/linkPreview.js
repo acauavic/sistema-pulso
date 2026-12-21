@@ -161,4 +161,7 @@ async function previewNow(rawUrl) {
 
 const purge = () => db.query("DELETE FROM link_previews WHERE fetched_at < now() - interval '30 days'");
 
-module.exports = { preview, parse, safeGet, safeLookup, isPrivateIp, cleanUrl, setFetcher, purge };
+// Baixa um arquivo (a foto da notícia) pelo mesmo caminho blindado; nos testes, pelo fetcher trocado.
+const fetchBytes = (url, opts) => fetcher(url, opts);
+
+module.exports = { preview, parse, fetchBytes, safeGet, safeLookup, isPrivateIp, cleanUrl, setFetcher, purge };

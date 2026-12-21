@@ -2599,3 +2599,22 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
 .followup { display: grid; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .followup h3 { font-size: 14px; font-weight: 600; }
 .followup .next-actions { margin-top: 0; }
+
+/* ---- Social > Notícias (pulso.news): cartões das notícias do dia e o carrossel de cada uma ---- */
+.news-head { justify-content: space-between; }
+.news-list { display: grid; gap: 8px; }
+.news-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); scroll-margin-top: 80px; }
+.news-row.is-off { opacity: .55; }
+.news-main { display: grid; gap: 6px; min-width: 0; }
+.news-title { margin: 0; font-family: var(--f-display); font-size: 18px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+.news-summary { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.news-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; max-width: 260px; }
+.news-slides { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+.news-slide { margin: 0; display: grid; gap: 6px; }
+.news-slide img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--raised); }
+.news-caption { white-space: pre-line; color: var(--text-2); line-height: 1.55; }
+@media (max-width: 760px) {
+  .news-row { grid-template-columns: 1fr; }
+  .news-side { flex-direction: row; flex-wrap: wrap; align-items: center; max-width: none; text-align: left; }
+  .news-slides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -46,7 +46,7 @@ async function availableImages({ includeUsed = false } = {}) {
     `SELECT c.id, c.kind, c.group_key, c.position, c.label, c.width, c.height, c.approved, c.created_at, c.updated_at, c.episode_id, c.request_id,
             e.number AS episode_number, e.title AS episode_title, e.status AS episode_status, e.published_at, e.aired_on, r.kind AS request_kind, r.title AS request_title, r.approved_at
        FROM episode_covers c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN content_requests r ON r.id = c.request_id
-      WHERE c.clip_id IS NULL AND ((c.kind IN ('post_quote', 'post_split', 'carousel') AND c.request_id IS NULL AND c.episode_id IS NOT NULL) OR (c.kind = 'entrega' AND r.status = 'aprovado'))
+      WHERE c.clip_id IS NULL AND ((c.kind IN ('post_quote', 'post_split', 'carousel') AND c.request_id IS NULL AND c.episode_id IS NOT NULL) OR (c.kind IN ('entrega', 'carousel') AND r.status = 'aprovado'))
       ORDER BY c.created_at DESC, c.group_key, c.position LIMIT 400`), board.publicationIndex()]);
   const item = (r) => ({ ...r, label: r.request_title || r.label, pub: board.stateOf(idx.byCover.get(r.id)), score: scoreOf(r) });
   const isPost = (r) => r.kind === 'post_quote' || r.kind === 'post_split' || (r.kind === 'entrega' && r.request_kind === 'post');
@@ -73,7 +73,7 @@ const STATUS_LABEL = { revisao: 'Em revisão', recusado: 'Devolvido', simulado: 
 // `pids`: o recorte de projeto. A publicação herda o projeto pela raiz (corte, senão episódio).
 const pubProject = (ids) => {
   const list = (ids || []).map(Number).filter(Number.isInteger);
-  return ids ? `coalesce(c.project_id, e.project_id) = ANY('{${list.join(',')}}'::int[])` : '';
+  return ids ? `coalesce(c.project_id, e.project_id, p.project_id) = ANY('{${list.join(',')}}'::int[])` : '';
 };
 
 async function listPublications({ status = '', media = '', q = '', limit = 200, offset = 0, pids = null } = {}) {

@@ -108,7 +108,7 @@ function requireModule(req, res, next) {
 // Toda rota com o id de um item no endereço (convidado, patrocinador, vídeo, corte, pedido, capa, tarefa, pauta, sessão,
 // publicação, comentário, ideia, inscrição da plateia) passa por aqui: item de projeto fora do recorte responde 404, em GET e
 // em POST, sem depender de cada rota lembrar. Depois do `requirePerm`, vale o recorte já estreitado pela função.
-const PUB_PROJECT = `SELECT coalesce(c.project_id, e.project_id) AS project_id FROM episode_publications p
+const PUB_PROJECT = `SELECT coalesce(c.project_id, e.project_id, p.project_id) AS project_id FROM episode_publications p
   LEFT JOIN episodes e ON e.id = p.episode_id LEFT JOIN episode_clips c ON c.id = p.clip_id`;
 const ITEMS = [
   [/^\/convidados\/(\d+)(?:\/|$)/, 'SELECT project_id FROM guests WHERE id = $1'],

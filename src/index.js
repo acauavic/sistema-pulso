@@ -38,6 +38,7 @@ function registerRoutines() {
   scheduler.every('comentarios-varredura', 30 * 60_000, () => require('./services/commentReplies').sweep({ days: 3 }), { delayMs: 140_000 }); // comentários que o aviso da Outstand não trouxe: posts de até 3 dias, de 30 em 30 minutos
   scheduler.every('comentarios-cliques', 30 * 60_000, () => require('./services/commentStats').snapshotClicks(), { delayMs: 200_000 }); // cliques no link do direct (Números)
   scheduler.every('comentarios-varredura-longa', 6 * 3600_000, () => require('./services/commentReplies').sweep({ days: 14 }), { delayMs: 170_000 }); // e os de até 14 dias, de 6 em 6 horas
+  scheduler.every('noticias', 10 * 60_000, () => require('./services/news').tick(), { delayMs: 110_000 }); // notícias da saúde: uma busca por dia, a partir da hora marcada (NEWS_HOUR)
   scheduler.every('automacoes', 5 * 60_000, () => require('./services/social').runRules(), { delayMs: 60_000 });
   scheduler.every('versao-redes', 5 * 60_000, () => require('./services/socialRendition').tick(), { delayMs: 100_000 }); // cortes pesados com post na fila: a cópia em 1080p antes da hora
   scheduler.every('versao-leve', 5 * 60_000, () => require('./services/videoViews').tick(), { delayMs: 90_000 }); // vídeos sem versão leve (os mais novos primeiro) e limpeza
@@ -77,6 +78,7 @@ async function main() {
   require('./services/push'); // registra o trabalho 'push_notificacao'
   require('./services/videoViews'); // registra 'video_leve' (versão leve para assistir)
   require('./services/socialRendition'); // registra 'video_redes' (versão em 1080p para as redes)
+  require('./services/news'); // registra 'noticia_carrossel' e 'noticia_imagens' (notícias da saúde)
   require('./services/guestVideos'); // registra 'video_convidado' (story de lançamento e teaser)
   const chat = require('./services/chat'); // registra 'chat_tarefa'
 

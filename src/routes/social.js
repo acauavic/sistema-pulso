@@ -208,13 +208,25 @@ router.post('/social/publicacoes/:id/:acao(atualizar|repetir|parar|cancelar)', r
 
 // ---------------------------------------------------------------- novo post (só o que ainda não foi usado)
 router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => {
+  // Vindo do carrossel de notícia ("Agendar"): nasce como carrossel, com os slides, a legenda e a automação NEWS já postos.
+  const news = isIntId(String(req.query.noticia || '')) ? await require('../services/news').postDraft(Number(req.query.noticia)) : null;
+  if (news) req.query.tipo = 'carrossel';
   const tipo = MEDIA[req.query.tipo] ? req.query.tipo : 'video';
   const provider = await socialApi.active();
   const showUsed = req.query.publicados === '1';
   const [clips, images, conn, ls] = await Promise.all([social.availableClips({ includeUsed: showUsed }), social.availableImages({ includeUsed: showUsed }), socialApi.connectedAll({ projectId: require('../services/scope').target(req, {}) }), socialApi.liveState()]);
+  const autoDefaults = await require('../services/commentAutomation').formDefaults({});
+  const defaultCtas = require('../services/socialCopy').forClip(null);
+  if (news) {
+    const key = news.coverIds.join(',');
+    for (const g of images.carousels) if (g.slides.map((s) => s.id).join(',') === key) Object.assign(g, { label: news.title, caption: news.description });
+    req.query.item = key;
+    Object.assign(defaultCtas, { instagram: news.cta });
+    Object.assign(autoDefaults, { keyword: news.keyword, message: news.message, on: true, newsletterMissing: !news.newsletterOk });
+  }
   res.render('social/new', {
     netOff: await require('../services/networkSwitch').offOf(require('../services/scope').target(req, {})),
-    defaultCtas: require('../services/socialCopy').forClip(null), autoDefaults: await require('../services/commentAutomation').formDefaults({}),
+    defaultCtas, autoDefaults,
     videoTags: await socialApi.videoTags(), title: 'Novo post', tab: 'novo', tipo, MEDIA, clips, images, showUsed, requestKinds: require('../services/contentRequests').KINDS, platforms: up.PLATFORMS, photoPlatforms: up.PHOTO_PLATFORMS, defaults: up.DEFAULTS,
     connected: conn.platforms || {}, connError: conn.error || null, routes: conn.routes, providerNames: Object.fromEntries(socialApi.list().map((p) => [p.id, p.label])), live: ls.live, testAt: ls.testAt, provider, canPublish: can(req.user, 'social.request'), direct: can(req.user, 'social.publish'), canCover: can(req.user, 'covers.edit'), pick: req.query.item || '',
   });

@@ -16,22 +16,24 @@ const STATUS_KEY = 'outstand_inbox';
 const DAYS = [7, 30, 90];
 const KEYWORD_MAX = 30;
 const MESSAGE_MAX = 1000;
-const PLACEHOLDERS = ['convidado', 'episodio', 'canal', 'comunidade', 'spotify'];
+const PLACEHOLDERS = ['convidado', 'episodio', 'canal', 'comunidade', 'spotify', 'newsletter'];
 const DEFAULT_MESSAGE = 'Oi! Que bom que você quer ver a conversa completa com {convidado}. Aqui está o episódio: {episodio}\n\nE vem para a nossa comunidade no WhatsApp: {comunidade}';
 const TITLES = /^(dra?\.?|prof\.?|profa\.?|sr\.?|sra\.?)$/i;
 
+// Projeto de uma publicação (corte, senão episódio, senão a própria publicação: o carrossel de notícia).
+const PUB_PID = `coalesce((SELECT project_id FROM episode_clips WHERE id = p.clip_id), (SELECT project_id FROM episodes WHERE id = p.episode_id), p.project_id)`;
 const parseJson = (s, fallback) => { try { return s ? JSON.parse(s) : fallback; } catch { return fallback; } };
 
 // ---------------------------------------------------------------- links que a automação manda
 // Os links são de cada projeto (canal, comunidade e Spotify dele); o projeto padrão usa a chave de sempre.
 async function links(projectId = null) {
   const v = parseJson(await settings.getFor(LINKS_KEY, projectId), {});
-  return { youtube_channel: v.youtube_channel || '', whatsapp_community: v.whatsapp_community || '', spotify_show: v.spotify_show || '' };
+  return { youtube_channel: v.youtube_channel || '', whatsapp_community: v.whatsapp_community || '', spotify_show: v.spotify_show || '', newsletter: v.newsletter || '' };
 }
 const httpsOrEmpty = (s) => { const t = String(s || '').trim().slice(0, 500); return /^https:\/\/\S+$/i.test(t) ? t : ''; };
 async function setLinks(body, { projectId = null } = {}) {
-  const v = { youtube_channel: httpsOrEmpty(body.youtube_channel), whatsapp_community: httpsOrEmpty(body.whatsapp_community), spotify_show: httpsOrEmpty(body.spotify_show) };
-  const bad = ['youtube_channel', 'whatsapp_community', 'spotify_show'].filter((k) => String(body[k] || '').trim() && !v[k]);
+  const v = { youtube_channel: httpsOrEmpty(body.youtube_channel), whatsapp_community: httpsOrEmpty(body.whatsapp_community), spotify_show: httpsOrEmpty(body.spotify_show), newsletter: httpsOrEmpty(body.newsletter) };
+  const bad = ['youtube_channel', 'whatsapp_community', 'spotify_show', 'newsletter'].filter((k) => String(body[k] || '').trim() && !v[k]);
   if (bad.length) return { error: 'Use endereços completos, começando com https://.' };
   await settings.setFor(LINKS_KEY, projectId, JSON.stringify(v));
   return { links: v };
@@ -64,7 +66,7 @@ function readForm(body) {
 function render(template, { episode = null, guest = null, linkSet = {} } = {}) {
   const values = {
     convidado: guest?.name || 'o convidado', episodio: episode?.youtube_url || linkSet.youtube_channel || '',
-    canal: linkSet.youtube_channel || '', comunidade: linkSet.whatsapp_community || '', spotify: episode?.spotify_url || linkSet.spotify_show || '',
+    canal: linkSet.youtube_channel || '', comunidade: linkSet.whatsapp_community || '', spotify: episode?.spotify_url || linkSet.spotify_show || '', newsletter: linkSet.newsletter || '',
   };
   const lines = String(template || '').split('\n').filter((line) => !PLACEHOLDERS.some((k) => line.includes(`{${k}}`) && !values[k]));
   return lines.join('\n').replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m)).replace(/\n{3,}/g, '\n\n').trim().slice(0, MESSAGE_MAX);
@@ -173,14 +175,14 @@ function friendly(err) {
 // Contexto da mensagem: a publicação do post comentado (pela Outstand ou pelo id do post na rede) -> episódio -> convidado.
 async function contextOf(rule, m) {
   const { rows: [pub] } = rule.publication_id
-    ? await db.query('SELECT id, episode_id, clip_id FROM episode_publications WHERE id = $1', [rule.publication_id])
+    ? await db.query(`SELECT p.id, p.episode_id, p.clip_id, ${PUB_PID} AS project_id FROM episode_publications p WHERE p.id = $1`, [rule.publication_id])
     : await db.query(
-      `SELECT p.id, p.episode_id, p.clip_id FROM episode_publications p, jsonb_array_elements(coalesce(p.results, '[]'::jsonb)) x
+      `SELECT p.id, p.episode_id, p.clip_id, ${PUB_PID} AS project_id FROM episode_publications p, jsonb_array_elements(coalesce(p.results, '[]'::jsonb)) x
         WHERE x->>'platform' = $1 AND ((x->>'ref' = $2 AND $2 IS NOT NULL) OR (x->>'post_id' = $3 AND $3 IS NOT NULL)) ORDER BY p.id DESC LIMIT 1`,
       [m.network, m.post_ref, m.platform_post_id]);
   const { rows: [episode] } = pub?.episode_id ? await db.query('SELECT id, title, youtube_url, spotify_url, guest_id FROM episodes WHERE id = $1', [pub.episode_id]) : { rows: [] };
   const { rows: [guest] } = episode?.guest_id ? await db.query('SELECT id, name FROM guests WHERE id = $1', [episode.guest_id]) : { rows: [] };
-  return { episode: episode || null, guest: guest || null, linkSet: await links() };
+  return { episode: episode || null, guest: guest || null, linkSet: await links(pub?.project_id || null) }; // os links do projeto do post
 }
 
 // Trabalho: um comentário recebido. Responde no máximo uma vez (o Instagram só aceita uma resposta no direct por comentário).

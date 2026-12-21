@@ -106,6 +106,7 @@ function createApp() {
   app.use(require('./routes/contentBulk')); // Conteúdo: atribuir, aprovar, mudar responsável e excluir vários de uma vez
   app.use(require('./routes/requests')); // Conteúdo > pedidos para o editor (trailer, vídeo avulso, post, story…)
   app.use(require('./routes/clips')); // cortes e publicação nas redes
+  app.use(require('./routes/news')); // Social > Notícias (pulso.news): antes de /social/:… genéricas
   app.use(require('./routes/social')); // Social: publicações, novo post, ideias, insights e automações
   app.use(require('./routes/pautas')); // pauta e roteiro do vídeo (antes da gravação)
   app.use(require('./routes/approvals')); // links de aprovação (pauta, vídeo, capas): gerar e cancelar

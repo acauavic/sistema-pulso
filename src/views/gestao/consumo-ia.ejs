@@ -19,11 +19,11 @@
 <% if (r.stopped) { %><p class="notice notice-bad"><%= r.stopped.text %> <span class="mono small">Última tentativa às <%= fmt.formatDateTime(r.stopped.at) %>.</span></p><% } %>
 
 <% if (!t.calls) { %>
-  <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma chamada à IA neste período</h3><p>Cada vez que o sistema pede algo ao Gemini (responder um comentário, escrever os textos de um corte, o assistente) a chamada entra aqui, com os tokens e o custo estimado.</p></div>
+  <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma chamada à IA neste período</h3><p>Cada vez que o sistema pede algo à IA (responder um comentário, escrever os textos de um corte, o assistente) a chamada entra aqui, com os tokens e o custo estimado.</p></div>
 <% } else { %>
   <section class="stat-grid" aria-label="Resumo do período">
     <div class="stat"><span class="stat-label">Custo estimado</span><span class="stat-n money"><%= usd(t.cost) %></span></div>
-    <div class="stat"><span class="stat-label">Chamadas</span><span class="stat-n"><%= t.calls.toLocaleString('pt-BR') %></span><% if (t.failed) { %><span class="stat-delta"><%= t.failed %> recusadas ou sem resposta</span><% } %></div>
+    <div class="stat"><span class="stat-label">Chamadas</span><span class="stat-n"><%= t.calls.toLocaleString('pt-BR') %></span><% if (t.failed || t.searches) { %><span class="stat-delta"><%= [t.failed ? t.failed + ' recusadas ou sem resposta' : '', t.searches ? t.searches + ' buscas na web' : ''].filter(Boolean).join(' · ') %></span><% } %></div>
     <div class="stat"><span class="stat-label">Tokens de entrada</span><span class="stat-n"><%= tok(t.input_tokens) %></span></div>
     <div class="stat"><span class="stat-label">Tokens de saída</span><span class="stat-n"><%= tok(t.output_tokens + t.thinking_tokens) %></span><span class="stat-delta"><%= tok(t.thinking_tokens) %> de raciocínio</span></div>
   </section>
@@ -71,5 +71,5 @@
   </section>
 <% } %>
 
-<p class="small muted top-gap">Custo estimado pelo preço de tabela: <span class="mono"><%= usd(r.prices.input) %></span> por milhão de tokens de entrada e <span class="mono"><%= usd(r.prices.output) %></span> por milhão de saída (a resposta e o raciocínio, que o Google cobra como saída). A conta de verdade fica no Google AI Studio.</p>
+<p class="small muted top-gap">Custo estimado pelo preço de tabela. Gemini: <span class="mono"><%= usd(r.prices.input) %></span> por milhão de tokens de entrada e <span class="mono"><%= usd(r.prices.output) %></span> por milhão de saída (a resposta e o raciocínio, que o Google cobra como saída). Claude (notícias da saúde): o preço de cada modelo, mais <span class="mono">US$ 10</span> a cada mil buscas na web. A conta de verdade fica no Google AI Studio e no Claude Console.</p>
 <%- include('../partials/foot') %>

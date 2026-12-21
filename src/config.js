@@ -59,6 +59,8 @@ const config = {
   uploadPartBytes: Number(env.UPLOAD_PART_BYTES) || 16 * 1024 * 1024,
   // Gemini: sugestões de títulos, descrições e leitura de quadros.
   gemini: { key: env.GEMINI_KEY || env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.8-flash' },
+  // Claude (Anthropic): busca diária das notícias da saúde (com busca na web) e os textos do carrossel.
+  anthropic: { key: env.ANTHROPIC_API_KEY, model: env.NEWS_MODEL || 'claude-opus-5-5', writeModel: env.NEWS_WRITE_MODEL || env.NEWS_MODEL || 'claude-opus-5-5', hour: Number(env.NEWS_HOUR) || 6 },
   // Groq: transcrição de voz (Whisper large-v3).
   groq: { key: env.GROQ_APIKEY, model: env.GROQ_WHISPER_MODEL || 'whisper-large-v3' },
   // Meta Pixel das páginas públicas (plateia, patrocinador, convidado). O ID é público (vai no HTML); "off" desliga.
@@ -122,6 +124,7 @@ config.siteBaseUrl = config.siteOrigins[0] || 'https://podcastpulso.com';
 config.mailConfigured = config.mailDryRun || Boolean(config.brevo.user && config.brevo.pass && config.brevo.from);
 config.storageConfigured = Boolean(config.b2.keyId && config.b2.appKey && config.b2.bucket);
 config.geminiConfigured = Boolean(config.gemini.key);
+config.anthropicConfigured = Boolean(config.anthropic.key);
 config.groqConfigured = Boolean(config.groq.key);
 config.rabbit = { url: env.RABBITMQ_URL || '' }; // mensagens do chat; sem ele, tudo segue pelo Postgres
 config.uploadPostConfigured = Boolean(config.uploadPost.key);

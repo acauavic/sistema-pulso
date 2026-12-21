@@ -1,0 +1,69 @@
+<%- include('../partials/head') %>
+<%- include('../partials/social-nav') %>
+<%#
+  O carrossel de uma notícia aprovada. Jornada: a Yasmin confere os slides (abre o editor no que precisar), ajusta a legenda e
+  usa "Agendar no Novo post", que leva para o Novo post com tudo preenchido (slides, legenda e a automação NEWS).
+%>
+<% var dl = function (d) { var p = String(d).split('-'); return p[2] + '/' + p[1]; }; %>
+<div class="toolbar">
+  <a class="btn ghost sm" href="/social/noticias?dia=<%= day %>"><%- icon('arrow-left', 14) %> Notícias de <%= dl(day) %></a>
+</div>
+
+<section class="card">
+  <p class="mono small muted m-0"><%= (MODELS[item.model] || {}).label %> · <%= (VERSIONS[item.version] || {}).label %> · <span class="mono"><%= slides.length %></span> SLIDES · <%= item.source %></p>
+  <h2 class="news-title"><%= item.title %></h2>
+  <a class="small" href="<%= item.url %>" target="_blank" rel="noopener noreferrer">abrir a matéria <%- icon('external-link', 12) %></a>
+  <% if (item.gen_error) { %><p class="notice small"><%= item.gen_error %> Ajuste no editor.</p><% } %>
+  <% if (item.image_url && item.model !== 'dado') { %><p class="notice notice-info small">A foto da capa é a da matéria (<%= item.source %>). Confira se pode usar; se não, troque no editor, em Foto e fundo.</p><% } %>
+
+  <div class="news-slides">
+    <% slides.forEach(function (s) { %>
+      <figure class="news-slide">
+        <img src="/capas/<%= s.id %>/imagem?w=640&v=<%= new Date(s.updated_at).getTime() %>" alt="<%= s.label %>" loading="lazy" decoding="async">
+        <figcaption class="row spread"><span class="mono small muted"><%= String(s.position + 1).padStart(2, '0') %> · <%= s.label %></span><% if (canEdit) { %><a class="btn ghost sm" href="/capas/<%= s.id %>/editar"><%- icon('pencil', 14) %> Editar</a><% } %></figcaption>
+      </figure>
+    <% }) %>
+  </div>
+</section>
+
+<section class="card">
+  <div class="row spread"><h2>Legenda</h2><% if (canWork) { %><button class="btn sm" type="button" data-modal-open="modal-legenda"><%- icon('pencil', 14) %> Editar</button><% } %></div>
+  <p class="news-caption"><%= item.caption || 'Sem legenda.' %></p>
+  <p class="small muted m-0">No Instagram, a legenda termina com a chamada "Comente NEWS e receba no direct o link da newsletter do pulso.news.", e quem comentar recebe o link no direct.</p>
+</section>
+
+<% if (canWork) { %>
+<div class="sticky-actions">
+  <% if (item.request_status === 'aprovado') { %><a class="btn primary" href="/social/novo?noticia=<%= item.request_id %>"><%- icon('calendar') %> Abrir no Novo post</a>
+  <% } else { %>
+  <form method="post" action="/social/noticias/carrossel/<%= item.request_id %>/agendar" class="inline">
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn primary" type="submit"><%- icon('calendar') %> Agendar no Novo post</button>
+  </form>
+  <% } %>
+  <button class="link small" type="button" data-modal-open="modal-refazer">refazer o carrossel</button>
+</div>
+
+<dialog class="modal" id="modal-legenda" aria-labelledby="m-leg-h">
+  <form method="post" action="/social/noticias/carrossel/<%= item.request_id %>/legenda" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="m-leg-h">Legenda</h2>
+    <label>Legenda<textarea name="legenda" rows="10" maxlength="2200"><%= item.caption || '' %></textarea><span class="field-help">Sem a chamada do NEWS: ela entra sozinha no fim, no Instagram.</span></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="modal-refazer" aria-labelledby="m-ref-h">
+  <form method="post" action="/social/noticias/<%= item.id %>/aprovar" class="stack" data-busy="Pedindo…" data-confirm="Refazer o carrossel? Os slides e a legenda de agora são trocados pelos novos, e o que foi mexido no editor se perde.">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="m-ref-h">Refazer o carrossel</h2>
+    <fieldset class="seg-radio"><legend>Modelo</legend>
+      <% Object.keys(MODELS).forEach(function (k) { %><label><input type="radio" name="modelo" value="<%= k %>" <%= item.model === k ? 'checked' : '' %>><span><%= MODELS[k].label %></span></label><% }) %>
+    </fieldset>
+    <fieldset class="seg-radio"><legend>Versão</legend>
+      <% Object.keys(VERSIONS).forEach(function (k) { %><label><input type="radio" name="versao" value="<%= k %>" <%= item.version === k ? 'checked' : '' %>><span><%= VERSIONS[k].label %></span></label><% }) %>
+    </fieldset>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Refazer</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<% } %>
+<%- include('../partials/foot') %>

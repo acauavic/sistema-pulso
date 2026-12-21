@@ -14,11 +14,12 @@ const MAX_THUMB_BYTES = 1.9 * 1024 * 1024; // YouTube aceita até 2 MB
 
 // Quadros do episódio no formato dos construtores: ref "f<id>" + caixas já normalizadas (0–1).
 // clipId: undefined = todos os quadros do episódio (editor), null = só os do episódio inteiro, número = só os de um corte.
-async function loadFrames(episodeId, { clipId, custom = false } = {}) {
+// requestId: os quadros de um pedido sem episódio (a foto do carrossel de notícia).
+async function loadFrames(episodeId, { clipId, requestId = null, custom = false } = {}) {
   // custom: inclui as imagens que a equipe enviou no editor (não entram na geração automática)
   const notCustom = custom ? '' : " AND NOT (coalesce(analysis, '{}'::jsonb) ? 'custom')";
   // corte (pode ainda não ter episódio): só pelo id do corte
-  const [cond, args] = typeof clipId === 'number' ? ['clip_id = $1', [clipId]]
+  const [cond, args] = requestId ? ['request_id = $1', [requestId]] : typeof clipId === 'number' ? ['clip_id = $1', [clipId]]
     : clipId === null ? ['episode_id = $1 AND clip_id IS NULL', [episodeId]] : ['episode_id = $1', [episodeId]];
   const { rows } = await db.query(`SELECT id, clip_id, at_ms, storage_key, width, height, analysis, score FROM episode_frames WHERE ${cond}${notCustom} ORDER BY at_ms`, args);
   // Defensivo: análises antigas guardaram caixas em 0–1000 (ou pixels). normalizeBoxes é idempotente para o que já está em 0–1.
@@ -83,7 +84,9 @@ async function render(spec, buffers, ctxData, { thumb = false } = {}) {
 }
 
 // Prefixo das imagens no bucket: cortes têm pasta própria (podem ainda não ter episódio).
-const ownerKey = (episodeId, clipId) => (clipId ? ['cortes', clipId] : ['episodios', episodeId]);
+const ownerKey = (episodeId, clipId, requestId = null) => (clipId ? ['cortes', clipId] : !episodeId && requestId ? ['pedidos', requestId] : ['episodios', episodeId]);
+// Os quadros de uma capa: do corte, do pedido (capa sem episódio, como o carrossel de notícia) ou do episódio.
+const framesOfCover = (cover) => loadFrames(cover.episode_id, { clipId: cover.clip_id ?? null, requestId: !cover.episode_id && !cover.clip_id ? cover.request_id : null, custom: true });
 
 // Miniatura das listas (quadro, cortes, posts, capas do episódio): WebP de até 640 px, feito na hora em que a capa nasce (a imagem
 // já está na memória), para a primeira visita não esperar a conversão.
@@ -95,23 +98,23 @@ function prewarm(row, buffer) {
   });
 }
 
-async function insertCover(episodeId, { kind, spec, ctx, lint, label, group, position = 0, clipId = null }, res, userId = null) {
-  const key = await b2.keyFor(...ownerKey(episodeId, clipId), 'capas', `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`);
+async function insertCover(episodeId, { kind, spec, ctx, lint, label, group, position = 0, clipId = null, requestId = null }, res, userId = null) {
+  const key = await b2.keyFor(...ownerKey(episodeId, clipId, requestId), 'capas', `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`);
   await b2.putObject(key, res.buffer, 'image/jpeg');
   const { rows: [row] } = await db.query(
-    `INSERT INTO episode_covers (episode_id, kind, group_key, position, label, spec, ctx, lint, storage_key, mime, width, height, size_bytes, created_by, clip_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'image/jpeg',$10,$11,$12,$13,$14) RETURNING *`,
-    [episodeId, kind, group || null, position, label || null, JSON.stringify(spec), JSON.stringify(ctx || {}), JSON.stringify(lint || {}), key, res.width, res.height, res.buffer.length, userId, clipId]);
+    `INSERT INTO episode_covers (episode_id, kind, group_key, position, label, spec, ctx, lint, storage_key, mime, width, height, size_bytes, created_by, clip_id, request_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'image/jpeg',$10,$11,$12,$13,$14,$15) RETURNING *`,
+    [episodeId, kind, group || null, position, label || null, JSON.stringify(spec), JSON.stringify(ctx || {}), JSON.stringify(lint || {}), key, res.width, res.height, res.buffer.length, userId, clipId, requestId]);
   prewarm(row, res.buffer);
   return row;
 }
 
 // Substitui a imagem de uma capa existente (depois de editar no editor) e atualiza o spec e a conferência.
 async function updateCover(cover, spec, ctx, userId) {
-  const frames = await loadFrames(cover.episode_id, { clipId: cover.clip_id ?? null, custom: true });
+  const frames = await framesOfCover(cover);
   const buffers = await imageBuffers(frames, refsOf(spec));
   const res = await render(spec, buffers, ctx, { thumb: cover.kind === 'youtube_thumb' });
-  const key = await b2.keyFor(...ownerKey(cover.episode_id, cover.clip_id), 'capas', `${cover.kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`);
+  const key = await b2.keyFor(...ownerKey(cover.episode_id, cover.clip_id, cover.request_id), 'capas', `${cover.kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`);
   await b2.putObject(key, res.buffer, 'image/jpeg');
   const { rows: [row] } = await db.query(
     `UPDATE episode_covers SET spec = $2, ctx = $3, lint = $4, storage_key = $5, width = $6, height = $7, size_bytes = $8, auto = false, updated_at = now()
@@ -127,7 +130,7 @@ async function updateCover(cover, spec, ctx, userId) {
 // fromFile: id da fotografia do episódio de onde a imagem veio (para reaproveitar se usarem a mesma foto de novo).
 // analyze: true = lê os rostos com a IA antes de devolver (como sempre); false = não lê; 'later' = devolve na hora, marcada como
 // "não conferida", e quem chamou pede a leitura depois (readFaces): a foto aparece no editor sem esperar a IA.
-async function addCustomImage(episodeId, { buffer, clipId = null, fromFile = null, analyze = true }) {
+async function addCustomImage(episodeId, { buffer, clipId = null, requestId = null, fromFile = null, analyze = true }) {
   const previews = require('./previews');
   const raw = Buffer.from(buffer);
   let big;
@@ -141,11 +144,11 @@ async function addCustomImage(episodeId, { buffer, clipId = null, fromFile = nul
     const a = await facesOfImage(await previews.resized(big, 768).encode('jpeg', 80), big);
     if (a) analysis = { ...a, ...base, rostos: a.rostos || [], caixas_de_texto: a.caixas_de_texto || [] };
   }
-  const key = await b2.keyFor(...ownerKey(episodeId, clipId), 'quadros', `enviada-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.jpg`);
+  const key = await b2.keyFor(...ownerKey(episodeId, clipId, requestId), 'quadros', `enviada-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.jpg`);
   await b2.putObject(key, jpeg, 'image/jpeg');
   const { rows: [r] } = await db.query(
-    'INSERT INTO episode_frames (episode_id, clip_id, at_ms, storage_key, width, height, analysis, score) VALUES ($1,$2,0,$3,$4,$5,$6,NULL) RETURNING *',
-    [episodeId, clipId, key, big.width, big.height, JSON.stringify(analysis)]);
+    'INSERT INTO episode_frames (episode_id, clip_id, at_ms, storage_key, width, height, analysis, score, request_id) VALUES ($1,$2,0,$3,$4,$5,$6,NULL,$7) RETURNING *',
+    [episodeId, clipId, key, big.width, big.height, JSON.stringify(analysis), requestId]);
   // a imagem que o editor vai pedir em seguida (WebP de 1600 e a miniatura) já fica pronta no disco, sem entrar na fila das conversões
   const web = require('./webImage');
   await Promise.all(FRAME_SIDES.map((side) => web.cached(key, { maxSide: side, load: async () => jpeg, urgent: true }).catch(() => null)));
@@ -311,4 +314,4 @@ async function generateForEpisode(episodeId, { kinds = ['youtube_thumb', 'post_q
   return created;
 }
 
-module.exports = { THUMB_SIDE, FRAME_SIDES, prewarm, ownerKey, addCustomImage, readFaces, uploadedCover, loadFrames, imageBuffers, refsOf, render, insertCover, updateCover, generateForEpisode, pickFrames, nearest };
+module.exports = { THUMB_SIDE, FRAME_SIDES, prewarm, ownerKey, framesOfCover, addCustomImage, readFaces, uploadedCover, loadFrames, imageBuffers, refsOf, render, insertCover, updateCover, generateForEpisode, pickFrames, nearest };

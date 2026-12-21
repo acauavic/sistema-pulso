@@ -54,7 +54,7 @@ async function loadTarget({ episodeId, clipId, media = 'video', coverIds = [] })
     const ids = [...new Set((coverIds || []).map(Number).filter(Number.isInteger))];
     if (!ids.length) throw new Error('Escolha a imagem.');
     const { rows } = await db.query(
-      `SELECT c.*, coalesce(c.episode_id, cl.episode_id) AS ep_id, r.status AS request_status FROM episode_covers c LEFT JOIN episode_clips cl ON cl.id = c.clip_id
+      `SELECT c.*, coalesce(c.episode_id, cl.episode_id) AS ep_id, r.status AS request_status, r.project_id FROM episode_covers c LEFT JOIN episode_clips cl ON cl.id = c.clip_id
          LEFT JOIN content_requests r ON r.id = c.request_id
         WHERE c.id = ANY($1::int[]) ORDER BY array_position($1::int[], c.id)`, [ids]);
     if (rows.length !== ids.length) throw targetError('removido', 'Imagem não encontrada.');
@@ -156,10 +156,11 @@ async function create({ episodeId, clipId = null, media = 'video', coverIds = []
       [userId, row.clipId, row.episodeId, media, row.coverIds, list, row.title]);
     if (same) { pub = same; repeated = true; } else {
       ({ rows: [pub] } = await client.query(
-        `INSERT INTO episode_publications (episode_id, clip_id, platforms, title, description, options, cover_id, scheduled_at, status, created_by, media, cover_ids, provider)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+        `INSERT INTO episode_publications (episode_id, clip_id, platforms, title, description, options, cover_id, scheduled_at, status, created_by, media, cover_ids, provider, project_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
         [row.episodeId, row.clipId, list, row.title, description ? L.tidy(description) : null, JSON.stringify({ tags, warnings: check.warnings, ...(row.clipId ? { clip: row.clipId } : {}), ...(routesMap ? { routes: routesMap } : {}), ...(instagram && list.includes('instagram') && media !== 'story' ? { instagram } : {}), ...(Object.keys(chamadas).length ? { ctas: chamadas } : {}), ...(clipCv ? { covers: clipCv } : {}) }),
-          target.kind === 'photo' ? target.covers[0].id : target.coverId, scheduledAt || null, review ? 'revisao' : (scheduledAt ? 'agendado' : 'enviando'), userId, media, row.coverIds, provider.id]));
+          target.kind === 'photo' ? target.covers[0].id : target.coverId, scheduledAt || null, review ? 'revisao' : (scheduledAt ? 'agendado' : 'enviando'), userId, media, row.coverIds, provider.id,
+          row.episodeId || row.clipId ? null : projectOf(target)])); // sem episódio nem corte (carrossel de notícia), o projeto fica na publicação
     }
     await client.query('COMMIT');
   } catch (err) { await client.query('ROLLBACK').catch(() => {}); throw err; } finally { client.release(); }
@@ -605,7 +606,7 @@ async function resumeAfterOutage({ now = Date.now(), force = false } = {}) {
   if (!force && now - resumeCheckedAt < 2 * 60_000) return [];
   resumeCheckedAt = now;
   const { rows } = await db.query(
-    `SELECT p.*, coalesce(c.project_id, e.project_id) AS project_id FROM episode_publications p
+    `SELECT p.*, coalesce(c.project_id, e.project_id, p.project_id) AS project_id FROM episode_publications p
        LEFT JOIN episode_clips c ON c.id = p.clip_id LEFT JOIN episodes e ON e.id = p.episode_id
       WHERE p.status IN ('erro','parcial') AND p.updated_at > now() - interval '3 days'
         AND coalesce((p.options->>'resumed')::int, 0) < 2

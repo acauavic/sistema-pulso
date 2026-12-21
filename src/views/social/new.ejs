@@ -56,7 +56,7 @@
       </label>
       <% }); } else if (tipo === 'carrossel') { images.carousels.forEach(function (g) { %>
       <label class="pick <%= g.pub ? 'used' : '' %>" data-pick data-ep="<%= g.episode_id || (g.slides[0] && g.slides[0].episode_id) || '' %>" data-find="<%= foldTxt([g.label, epLabel(g)].join(' ')) %>">
-        <input type="radio" name="cover_ids" value="<%= g.slides.map(function (s) { return s.id; }).join(',') %>" data-episode="<%= g.episode_id || (g.slides[0] && g.slides[0].episode_id) || '' %>" required <%= String(pick) === g.slides.map(function (s) { return s.id; }).join(',') ? 'checked' : '' %> data-title="<%= g.label || 'Carrossel' %>" data-cover="<%= g.slides[0] && g.slides[0].kind !== 'entrega' ? g.slides[0].id : '' %>">
+        <input type="radio" name="cover_ids" value="<%= g.slides.map(function (s) { return s.id; }).join(',') %>" data-episode="<%= g.episode_id || (g.slides[0] && g.slides[0].episode_id) || '' %>" required <%= String(pick) === g.slides.map(function (s) { return s.id; }).join(',') ? 'checked' : '' %> data-title="<%= g.label || 'Carrossel' %>"<% if (g.caption) { %> data-caption="<%= g.caption %>"<% } %> data-cover="<%= g.slides[0] && g.slides[0].kind !== 'entrega' ? g.slides[0].id : '' %>">
         <span class="slides"><% g.slides.slice(0, 3).forEach(function (s) { %><img src="/capas/<%= s.id %>/imagem?w=640" alt="" loading="lazy"><% }) %></span>
         <strong><%= g.label || 'Carrossel' %></strong>
         <span class="small muted"><%= epLabel(g) %> · <span class="mono"><%= g.slides.length %></span> slides</span>

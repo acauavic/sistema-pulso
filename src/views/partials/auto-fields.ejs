@@ -6,6 +6,7 @@
 <% var bulkMode = typeof bulk !== 'undefined' && bulk; %>
 <details class="cta-box auto-box" data-auto-box<%= auto.on ? ' open' : '' %>>
   <summary><span class="cta-box-title">Automação no Instagram</span> <span class="small muted">quem comentar a palavra recebe o link no direct</span></summary>
+  <% if (auto.newsletterMissing) { %><p class="notice notice-bad small">Falta o link da newsletter (Social &gt; Automações). Sem ele, quem comentar NEWS não recebe o direct.</p><% } %>
   <% if (!auto.heard) { %><p class="notice small">Falta ligar o aviso de comentários da Outstand (Integrações &gt; Comentários e directs). Sem ele, a automação fica criada, mas não responde.</p><% } %>
   <label class="check"><input type="checkbox" name="auto_on" value="1" data-auto-on<%= auto.on ? ' checked' : '' %>> Responder no direct quem comentar a palavra</label>
   <div class="grid-2 tight">
@@ -19,7 +20,7 @@
   <p class="small muted m-0">
     <span class="mono">{episodio}</span> é o link do episódio no YouTube<%= auto.linkSet.youtube_channel ? ' (antes da estreia, o do canal)' : '' %> ·
     <span class="mono">{comunidade}</span> <%= auto.linkSet.whatsapp_community ? 'a comunidade no WhatsApp' : '(sem link cadastrado: a linha não vai)' %> ·
-    <span class="mono">{canal}</span> · <span class="mono">{spotify}</span> · <span class="mono">{convidado}</span>.
+    <span class="mono">{canal}</span> · <span class="mono">{spotify}</span> · <span class="mono">{convidado}</span> · <span class="mono">{newsletter}</span> <%= auto.linkSet.newsletter ? 'a newsletter' : '(sem link cadastrado: a linha não vai)' %>.
     Links em Social &gt; Automações. O texto vai com os links clicáveis; o Instagram não deixa botão na primeira mensagem para quem não segue.
   </p>
   <label>Resposta no comentário <small class="muted">(opcional, pública)</small><input type="text" name="auto_resposta" maxlength="300" placeholder="ex.: Te mandei no direct."></label>

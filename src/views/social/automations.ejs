@@ -13,6 +13,7 @@
     <dt>Canal do YouTube</dt><dd class="mono small"><%= links.youtube_channel || 'não cadastrado' %></dd>
     <dt>Comunidade no WhatsApp</dt><dd class="mono small"><%= links.whatsapp_community || 'não cadastrado' %></dd>
     <dt>Spotify</dt><dd class="mono small"><%= links.spotify_show || 'não cadastrado' %></dd>
+    <dt>Newsletter</dt><dd class="mono small"><%= links.newsletter || 'não cadastrado' %></dd>
   </dl>
   <p class="small muted m-0">Na hora de publicar, ligue "Automação no Instagram": quem comentar a palavra recebe a mensagem com esses links.<%= outstandLive ? '' : ' A Outstand está em modo de teste: as respostas são só simuladas.' %></p>
 </section>
@@ -44,6 +45,7 @@
     <label>Canal do YouTube<input type="url" name="youtube_channel" value="<%= links.youtube_channel %>" placeholder="https://www.youtube.com/@..."></label>
     <label>Comunidade no WhatsApp<input type="url" name="whatsapp_community" value="<%= links.whatsapp_community %>" placeholder="https://chat.whatsapp.com/..."></label>
     <label>Spotify (o podcast)<input type="url" name="spotify_show" value="<%= links.spotify_show %>" placeholder="https://open.spotify.com/show/..."></label>
+    <label>Newsletter (pulso.news)<input type="url" name="newsletter" value="<%= links.newsletter %>" placeholder="ex.: https://pulso.news/assinar"><span class="field-help">Vai no direct de quem comentar NEWS nos carrosséis de notícia. Sem o link, o direct desses posts não sai.</span></label>
     <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
   </form>
 </dialog>
