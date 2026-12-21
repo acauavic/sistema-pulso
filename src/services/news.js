@@ -215,16 +215,53 @@ ${articleText ? `Texto da matéria (pode estar incompleto):\n"""\n${articleText}
 ${single ? 'É um post único (uma imagem só): o que importa é o título da capa, curto e forte, e a legenda, que conta a notícia. Em slides, escreva 1 slide com o resumo do fato.' : `Escreva o carrossel na versão ${version}: exatamente ${n} slide${n > 1 ? 's' : ''} de miolo${n === 1 ? ' (o resumo do fato e por que importa)' : ' (1: o que aconteceu; 2: por que importa, com o número se houver; 3: o que muda na prática)'}. A capa e a chamada final já são do modelo; não as escreva nos slides.`}`;
 }
 
-// Texto da matéria para o Claude (só o que está em <p>; até ~12 mil caracteres).
-async function articleText(url) {
+const decode = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+
+// A página da matéria: o texto para o Claude (só o que está em <p>; até ~12 mil caracteres) e o crédito da foto, quando a página diz.
+async function articlePage(url) {
   try {
     const res = await require('./linkPreview').fetchBytes(url, { maxBytes: 1_500_000 });
-    if (!res || res.status >= 400) return '';
+    if (!res || res.status >= 400) return { text: '', credit: '' };
     const html = res.body.toString('utf8');
-    const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim())
-      .filter((p) => p.length > 60);
-    return paras.join('\n').slice(0, 12_000);
-  } catch { return ''; }
+    const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => decode(m[1])).filter((p) => p.length > 60);
+    return { text: paras.join('\n').slice(0, 12_000), credit: creditOf(html) };
+  } catch { return { text: '', credit: '' }; }
+}
+const articleText = async (url) => (await articlePage(url)).text;
+
+// "Foto: Fernando Frazão/Agência Brasil" na descrição da imagem (og:image:alt, twitter:image:alt) ou na legenda (figcaption).
+function creditOf(html) {
+  const metas = [...html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image:alt|twitter:image:alt)["'][^>]*>/gi)].map((m) => (m[0].match(/content=["']([^"']*)["']/i) || [])[1] || '');
+  const caps = [...html.matchAll(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/gi)].map((m) => m[1]);
+  for (const t of [...metas, ...caps]) {
+    const m = decode(t).match(/(?:(?:Fotos?|Imagem|Crédito)\s*:|©)\s*([^|\n]{3,80})/i);
+    if (m) return clean(m[1].replace(/[.\s]+$/, ''), 80);
+  }
+  return '';
+}
+
+// Foto de agência que só licencia para o veículo (ou com "proibida reprodução" no crédito): não vai para o pulso.news.
+const RESTRICTED = /proibida|reprodução não autorizada|reuters|\bafp\b|\bap photo\b|associated press|getty|\befe\b|folhapress|estadão conteúdo|shutterstock/i;
+const restricted = (credit) => RESTRICTED.test(String(credit || ''));
+
+// A imagem é um card de texto ou um logotipo (fundo de uma cor só), e não uma foto? Fotos ficam abaixo de 15% numa cor; cards passam de 80%.
+async function isGraphic(buffer) {
+  const { createCanvas, loadImage } = require('@napi-rs/canvas');
+  const im = await loadImage(buffer); const c = createCanvas(64, 64); const x = c.getContext('2d');
+  x.drawImage(im, 0, 0, 64, 64);
+  const d = x.getImageData(0, 0, 64, 64).data; const count = new Map();
+  for (let i = 0; i < d.length; i += 4) { const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4); count.set(k, (count.get(k) || 0) + 1); }
+  return Math.max(...count.values()) / 4096 > 0.35;
+}
+
+// Onde a foto se apoia no corte: o centro dos rostos (os maiores), quando a IA leu os rostos. Sem rosto, o corte fica no meio.
+function focusOf(faces) {
+  if (!faces?.length) return null;
+  const big = Math.max(...faces.map((f) => f.w * f.h));
+  const keep = faces.filter((f) => f.w * f.h >= big * 0.25);
+  const x0 = Math.min(...keep.map((f) => f.x)); const x1 = Math.max(...keep.map((f) => f.x + f.w));
+  const y0 = Math.min(...keep.map((f) => f.y)); const y1 = Math.max(...keep.map((f) => f.y + f.h));
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }
 
 async function photoOf(item, requestId) {
@@ -232,20 +269,21 @@ async function photoOf(item, requestId) {
   try {
     const res = await require('./linkPreview').fetchBytes(item.image_url, { accept: 'image/*', maxBytes: 12 * 1024 * 1024 });
     if (!res || res.status >= 400 || !res.body?.length) return null;
-    const frame = await require('./coverStore').addCustomImage(null, { buffer: res.body, requestId, analyze: false });
+    if (await isGraphic(res.body)) return { graphic: true };
+    const frame = await require('./coverStore').addCustomImage(null, { buffer: res.body, requestId, analyze: true }); // lê os rostos quando o Gemini está ligado
     if (frame.error) return null;
-    return { ref: `f${frame.id}`, w: frame.width, h: frame.height, frame };
+    return { ref: `f${frame.id}`, w: frame.width, h: frame.height, frame, focus: focusOf(frame.analysis?.rostos) || undefined };
   } catch { return null; }
 }
 
 const dateLabel = (d) => { const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}.${m}.${y}`; };
 
 // Monta os slides do modelo a partir do texto escrito (função pura: a tela e os testes usam).
-function slidesFor(item, written, model, photo) {
+function slidesFor(item, written, model, photo, credit = '') {
   const number = clean(written.numero, 12);
   return nd.buildCarousel(model, {
     headline: clean(written.titulo_capa, 160) || item.title,
-    kicker: clean(written.editoria, 40) || item.kicker || 'Saúde', source: item.source, date: dateLabel(item.day),
+    kicker: clean(written.editoria, 40) || item.kicker || 'Saúde', source: item.source, date: dateLabel(item.day), credit: photo ? credit : '',
     number: number || item.number || '', keyword: KEYWORD, photo,
     slides: (written.slides || []).slice(0, VERSIONS[item.version || 'completa'].slides).map((s) => ({ label: clean(s.rotulo, 40) || 'O que aconteceu', number: clean(s.numero, 12), title: clean(s.titulo, 90), text: clean(s.texto, 400) })),
   });
@@ -255,8 +293,8 @@ async function generate(itemId, { userId = null } = {}) {
   const item = await get(itemId);
   if (!item || item.status !== 'aprovada') return null;
   const store = require('./coverStore');
-  const text = await articleText(item.url);
-  const written = await claude.json({ system: WRITE_SYSTEM, prompt: writePrompt(item, item.version, text, item.model), schema: SCHEMA });
+  const page = await articlePage(item.url);
+  const written = await claude.json({ system: WRITE_SYSTEM, prompt: writePrompt(item, item.version, page.text, item.model), schema: SCHEMA });
   // o pedido de conteúdo é o dono do carrossel: projeto, revisão e o caminho de publicar que já existe
   let requestId = item.request_id;
   if (!requestId) {
@@ -270,10 +308,17 @@ async function generate(itemId, { userId = null } = {}) {
     await db.query("UPDATE content_requests SET status = 'revisao', updated_at = now() WHERE id = $1", [requestId]);
     await db.query("DELETE FROM episode_covers WHERE request_id = $1 AND kind = 'carousel'", [requestId]);
   }
-  const photo = await photoOf(item, requestId);
-  const slides = slidesFor(item, written, item.model, photo);
-  const buffers = photo ? await store.imageBuffers([{ ref: photo.ref, storage_key: photo.frame.storage_key }], [photo.ref]) : {};
   const warnings = [];
+  const blocked = restricted(page.credit);
+  if (blocked) warnings.push(`A foto da matéria tem reprodução restrita (${page.credit}): a capa saiu sem foto. Se quiser uma, ponha no editor, em Foto e fundo.`);
+  const found = blocked ? null : await photoOf(item, requestId);
+  if (found?.graphic || blocked) {
+    if (found?.graphic) warnings.push('A imagem da matéria era um card com texto, não uma foto: a capa saiu sem foto. Se quiser uma, ponha no editor, em Foto e fundo.');
+    await db.query('UPDATE news_items SET image_url = NULL WHERE id = $1', [item.id]);
+  }
+  const photo = found?.graphic ? null : found;
+  const slides = slidesFor(item, written, item.model, photo, page.credit);
+  const buffers = photo ? await store.imageBuffers([{ ref: photo.ref, storage_key: photo.frame.storage_key }], [photo.ref]) : {};
   for (const [i, s] of slides.entries()) {
     const res = await store.render(s.spec, buffers, {});
     warnings.push(...s.issues);
@@ -331,4 +376,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, SCHEMA };
+module.exports = { MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, articlePage, creditOf, restricted, isGraphic, focusOf, SCHEMA };

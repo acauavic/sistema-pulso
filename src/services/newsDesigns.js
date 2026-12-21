@@ -26,6 +26,12 @@ const THEMES = {
 const PLUM = { bg: BRAND.plum, fg: BRAND.white, accent: BRAND.lime, mute: '#B9A6E8', line: '#45306E', alt: '#24153F' }; // fecho do boletim
 
 const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+// "Fonte: Agência Brasil · Foto: Fernando Frazão" (a agência do crédito sai quando é a mesma da fonte).
+const sourceLine = (n) => {
+  let c = tidy(n.credit);
+  if (c && n.source) c = c.replace(new RegExp(`\\s*/\\s*${tidy(n.source).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '');
+  return `Fonte: ${tidy(n.source)}${c ? ` · Foto: ${c}` : ''}`;
+};
 const pad2 = (n) => String(n).padStart(2, '0');
 
 const text = (id, str, x, y, w, size, o = {}) => ({
@@ -71,6 +77,14 @@ function footer(t, index, total, { last = false, logo = true } = {}) {
 
 
 // ------------------------------------------------------------------ capas
+// Capa sem foto: o bloco editoria + título + fonte desce para perto do rodapé (sem foto em cima, ele ficava colado no alto).
+function anchorLow(layers, bottom = H - 250) {
+  const block = layers.filter((l) => ['editoria', 'titulo', 'fonte'].includes(l.id));
+  const fonte = block.find((l) => l.id === 'fonte');
+  const shift = Math.max(0, bottom - (fonte.y + 30));
+  for (const l of block) l.y += shift;
+}
+
 function coverManchete(n, total) {
   const t = THEMES.manchete; const issues = [];
   const photoH = n.photo ? 780 : 0;
@@ -79,15 +93,16 @@ function coverManchete(n, total) {
     layers.push(photo(n.photo, 0, 0, W, photoH + 120));
     layers.push({ id: 'escurecer', type: 'gradient', role: 'deco', x: 0, y: photoH - 360, w: W, h: 481, dir: 'down', stops: [[0, 'rgba(10,10,10,0)'], [0.75, 'rgba(10,10,10,0.92)'], [1, BRAND.black]] });
     layers.push({ id: 'topo', type: 'gradient', role: 'deco', x: 0, y: 0, w: W, h: 260, dir: 'down', stops: [[0, 'rgba(10,10,10,0.8)'], [0.45, 'rgba(10,10,10,0.5)'], [1, 'rgba(10,10,10,0)']] });
-  }
+  } else layers.push({ id: 'pontos', type: 'dots', role: 'deco', x: 0, y: 0, w: W, h: H, step: 44, r: 2.5, color: '#1C1C1C' });
   layers.push(wordmark(M, 72, 46, t.fg));
   layers.push(mono('selo', tidy(n.date), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }));
   const top = n.photo ? photoH - 110 : 360;
   layers.push(mono('editoria', `[ ${tidy(n.kicker)} ]`, M, top, W - 2 * M, 30, t.accent));
-  const title = fit('titulo', n.headline, { x: M, y: top + 62, w: W - 2 * M, h: H - 220 - (top + 62) - 70 }, { max: n.photo ? 100 : 124, min: 56, color: t.fg, maxLines: n.photo ? 4 : 6 });
+  const title = fit('titulo', n.headline, { x: M, y: top + 62, w: W - 2 * M, h: H - 220 - (top + 62) - 70 }, { max: n.photo ? 100 : 104, min: 56, color: t.fg, maxLines: n.photo ? 4 : 6 });
   if (!title.fits) issues.push('O título não coube: encurte para caber em até 4 linhas.');
   layers.push(title.layer);
-  layers.push(mono('fonte', `Fonte: ${n.source}`, M, top + 62 + title.height + 30, W - 2 * M, 24, t.mute));
+  layers.push(mono('fonte', sourceLine(n), M, top + 62 + title.height + 30, W - 2 * M, 24, t.mute));
+  if (!n.photo) anchorLow(layers);
   layers.push(...footer(t, 0, total, { logo: false }));
   return { spec: { format: 'post_4x5', width: W, height: H, bg: { kind: 'solid', color: t.bg }, layers }, issues };
 }
@@ -105,10 +120,11 @@ function coverBoletim(n, total) {
     y += 560 + 44;
   } else y += 120;
   layers.push(mono('editoria', `[ ${tidy(n.kicker)} ]`, M, y, W - 2 * M, 28, t.accent));
-  const title = fit('titulo', n.headline, { x: M, y: y + 52, w: W - 2 * M, h: H - 200 - (y + 52) - 50 }, { max: n.photo ? 80 : 116, min: 50, color: t.fg, maxLines: n.photo ? 4 : 6 });
+  const title = fit('titulo', n.headline, { x: M, y: y + 52, w: W - 2 * M, h: H - 200 - (y + 52) - 50 }, { max: n.photo ? 80 : 96, min: 50, color: t.fg, maxLines: n.photo ? 4 : 6 });
   if (!title.fits) issues.push('O título não coube: encurte para caber em até 4 linhas.');
   layers.push(title.layer);
-  layers.push(mono('fonte', `Fonte: ${n.source}`, M, y + 52 + title.height + 24, W - 2 * M, 24, t.mute));
+  layers.push(mono('fonte', sourceLine(n), M, y + 52 + title.height + 24, W - 2 * M, 24, t.mute));
+  if (!n.photo) anchorLow(layers);
   layers.push(...footer(t, 0, total, { logo: false }));
   return { spec: { format: 'post_4x5', width: W, height: H, bg: { kind: 'solid', color: t.bg }, layers }, issues };
 }
@@ -131,7 +147,7 @@ function coverDestaque(n) {
   title.layer.y = Math.round(bottom - title.height);
   layers.push(mono('editoria', `[ ${tidy(n.kicker)} ]`, M, title.layer.y - 62, W - 2 * M, 28, t.accent, { align: 'center' }));
   layers.push(title.layer);
-  layers.push(mono('fonte', `Fonte: ${n.source}`, M, bottom + 40, W - 2 * M, 24, t.mute, { align: 'center' }));
+  layers.push(mono('fonte', sourceLine(n), M, bottom + 40, W - 2 * M, 24, t.mute, { align: 'center' }));
   return { spec: { format: 'post_4x5', width: W, height: H, bg: { kind: 'solid', color: t.bg }, layers }, issues };
 }
 

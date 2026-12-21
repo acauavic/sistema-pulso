@@ -17,7 +17,9 @@ describe('notícias da saúde', () => {
   const sent = []; let reply = null;
   const REAL = 'https://agenciabrasil.ebc.com.br/saude/noticia/2026-12/sus-teste-hpv';
   const REAL2 = 'https://www.gov.br/saude/pt-br/assuntos/noticias/2026/dezembro/vacina';
-  const PHOTO = (() => { const c = createCanvas(1200, 800); const x = c.getContext('2d'); x.fillStyle = '#5a7a8a'; x.fillRect(0, 0, 1200, 800); return c.toBuffer('image/jpeg'); })();
+  // foto com textura (gradiente + manchas), como uma foto de verdade; a de uma cor só é um card e fica de fora
+  const PHOTO = (() => { const c = createCanvas(1200, 800); const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1200, 800); g.addColorStop(0, '#9fb8c4'); g.addColorStop(0.5, '#4f6f80'); g.addColorStop(1, '#1d2a33'); x.fillStyle = g; x.fillRect(0, 0, 1200, 800); for (let i = 0; i < 300; i += 1) { x.fillStyle = `hsl(${(i * 37) % 360} 40% ${20 + (i * 13) % 60}%)`; x.fillRect((i * 97) % 1200, (i * 53) % 800, 40, 30); } return c.toBuffer('image/jpeg'); })();
+  const CARD = (() => { const c = createCanvas(1200, 630); const x = c.getContext('2d'); x.fillStyle = '#0f1a24'; x.fillRect(0, 0, 1200, 630); x.fillStyle = '#fff'; x.font = 'bold 60px sans-serif'; x.fillText('Título da matéria', 60, 300); return c.toBuffer('image/jpeg'); })();
 
   const searchReply = () => ({
     id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn',
@@ -209,6 +211,19 @@ describe('notícias da saúde', () => {
       assert.match(t, /falta a chave do Claude/);
       await assert.rejects(news.fetchDay(1, { day: '2026-12-23' }), /falta a chave/);
     } finally { config.anthropicConfigured = true; }
+  });
+
+  it('foto da matéria: card de texto fica de fora, crédito vem da página e agência restrita não entra', async () => {
+    assert.equal(await news.isGraphic(CARD), true, 'card com fundo de uma cor só');
+    assert.equal(await news.isGraphic(PHOTO), false);
+    assert.equal(news.creditOf('<meta name="twitter:image:alt" content="Rio (RJ) – A gestante fala. Foto: Fernando Frazão/Agência Brasil" />'), 'Fernando Frazão/Agência Brasil');
+    assert.equal(news.creditOf('<figcaption class="credito-foto">© Gustavo Gloria/MS</figcaption>'), 'Gustavo Gloria/MS');
+    assert.equal(news.restricted('REUTERS/Arlette Bashizi/Proibida reprodução'), true);
+    assert.equal(news.restricted('Fernando Frazão/Agência Brasil'), false);
+    const [cover] = nd.buildCarousel('destaque', { headline: 'T', kicker: 'K', source: 'Agência Brasil', credit: 'Fernando Frazão/Agência Brasil', photo: { ref: 'p', w: 10, h: 10 } });
+    assert.equal(cover.spec.layers.find((l) => l.id === 'fonte').text, 'Fonte: Agência Brasil · Foto: Fernando Frazão');
+    const f = news.focusOf([{ x: 0.6, y: 0.2, w: 0.1, h: 0.2 }]);
+    assert.ok(Math.abs(f.x - 0.65) < 1e-9 && Math.abs(f.y - 0.3) < 1e-9, 'o corte se apoia no centro do rosto');
   });
 
   it('os modelos montam a capa, o miolo e a chamada (Destaque: só a capa), com e sem foto', () => {
