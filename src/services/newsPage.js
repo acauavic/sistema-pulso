@@ -97,11 +97,14 @@ const RESTRICTED = /reprodu[çc][ãa]o(?! (?:assistida|humana|sexual|animal|medi
 const AP = /(?:^|\/ ?|: ?|, ?)AP\b|\bAP (?:Photo|Images)\b/; // só em maiúsculas
 const restricted = (t) => RESTRICTED.test(String(t || '')) || AP.test(String(t || ''));
 
+// O pedaço do texto que mostra a restrição (numa legenda longa, o nome da agência costuma vir no fim).
+const why = (t) => { const i = Math.max(0, t.search(RESTRICTED), t.search(AP)); return clean(t.slice(Math.max(0, i - 30), i + 40), 80); };
+
 // A página inteira, para gerar o post. `blocked`: a frase que mostra que a foto é restrita (vale o texto todo, não só o crédito).
 function read(html, url) {
   const h = String(html || '').slice(0, 1_500_000); const texts = photoTexts(h); const bad = texts.find(restricted); const credit = creditFrom(texts);
   const paras = scan.blocks(h, 'p').map((b) => scan.text(b.html)).filter((p) => p.length > 60);
-  return { text: paras.join('\n').slice(0, 12_000), credit, blocked: bad ? clean([credit, creditFrom([bad]), bad].find(restricted), 80) : '', image: bestImage(h, url) };
+  return { text: paras.join('\n').slice(0, 12_000), credit, blocked: bad ? [credit, creditFrom([bad]), why(bad)].find(restricted) || 'crédito restrito' : '', image: bestImage(h, url) };
 }
 
 module.exports = { sameStory, isHome, dateOf, publishedOf, bestImage, samePhoto, creditOf, restricted, read };

@@ -309,6 +309,7 @@ describe('notícias da saúde', () => {
   it('crédito: reconhece os formatos dos sites e barra a foto restrita em qualquer deles', () => {
     const cap = (t) => page.read(`<figcaption>${t}</figcaption>`, 'https://x.com/a');
     for (const t of ['Dado Ruvic - 10.mar.2021/Reuters', 'Crédito, Getty Images', 'Reprodução/TV Globo', 'Créditos: AFP', 'Foto de Dado Ruvic/Reuters', 'Foto: Rebecca Blackwell/AP', 'Foto: Reprodu&ccedil;&atilde;o/Instagram', '© REUTERS/Arlette Bashizi/Proibida reprodução']) assert.ok(cap(t).blocked, t);
+    assert.match(cap(`${'Remédio usado no tratamento de uma doença rara em crianças pequenas, '.repeat(2)}visto em um hospital de São Paulo (Reuters)`).blocked, /Reuters/, 'o aviso mostra a agência mesmo em legenda longa');
     for (const [t, c] of [['Rovena Rosa/Agência Brasil', 'Rovena Rosa/Agência Brasil'], ['Posto de saúde em Brasília. Foto: Marcelo Camargo/Agência Brasil', 'Marcelo Camargo/Agência Brasil'], ['Imagem: médico aplica vacina em criança no posto', ''], ['Clínica de reprodução assistida em São Paulo', ''], ['Equipe da UPA no CAPS', '']]) { assert.equal(cap(t).credit, c, t); assert.equal(cap(t).blocked, '', t); }
     assert.equal(page.creditOf(`<meta property="og:image:alt" content="Copo d'água > meio cheio. Foto: Ana Sá/MS">`), 'Ana Sá/MS', 'apóstrofo e > dentro das aspas');
   });
