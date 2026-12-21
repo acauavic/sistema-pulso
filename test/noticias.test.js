@@ -234,7 +234,9 @@ describe('notícias da saúde', () => {
     assert.equal(news.creditOf('<meta name="twitter:image:alt" content="Rio (RJ) – A gestante fala. Foto: Fernando Frazão/Agência Brasil" />'), 'Fernando Frazão/Agência Brasil');
     assert.equal(news.creditOf('<figcaption class="credito-foto">© Gustavo Gloria/MS</figcaption>'), 'Gustavo Gloria/MS');
     assert.equal(news.restricted('REUTERS/Arlette Bashizi/Proibida reprodução'), true);
+    assert.equal(news.restricted('Reprodução/TV Globo'), true, 'imagem tirada da TV');
     assert.equal(news.restricted('Fernando Frazão/Agência Brasil'), false);
+    assert.equal(news.restricted('Divulgação/Ministério da Saúde'), false);
     const [cover] = nd.buildCarousel('destaque', { headline: 'T', kicker: 'K', source: 'Agência Brasil', credit: 'Fernando Frazão/Agência Brasil', photo: { ref: 'p', w: 10, h: 10 } });
     assert.equal(cover.spec.layers.find((l) => l.id === 'fonte').text, 'Fonte: Agência Brasil · Foto: Fernando Frazão');
     // foto 2:1 no Destaque (mostra 40% da largura): rosto principal no meio, outro na ponta direita

@@ -306,8 +306,9 @@ function creditOf(html) {
   return '';
 }
 
-// Foto de agência que só licencia para o veículo (ou com "proibida reprodução" no crédito): não vai para o pulso.news.
-const RESTRICTED = /proibida|reprodução não autorizada|reuters|\bafp\b|\bap photo\b|associated press|getty|\befe\b|folhapress|estadão conteúdo|shutterstock/i;
+// Foto de agência que só licencia para o veículo, "Reprodução" (tirada da TV, de rede social, de outro site) ou
+// "proibida reprodução" no crédito: não vai para o pulso.news.
+const RESTRICTED = /proibida|reprodu[çc][ãa]o|tv globo|reuters|\bafp\b|\bap photo\b|associated press|getty|\befe\b|folhapress|estadão conteúdo|shutterstock/i;
 const restricted = (credit) => RESTRICTED.test(String(credit || ''));
 
 // A imagem é um card de texto ou um logotipo (fundo de uma cor só), e não uma foto? Fotos ficam abaixo de 15% numa cor; cards passam de 80%.
