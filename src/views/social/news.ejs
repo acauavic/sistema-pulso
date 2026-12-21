@@ -21,7 +21,7 @@
 
 <% if (!configured) { %><p class="notice notice-bad">A busca de notícias está desligada: falta a chave da IA no servidor (GEMINI_KEY ou ANTHROPIC_API_KEY). A gestão liga.</p><% } %>
 <% if (run && run.status === 'erro') { %><p class="notice notice-bad">A busca de <%= day === today ? 'hoje' : dl(day) %> não terminou: <%= run.error %></p><% } %>
-<% if (running) { %><p class="notice notice-info" data-news-wait><%- icon('clock', 14) %> Buscando as notícias das últimas 24 horas. Leva um ou dois minutos; a lista aparece sozinha.</p><% } else if (generating) { %><span hidden data-news-wait></span><% } %>
+<% if (running) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Buscando as notícias das últimas 24 horas. Leva um ou dois minutos; a lista aparece sozinha.</p><% } else if (generating) { %><span hidden data-news-wait></span><% } %>
 
 <% if (!items.length && !running) { %>
   <div class="empty">
@@ -35,10 +35,11 @@
 <% } else if (items.length) { %>
   <p class="small muted"><span class="mono"><%= items.filter(function (n) { return n.status === 'sugerida'; }).length %></span> para decidir · <span class="mono"><%= items.filter(function (n) { return n.status === 'aprovada'; }).length %></span> aprovadas · <span class="mono"><%= items.filter(function (n) { return n.status === 'descartada'; }).length %></span> descartadas</p>
   <div class="news-list">
+  <% var firstPending = (items.find(function (x) { return x.status === 'sugerida'; }) || {}).id; %>
   <% items.forEach(function (n) { var off = n.status === 'descartada'; %>
     <article class="news-row<%= off ? ' is-off' : '' %>" id="n<%= n.id %>">
       <div class="news-main">
-        <p class="mono small muted m-0"><%= n.kicker ? '[ ' + n.kicker.toUpperCase() + ' ] · ' : '' %><%= n.source %><%= n.number ? ' · ' + n.number : '' %><%= n.image_url ? ' · COM FOTO' : '' %></p>
+        <p class="mono small muted m-0"><%= n.kicker ? '[ ' + n.kicker.toUpperCase() + ' ] · ' : '' %><%= n.source %><%= n.image_url ? ' · COM FOTO' : '' %></p>
         <h3 class="news-title"><%= n.title %></h3>
         <% if (n.summary && !off) { %><p class="news-summary"><%= n.summary %></p><% } %>
         <% if (n.why && !off) { %><p class="small muted m-0"><%= n.why %></p><% } %>
@@ -53,13 +54,13 @@
           <span class="badge b-gray">descartada</span>
           <% if (canWork) { %><form method="post" action="/social/noticias/<%= n.id %>/descartar" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="desfazer" value="1"><button class="link small" type="submit">desfazer</button></form><% } %>
         <% } else if (canWork) { %>
-          <button class="btn sm" type="button" data-modal-open="modal-n<%= n.id %>" <%= configured ? '' : 'disabled' %>><%- icon('check', 14) %> Aprovar</button>
+          <button class="btn <%= n.id === firstPending ? 'primary ' : '' %>sm" type="button" data-modal-open="modal-n<%= n.id %>" <%= configured ? '' : 'disabled' %>><%- icon('check', 14) %> Aprovar</button>
           <form method="post" action="/social/noticias/<%= n.id %>/descartar" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small" type="submit">descartar</button></form>
         <% } %>
       </div>
     </article>
     <% if (canWork && configured && n.status !== 'descartada' && n.gen_status !== 'gerando') { %>
-    <dialog class="modal" id="modal-n<%= n.id %>" aria-labelledby="m-n<%= n.id %>-h">
+    <dialog class="modal news-modal" id="modal-n<%= n.id %>" aria-labelledby="m-n<%= n.id %>-h">
       <form method="post" action="/social/noticias/<%= n.id %>/aprovar" class="stack" data-busy="Pedindo…" data-when-form>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <h2 id="m-n<%= n.id %>-h">Post desta notícia</h2>

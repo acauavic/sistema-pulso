@@ -3,5 +3,10 @@
   if (!document.querySelector('[data-news-wait]')) return;
   const n = Number(sessionStorage.getItem('pulso-noticias-espera') || 0);
   if (n >= 30) { sessionStorage.removeItem('pulso-noticias-espera'); return; }
-  setTimeout(() => { sessionStorage.setItem('pulso-noticias-espera', String(n + 1)); window.location.reload(); }, 8000);
+  // não recarrega com uma janela aberta ou alguém escrevendo: espera e tenta de novo (a escolha e o foco não se perdem)
+  const tick = () => {
+    if (document.querySelector('dialog[open]') || document.activeElement?.closest('form')) { setTimeout(tick, 4000); return; }
+    sessionStorage.setItem('pulso-noticias-espera', String(n + 1)); window.location.reload();
+  };
+  setTimeout(tick, 8000);
 })();

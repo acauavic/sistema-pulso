@@ -203,7 +203,7 @@ async function day(projectIds, d = dayBR()) {
   const ids = (projectIds || []).map(Number);
   const [{ rows: items }, { rows: runs }, { rows: days }] = await Promise.all([
     db.query(`SELECT n.*, to_char(n.day, 'YYYY-MM-DD') AS day, r.status AS request_status FROM news_items n LEFT JOIN content_requests r ON r.id = n.request_id
-               WHERE n.project_id = ANY($1::int[]) AND n.day = $2 ORDER BY (n.status = 'descartada'), n.id`, [ids, d]),
+               WHERE n.project_id = ANY($1::int[]) AND n.day = $2 ORDER BY CASE n.status WHEN 'sugerida' THEN 0 WHEN 'aprovada' THEN 1 ELSE 2 END, n.id`, [ids, d]),
     db.query('SELECT * FROM news_runs WHERE project_id = ANY($1::int[]) AND day = $2', [ids, d]),
     db.query("SELECT to_char(day, 'YYYY-MM-DD') AS day, count(*)::int AS n FROM news_items WHERE project_id = ANY($1::int[]) GROUP BY day ORDER BY day DESC LIMIT 14", [ids]),
   ]);
