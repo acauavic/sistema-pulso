@@ -155,6 +155,7 @@ async function discard(item, userId, undo = false) {
 async function approve(item, { model, version, userId }) {
   if (!MODELS[model]) throw new Error('Escolha o modelo do carrossel.');
   if (item.request_id && await inPost(item.request_id)) throw new Error('Este carrossel já está num post (em revisão, agendado ou publicado). Cancele o post antes de refazer.');
+  if (MODELS[model].single) version = 'curta'; // post único: a versão não se aplica
   if (!VERSIONS[version]) throw new Error('Escolha a versão do carrossel.');
   if (!config.anthropicConfigured) throw new Error('A geração está desligada: falta a chave do Claude (ANTHROPIC_API_KEY).');
   await db.query(
@@ -179,12 +180,11 @@ Use só fatos que estão na matéria (números, nomes, datas). Se a matéria nã
 
 const SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['titulo_capa', 'editoria', 'numero', 'titulo_numero', 'slides', 'legenda'],
+  required: ['titulo_capa', 'editoria', 'numero', 'slides', 'legenda'],
   properties: {
     titulo_capa: { type: 'string', description: 'Título da capa, até 90 caracteres, com o fato principal' },
     editoria: { type: 'string', description: 'Até 3 palavras' },
     numero: { type: 'string', description: 'O dado principal, até 8 caracteres, ou vazio' },
-    titulo_numero: { type: 'string', description: 'Frase que completa o número na capa do modelo Dado, até 80 caracteres, começando em minúscula; vazio se não houver número' },
     slides: {
       type: 'array', items: {
         type: 'object', additionalProperties: false, required: ['rotulo', 'numero', 'titulo', 'texto'],
@@ -200,8 +200,9 @@ const SCHEMA = {
   },
 };
 
-function writePrompt(item, version, articleText) {
+function writePrompt(item, version, articleText, model) {
   const n = VERSIONS[version].slides;
+  const single = Boolean(MODELS[model]?.single);
   return `Notícia aprovada para o pulso.news.
 Título: ${item.title}
 Veículo: ${item.source}
@@ -211,7 +212,7 @@ Por que interessa: ${item.why || '(não informado)'}
 
 ${articleText ? `Texto da matéria (pode estar incompleto):\n"""\n${articleText}\n"""` : 'Não foi possível ler a matéria: use só o título e o resumo acima e não acrescente nenhum dado.'}
 
-Escreva o carrossel na versão ${version}: exatamente ${n} slide${n > 1 ? 's' : ''} de miolo${n === 1 ? ' (o resumo do fato e por que importa)' : ' (1: o que aconteceu; 2: por que importa, com o número se houver; 3: o que muda na prática)'}. A capa e a chamada final já são do modelo; não as escreva nos slides.`;
+${single ? 'É um post único (uma imagem só): o que importa é o título da capa, curto e forte, e a legenda, que conta a notícia. Em slides, escreva 1 slide com o resumo do fato.' : `Escreva o carrossel na versão ${version}: exatamente ${n} slide${n > 1 ? 's' : ''} de miolo${n === 1 ? ' (o resumo do fato e por que importa)' : ' (1: o que aconteceu; 2: por que importa, com o número se houver; 3: o que muda na prática)'}. A capa e a chamada final já são do modelo; não as escreva nos slides.`}`;
 }
 
 // Texto da matéria para o Claude (só o que está em <p>; até ~12 mil caracteres).
@@ -241,12 +242,11 @@ const dateLabel = (d) => { const [y, m, dd] = String(d).slice(0, 10).split('-');
 
 // Monta os slides do modelo a partir do texto escrito (função pura: a tela e os testes usam).
 function slidesFor(item, written, model, photo) {
-  const dado = model === 'dado';
   const number = clean(written.numero, 12);
   return nd.buildCarousel(model, {
-    headline: clean(dado && number && written.titulo_numero ? written.titulo_numero : written.titulo_capa, 160) || item.title,
+    headline: clean(written.titulo_capa, 160) || item.title,
     kicker: clean(written.editoria, 40) || item.kicker || 'Saúde', source: item.source, date: dateLabel(item.day),
-    number: number || item.number || '', keyword: KEYWORD, photo: dado ? null : photo,
+    number: number || item.number || '', keyword: KEYWORD, photo,
     slides: (written.slides || []).slice(0, VERSIONS[item.version || 'completa'].slides).map((s) => ({ label: clean(s.rotulo, 40) || 'O que aconteceu', number: clean(s.numero, 12), title: clean(s.titulo, 90), text: clean(s.texto, 400) })),
   });
 }
@@ -256,7 +256,7 @@ async function generate(itemId, { userId = null } = {}) {
   if (!item || item.status !== 'aprovada') return null;
   const store = require('./coverStore');
   const text = await articleText(item.url);
-  const written = await claude.json({ system: WRITE_SYSTEM, prompt: writePrompt(item, item.version, text), schema: SCHEMA });
+  const written = await claude.json({ system: WRITE_SYSTEM, prompt: writePrompt(item, item.version, text, item.model), schema: SCHEMA });
   // o pedido de conteúdo é o dono do carrossel: projeto, revisão e o caminho de publicar que já existe
   let requestId = item.request_id;
   if (!requestId) {

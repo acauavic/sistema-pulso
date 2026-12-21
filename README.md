@@ -454,7 +454,7 @@ nada sai para as redes** (posts, edições, respostas e directs ficam como "simu
 - **Notícias** (`/social/noticias`, `src/routes/news.js`, `src/services/news.js`, módulo `noticias` do projeto; hoje só o Pulso):
   toda manhã (`NEWS_HOUR`, padrão 6h de Brasília; rotina `noticias`) o Claude busca na web as notícias de saúde das últimas 24 h e
   sugere até 8 (`news_items`, uma rodada por dia em `news_runs`; "Buscar de novo" refaz sem duplicar). Só entra link que veio do
-  resultado da busca. Aprovar pede o carrossel (modelo Manchete, Boletim ou Dado; versão curta ou completa): o trabalho
+  resultado da busca. Aprovar pede o post (carrossel Manchete ou Boletim, versão curta ou completa; ou Destaque, post único com foto cheia): o trabalho
   `noticia_carrossel` lê a matéria, o Claude escreve slides e legenda (JSON estruturado), a foto da matéria (og:image) vira quadro do
   pedido e os slides nascem como capas editáveis de um pedido de conteúdo `carrossel` (`src/services/newsDesigns.js`, assinatura
   `pulso.news`). "Agendar no Novo post" aprova o pedido e abre o Novo post com slides, legenda, chamada e a automação **NEWS**

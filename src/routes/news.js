@@ -99,7 +99,7 @@ router.post('/social/noticias/carrossel/:rid/legenda', requirePerm('social.reque
 router.post('/social/noticias/carrossel/:rid/agendar', requirePerm('social.request'), wrap(async (req, res) => {
   const c = await carouselOf(req, res);
   if (!c) return;
-  if (c.slides.length < 2) { await req.flash('error', 'O carrossel ainda não tem os slides. Espere ficar pronto ou refaça.'); return res.redirect(`/social/noticias/carrossel/${req.params.rid}`); }
+  if (c.slides.length < ((news.MODELS[c.item.model] || {}).single ? 1 : 2)) { await req.flash('error', 'O post ainda não tem as imagens. Espere ficar pronto ou refaça.'); return res.redirect(`/social/noticias/carrossel/${req.params.rid}`); }
   const url = await news.readyToPost(c.item.request_id);
   await audit(req, 'noticias.agendar', 'content_request', c.item.request_id);
   res.redirect(url);

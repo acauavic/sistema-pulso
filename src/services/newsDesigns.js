@@ -1,10 +1,10 @@
 // Modelos do carrossel de notícias da saúde (Instagram do Pulso, 1080×1350). Peça externa: segue o manual de marca do Pulso
 // (preto domina, lime pulsa, plum para o especial, Space Grotesk no título, JetBrains Mono nos dados, Inter no texto).
 // Cada modelo devolve slides no formato do motor de capas (src/public/design/engine.js), então o editor completo abre e mexe
-// em qualquer slide. Três modelos, um por cor da rotação do manual:
-//   - manchete: foto grande + título forte sobre preto (o padrão de todo dia);
-//   - boletim: fundo bone, foto emoldurada, leitura de jornal (notícia de serviço, política pública);
-//   - dado: plum com o número em destaque (notícia que cabe num número: estudo, pesquisa, estatística).
+// em qualquer slide. Três modelos:
+//   - manchete: carrossel, foto grande + título forte sobre preto (o padrão de todo dia);
+//   - boletim: carrossel, fundo bone, foto emoldurada, leitura de jornal (notícia de serviço, política pública);
+//   - destaque: post único, foto cheia, logotipo no alto e manchete centralizada embaixo (notícia rápida, de portal).
 // Sem foto, o modelo continua de pé (a capa vira tipográfica).
 const { engine, measureContext } = require('./covers');
 
@@ -16,13 +16,14 @@ const DISPLAY = FONTS.display; const MONO = FONTS.mono;
 const MODELS = {
   manchete: { label: 'Manchete', hint: 'Foto grande e título forte sobre preto. O padrão do dia a dia.' },
   boletim: { label: 'Boletim', hint: 'Fundo claro e foto emoldurada. Para notícia de serviço e política pública.' },
-  dado: { label: 'Dado', hint: 'O número em destaque sobre plum. Para estudo, pesquisa e estatística.' },
+  destaque: { label: 'Destaque', hint: 'Post único: foto cheia e a manchete centralizada embaixo. Para a notícia rápida.', single: true },
 };
 const THEMES = {
   manchete: { bg: BRAND.black, fg: BRAND.white, accent: BRAND.lime, mute: BRAND.silver, line: '#2A2A2A', alt: BRAND.graphite },
   boletim: { bg: BRAND.bone, fg: BRAND.black, accent: BRAND.plum, mute: BRAND.steel, line: '#D8D3C4', alt: '#E6E1D3', dot: BRAND.plum, suffix: BRAND.steel },
-  dado: { bg: BRAND.plum, fg: BRAND.white, accent: BRAND.lime, mute: '#B9A6E8', line: '#45306E', alt: '#24153F' },
+  destaque: { bg: BRAND.black, fg: BRAND.white, accent: BRAND.lime, mute: BRAND.silver, line: '#2A2A2A', alt: BRAND.graphite },
 };
+const PLUM = { bg: BRAND.plum, fg: BRAND.white, accent: BRAND.lime, mute: '#B9A6E8', line: '#45306E', alt: '#24153F' }; // fecho do boletim
 
 const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -112,24 +113,25 @@ function coverBoletim(n, total) {
   return { spec: { format: 'post_4x5', width: W, height: H, bg: { kind: 'solid', color: t.bg }, layers }, issues };
 }
 
-function coverDado(n, total) {
-  const t = THEMES.dado; const issues = [];
-  // Só tipografia: o número é a imagem. A foto, quando houver, fica para o editor (a pessoa pode pôr se quiser).
-  const layers = [
-    { id: 'pontos', type: 'dots', role: 'deco', x: 0, y: 0, w: W, h: H, step: 44, r: 2.5, color: '#3A2663' },
-    wordmark(M, 72, 46, t.fg),
-    mono('selo', tidy(n.date), W - M - 640, 86, 640, 26, t.fg, { align: 'right' }),
-    mono('editoria', `[ ${tidy(n.kicker)} ]`, M, 250, W - 2 * M, 28, t.mute),
-  ];
-  const num = fit('numero', n.number || '—', { x: M, y: 310, w: W - 2 * M, h: 330 }, { max: 330, min: 140, color: t.accent, tracking: -0.06, lh: 0.95, maxLines: 1 });
-  layers.push(num.layer);
-  const yT = 310 + num.height + 60;
-  const title = fit('titulo', n.headline, { x: M, y: yT, w: W - 2 * M, h: H - 220 - yT - 60 }, { max: 80, min: 48, color: t.fg, maxLines: 5 });
-  if (!title.fits) issues.push('O título não coube: encurte para caber em até 5 linhas.');
+// Post único: a foto ocupa tudo, o logotipo fica centrado no alto e a manchete centrada embaixo, sobre o escuro.
+function coverDestaque(n) {
+  const t = THEMES.destaque; const issues = [];
+  const layers = [];
+  if (n.photo) {
+    layers.push(photo(n.photo, 0, 0, W, H));
+    layers.push({ id: 'escurecer', type: 'gradient', role: 'deco', x: 0, y: Math.round(H * 0.36), w: W, h: H - Math.round(H * 0.36), dir: 'down', stops: [[0, 'rgba(10,10,10,0)'], [0.5, 'rgba(10,10,10,0.82)'], [1, BRAND.black]] });
+    layers.push({ id: 'topo', type: 'gradient', role: 'deco', x: 0, y: 0, w: W, h: 240, dir: 'down', stops: [[0, 'rgba(10,10,10,0.7)'], [1, 'rgba(10,10,10,0)']] });
+  } else layers.push({ id: 'pontos', type: 'dots', role: 'deco', x: 0, y: 0, w: W, h: H, step: 44, r: 2.5, color: '#1C1C1C' });
+  const logo = wordmark(0, 70, 48, t.fg);
+  logo.x = Math.round((W - engine.layerBox(measureContext(), logo).w) / 2);
+  layers.push(logo);
+  const title = fit('titulo', n.headline, { x: M, y: 0, w: W - 2 * M, h: n.photo ? 420 : 640 }, { max: n.photo ? 84 : 104, min: 52, color: t.fg, align: 'center', lh: 1.05, maxLines: n.photo ? 4 : 6 });
+  if (!title.fits) issues.push('O título não coube: encurte para caber em até 4 linhas.');
+  const bottom = H - 128;
+  title.layer.y = Math.round(bottom - title.height);
+  layers.push(mono('editoria', `[ ${tidy(n.kicker)} ]`, M, title.layer.y - 62, W - 2 * M, 28, t.accent, { align: 'center' }));
   layers.push(title.layer);
-  layers.push(mono('fonte', `Fonte: ${n.source}`, M, yT + title.height + 30, W - 2 * M, 24, t.mute));
-  layers.push(...footer(t, 0, total, { logo: false }));
-  if (!n.number) issues.push('O modelo Dado pede um número em destaque (ex.: 37%).');
+  layers.push(mono('fonte', `Fonte: ${n.source}`, M, bottom + 40, W - 2 * M, 24, t.mute, { align: 'center' }));
   return { spec: { format: 'post_4x5', width: W, height: H, bg: { kind: 'solid', color: t.bg }, layers }, issues };
 }
 
@@ -140,7 +142,7 @@ function bodySlide(model, s, index, total) {
   const t = THEMES[model]; const issues = [];
   const top = 230; const bottom = H - 200; const gap = 44;
   const parts = [];
-  if (s.number) parts.push(fit('numero', s.number, { x: M, y: 0, w: W - 2 * M, h: 240 }, { max: 240, min: 110, color: model === 'dado' ? BRAND.lime : t.accent === BRAND.lime ? t.fg : t.accent, tracking: -0.06, lh: 0.95, maxLines: 1 }));
+  if (s.number) parts.push(fit('numero', s.number, { x: M, y: 0, w: W - 2 * M, h: 240 }, { max: 240, min: 110, color: t.accent === BRAND.lime ? t.fg : t.accent, tracking: -0.06, lh: 0.95, maxLines: 1 }));
   if (s.title) parts.push(fit('titulo', s.title, { x: M, y: 0, w: W - 2 * M, h: 320 }, { max: 76, min: 48, color: t.fg, maxLines: 4 }));
   const used = parts.reduce((a, p) => a + p.height + gap, 0);
   const body = fit('texto', s.text, { x: M, y: 0, w: W - 2 * M, h: bottom - top - used }, { font: BODY, max: 54, min: 34, lh: 1.32, tracking: -0.012, color: t.fg, maxLines: 14 });
@@ -156,7 +158,7 @@ function bodySlide(model, s, index, total) {
 
 // Último slide: a chamada para a newsletter. A palavra vai numa tarja (o único lime grande do carrossel).
 function ctaSlide(model, n, total) {
-  const t = model === 'boletim' ? THEMES.dado : THEMES[model]; // o boletim fecha em plum (rotação do manual)
+  const t = model === 'boletim' ? PLUM : THEMES[model]; // o boletim fecha em plum (rotação do manual)
   const keyword = tidy(n.keyword || 'NEWS').toUpperCase();
   const layers = [
     mono('secao', 'Newsletter pulso.news', M, 150, W - 2 * M, 28, t.mute),
@@ -169,12 +171,13 @@ function ctaSlide(model, n, total) {
   return { spec: { format: 'post_4x5', width: W, height: H, bg: { kind: 'solid', color: t.bg }, layers }, issues: [] };
 }
 
-const COVERS = { manchete: coverManchete, boletim: coverBoletim, dado: coverDado };
+const COVERS = { manchete: coverManchete, boletim: coverBoletim, destaque: coverDestaque };
 
 // n: { headline, kicker, source, date, number?, photo?: { ref, w, h, focus? }, keyword?, slides: [{ label, title?, text, number? }] }
-// Devolve [{ spec, issues }] na ordem: capa, miolo, chamada.
+// Devolve [{ spec, issues }] na ordem: capa, miolo, chamada. O modelo de post único devolve só a capa.
 function buildCarousel(model, n) {
   if (!COVERS[model]) throw new Error(`Modelo de carrossel desconhecido: ${model}`);
+  if (MODELS[model].single) return [COVERS[model](n, 1)];
   const slides = (n.slides || []).filter((s) => tidy(s.text));
   const total = slides.length + 2;
   return [

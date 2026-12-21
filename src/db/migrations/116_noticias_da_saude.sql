@@ -26,11 +26,11 @@ CREATE TABLE news_items (
   summary      TEXT,                                -- resumo em 2 ou 3 frases
   why          TEXT,                                -- por que interessa ao público do Pulso
   kicker       TEXT,                                -- editoria curta: SAÚDE PÚBLICA, PESQUISA…
-  number       TEXT,                                -- dado em destaque, se a notícia tiver (modelo Dado)
+  number       TEXT,                                -- dado em destaque, se a notícia tiver
   published_at TIMESTAMPTZ,
   image_url    TEXT,                                -- foto da própria matéria (og:image); direitos a conferir
   status       TEXT NOT NULL DEFAULT 'sugerida' CHECK (status IN ('sugerida', 'aprovada', 'descartada')),
-  model        TEXT CHECK (model IN ('manchete', 'boletim', 'dado')),
+  model        TEXT CHECK (model IN ('manchete', 'boletim', 'destaque')),
   version      TEXT CHECK (version IN ('curta', 'completa')),
   request_id   INTEGER REFERENCES content_requests(id) ON DELETE SET NULL, -- o carrossel gerado
   caption      TEXT,                                -- legenda gerada (a chamada do NEWS vai à parte)

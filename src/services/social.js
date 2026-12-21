@@ -50,7 +50,6 @@ async function availableImages({ includeUsed = false } = {}) {
       ORDER BY c.created_at DESC, c.group_key, c.position LIMIT 400`), board.publicationIndex()]);
   const item = (r) => ({ ...r, label: r.request_title || r.label, pub: board.stateOf(idx.byCover.get(r.id)), score: scoreOf(r) });
   const isPost = (r) => r.kind === 'post_quote' || r.kind === 'post_split' || (r.kind === 'entrega' && r.request_kind === 'post');
-  const posts = rank(rows.filter(isPost).map(item), includeUsed);
   const stories = rank(rows.filter((r) => r.kind === 'entrega' && r.request_kind === 'story').map(item), includeUsed);
   const groups = new Map();
   for (const r of rows.filter((x) => x.kind === 'carousel' || (x.kind === 'entrega' && x.request_kind === 'carrossel'))) {
@@ -58,6 +57,9 @@ async function availableImages({ includeUsed = false } = {}) {
     if (!groups.has(key)) groups.set(key, { key, episode_id: r.episode_id, episode_number: r.episode_number, episode_title: r.episode_title, label: r.request_title || r.label, created_at: r.created_at, score: scoreOf(r), slides: [] });
     groups.get(key).slides.push(r);
   }
+  // notícia no modelo de post único (pulso.news): uma imagem só, que sai como post
+  const singles = [...groups.values()].filter((g) => g.slides.length === 1 && String(g.key).startsWith('noticia-')).map((g) => g.slides[0]);
+  const posts = rank([...rows.filter(isPost), ...singles].map(item), includeUsed);
   const carousels = [...groups.values()].filter((g) => g.slides.length >= 2).map((g) => {
     g.slides.sort((a, b) => a.position - b.position);
     return { ...g, pub: board.stateOfCovers(idx, g.slides.map((x) => x.id)) };

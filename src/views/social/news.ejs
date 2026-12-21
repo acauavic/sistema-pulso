@@ -48,7 +48,7 @@
         <% if (n.status === 'aprovada') { %>
           <% if (n.gen_status === 'gerando') { %><span class="badge b-amber">gerando</span><span class="small muted">Montando o carrossel. Leva cerca de 1 minuto.</span>
           <% } else if (n.gen_status === 'erro') { %><span class="badge b-red">não saiu</span><span class="small bad-text"><%= n.gen_error %></span><% if (canWork) { %><button class="btn sm" type="button" data-modal-open="modal-n<%= n.id %>">Tentar de novo</button><% } %>
-          <% } else if (n.request_id) { %><span class="badge b-green"><%= n.request_status === 'aprovado' ? 'no novo post' : 'carrossel pronto' %></span><span class="mono small muted"><%= (MODELS[n.model] || {}).label %> · <%= (VERSIONS[n.version] || {}).label %></span><a class="btn sm" href="/social/noticias/carrossel/<%= n.request_id %>">Revisar carrossel</a><% } %>
+          <% } else if (n.request_id) { %><% var single = (MODELS[n.model] || {}).single; %><span class="badge b-green"><%= n.request_status === 'aprovado' ? 'no novo post' : (single ? 'post pronto' : 'carrossel pronto') %></span><span class="mono small muted"><%= (MODELS[n.model] || {}).label %> · <%= single ? 'Post único' : (VERSIONS[n.version] || {}).label %></span><a class="btn sm" href="/social/noticias/carrossel/<%= n.request_id %>"><%= single ? 'Revisar post' : 'Revisar carrossel' %></a><% } %>
         <% } else if (off) { %>
           <span class="badge b-gray">descartada</span>
           <% if (canWork) { %><form method="post" action="/social/noticias/<%= n.id %>/descartar" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="desfazer" value="1"><button class="link small" type="submit">desfazer</button></form><% } %>
@@ -60,19 +60,22 @@
     </article>
     <% if (canWork && configured && n.status !== 'descartada' && n.gen_status !== 'gerando') { %>
     <dialog class="modal" id="modal-n<%= n.id %>" aria-labelledby="m-n<%= n.id %>-h">
-      <form method="post" action="/social/noticias/<%= n.id %>/aprovar" class="stack" data-busy="Pedindo…">
+      <form method="post" action="/social/noticias/<%= n.id %>/aprovar" class="stack" data-busy="Pedindo…" data-when-form>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <h2 id="m-n<%= n.id %>-h">Carrossel desta notícia</h2>
+        <h2 id="m-n<%= n.id %>-h">Post desta notícia</h2>
         <p class="small muted m-0"><%= n.title %></p>
         <fieldset class="seg-radio"><legend>Modelo</legend>
           <% Object.keys(MODELS).forEach(function (k) { var def = n.model || (n.number ? 'manchete' : 'manchete'); %><label><input type="radio" name="modelo" value="<%= k %>" <%= def === k ? 'checked' : '' %>><span><%= MODELS[k].label %></span></label><% }) %>
         </fieldset>
         <p class="field-help m-0"><% Object.keys(MODELS).forEach(function (k) { %><strong><%= MODELS[k].label %>:</strong> <%= MODELS[k].hint %> <% }) %></p>
+        <% var multi = Object.keys(MODELS).filter(function (k) { return !MODELS[k].single; }).join(' '); %>
+        <div class="stack" data-when="modelo=<%= multi %>">
         <fieldset class="seg-radio"><legend>Versão</legend>
           <% Object.keys(VERSIONS).forEach(function (k) { %><label><input type="radio" name="versao" value="<%= k %>" <%= (n.version || 'completa') === k ? 'checked' : '' %>><span><%= VERSIONS[k].label %></span></label><% }) %>
         </fieldset>
         <p class="field-help m-0"><% Object.keys(VERSIONS).forEach(function (k) { %><strong><%= VERSIONS[k].label %>:</strong> <%= VERSIONS[k].hint %>. <% }) %></p>
-        <div class="row modal-actions"><button class="btn primary" type="submit">Gerar carrossel</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+        </div>
+        <div class="row modal-actions"><button class="btn primary" type="submit">Gerar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
       </form>
     </dialog>
     <% } %>

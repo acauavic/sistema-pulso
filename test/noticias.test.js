@@ -94,7 +94,7 @@ describe('notícias da saúde', () => {
   it('a tela mostra os cartões; aprovar pede o carrossel e descartar some da conta', async () => {
     const t = (await as.prod.get('/social/noticias?dia=2026-12-21')).text;
     assert.match(t, /SUS amplia teste de HPV para 1\.200 municípios/);
-    assert.match(t, /Gerar carrossel/);
+    assert.match(t, />Gerar<\/button>/);
     assert.equal((await as.editor.get('/social/noticias')).status, 403, 'editor de vídeo não vê o Social');
     const [a, b] = await q('SELECT * FROM news_items ORDER BY id');
     let r = await as.prod.act(`/social/noticias/${b.id}/descartar`, {}, { from: '/social/noticias' });
@@ -173,15 +173,20 @@ describe('notícias da saúde', () => {
     assert.match((await as.gestao.get(`/social/publicacoes/${pub.id}`)).text, /SUS e o teste de HPV/);
   });
 
-  it('a produtora manda o carrossel para a revisão da gestão, que aprova', async () => {
+  it('Destaque sai como post único; a produtora manda para a revisão da gestão, que aprova', async () => {
     const [b] = await q("SELECT * FROM news_items WHERE status = 'descartada'");
     await news.discard(b, null, true);
-    await news.approve(await news.get(b.id), { model: 'dado', version: 'curta', userId: null });
+    await news.approve(await news.get(b.id), { model: 'destaque', version: 'completa', userId: null });
+    assert.equal((await news.get(b.id)).version, 'curta', 'post único: a versão não se aplica');
     const out = await news.generate(b.id);
-    assert.equal(out.slides, 3, 'curta: capa + 1 + chamada');
-    await news.readyToPost(out.requestId);
+    assert.equal(out.slides, 1, 'só a capa');
+    assert.match((await as.gestao.get(`/social/noticias/carrossel/${out.requestId}`)).text, /POST ÚNICO/);
+    const ag = await as.prod.act(`/social/noticias/carrossel/${out.requestId}/agendar`, {}, { from: `/social/noticias/carrossel/${out.requestId}` });
+    assert.match(ag.location || '', /\/social\/novo\?noticia=/, 'post único também vai para o Novo post');
     const ids = (await q('SELECT id FROM episode_covers WHERE request_id = $1 ORDER BY position', [out.requestId])).map((x) => x.id);
-    const r = await as.prod.act('/social/publicar', { tipo: 'carrossel', cover_ids: ids.join(','), platforms: 'instagram', title: 'Vacina', description: 'Legenda da vacina.' }, { from: '/social/novo' });
+    const novo = (await as.prod.get(`/social/novo?noticia=${out.requestId}`)).text;
+    assert.match(novo, new RegExp(`name="cover_ids" value="${ids[0]}"[^>]*checked`), 'abre como Post com a imagem escolhida');
+    const r = await as.prod.act('/social/publicar', { tipo: 'imagem', cover_ids: String(ids[0]), platforms: 'instagram', title: 'Vacina', description: 'Legenda da vacina.' }, { from: '/social/novo' });
     assert.equal(r.status, 302);
     const [pub] = await q('SELECT * FROM episode_publications ORDER BY id DESC LIMIT 1');
     assert.equal(pub.status, 'revisao'); assert.equal(pub.project_id, 1);
@@ -206,11 +211,12 @@ describe('notícias da saúde', () => {
     } finally { config.anthropicConfigured = true; }
   });
 
-  it('os três modelos montam a capa, o miolo e a chamada, com e sem foto', () => {
+  it('os modelos montam a capa, o miolo e a chamada (Destaque: só a capa), com e sem foto', () => {
+    assert.deepEqual(Object.keys(nd.MODELS), ['manchete', 'boletim', 'destaque']);
     for (const model of Object.keys(nd.MODELS)) {
       for (const photo of [null, { ref: 'p', w: 1600, h: 1000 }]) {
         const slides = nd.buildCarousel(model, { headline: 'Título curto da notícia', kicker: 'Saúde', source: 'Agência Brasil', date: '21.12.2026', number: '37%', slides: [{ label: 'O que aconteceu', text: 'Texto do slide.' }], photo });
-        assert.equal(slides.length, 3);
+        assert.equal(slides.length, nd.MODELS[model].single ? 1 : 3);
         assert.ok(slides.every((s) => s.spec.width === 1080 && s.spec.height === 1350));
         assert.deepEqual(slides[0].issues, []);
       }

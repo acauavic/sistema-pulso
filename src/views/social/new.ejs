@@ -6,7 +6,7 @@
   var preset = tipo === 'video' ? defaults.clip : ['instagram'];
   var hasConn = Object.keys(connected).length > 0;
   var shortLabel = function (x, extra) { var ep = x.episode_number ? 'EP.' + String(x.episode_number).padStart(3, '0') : (x.episode_id ? 'Episódio' : 'Avulso'); return [ep, x.guest_name, extra].filter(Boolean).join(' · '); };
-  var epLabel = function (x) { return x.episode_id ? (x.episode_number ? 'EP.' + String(x.episode_number).padStart(3, '0') + ' · ' : '') + (x.episode_title || '') : (String(x.key || '').indexOf('noticia-') === 0 ? 'pulso.news' : 'Avulso'); };
+  var epLabel = function (x) { return x.episode_id ? (x.episode_number ? 'EP.' + String(x.episode_number).padStart(3, '0') + ' · ' : '') + (x.episode_title || '') : (String(x.key || x.group_key || '').indexOf('noticia-') === 0 ? 'pulso.news' : 'Avulso'); };
   var dur = function (ms) { return ms ? Math.round(ms / 1000) + 's' : ''; };
   var fresh = function (list) { return list.filter(function (x) { return !x.pub; }).length; };
   var day = function (d) { return d ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }).format(new Date(d)) : ''; };
@@ -64,7 +64,7 @@
       </label>
       <% }); } else { items.forEach(function (c) { %>
       <label class="pick <%= c.pub ? 'used' : '' %>" data-pick data-ep="<%= c.episode_id || '' %>" data-find="<%= foldTxt([c.label, epLabel(c)].join(' ')) %>">
-        <input type="radio" name="cover_ids" value="<%= c.id %>" data-episode="<%= c.episode_id || '' %>" required <%= String(pick) === String(c.id) ? 'checked' : '' %> data-title="<%= c.label || (tipo === 'story' ? 'Story' : 'Post') %>" data-cover="<%= c.kind !== 'entrega' ? c.id : '' %>">
+        <input type="radio" name="cover_ids" value="<%= c.id %>" data-episode="<%= c.episode_id || '' %>" required <%= String(pick) === String(c.id) ? 'checked' : '' %> data-title="<%= c.label || (tipo === 'story' ? 'Story' : 'Post') %>"<% if (c.caption) { %> data-caption="<%= c.caption %>"<% } %> data-cover="<%= c.kind !== 'entrega' ? c.id : '' %>">
         <img class="<%= tipo === 'imagem' ? 'sq' : '' %>" src="/capas/<%= c.id %>/imagem?w=640" alt="" loading="lazy">
         <strong><%= c.label || (c.kind === 'post_quote' ? 'Frase' : c.kind === 'post_split' ? 'Tela dividida' : tipo === 'story' ? 'Story' : 'Post') %></strong>
         <span class="small muted"><%= epLabel(c) %></span>
