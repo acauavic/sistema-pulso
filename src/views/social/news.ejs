@@ -19,7 +19,7 @@
   <% } %>
 </div>
 
-<% if (!configured) { %><p class="notice notice-bad">A busca de notícias está desligada: falta a chave do Claude (ANTHROPIC_API_KEY) no servidor. A gestão liga.</p><% } %>
+<% if (!configured) { %><p class="notice notice-bad">A busca de notícias está desligada: falta a chave da IA no servidor (GEMINI_KEY ou ANTHROPIC_API_KEY). A gestão liga.</p><% } %>
 <% if (run && run.status === 'erro') { %><p class="notice notice-bad">A busca de <%= day === today ? 'hoje' : dl(day) %> não terminou: <%= run.error %></p><% } %>
 <% if (running) { %><p class="notice notice-info" data-news-wait><%- icon('clock', 14) %> Buscando as notícias das últimas 24 horas. Leva um ou dois minutos; a lista aparece sozinha.</p><% } else if (generating) { %><span hidden data-news-wait></span><% } %>
 

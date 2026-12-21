@@ -147,6 +147,58 @@ async function chatStream({ system, contents, tools = [], temperature = 0.5, thi
   throw lastErr;
 }
 
+// Pesquisa com a busca do Google (grounding): o modelo busca e responde em texto. Quem chama confere os links que vierem
+// (o Google nem sempre informa as fontes, e quando informa são endereços de redirecionamento).
+async function search({ system, prompt, feature = null, model = config.gemini.model, thinking = 'medium', temperature = 0.3, timeoutMs = 240_000, attempts = 3 }) {
+  if (!config.geminiConfigured) throw new Error('IA não configurada (GEMINI_KEY).');
+  const body = {
+    ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: { temperature, ...thinkingOf(thinking) },
+  };
+  let lastErr;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const t0 = Date.now(); let res;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': config.gemini.key }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      lastErr = err; await record({ feature, model, ok: false, error: err.message, ms: Date.now() - t0 });
+      if (attempt < attempts) await new Promise((r) => setTimeout(r, 3000 * attempt));
+      continue;
+    }
+    const json = await res.json().catch(() => ({}));
+    await record({ feature, model, usage: json.usageMetadata, ok: res.ok, status: res.status, error: res.ok ? null : json.error?.message || `HTTP ${res.status}`, ms: Date.now() - t0 });
+    if (res.ok) {
+      const cand = json.candidates?.[0];
+      const text = (cand?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
+      if (text) return { text, queries: cand?.groundingMetadata?.webSearchQueries || [] };
+      lastErr = new Error(`Gemini não respondeu (${cand?.finishReason || json.promptFeedback?.blockReason || 'sem motivo'}).`);
+    } else {
+      lastErr = new Error(`Gemini recusou (${res.status}): ${json.error?.message || 'erro desconhecido'}`);
+      if (res.status !== 429 && res.status < 500) throw lastErr;
+    }
+    if (attempt < attempts) await new Promise((r) => setTimeout(r, 3000 * attempt));
+  }
+  throw lastErr;
+}
+
+// Esquema JSON comum (o mesmo do Claude) no formato do Gemini: tipos em caixa alta, sem additionalProperties.
+function toGeminiSchema(s) {
+  if (Array.isArray(s)) return s.map(toGeminiSchema);
+  if (!s || typeof s !== 'object') return s;
+  const out = {};
+  for (const [k, v] of Object.entries(s)) {
+    if (k === 'additionalProperties') continue;
+    if (k === 'type' && typeof v === 'string') out.type = v.toUpperCase();
+    else if (k === 'properties') out.properties = Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, toGeminiSchema(pv)]));
+    else out[k] = toGeminiSchema(v);
+  }
+  return out;
+}
+
 // Mensagem para a equipe quando a IA falha (sem jargão).
 function friendlyError(err) {
   const m = String(err?.message || err);
@@ -156,4 +208,4 @@ function friendlyError(err) {
   return 'A IA não conseguiu responder agora. Tente de novo em instantes.';
 }
 
-module.exports = { chatStream, generateJson, chat, friendlyError, imagePart };
+module.exports = { chatStream, generateJson, chat, search, toGeminiSchema, friendlyError, imagePart };

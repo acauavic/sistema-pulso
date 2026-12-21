@@ -10,6 +10,22 @@ const db = require('../db/pool');
 const config = require('../config');
 const jobs = require('./jobs');
 const claude = require('./claude');
+const gemini = require('./gemini');
+
+// Qual IA busca e escreve: o Claude quando há ANTHROPIC_API_KEY; sem ela, o Gemini (com a busca do Google).
+const ai = () => (config.anthropicConfigured ? 'anthropic' : config.geminiConfigured ? 'gemini' : null);
+const aiOn = () => Boolean(ai());
+const OFF = 'A busca de notícias está desligada: falta a chave da IA no servidor (GEMINI_KEY ou ANTHROPIC_API_KEY).';
+async function aiSearch({ system, prompt }) {
+  if (ai() === 'anthropic') return claude.search({ system, prompt, maxUses: 8 });
+  if (ai() === 'gemini') return { ...(await gemini.search({ system, prompt, feature: 'noticias_busca' })), results: [] };
+  throw new Error(OFF);
+}
+async function aiJson({ system, prompt, schema }) {
+  if (ai() === 'anthropic') return claude.json({ system, prompt, schema });
+  if (ai() === 'gemini') return (await gemini.generateJson({ system, parts: [{ text: prompt }], schema: gemini.toGeminiSchema(schema), feature: 'noticias_carrossel', thinking: 'medium', temperature: 0.4 })).data;
+  throw new Error(OFF);
+}
 const nd = require('./newsDesigns');
 const fmt = require('../utils/format');
 
@@ -37,6 +53,7 @@ function normUrl(u) {
 const SEARCH_SYSTEM = `Você é o editor de notícias do pulso.news, o perfil de notícias de saúde do Pulso, um podcast brasileiro sobre saúde, inovação, empreendedorismo e negócios na saúde. O público são médicos, gestores, empreendedores e profissionais da saúde no Brasil.
 Seu trabalho é achar, com a busca na web, as notícias de saúde mais relevantes publicadas nas últimas 24 horas e devolver uma lista curta para a equipe aprovar.
 Critérios: fato novo e verificável (decisão do Ministério da Saúde, da Anvisa, da ANS ou do CFM; estudo publicado; dado oficial; movimento de mercado na saúde; tecnologia que chegou ao uso). Prefira veículos jornalísticos sérios, órgãos oficiais e revistas científicas. Prefira o que afeta o Brasil; notícia de fora entra só quando muda algo aqui ou é muito grande. Varie os temas (saúde pública, pesquisa, mercado, tecnologia, regulação). Nada de fofoca, celebridade, promoção de produto, notícia sem fonte ou boato.
+Só notícia publicada nas últimas 24 horas: nada de retrospectiva, resumo do ano, agenda, página de tag, de categoria ou de busca.
 Nunca invente notícia, título, data ou endereço: use só o que a busca trouxe, com o link exato da matéria.`;
 
 function searchPrompt(day, recentTitles) {
@@ -53,6 +70,12 @@ function parseList(text) {
   try { const j = JSON.parse(t.slice(a, b + 1)); return Array.isArray(j.noticias) ? j.noticias : []; } catch { return []; }
 }
 
+const itemOf = (n, url, hitTitle = '') => ({
+  url, title: clean(n.titulo || hitTitle, 300) || clean(hitTitle, 300), source: clean(n.fonte, 80) || new URL(url).hostname.replace(/^www\./, ''),
+  summary: clean(n.resumo, 700), why: clean(n.por_que, 300), kicker: clean(n.editoria, 40), number: clean(n.numero, 12),
+  published_at: /^\d{4}-\d{2}-\d{2}$/.test(String(n.publicada_em || '')) ? `${n.publicada_em}T12:00:00-03:00` : null,
+});
+
 // Junta o que a IA escolheu com o que a busca trouxe de verdade: link fora da busca é descartado.
 function pickVerified(list, results) {
   const found = new Map(results.map((r) => [normUrl(r.url), r]));
@@ -62,11 +85,50 @@ function pickVerified(list, results) {
     const hit = key && found.get(key);
     if (!hit || seen.has(key)) continue;
     seen.add(key);
-    out.push({
-      url: hit.url, title: clean(n.titulo || hit.title, 300) || clean(hit.title, 300), source: clean(n.fonte, 80) || new URL(hit.url).hostname.replace(/^www\./, ''),
-      summary: clean(n.resumo, 700), why: clean(n.por_que, 300), kicker: clean(n.editoria, 40), number: clean(n.numero, 12),
-      published_at: /^\d{4}-\d{2}-\d{2}$/.test(String(n.publicada_em || '')) ? `${n.publicada_em}T12:00:00-03:00` : null,
-    });
+    out.push(itemOf(n, hit.url, hit.title));
+  }
+  return out;
+}
+
+// Mesma notícia? Metade das palavras de 4 letras ou mais do título mais curto aparecem no outro (sem acento, sem caixa).
+const words = (t) => new Set(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]{4,}/g) || []);
+function sameStory(a, b) {
+  const A = words(a); const B = words(b);
+  if (!A.size || !B.size) return false;
+  const common = [...A].filter((w) => B.has(w)).length;
+  return common / Math.min(A.size, B.size) >= 0.5;
+}
+
+// Data de publicação que a página declara (meta article:published_time, itemprop ou JSON-LD), quando declara.
+function publishedOf(html) {
+  const h = String(html).slice(0, 300_000);
+  const m = h.match(/<meta[^>]+(?:property|name|itemprop)=["'](?:article:published_time|og:article:published_time|datePublished|date|pubdate)["'][^>]*content=["']([^"']+)["']/i)
+    || h.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name|itemprop)=["'](?:article:published_time|datePublished)["']/i)
+    || h.match(/"datePublished"\s*:\s*"([^"]+)"/i);
+  const d = m && new Date(m[1]);
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+}
+
+// O Studio abre cada link (seguindo o redirecionamento até a matéria): só entra a página que existe, cujo título bate com o
+// que a IA disse e que não é velha. Guarda o endereço final (a IA às vezes devolve um link do Google que expira) e a foto.
+async function checkPages(items, day) {
+  const lp = require('./linkPreview');
+  const oldest = new Date(`${day}T00:00:00-03:00`).getTime() - 2 * 86_400_000;
+  const out = []; const seen = new Set();
+  for (const n of items) {
+    let res;
+    try { res = await lp.fetchBytes(n.url, { maxBytes: 1_500_000 }); } catch { continue; }
+    if (!res || res.status >= 400 || !/html/i.test(String(res.headers?.['content-type'] || 'text/html'))) continue;
+    const html = res.body.toString('utf8');
+    const finalUrl = res.url || n.url;
+    const page = lp.parse(html, finalUrl);
+    if (!sameStory(page.title, n.title)) continue;
+    const when = publishedOf(html);
+    if (when && when.getTime() < oldest) continue;
+    const key = normUrl(finalUrl);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...n, url: n.url.includes('grounding-api-redirect') || normUrl(n.url) !== key ? finalUrl : n.url, image: page.image || null, published_at: when ? when.toISOString() : n.published_at });
   }
   return out;
 }
@@ -81,14 +143,18 @@ async function fetchDay(projectId, { trigger = 'rotina', userId = null, day = da
   if (!run) return { busy: true };
   try {
     const { rows: recent } = await db.query("SELECT title FROM news_items WHERE project_id = $1 AND day > $2::date - 4 ORDER BY id DESC LIMIT 40", [projectId, day]);
-    const { text, results } = await claude.search({ system: SEARCH_SYSTEM, prompt: searchPrompt(day, recent.map((r) => r.title)), maxUses: 8 });
-    const items = pickVerified(parseList(text), results);
+    const { text, results } = await aiSearch({ system: SEARCH_SYSTEM, prompt: searchPrompt(day, recent.map((r) => r.title)) });
+    const list = parseList(text);
+    const seen = new Set();
+    const candidates = results.length ? pickVerified(list, results) // Claude: só o que a busca trouxe
+      : list.filter((n) => { const k = normUrl(n.url); if (!k || seen.has(k)) return false; seen.add(k); return true; }).map((n) => itemOf(n, String(n.url).trim()));
+    const items = await checkPages(candidates.slice(0, PER_DAY + 4), day);
     let found = 0;
     for (const n of items.slice(0, PER_DAY + 2)) {
       const { rowCount } = await db.query(
-        `INSERT INTO news_items (project_id, day, title, source, url, summary, why, kicker, number, published_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (project_id, url) DO NOTHING`,
-        [projectId, day, n.title, n.source, n.url, n.summary || null, n.why || null, n.kicker || null, n.number || null, n.published_at]);
+        `INSERT INTO news_items (project_id, day, title, source, url, summary, why, kicker, number, published_at, image_url)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (project_id, url) DO NOTHING`,
+        [projectId, day, n.title, n.source, n.url, n.summary || null, n.why || null, n.kicker || null, n.number || null, n.published_at, n.image || null]);
       found += rowCount;
     }
     await db.query("UPDATE news_runs SET status = 'pronta', found = $3, finished_at = now() WHERE project_id = $1 AND day = $2", [projectId, day, found]);
@@ -108,7 +174,7 @@ async function fetchDay(projectId, { trigger = 'rotina', userId = null, day = da
 
 // Rotina (de 10 em 10 minutos): na hora marcada, uma busca por dia em cada projeto que usa as notícias.
 async function tick(now = new Date()) {
-  if (!config.anthropicConfigured || hourBR(now) < config.anthropic.hour) return [];
+  if (!aiOn() || hourBR(now) < config.anthropic.hour) return [];
   const day = dayBR(now);
   const { rows } = await db.query(
     `SELECT p.id FROM projects p WHERE p.active AND (p.modules->>'noticias')::boolean
@@ -141,7 +207,7 @@ async function day(projectIds, d = dayBR()) {
     db.query('SELECT * FROM news_runs WHERE project_id = ANY($1::int[]) AND day = $2', [ids, d]),
     db.query("SELECT to_char(day, 'YYYY-MM-DD') AS day, count(*)::int AS n FROM news_items WHERE project_id = ANY($1::int[]) GROUP BY day ORDER BY day DESC LIMIT 14", [ids]),
   ]);
-  return { day: d, items, run: runs[0] || null, days, configured: config.anthropicConfigured };
+  return { day: d, items, run: runs[0] || null, days, configured: aiOn() };
 }
 
 const get = async (id) => (await db.query("SELECT *, to_char(day, 'YYYY-MM-DD') AS day FROM news_items WHERE id = $1", [id])).rows[0] || null;
@@ -157,7 +223,7 @@ async function approve(item, { model, version, userId }) {
   if (item.request_id && await inPost(item.request_id)) throw new Error('Este carrossel já está num post (em revisão, agendado ou publicado). Cancele o post antes de refazer.');
   if (MODELS[model].single) version = 'curta'; // post único: a versão não se aplica
   if (!VERSIONS[version]) throw new Error('Escolha a versão do carrossel.');
-  if (!config.anthropicConfigured) throw new Error('A geração está desligada: falta a chave do Claude (ANTHROPIC_API_KEY).');
+  if (!aiOn()) throw new Error(OFF);
   await db.query(
     `UPDATE news_items SET status = 'aprovada', model = $2, version = $3, gen_status = 'gerando', gen_error = NULL, decided_by = $4, decided_at = now(), updated_at = now() WHERE id = $1`,
     [item.id, model, version, userId]);
@@ -190,7 +256,7 @@ const SCHEMA = {
         type: 'object', additionalProperties: false, required: ['rotulo', 'numero', 'titulo', 'texto'],
         properties: {
           rotulo: { type: 'string', description: 'Até 3 palavras, ex.: O que aconteceu' },
-          numero: { type: 'string', description: 'Um dado deste slide, até 8 caracteres, ou vazio' },
+          numero: { type: 'string', description: 'Um dado em destaque, até 8 caracteres, em no máximo um slide do post (o que mais pesa); nos outros, vazio' },
           titulo: { type: 'string', description: 'Frase curta que acompanha o número, até 60 caracteres, ou vazio' },
           texto: { type: 'string', description: 'Até 260 caracteres' },
         },
@@ -268,6 +334,13 @@ async function photoOf(item, requestId) {
 
 const dateLabel = (d) => { const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}.${m}.${y}`; };
 
+// Um número em destaque por post: com vários, fica o do slide "por que importa" (o 2º) ou o primeiro que houver; os outros
+// slides perdem o número e a frase que o acompanhava vira o título deles.
+function oneNumber(slides) {
+  const keep = slides[1]?.number ? 1 : slides.findIndex((s) => s.number);
+  return slides.map((s, i) => (i === keep || !s.number ? s : { ...s, number: '' }));
+}
+
 // Monta os slides do modelo a partir do texto escrito (função pura: a tela e os testes usam).
 function slidesFor(item, written, model, photo, credit = '') {
   const number = clean(written.numero, 12);
@@ -275,7 +348,7 @@ function slidesFor(item, written, model, photo, credit = '') {
     headline: clean(written.titulo_capa, 160) || item.title,
     kicker: clean(written.editoria, 40) || item.kicker || 'Saúde', source: item.source, date: dateLabel(item.day), credit: photo ? credit : '',
     number: number || item.number || '', keyword: KEYWORD, photo,
-    slides: (written.slides || []).slice(0, VERSIONS[item.version || 'completa'].slides).map((s) => ({ label: clean(s.rotulo, 40) || 'O que aconteceu', number: clean(s.numero, 12), title: clean(s.titulo, 90), text: clean(s.texto, 400) })),
+    slides: oneNumber((written.slides || []).slice(0, VERSIONS[item.version || 'completa'].slides).map((s) => ({ label: clean(s.rotulo, 40) || 'O que aconteceu', number: clean(s.numero, 12), title: clean(s.titulo, 90), text: clean(s.texto, 400) }))),
   });
 }
 
@@ -284,7 +357,7 @@ async function generate(itemId, { userId = null } = {}) {
   if (!item || item.status !== 'aprovada') return null;
   const store = require('./coverStore');
   const page = await articlePage(item.url);
-  const written = await claude.json({ system: WRITE_SYSTEM, prompt: writePrompt(item, item.version, page.text, item.model), schema: SCHEMA });
+  const written = await aiJson({ system: WRITE_SYSTEM, prompt: writePrompt(item, item.version, page.text, item.model), schema: SCHEMA });
   // o pedido de conteúdo é o dono do carrossel: projeto, revisão e o caminho de publicar que já existe
   let requestId = item.request_id;
   if (!requestId) {
@@ -366,4 +439,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, articlePage, creditOf, restricted, isGraphic, SCHEMA };
+module.exports = { oneNumber, ai, aiOn, sameStory, checkPages, publishedOf, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, articlePage, creditOf, restricted, isGraphic, SCHEMA };

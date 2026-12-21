@@ -37,6 +37,17 @@ describe('notícias da saúde', () => {
       ] })}\n\`\`\`` },
     ],
   });
+  const sentGemini = [];
+  const MALARIA = 'https://agenciabrasil.ebc.com.br/saude/noticia/2026-12/brasil-deve-registrar-menor-numero-de-casos-de-malaria';
+  const geminiReply = (body) => ({
+    usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 700, totalTokenCount: 1600 },
+    candidates: [{ finishReason: 'STOP', content: { parts: [{ text: body.tools ? `\`\`\`json\n${JSON.stringify({ noticias: [
+      { url: MALARIA, titulo: 'Brasil deve registrar menor número de casos de malária em 48 anos', fonte: 'Agência Brasil', publicada_em: '2026-12-21', resumo: 'Queda forte.', por_que: 'Saúde pública.', editoria: 'Malária', numero: '48 anos' },
+      { url: 'https://agenciabrasil.ebc.com.br/saude/noticia/2026-12/quebrado', titulo: 'Notícia com link errado', fonte: 'Agência Brasil', resumo: 'x', por_que: 'x', editoria: 'x', numero: '' },
+      { url: 'https://exemplo.com.br/outro-assunto', titulo: 'Anvisa aprova remédio para obesidade', fonte: 'Exemplo', resumo: 'x', por_que: 'x', editoria: 'x', numero: '' },
+      { url: 'https://exemplo.com.br/antiga-malaria', titulo: 'Brasil deve registrar menor número de casos de malária em 48 anos', fonte: 'Exemplo', resumo: 'x', por_que: 'x', editoria: 'x', numero: '' },
+    ] })}\n\`\`\`` : JSON.stringify(JSON.parse(writeReply().content[0].text)) }] } }],
+  });
   const writeReply = () => ({
     id: 'msg_2', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn',
     usage: { input_tokens: 5000, output_tokens: 1500 },
@@ -56,13 +67,17 @@ describe('notícias da saúde', () => {
     for (const [k, role] of [['gestao', 'gestao'], ['prod', 'produtora'], ['editor', 'editor_video']]) { await h.createUser({ name: k, email: `${k}@t.com`, role }); as[k] = h.client(app.base); await as[k].login(`${k}@t.com`); }
     Object.assign(config.anthropic, { key: 'sk-test' }); config.anthropicConfigured = true;
     global.fetch = async (url, opts = {}) => {
+      if (String(url).startsWith('https://generativelanguage.googleapis.com/')) { const body = JSON.parse(opts.body); sentGemini.push(body); return Response.json(geminiReply(body)); }
       if (!String(url).startsWith('https://api.anthropic.com/')) return realFetch(url, opts);
       const body = JSON.parse(opts.body); sent.push(body);
       return Response.json(reply ? reply(body) : (body.tools ? searchReply() : writeReply()));
     };
     lp.setFetcher(async (u) => {
       if (/\.jpg$/.test(u)) return { status: 200, headers: { 'content-type': 'image/jpeg' }, body: PHOTO, url: u };
-      const html = `<html><head><meta property="og:image" content="https://agenciabrasil.ebc.com.br/foto.jpg"><title>x</title></head><body><p>${'O Ministério da Saúde anunciou que o teste molecular de HPV entra na rede pública em março, em 1.200 municípios. '.repeat(3)}</p></body></html>`;
+      if (/quebrado/.test(u)) return { status: 404, headers: { 'content-type': 'text/html' }, body: Buffer.from('não achei'), url: u };
+      const title = /vacina/.test(u) ? 'Vacina nova no calendário' : /outro-assunto/.test(u) ? 'Câmara aprova reforma tributária' : /malaria/.test(u) ? 'Brasil deve registrar menor número de casos de malária em 48 anos' : 'SUS amplia teste de HPV para 1.200 municípios | Agência Brasil';
+      const old = /antiga/.test(u) ? '<meta property="article:published_time" content="2026-11-01T10:00:00-03:00">' : '';
+      const html = `<html><head>${old}<meta property="og:image" content="https://agenciabrasil.ebc.com.br/foto.jpg"><title>${title}</title></head><body><p>${'O Ministério da Saúde anunciou que o teste molecular de HPV entra na rede pública em março, em 1.200 municípios. '.repeat(3)}</p></body></html>`;
       return { status: 200, headers: { 'content-type': 'text/html' }, body: Buffer.from(html), url: u };
     });
   });
@@ -208,7 +223,7 @@ describe('notícias da saúde', () => {
     config.anthropicConfigured = false;
     try {
       const t = (await as.gestao.get('/social/noticias?dia=2026-12-21')).text;
-      assert.match(t, /falta a chave do Claude/);
+      assert.match(t, /falta a chave da IA/);
       await assert.rejects(news.fetchDay(1, { day: '2026-12-23' }), /falta a chave/);
     } finally { config.anthropicConfigured = true; }
   });
@@ -228,6 +243,33 @@ describe('notícias da saúde', () => {
     const main = { x: 0.49, y: 0.23, w: 0.09, h: 0.2 }; const near = { x: 0.62, y: 0.3, w: 0.06, h: 0.15 }; const far = { x: 0.91, y: 0.12, w: 0.08, h: 0.16 };
     assert.ok(seen(crop([main, near]), main) && seen(crop([main, near]), near), 'os dois cabem: o corte pega os dois');
     assert.ok(seen(crop([main, far]), main), 'não cabem: o corte fica no maior');
+  });
+
+  it('sem chave da Anthropic, o Gemini busca (com o Google) e escreve; o Studio abre cada link e descarta o que não bate', async () => {
+    const before = { a: config.anthropicConfigured, g: config.geminiConfigured, k: config.gemini.key };
+    config.anthropicConfigured = false; config.geminiConfigured = true; config.gemini.key = 'g-test';
+    try {
+      assert.equal(news.ai(), 'gemini');
+      const r = await news.fetchDay(1, { day: '2026-12-24' });
+      assert.equal(r.found, 1, 'link 404, link de outro assunto e matéria velha ficam de fora');
+      const [n] = await q("SELECT * FROM news_items WHERE day = '2026-12-24'");
+      assert.equal(n.url, MALARIA); assert.ok(n.image_url, 'a foto já vem da página');
+      assert.deepEqual(sentGemini[0].tools, [{ google_search: {} }]);
+      await news.approve(n, { model: 'manchete', version: 'completa', userId: null });
+      const out = await news.generate(n.id);
+      assert.equal(out.slides, 5);
+      const write = sentGemini.find((b) => b.generationConfig?.responseMimeType === 'application/json');
+      assert.equal(write.generationConfig.responseSchema.type, 'OBJECT');
+      assert.ok(!JSON.stringify(write.generationConfig.responseSchema).includes('additionalProperties'));
+      const uses = await q("SELECT feature FROM ai_usage WHERE feature IN ('noticias_busca', 'noticias_carrossel') AND provider = 'gemini'");
+      assert.equal(uses.length, 2);
+    } finally { config.anthropicConfigured = before.a; config.geminiConfigured = before.g; config.gemini.key = before.k; }
+  });
+
+  it('um número em destaque por post', () => {
+    const out = news.oneNumber([{ number: '53', title: 'casos' }, { number: '3.291', title: 'no Brasil' }, { number: '24h', title: 'prazo' }]);
+    assert.deepEqual(out.map((x) => x.number), ['', '3.291', '']);
+    assert.equal(out[0].title, 'casos', 'a frase continua como título');
   });
 
   it('os modelos montam a capa, o miolo e a chamada (Destaque: só a capa), com e sem foto', () => {

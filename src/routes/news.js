@@ -42,7 +42,7 @@ router.post('/social/noticias/buscar', requirePerm('social.request'), wrap(async
   const ids = newsIds(req);
   const pid = ids.includes(scope.target(req, req.body)) ? scope.target(req, req.body) : ids[0];
   if (!pid) return notFound(res);
-  if (!require('../config').anthropicConfigured) { await req.flash('error', 'A busca está desligada: falta a chave do Claude (ANTHROPIC_API_KEY).'); return res.redirect('/social/noticias'); }
+  if (!news.aiOn()) { await req.flash('error', 'A busca está desligada: falta a chave da IA no servidor (GEMINI_KEY ou ANTHROPIC_API_KEY).'); return res.redirect('/social/noticias'); }
   if (await news.manualToday(pid) >= news.MANUAL_PER_DAY) { await req.flash('error', `Hoje já foram ${news.MANUAL_PER_DAY} buscas manuais. A próxima busca sai amanhã de manhã, sozinha.`); return res.redirect('/social/noticias'); }
   await require('../services/jobs').enqueue('noticia_busca', { refId: pid, payload: { userId: req.user.id }, createdBy: req.user.id, maxAttempts: 1 });
   await db.query(
