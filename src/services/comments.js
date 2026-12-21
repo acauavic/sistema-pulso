@@ -42,6 +42,31 @@ async function list(type, id) {
   return rows.map((c) => ({ ...c, attachments: files[c.id] || [], reactions: reactions[c.id] || [] }));
 }
 
+// Clique repetido em Comentar (a página demora e a pessoa clica de novo): o mesmo comentário da mesma pessoa no mesmo item, com os
+// mesmos anexos, nos últimos 30 segundos devolve o que já existe, em vez de gravar e avisar duas vezes. A trava da transação
+// enfileira os pedidos simultâneos, e os anexos entram nela para o segundo pedido já os ver ligados ao primeiro.
+async function insertOnce({ type, entityId, author, text, html, mentions, ids }) {
+  const files = [...new Set(ids.map(Number).filter(Number.isInteger))].sort((a, b) => a - b);
+  const client = await db.getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`comentar:${author.id}:${type}:${entityId}`]);
+    const { rows: [same] } = await client.query(
+      `SELECT c.* FROM comments c WHERE c.entity_type = $1 AND c.entity_id = $2 AND c.author_id = $3 AND c.body = $4 AND c.body_html IS NOT DISTINCT FROM $5
+          AND c.created_at > now() - interval '30 seconds'
+          AND ARRAY(SELECT a.id FROM attachments a WHERE a.entity_type = 'comment' AND a.entity_id = c.id ORDER BY a.id) = $6::int[]
+        ORDER BY c.id DESC LIMIT 1`, [type, entityId, author.id, text, html, files]);
+    let comment = same; let linked = 0;
+    if (!same) {
+      ({ rows: [comment] } = await client.query(
+        'INSERT INTO comments (entity_type, entity_id, author_id, body, body_html, mentions) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *', [type, entityId, author.id, text, html, mentions]));
+      if (files.length) linked = await require('./attachments').link(files, 'comment', comment.id, author, client);
+    }
+    await client.query('COMMIT');
+    return { comment, linked, repeated: Boolean(same) };
+  } catch (err) { await client.query('ROLLBACK').catch(() => {}); throw err; } finally { client.release(); }
+}
+
 // html: comentário do editor rico (limpo aqui); attachmentIds: áudios e documentos enviados antes (imagens do texto entram sozinhas).
 async function add({ type, id, author, body, html = null, attachmentIds = [] }) {
   if (!isEntity(type)) return { error: 'Tipo de item desconhecido.' };
@@ -53,9 +78,8 @@ async function add({ type, id, author, body, html = null, attachmentIds = [] }) 
   const entity = await ENTITIES[type].load(id);
   if (!entity) return { error: 'Item não encontrado.', status: 404 };
   const mentions = await findMentions(text);
-  const { rows: [comment] } = await db.query(
-    'INSERT INTO comments (entity_type, entity_id, author_id, body, body_html, mentions) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *', [type, entity.id, author.id, text, rich ? rich.html || null : null, mentions]);
-  const linked = ids.length ? await require('./attachments').link(ids, 'comment', comment.id, author) : 0;
+  const { comment, linked, repeated } = await insertOnce({ type, entityId: entity.id, author, text, html: rich ? rich.html || null : null, mentions, ids });
+  if (repeated) return { comment: { ...comment, author_name: author.name }, repeated: true }; // o primeiro já avisou todo mundo
   const { rows: [audio] } = linked ? await db.query("SELECT transcript FROM attachments WHERE entity_type = 'comment' AND entity_id = $1 AND kind = 'audio' ORDER BY id LIMIT 1", [comment.id]) : { rows: [] };
   const said = text || (audio ? `Áudio: ${audio.transcript || '(sem transcrição)'}` : 'Enviou um anexo.');
   const { rows: before } = await db.query('SELECT DISTINCT author_id FROM comments WHERE entity_type = $1 AND entity_id = $2 AND id <> $3 AND author_id IS NOT NULL', [type, entity.id, comment.id]);

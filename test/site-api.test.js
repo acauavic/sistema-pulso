@@ -254,7 +254,7 @@ describe('Site: leitura pública', () => {
     const gData = await g('Dr Data', 'gravado');
     // episódios
     await h.db.query(`INSERT INTO episodes (title, guest_id, status, aired_on) VALUES ('Estreia amanhã', $1, 'em_edicao', $2)`, [gEstreia, day(1)]);
-    await h.db.query(`INSERT INTO episodes (title, guest_id, status, aired_on) VALUES ('Na data', $1, 'pronto_publicar', '2026-12-20')`, [gData]);
+    await h.db.query(`INSERT INTO episodes (title, guest_id, status, aired_on) VALUES ('Na data', $1, 'pronto_publicar', $2)`, [gData, day(30)]);
     await h.db.query(`INSERT INTO episodes (number, title, guest_id, status, aired_on, youtube_url, spotify_url, kit_featured)
                       VALUES (2, 'Mais novo', $1, 'publicado', '2026-11-10', 'https://youtu.be/abc123XYZ_-', 'https://open.spotify.com/intl-pt/episode/4rOoJ6Egrf8K2IrywzwOMk?si=x', true)`, [gPub]);
     await h.db.query(`INSERT INTO episodes (number, title, status, aired_on, youtube_url) VALUES (1, 'Mais velho', 'publicado', '2026-10-01', 'https://www.youtube.com/watch?v=OLD_id-1234&t=3')`);
@@ -338,7 +338,7 @@ describe('Site: leitura pública', () => {
 
   it('datas só-dia não mudam de dia', async () => {
     const { json } = await get();
-    assert.equal(json.agenda.vai_ao_ar.find((x) => x.name === 'Dr Data').date, '2026-12-20');
+    assert.equal(json.agenda.vai_ao_ar.find((x) => x.name === 'Dr Data').date, day(30));
     assert.equal(json.episodios.find((e) => e.title === 'Mais novo').aired_on, '2026-11-10');
   });
 

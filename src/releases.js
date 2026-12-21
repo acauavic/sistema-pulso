@@ -4,6 +4,12 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.29.1', date: '2026-12-21', title: 'Comentário não sai mais duplicado',
+    items: [
+      { kind: 'correcao', text: 'Clicar duas vezes em Comentar não grava mais o comentário repetido nem avisa a equipe em dobro: o botão trava no primeiro clique e o sistema ignora a repetição.' },
+    ],
+  },
+  {
     version: '2.29.0', date: '2026-12-19', title: 'Episódios e Conteúdo mais diretos, no computador e no celular',
     items: [
       { kind: 'novo', text: 'O cartão do episódio no quadro diz o que falta para ele andar: "faltam os textos", "esperando revisão", "3 ajustes em aberto · Adriel", "esperando editor". Em âmbar quando está parado esperando alguém.' },

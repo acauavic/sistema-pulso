@@ -795,10 +795,13 @@
     if (next) list.insertBefore(li, next); else list.insertBefore(li, list.querySelector('[data-no-comments]') || null);
   }
 
+  let sending = false;
   const submitComment = async (general) => {
     const rte = form.querySelector('[data-rich]'); const html = rte.rte.getHTML(); const ids = [...rte.querySelectorAll('.rte-chip input')].map((i) => i.value);
     if (!html && !ids.length) { rte.rte.focus(); return; }
     if (rte.rte.pending()) { window.alert('Espere o envio do anexo terminar.'); return; }
+    if (sending) return; // Ctrl+Enter repetido não passa pelos botões travados
+    sending = true;
     const buttons = form.querySelectorAll('button'); buttons.forEach((b) => { b.disabled = true; });
     try {
       // só o início marcado, sem o fim: vale como comentário naquele ponto
@@ -812,7 +815,7 @@
       clearSelection(); rte.rte.reset(); node.classList.add('just-added'); node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       setTimeout(() => node.classList.remove('just-added'), 2400);
       rte.rte.focus();
-    } catch { window.alert('Sem conexão. Tente de novo.'); } finally { buttons.forEach((b) => { b.disabled = false; }); }
+    } catch { window.alert('Sem conexão. Tente de novo.'); } finally { sending = false; buttons.forEach((b) => { b.disabled = false; }); }
   };
   form?.addEventListener('submit', (e) => { e.preventDefault(); submitComment(false); });
   review?.querySelector('[data-general]')?.addEventListener('click', () => submitComment(true));
