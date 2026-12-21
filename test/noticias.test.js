@@ -1,0 +1,182 @@
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const h = require('./helpers');
+const { createCanvas } = require('@napi-rs/canvas');
+const config = require('../src/config');
+const news = require('../src/services/news');
+const usage = require('../src/services/aiUsage');
+const lp = require('../src/services/linkPreview');
+const auto = require('../src/services/commentAutomation');
+const nd = require('../src/services/newsDesigns');
+
+// Notícias da saúde (pulso.news): busca do dia com o Claude, aprovação, carrossel por pedido de conteúdo e o Novo post com NEWS.
+describe('notícias da saúde', () => {
+  const as = {}; let app;
+  const q = (sql, p) => h.db.query(sql, p).then((r) => r.rows);
+  const realFetch = global.fetch;
+  const sent = []; let reply = null;
+  const REAL = 'https://agenciabrasil.ebc.com.br/saude/noticia/2026-12/sus-teste-hpv';
+  const REAL2 = 'https://www.gov.br/saude/pt-br/assuntos/noticias/2026/dezembro/vacina';
+  const PHOTO = (() => { const c = createCanvas(1200, 800); const x = c.getContext('2d'); x.fillStyle = '#5a7a8a'; x.fillRect(0, 0, 1200, 800); return c.toBuffer('image/jpeg'); })();
+
+  const searchReply = () => ({
+    id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn',
+    usage: { input_tokens: 40000, output_tokens: 2500, cache_read_input_tokens: 1000, server_tool_use: { web_search_requests: 3 } },
+    content: [
+      { type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query: 'notícias saúde hoje' } },
+      { type: 'web_search_tool_result', tool_use_id: 'srv_1', content: [
+        { type: 'web_search_result', url: `${REAL}?utm_source=x`, title: 'SUS amplia teste de HPV', encrypted_content: 'e', page_age: '21/12/2026' },
+        { type: 'web_search_result', url: REAL2, title: 'Vacina nova no calendário', encrypted_content: 'e' },
+      ] },
+      { type: 'text', text: `Aqui está:\n\`\`\`json\n${JSON.stringify({ noticias: [
+        { url: `${REAL}/`, titulo: 'SUS amplia teste de HPV para 1.200 municípios', fonte: 'Agência Brasil', publicada_em: '2026-12-21', resumo: 'O teste molecular chega em março.', por_que: 'Muda o rastreio.', editoria: 'Saúde pública', numero: '1.200' },
+        { url: 'https://inventado.com.br/noticia-que-nao-existe', titulo: 'Notícia inventada', fonte: 'Ninguém', resumo: 'x', por_que: 'x', editoria: 'x', numero: '' },
+        { url: REAL2, titulo: 'Vacina nova no calendário', fonte: 'Ministério da Saúde', publicada_em: '2026-12-20', resumo: 'Entra em fevereiro.', por_que: 'Rotina das UBS.', editoria: 'Vacinação', numero: '' },
+      ] })}\n\`\`\`` },
+    ],
+  });
+  const writeReply = () => ({
+    id: 'msg_2', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn',
+    usage: { input_tokens: 5000, output_tokens: 1500 },
+    content: [{ type: 'text', text: JSON.stringify({
+      titulo_capa: 'SUS passa a oferecer teste rápido de HPV em 1.200 municípios', editoria: 'Saúde pública', numero: '1.200', titulo_numero: 'municípios vão oferecer o teste de HPV',
+      slides: [
+        { rotulo: 'O que aconteceu', numero: '', titulo: '', texto: 'O Ministério da Saúde anunciou o teste molecular de HPV na rede pública a partir de março.' },
+        { rotulo: 'Por que importa', numero: '7 mil', titulo: 'casos por ano', texto: 'O teste encontra o vírus antes da lesão.' },
+        { rotulo: 'O que muda', numero: '', titulo: '', texto: 'Mulheres de 25 a 64 anos podem pedir o teste na UBS.' },
+      ],
+      legenda: 'O SUS vai oferecer o teste molecular de HPV em 1.200 municípios a partir de março.\n\nFonte: Agência Brasil',
+    }) }],
+  });
+
+  before(async () => {
+    await h.resetDb(); app = await h.startServer();
+    for (const [k, role] of [['gestao', 'gestao'], ['prod', 'produtora'], ['editor', 'editor_video']]) { await h.createUser({ name: k, email: `${k}@t.com`, role }); as[k] = h.client(app.base); await as[k].login(`${k}@t.com`); }
+    Object.assign(config.anthropic, { key: 'sk-test' }); config.anthropicConfigured = true;
+    global.fetch = async (url, opts = {}) => {
+      if (!String(url).startsWith('https://api.anthropic.com/')) return realFetch(url, opts);
+      const body = JSON.parse(opts.body); sent.push(body);
+      return Response.json(reply ? reply(body) : (body.tools ? searchReply() : writeReply()));
+    };
+    lp.setFetcher(async (u) => {
+      if (/\.jpg$/.test(u)) return { status: 200, headers: { 'content-type': 'image/jpeg' }, body: PHOTO, url: u };
+      const html = `<html><head><meta property="og:image" content="https://agenciabrasil.ebc.com.br/foto.jpg"><title>x</title></head><body><p>${'O Ministério da Saúde anunciou que o teste molecular de HPV entra na rede pública em março, em 1.200 municípios. '.repeat(3)}</p></body></html>`;
+      return { status: 200, headers: { 'content-type': 'text/html' }, body: Buffer.from(html), url: u };
+    });
+  });
+  after(async () => { global.fetch = realFetch; lp.setFetcher(null); config.anthropicConfigured = false; await app.close(); await h.db.close(); });
+
+  it('a busca do dia só aceita link que a busca trouxe, sem repetir, e registra o consumo com as buscas', async () => {
+    const r = await news.fetchDay(1, { day: '2026-12-21' });
+    assert.equal(r.found, 2, 'o link inventado pelo texto fica de fora');
+    const items = await q('SELECT * FROM news_items ORDER BY id');
+    assert.equal(items[0].url, `${REAL}?utm_source=x`, 'o endereço é o que a busca trouxe');
+    assert.equal(items[0].number, '1.200'); assert.equal(items[0].kicker, 'Saúde pública');
+    assert.ok(!items.some((n) => /inventado/.test(n.url)));
+    const tool = sent[0].tools[0];
+    assert.equal(tool.type, 'web_search_20260318'); assert.equal(sent[0].model, 'claude-opus-5-5'); assert.equal(sent[0].fallbacks, 'default');
+    const [u] = await q("SELECT * FROM ai_usage WHERE feature = 'noticias_busca'");
+    assert.equal(u.provider, 'anthropic'); assert.equal(u.searches, 3); assert.equal(u.input_tokens, 40000); assert.equal(u.cached_tokens, 1000);
+    assert.ok(Math.abs(usage.cost(u) - ((40000 * 4 + 2500 * 20 + 1000 * 0.2) / 1e6 + 0.03)) < 1e-9, 'preço do Opus 5.5 + US$ 10 por mil buscas');
+    await news.fetchDay(1, { day: '2026-12-21', trigger: 'manual', force: true });
+    assert.equal((await q('SELECT count(*)::int AS n FROM news_items'))[0].n, 2, 'buscar de novo não duplica');
+    const [run] = await q('SELECT * FROM news_runs');
+    assert.equal(run.status, 'pronta');
+  });
+
+  it('a rotina busca uma vez por dia, a partir da hora marcada', async () => {
+    await q('DELETE FROM news_runs'); sent.length = 0;
+    assert.deepEqual(await news.tick(new Date('2026-12-22T07:00:00Z')), [], 'antes das 6h em Brasília (04h) não busca');
+    assert.equal((await news.tick(new Date('2026-12-22T10:00:00Z'))).length, 1);
+    assert.equal((await news.tick(new Date('2026-12-22T11:00:00Z'))).length, 0, 'mesmo dia: não busca de novo');
+  });
+
+  it('a tela mostra os cartões; aprovar pede o carrossel e descartar some da conta', async () => {
+    const t = (await as.prod.get('/social/noticias?dia=2026-12-21')).text;
+    assert.match(t, /SUS amplia teste de HPV para 1\.200 municípios/);
+    assert.match(t, /Gerar carrossel/);
+    assert.equal((await as.editor.get('/social/noticias')).status, 403, 'editor de vídeo não vê o Social');
+    const [a, b] = await q('SELECT * FROM news_items ORDER BY id');
+    let r = await as.prod.act(`/social/noticias/${b.id}/descartar`, {}, { from: '/social/noticias' });
+    assert.equal(r.status, 302);
+    assert.equal((await news.get(b.id)).status, 'descartada');
+    r = await as.prod.act(`/social/noticias/${a.id}/aprovar`, { modelo: 'manchete', versao: 'completa' }, { from: '/social/noticias' });
+    assert.equal(r.status, 302);
+    const it1 = await news.get(a.id);
+    assert.equal(it1.status, 'aprovada'); assert.equal(it1.gen_status, 'gerando'); assert.equal(it1.model, 'manchete');
+    assert.equal((await q("SELECT count(*)::int AS n FROM jobs WHERE kind = 'noticia_carrossel' AND ref_id = $1", [a.id]))[0].n, 1);
+  });
+
+  it('o carrossel nasce como capas de um pedido, com a foto da matéria, e abre no editor', async () => {
+    const [a] = await q("SELECT * FROM news_items WHERE status = 'aprovada'");
+    await news.fillImages({ day: '2026-12-21', projectId: 1 });
+    const out = await news.generate(a.id);
+    assert.equal(out.slides, 5, 'completa: capa + 3 + chamada');
+    const [req] = await q('SELECT * FROM content_requests WHERE id = $1', [out.requestId]);
+    assert.equal(req.kind, 'carrossel'); assert.equal(req.status, 'revisao'); assert.equal(req.project_id, 1);
+    const slides = await q("SELECT * FROM episode_covers WHERE request_id = $1 ORDER BY position", [out.requestId]);
+    assert.equal(slides.length, 5); assert.ok(slides.every((s) => s.episode_id === null && s.width === 1080 && s.height === 1350));
+    assert.match(slides[0].storage_key, /pedidos\//);
+    const frames = await q('SELECT * FROM episode_frames WHERE request_id = $1', [out.requestId]);
+    assert.equal(frames.length, 1, 'a foto da matéria vira quadro do pedido');
+    assert.equal(slides[0].spec.layers.find((l) => l.type === 'photo').ref, `f${frames[0].id}`);
+    assert.ok(slides[4].spec.layers.some((l) => l.type === 'tarja' && l.text === 'NEWS'), 'último slide pede NEWS');
+    assert.ok(slides.every((s) => !JSON.stringify(s.spec).includes('Pulso Podcast')), 'assinatura pulso.news');
+    const write = sent.find((b) => b.output_config?.format);
+    assert.equal(write.output_config.format.type, 'json_schema');
+    assert.match(write.messages[0].content, /teste molecular de HPV/, 'o texto da matéria vai para o Claude');
+    // editor: abre, mostra os 5 slides e salva
+    const ed = await as.gestao.get(`/capas/${slides[0].id}/editar`);
+    assert.equal(ed.status, 200);
+    assert.match(ed.text, /Voltar ao carrossel/);
+    assert.match(ed.text, /capas\/imagem\?pedido=/);
+    const csrf = await as.gestao.csrf('/');
+    const save = await fetch(`${app.base}/capas/${slides[1].id}`, { method: 'POST', headers: { cookie: as.gestao.cookie(), 'content-type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify({ spec: slides[1].spec, ctx: {} }) });
+    assert.equal(save.status, 200);
+    const page = (await as.prod.get(`/social/noticias/carrossel/${out.requestId}`)).text;
+    assert.match(page, /Agendar no Novo post/); assert.match(page, /Fonte: Agência Brasil/); assert.match(page, /Confira se pode usar/);
+  });
+
+  it('agendar aprova o pedido e o Novo post nasce com os slides, a legenda e a automação NEWS; o post leva o projeto', async () => {
+    const [a] = await q("SELECT * FROM news_items WHERE status = 'aprovada'");
+    await auto.setLinks({ newsletter: 'https://pulso.news/assinar' });
+    let r = await as.gestao.act(`/social/noticias/carrossel/${a.request_id}/agendar`, {}, { from: `/social/noticias/carrossel/${a.request_id}` });
+    assert.equal(r.location, `/social/novo?noticia=${a.request_id}`);
+    const ids = (await q('SELECT id FROM episode_covers WHERE request_id = $1 ORDER BY position', [a.request_id])).map((x) => x.id);
+    const t = (await as.gestao.get(r.location)).text;
+    assert.match(t, new RegExp(`value="${ids.join(',')}"[^>]*checked`), 'o carrossel já vem escolhido');
+    assert.match(t, /value="NEWS"/); assert.match(t, /Comente NEWS e receba no direct o link da newsletter/); assert.match(t, /\{newsletter\}/);
+    r = await as.gestao.act('/social/publicar', {
+      tipo: 'carrossel', cover_ids: ids.join(','), platforms: 'instagram', title: 'SUS e o teste de HPV', description: 'O SUS vai oferecer o teste.', confirmar: '1',
+      cta_on: '1', cta_instagram: 'Comente NEWS e receba no direct o link da newsletter do pulso.news.', auto_on: '1', auto_palavra: 'NEWS', auto_dias: '7', auto_mensagem: 'Aqui está: {newsletter}',
+    }, { from: '/social/novo' });
+    assert.equal(r.status, 302);
+    const [pub] = await q('SELECT * FROM episode_publications ORDER BY id DESC LIMIT 1');
+    assert.equal(pub.media, 'carrossel'); assert.equal(pub.project_id, 1, 'sem episódio, o projeto fica na publicação'); assert.deepEqual(pub.cover_ids, ids);
+    const [rule] = await q('SELECT * FROM social_rules WHERE publication_id = $1', [pub.id]);
+    assert.ok(rule, 'automação NEWS criada');
+    assert.match(JSON.stringify(rule), /NEWS/);
+    assert.equal(auto.render('Aqui está: {newsletter}', { linkSet: await auto.links(1) }), 'Aqui está: https://pulso.news/assinar');
+    assert.equal(auto.render('Linha 1\nAqui: {newsletter}', { linkSet: {} }), 'Linha 1', 'sem link, a linha some');
+  });
+
+  it('sem a chave do Claude a tela avisa e não deixa aprovar', async () => {
+    config.anthropicConfigured = false;
+    try {
+      const t = (await as.gestao.get('/social/noticias?dia=2026-12-21')).text;
+      assert.match(t, /falta a chave do Claude/);
+      await assert.rejects(news.fetchDay(1, { day: '2026-12-23' }), /falta a chave/);
+    } finally { config.anthropicConfigured = true; }
+  });
+
+  it('os três modelos montam a capa, o miolo e a chamada, com e sem foto', () => {
+    for (const model of Object.keys(nd.MODELS)) {
+      for (const photo of [null, { ref: 'p', w: 1600, h: 1000 }]) {
+        const slides = nd.buildCarousel(model, { headline: 'Título curto da notícia', kicker: 'Saúde', source: 'Agência Brasil', date: '21.12.2026', number: '37%', slides: [{ label: 'O que aconteceu', text: 'Texto do slide.' }], photo });
+        assert.equal(slides.length, 3);
+        assert.ok(slides.every((s) => s.spec.width === 1080 && s.spec.height === 1350));
+        assert.deepEqual(slides[0].issues, []);
+      }
+    }
+  });
+});

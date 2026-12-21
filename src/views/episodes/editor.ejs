@@ -7,7 +7,7 @@
 <%- include('../partials/head') %>
 <div class="page-head">
   <div>
-    <span class="kicker"><%= cover.clip_id ? 'Corte' : 'Episódio' %> · <%= ep && ep.number ? videoNo(ep.number, ep.project_id) : (ep && ep.title ? ep.title : (cover.clip_id ? 'sem episódio ainda' : '')) %><% if (model && model.angle) { %> · <%= model.angle.toUpperCase() %><% } %></span>
+    <% if (!cover.episode_id && !cover.clip_id && cover.request_id) { %><span class="kicker">pulso.news · Slide <%= cover.position + 1 %></span><% } else { %><span class="kicker"><%= cover.clip_id ? 'Corte' : 'Episódio' %> · <%= ep && ep.number ? videoNo(ep.number, ep.project_id) : (ep && ep.title ? ep.title : (cover.clip_id ? 'sem episódio ainda' : '')) %><% if (model && model.angle) { %> · <%= model.angle.toUpperCase() %><% } %></span><% } %>
     <h1><%= kindLabel %></h1>
     <% if (model) { %><p class="small muted m-0">Modelo <strong><%= model.name %></strong> <span class="mono"><%= model.code %></span><% if (cover.spec && cover.spec.edited) { %> · <span class="mono">EDITADA AQUI</span><% } %></p><% } %>
   </div>

@@ -6,7 +6,7 @@
   var preset = tipo === 'video' ? defaults.clip : ['instagram'];
   var hasConn = Object.keys(connected).length > 0;
   var shortLabel = function (x, extra) { var ep = x.episode_number ? 'EP.' + String(x.episode_number).padStart(3, '0') : (x.episode_id ? 'Episódio' : 'Avulso'); return [ep, x.guest_name, extra].filter(Boolean).join(' · '); };
-  var epLabel = function (x) { return x.episode_id ? (x.episode_number ? 'EP.' + String(x.episode_number).padStart(3, '0') + ' · ' : '') + (x.episode_title || '') : 'Avulso'; };
+  var epLabel = function (x) { return x.episode_id ? (x.episode_number ? 'EP.' + String(x.episode_number).padStart(3, '0') + ' · ' : '') + (x.episode_title || '') : (String(x.key || '').indexOf('noticia-') === 0 ? 'pulso.news' : 'Avulso'); };
   var dur = function (ms) { return ms ? Math.round(ms / 1000) + 's' : ''; };
   var fresh = function (list) { return list.filter(function (x) { return !x.pub; }).length; };
   var day = function (d) { return d ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }).format(new Date(d)) : ''; };

@@ -266,7 +266,7 @@ async function generate(itemId, { userId = null } = {}) {
   for (const [i, s] of slides.entries()) {
     const res = await store.render(s.spec, buffers, {});
     warnings.push(...s.issues);
-    await store.insertCover(null, { kind: 'carousel', spec: s.spec, ctx: {}, lint: res.lint, label: i === 0 ? 'Capa' : i === slides.length - 1 ? 'Chamada NEWS' : `Slide ${i + 1}`, group: `noticia-${item.id}`, position: i, requestId }, res, userId);
+    await store.insertCover(null, { kind: 'carousel', spec: s.spec, ctx: {}, lint: res.lint, label: i === 0 ? 'Capa' : i === slides.length - 1 ? 'Chamada NEWS' : clean(written.slides?.[i - 1]?.rotulo, 40) || `Slide ${i + 1}`, group: `noticia-${item.id}`, position: i, requestId }, res, userId);
   }
   await db.query("UPDATE news_items SET request_id = $2, caption = $3, gen_status = 'pronto', gen_error = $4, updated_at = now() WHERE id = $1",
     [item.id, requestId, String(written.legenda || '').trim().slice(0, 2200), warnings.length ? warnings.join(' ') : null]);

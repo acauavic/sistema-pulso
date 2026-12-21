@@ -4,6 +4,16 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.23.0', date: '2026-12-21', title: 'Notícias da saúde: carrosséis diários do pulso.news',
+    items: [
+      { kind: 'novo', text: 'Social > Notícias: toda manhã, às 6h, o Claude busca as notícias de saúde das últimas 24 horas e sugere até 8, com fonte, resumo e o link da matéria. Só entra notícia que a busca achou de verdade; nenhum link é inventado.' },
+      { kind: 'novo', text: 'Aprovar uma notícia pede o carrossel: você escolhe o modelo (Manchete, Boletim ou Dado) e a versão (curta, com 3 slides, ou completa, com 5). Em cerca de 1 minuto os slides e a legenda ficam prontos, com a foto da matéria na capa.' },
+      { kind: 'novo', text: 'Cada slide abre no editor completo de capas. "Agendar no Novo post" leva o carrossel para o Novo post com a legenda e a automação NEWS já preenchidas: quem comentar NEWS recebe no direct o link da newsletter.' },
+      { kind: 'novo', text: 'A assinatura pulso.news nas peças de notícia, no lugar de "Pulso Podcast".' },
+      { kind: 'ajuste', text: 'Social > Automações ganha o link da newsletter ({newsletter} na mensagem do direct). Gestão > Consumo da IA passa a contar também o Claude e as buscas na web.' },
+    ],
+  },
+  {
     version: '2.20.2', date: '2026-12-10', title: 'Natal que Pulsa só online',
     items: [
       { kind: 'ajuste', text: 'A página da campanha (/natal) fala só da arrecadação online. O Pulso ao vivo de 15/12, os ingressos e os benefícios de evento para empresas saíram dela, e os campos de ingresso e endereço saíram do painel.' },
