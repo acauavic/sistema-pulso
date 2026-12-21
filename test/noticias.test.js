@@ -139,7 +139,7 @@ describe('notícias da saúde', () => {
 
   it('agendar aprova o pedido e o Novo post nasce com os slides, a legenda e a automação NEWS; o post leva o projeto', async () => {
     const [a] = await q("SELECT * FROM news_items WHERE status = 'aprovada'");
-    await auto.setLinks({ newsletter: 'https://pulso.news/assinar' });
+    await auto.setLinks({ newsletter: 'https://newsletter.exemplo.com/assinar' });
     let r = await as.gestao.act(`/social/noticias/carrossel/${a.request_id}/agendar`, {}, { from: `/social/noticias/carrossel/${a.request_id}` });
     assert.equal(r.location, `/social/novo?noticia=${a.request_id}`);
     const ids = (await q('SELECT id FROM episode_covers WHERE request_id = $1 ORDER BY position', [a.request_id])).map((x) => x.id);
@@ -156,8 +156,45 @@ describe('notícias da saúde', () => {
     const [rule] = await q('SELECT * FROM social_rules WHERE publication_id = $1', [pub.id]);
     assert.ok(rule, 'automação NEWS criada');
     assert.match(JSON.stringify(rule), /NEWS/);
-    assert.equal(auto.render('Aqui está: {newsletter}', { linkSet: await auto.links(1) }), 'Aqui está: https://pulso.news/assinar');
+    assert.equal(auto.render('Aqui está: {newsletter}', { linkSet: await auto.links(1) }), 'Aqui está: https://newsletter.exemplo.com/assinar');
     assert.equal(auto.render('Linha 1\nAqui: {newsletter}', { linkSet: {} }), 'Linha 1', 'sem link, a linha some');
+  });
+
+  it('com o post feito, refazer é recusado; o pedido e a publicação aparecem nas telas de sempre', async () => {
+    const [a] = await q("SELECT * FROM news_items WHERE status = 'aprovada'");
+    const [pub] = await q('SELECT * FROM episode_publications ORDER BY id DESC LIMIT 1');
+    assert.equal(pub.status, 'simulado', 'modo de teste: só simulado, refazer ainda pode');
+    await q("UPDATE episode_publications SET status = 'agendado', scheduled_at = now() + interval '1 day' WHERE id = $1", [pub.id]);
+    await assert.rejects(news.approve(a, { model: 'boletim', version: 'curta', userId: null }), /já está num post/);
+    for (const url of ['/conteudo', '/conteudo?vista=pedidos', `/conteudo/pedidos/${a.request_id}`, `/social/publicacoes/${pub.id}`, '/conteudo?vista=agenda', '/social/publicacoes', '/calendario']) {
+      const r = await as.gestao.get(url);
+      assert.equal(r.status, 200, url);
+    }
+    assert.match((await as.gestao.get(`/social/publicacoes/${pub.id}`)).text, /SUS e o teste de HPV/);
+  });
+
+  it('a produtora manda o carrossel para a revisão da gestão, que aprova', async () => {
+    const [b] = await q("SELECT * FROM news_items WHERE status = 'descartada'");
+    await news.discard(b, null, true);
+    await news.approve(await news.get(b.id), { model: 'dado', version: 'curta', userId: null });
+    const out = await news.generate(b.id);
+    assert.equal(out.slides, 3, 'curta: capa + 1 + chamada');
+    await news.readyToPost(out.requestId);
+    const ids = (await q('SELECT id FROM episode_covers WHERE request_id = $1 ORDER BY position', [out.requestId])).map((x) => x.id);
+    const r = await as.prod.act('/social/publicar', { tipo: 'carrossel', cover_ids: ids.join(','), platforms: 'instagram', title: 'Vacina', description: 'Legenda da vacina.' }, { from: '/social/novo' });
+    assert.equal(r.status, 302);
+    const [pub] = await q('SELECT * FROM episode_publications ORDER BY id DESC LIMIT 1');
+    assert.equal(pub.status, 'revisao'); assert.equal(pub.project_id, 1);
+    const ok = await as.gestao.act(`/social/publicacoes/${pub.id}/aprovar`, {}, { from: `/social/publicacoes/${pub.id}` });
+    assert.ok([200, 302].includes(ok.status));
+    assert.notEqual((await q('SELECT status FROM episode_publications WHERE id = $1', [pub.id]))[0].status, 'revisao');
+  });
+
+  it('buscas manuais têm limite por dia', async () => {
+    for (let i = 0; i < news.MANUAL_PER_DAY; i += 1) await h.db.query("INSERT INTO jobs (kind, ref_id, payload, status) VALUES ('noticia_busca', 1, '{}', 'done')");
+    const r = await as.gestao.act('/social/noticias/buscar', {}, { from: '/social/noticias' });
+    assert.equal(r.status, 302);
+    assert.equal((await q("SELECT count(*)::int AS n FROM jobs WHERE kind = 'noticia_busca' AND status = 'queued'"))[0].n, 0, 'passou do limite: nada entra na fila');
   });
 
   it('sem a chave do Claude a tela avisa e não deixa aprovar', async () => {

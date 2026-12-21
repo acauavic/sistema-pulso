@@ -154,12 +154,21 @@ async function discard(item, userId, undo = false) {
 // Aprovar = escolher modelo e versão e pedir o carrossel (em segundo plano). Pedir de novo refaz os slides.
 async function approve(item, { model, version, userId }) {
   if (!MODELS[model]) throw new Error('Escolha o modelo do carrossel.');
+  if (item.request_id && await inPost(item.request_id)) throw new Error('Este carrossel já está num post (em revisão, agendado ou publicado). Cancele o post antes de refazer.');
   if (!VERSIONS[version]) throw new Error('Escolha a versão do carrossel.');
   if (!config.anthropicConfigured) throw new Error('A geração está desligada: falta a chave do Claude (ANTHROPIC_API_KEY).');
   await db.query(
     `UPDATE news_items SET status = 'aprovada', model = $2, version = $3, gen_status = 'gerando', gen_error = NULL, decided_by = $4, decided_at = now(), updated_at = now() WHERE id = $1`,
     [item.id, model, version, userId]);
   return jobs.enqueue('noticia_carrossel', { refId: item.id, payload: { userId }, createdBy: userId, maxAttempts: 2 });
+}
+
+// Os slides do pedido já estão num post que vale (em revisão, agendado, saindo ou no ar)? Refazer apagaria as imagens dele.
+async function inPost(requestId) {
+  const { rows: [r] } = await db.query(
+    `SELECT 1 FROM episode_publications p WHERE p.status IN ('revisao', 'agendado', 'enviando', 'publicado', 'parcial')
+        AND p.cover_ids && (SELECT coalesce(array_agg(id), '{}') FROM episode_covers WHERE request_id = $1) LIMIT 1`, [requestId]);
+  return Boolean(r);
 }
 
 // ---------------------------------------------------------------- carrossel
@@ -255,7 +264,9 @@ async function generate(itemId, { userId = null } = {}) {
       `INSERT INTO content_requests (kind, title, briefing, status, created_by, project_id) VALUES ('carrossel', $1, $2, 'revisao', $3, $4) RETURNING id`,
       [clean(`Notícia: ${item.title}`, 200), `pulso.news · ${item.source} · ${item.url}`, userId, item.project_id]);
     requestId = r.id;
+    await db.query('UPDATE news_items SET request_id = $2 WHERE id = $1', [item.id, requestId]); // nova tentativa do trabalho reaproveita o pedido
   } else {
+    if (await inPost(requestId)) throw new Error('Este carrossel já está num post: cancele o post antes de refazer.');
     await db.query("UPDATE content_requests SET status = 'revisao', updated_at = now() WHERE id = $1", [requestId]);
     await db.query("DELETE FROM episode_covers WHERE request_id = $1 AND kind = 'carousel'", [requestId]);
   }
@@ -306,10 +317,18 @@ async function postDraft(requestId) {
   if (!c || c.item.request_status !== 'aprovado') return null;
   const linkSet = await require('./commentAutomation').links(c.item.project_id);
   return {
-    requestId, title: clean(c.item.title, 100), coverIds: c.slides.map((s) => s.id), description: c.item.caption || '',
+    requestId, projectId: c.item.project_id, title: clean(c.item.title, 100), coverIds: c.slides.map((s) => s.id), description: c.item.caption || '',
     cta: `Comente ${KEYWORD} e receba no direct o link da newsletter do pulso.news.`, keyword: KEYWORD,
-    message: 'Oi! Aqui está o link para receber as notícias da saúde do pulso.news todo dia de manhã: {newsletter}', newsletterOk: Boolean(linkSet.newsletter),
+    message: 'Oi, aqui está o link para assinar a newsletter do pulso.news: {newsletter}', newsletterOk: Boolean(linkSet.newsletter),
   };
 }
 
-module.exports = { KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, SCHEMA };
+// Quantas buscas manuais um projeto já pediu hoje (cada uma é uma busca paga no Claude).
+const MANUAL_PER_DAY = 3;
+async function manualToday(projectId) {
+  const { rows: [r] } = await db.query(
+    "SELECT count(*)::int AS n FROM jobs WHERE kind = 'noticia_busca' AND ref_id = $1 AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')", [projectId]);
+  return r.n;
+}
+
+module.exports = { MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, SCHEMA };

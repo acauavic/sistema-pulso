@@ -209,7 +209,8 @@ router.post('/social/publicacoes/:id/:acao(atualizar|repetir|parar|cancelar)', r
 // ---------------------------------------------------------------- novo post (só o que ainda não foi usado)
 router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => {
   // Vindo do carrossel de notícia ("Agendar"): nasce como carrossel, com os slides, a legenda e a automação NEWS já postos.
-  const news = isIntId(String(req.query.noticia || '')) ? await require('../services/news').postDraft(Number(req.query.noticia)) : null;
+  let news = isIntId(String(req.query.noticia || '')) ? await require('../services/news').postDraft(Number(req.query.noticia)) : null;
+  if (news && !require('../services/scope').idsOf(req).includes(news.projectId)) news = null; // carrossel de outro projeto: abre o Novo post vazio
   if (news) req.query.tipo = 'carrossel';
   const tipo = MEDIA[req.query.tipo] ? req.query.tipo : 'video';
   const provider = await socialApi.active();

@@ -58,7 +58,7 @@ async function navData(req, res, next) {
                        (SELECT release_seen FROM users WHERE id = $1) AS release_seen,
                        (SELECT count(*)::int FROM chat_members cm JOIN chat_messages cx ON cx.conversation_id = cm.conversation_id AND cx.id > cm.last_read_id AND cx.deleted_at IS NULL AND cx.author_id IS DISTINCT FROM cm.user_id WHERE cm.user_id = $1 AND cm.left_at IS NULL) AS chat_unread,
                        CASE WHEN $2 THEN (SELECT count(*)::int FROM episode_publications p WHERE p.status = 'revisao'
-                          AND coalesce((SELECT c.project_id FROM episode_clips c WHERE c.id = p.clip_id), (SELECT e.project_id FROM episodes e WHERE e.id = p.episode_id)) = ANY($3::int[])) ELSE 0 END AS reviews`,
+                          AND coalesce((SELECT c.project_id FROM episode_clips c WHERE c.id = p.clip_id), (SELECT e.project_id FROM episodes e WHERE e.id = p.episode_id), p.project_id) = ANY($3::int[])) ELSE 0 END AS reviews`,
         [req.user.id, can(req.user, 'social.publish'), (req.scope && req.scope.ids) || null]),
       require('./services/team').activeUsers(req.scope && req.scope.ids),
     ]);

@@ -160,7 +160,7 @@ function ctaSlide(model, n, total) {
   const keyword = tidy(n.keyword || 'NEWS').toUpperCase();
   const layers = [
     mono('secao', 'Newsletter pulso.news', M, 150, W - 2 * M, 28, t.mute),
-    text('chamada', 'As notícias da saúde que importam, todo dia de manhã.', M, 250, W - 2 * M, 92, { color: t.fg, lh: 1.02 }),
+    text('chamada', 'As notícias da saúde do dia na sua caixa de entrada.', M, 250, W - 2 * M, 92, { color: t.fg, lh: 1.02 }),
     text('comente', 'Comente', M, 690, 500, 64, { color: t.fg, font: { ...BODY, weight: 600 }, tracking: -0.02 }),
     { id: 'palavra', type: 'tarja', role: 'main', text: keyword, x: M, y: 780, size: 170, font: { ...DISPLAY }, color: BRAND.black, bg: BRAND.lime, pad: { t: 14, r: 34, b: 30, l: 24 }, tracking: -0.04, lineHeight: 0.85 },
     text('direct', 'e receba o link da newsletter no direct.', M, 1010, W - 2 * M, 44, { color: t.fg, font: BODY, tracking: -0.01, lh: 1.3 }),
