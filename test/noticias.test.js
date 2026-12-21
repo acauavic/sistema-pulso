@@ -222,8 +222,12 @@ describe('notícias da saúde', () => {
     assert.equal(news.restricted('Fernando Frazão/Agência Brasil'), false);
     const [cover] = nd.buildCarousel('destaque', { headline: 'T', kicker: 'K', source: 'Agência Brasil', credit: 'Fernando Frazão/Agência Brasil', photo: { ref: 'p', w: 10, h: 10 } });
     assert.equal(cover.spec.layers.find((l) => l.id === 'fonte').text, 'Fonte: Agência Brasil · Foto: Fernando Frazão');
-    const f = news.focusOf([{ x: 0.6, y: 0.2, w: 0.1, h: 0.2 }]);
-    assert.ok(Math.abs(f.x - 0.65) < 1e-9 && Math.abs(f.y - 0.3) < 1e-9, 'o corte se apoia no centro do rosto');
+    // foto 2:1 no Destaque (mostra 40% da largura): rosto principal no meio, outro na ponta direita
+    const crop = (faces) => nd.buildCarousel('destaque', { headline: 'T', kicker: 'K', source: 'S', photo: { ref: 'p', w: 1600, h: 800, faces } })[0].spec.layers.find((l) => l.id === 'foto');
+    const seen = (c, f) => { const cx = -c.img.x / c.img.w; return f.x >= cx - 1e-6 && f.x + f.w <= cx + c.w / c.img.w + 1e-6; };
+    const main = { x: 0.49, y: 0.23, w: 0.09, h: 0.2 }; const near = { x: 0.62, y: 0.3, w: 0.06, h: 0.15 }; const far = { x: 0.91, y: 0.12, w: 0.08, h: 0.16 };
+    assert.ok(seen(crop([main, near]), main) && seen(crop([main, near]), near), 'os dois cabem: o corte pega os dois');
+    assert.ok(seen(crop([main, far]), main), 'não cabem: o corte fica no maior');
   });
 
   it('os modelos montam a capa, o miolo e a chamada (Destaque: só a capa), com e sem foto', () => {

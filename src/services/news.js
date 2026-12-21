@@ -254,16 +254,6 @@ async function isGraphic(buffer) {
   return Math.max(...count.values()) / 4096 > 0.35;
 }
 
-// Onde a foto se apoia no corte: o centro dos rostos (os maiores), quando a IA leu os rostos. Sem rosto, o corte fica no meio.
-function focusOf(faces) {
-  if (!faces?.length) return null;
-  const big = Math.max(...faces.map((f) => f.w * f.h));
-  const keep = faces.filter((f) => f.w * f.h >= big * 0.25);
-  const x0 = Math.min(...keep.map((f) => f.x)); const x1 = Math.max(...keep.map((f) => f.x + f.w));
-  const y0 = Math.min(...keep.map((f) => f.y)); const y1 = Math.max(...keep.map((f) => f.y + f.h));
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
-}
-
 async function photoOf(item, requestId) {
   if (!item.image_url) return null;
   try {
@@ -272,7 +262,7 @@ async function photoOf(item, requestId) {
     if (await isGraphic(res.body)) return { graphic: true };
     const frame = await require('./coverStore').addCustomImage(null, { buffer: res.body, requestId, analyze: true }); // lê os rostos quando o Gemini está ligado
     if (frame.error) return null;
-    return { ref: `f${frame.id}`, w: frame.width, h: frame.height, frame, focus: focusOf(frame.analysis?.rostos) || undefined };
+    return { ref: `f${frame.id}`, w: frame.width, h: frame.height, frame, faces: frame.analysis?.rostos || [] };
   } catch { return null; }
 }
 
@@ -376,4 +366,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, articlePage, creditOf, restricted, isGraphic, focusOf, SCHEMA };
+module.exports = { MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articleText, articlePage, creditOf, restricted, isGraphic, SCHEMA };

@@ -49,7 +49,17 @@ function photo(p, x, y, w, h, o = {}) {
   if (!p || !p.w || !p.h) return null;
   const s = Math.max(w / p.w, h / p.h);
   const dw = p.w * s; const dh = p.h * s;
-  const fx = p.focus?.x ?? 0.5; const fy = p.focus?.y ?? 0.42;
+  // rostos (0–1, lidos pela IA): todos cabem no corte? centra o grupo; não cabem? centra o maior (o assunto da foto)
+  let { x: fx = 0.5, y: fy = 0.42 } = p.focus || {};
+  const faces = (p.faces || []).filter((f) => f.w > 0 && f.h > 0);
+  if (faces.length) {
+    const big = faces.reduce((a, f) => (f.w * f.h > a.w * a.h ? f : a));
+    const keep = faces.filter((f) => f.w * f.h >= big.w * big.h * 0.25);
+    const x0 = Math.min(...keep.map((f) => f.x)); const x1 = Math.max(...keep.map((f) => f.x + f.w));
+    const y0 = Math.min(...keep.map((f) => f.y)); const y1 = Math.max(...keep.map((f) => f.y + f.h));
+    fx = (x1 - x0) <= (w / dw) * 0.9 ? (x0 + x1) / 2 : big.x + big.w / 2;
+    fy = (y1 - y0) <= (h / dh) * 0.9 ? (y0 + y1) / 2 : big.y + big.h / 2;
+  }
   const ix = Math.min(0, Math.max(w - dw, w / 2 - fx * dw)); const iy = Math.min(0, Math.max(h - dh, h / 2 - fy * dh));
   return {
     id: 'foto', type: 'photo', role: 'deco', ref: p.ref, x, y, w, h, shape: 'rect', bgColor: o.bgColor || BRAND.black,
