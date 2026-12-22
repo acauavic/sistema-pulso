@@ -1,0 +1,1 @@
+<article class="row"><p class="meta num"><% if (n.kicker) { %><b><%= n.kicker %></b><% } %><time datetime="<%= new Date(n.published_at).toISOString() %>"><%= shortDay(n.published_at) %></time><span><%= minutes(n) %> min de leitura</span></p><h3><a href="<%= base + pathOf(n) %>"><%= n.title %></a></h3><p><%= n.deck %></p></article>

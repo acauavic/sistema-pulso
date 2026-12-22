@@ -12,6 +12,7 @@ function createApp() {
 
   app.use('/static', require('./utils/staticFiles').staticFiles(mw.staticDir)); // Brotli/gzip prontos em memória + cache longo com ?v=
   app.use(require('./services/shortLinks').middleware); // link.podcastpulso.com: só redireciona, nada do painel abre nesse domínio
+  app.use(require('./routes/blogPublic').middleware); // blog.podcastpulso.com: o blog pulso.news, sem sessão nem tela do painel
   // O domínio decide o que a página pode ser: painel na casa, público no projeto (services/hostContext.js).
   app.use(require('./services/hostContext').middleware);
   // Ícones na raiz: o navegador e o iOS pedem esses caminhos sozinhos (convite e media kit não têm <link rel="icon">).
@@ -109,6 +110,7 @@ function createApp() {
   app.use(require('./routes/requests')); // Conteúdo > pedidos para o editor (trailer, vídeo avulso, post, story…)
   app.use(require('./routes/clips')); // cortes e publicação nas redes
   app.use(require('./routes/news')); // Social > Notícias (pulso.news): antes de /social/:… genéricas
+  app.use(require('./routes/blog')); // Blog: as matérias do pulso.news (a página pública é routes/blogPublic.js)
   app.use(require('./routes/social')); // Social: publicações, novo post, ideias, insights e automações
   app.use(require('./routes/pautas')); // pauta e roteiro do vídeo (antes da gravação)
   app.use(require('./routes/approvals')); // links de aprovação (pauta, vídeo, capas): gerar e cancelar

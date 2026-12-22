@@ -1,0 +1,146 @@
+// Studio > Blog: as matérias do pulso.news. Ver: quem vê o Social. Editar: quem pede publicação (social.request); a matéria entra
+// no ar junto com o post. Publicar só no blog e tirar do ar: quem publica (social.publish).
+const crypto = require('crypto');
+const express = require('express');
+const b2 = require('../services/b2');
+const blog = require('../services/blog');
+const config = require('../config');
+const news = require('../services/news');
+const projects = require('../services/projects');
+const scope = require('../services/scope');
+const webImage = require('../services/webImage');
+const { postLocals } = require('./blogPublic');
+const { audit } = require('../services/audit');
+const { requirePerm } = require('../middleware');
+const { can } = require('../permissions');
+const { pageOf } = require('../utils/pager');
+const { wrap, isIntId } = require('../utils/wrap');
+const { userMessage } = require('../utils/userMessage');
+
+const router = express.Router();
+const MAX_IMG = 8 * 1024 * 1024;
+const notFound = (res) => res.status(404).render('error', { title: 'Não encontrado', message: 'Matéria não encontrada.' });
+const blogIds = (req) => scope.idsOf(req).filter((id) => projects.has(projects.get(id), 'blog'));
+async function postOf(req, res) {
+  const post = isIntId(req.params.id) ? await blog.full(Number(req.params.id)) : null;
+  if (!post || !blogIds(req).includes(post.project_id)) { notFound(res); return null; }
+  return post;
+}
+// Uma ação da tela: faz, registra, avisa e volta para a matéria.
+const act = (perm, name, fn) => [requirePerm(perm), wrap(async (req, res) => {
+  const post = await postOf(req, res);
+  if (!post) return;
+  try {
+    const msg = await fn(post, req);
+    await audit(req, `blog.${name}`, 'blog_post', post.id);
+    await req.flash('ok', msg);
+  } catch (err) { if (!err.expose) throw err; await req.flash('error', err.message); }
+  res.redirect(`/blog/${post.id}`);
+})];
+
+router.get('/blog', requirePerm('social.read'), wrap(async (req, res) => {
+  const ids = blogIds(req);
+  if (!ids.length) return notFound(res);
+  const q = String(typeof req.query.q === 'string' ? req.query.q : '').trim().slice(0, 80);
+  const { page } = pageOf(req, 50);
+  const { rows, hasNext } = await blog.list(ids, { q, page });
+  res.render('blog/index', { title: 'Blog', posts: rows.map((p) => ({ ...p, sit: blog.situation(p) })), q, LINES: blog.LINES, blogUrl: blog.base(), canWork: can(req.user, 'social.request'),
+    pager: { page, hasNext, url: (n) => `/blog?${new URLSearchParams({ ...(q ? { q } : {}), pagina: n })}` } });
+}));
+
+router.post('/blog', requirePerm('social.request'), wrap(async (req, res) => {
+  const ids = blogIds(req);
+  if (!ids.length) return notFound(res);
+  const pid = ids.includes(scope.target(req, req.body)) ? scope.target(req, req.body) : ids[0];
+  try {
+    const post = await blog.create({ projectId: pid, title: req.body.titulo, line: req.body.lista, userId: req.user.id });
+    await audit(req, 'blog.criada', 'blog_post', post.id);
+    return res.redirect(`/blog/${post.id}`);
+  } catch (err) { if (!err.expose) throw err; await req.flash('error', err.message); return res.redirect('/blog'); }
+}));
+
+// Notícia aprovada antes de o blog existir: pede a matéria pela aba do carrossel.
+router.post('/blog/noticia/:id', requirePerm('social.request'), wrap(async (req, res) => {
+  const item = isIntId(req.params.id) ? await news.get(Number(req.params.id)) : null;
+  if (!item || item.status !== 'aprovada' || !blogIds(req).includes(item.project_id)) return notFound(res);
+  try {
+    const post = await blog.request(item, { userId: req.user.id });
+    await audit(req, 'blog.pedida', 'blog_post', post.id);
+    return res.redirect(`/blog/${post.id}`);
+  } catch (err) {
+    await req.flash('error', userMessage(err, 'Não deu para pedir a matéria agora. Tente de novo.', { log: 'Blog' }));
+    return res.redirect(item.request_id ? `/social/noticias/carrossel/${item.request_id}` : '/social/noticias');
+  }
+}));
+
+router.get('/blog/:id', requirePerm('social.read'), wrap(async (req, res) => {
+  const post = await postOf(req, res);
+  if (!post) return;
+  res.render('blog/edit', { title: post.title, post, sit: blog.situation(post), LINES: blog.LINES, blogUrl: blog.base(), publicPath: blog.pathOf(post), publicUrl: blog.urlOf(post), words: blog.words(`${post.body} ${post.practice}`),
+    canWork: can(req.user, 'social.request'), canPublish: can(req.user, 'social.publish'), storageOn: config.storageConfigured });
+}));
+
+router.get('/blog/:id/previa', requirePerm('social.read'), wrap(async (req, res) => {
+  const post = await postOf(req, res);
+  if (post) res.render('blog/public/post', { ...postLocals(projects.get(post.project_id), post), preview: true });
+}));
+
+router.post('/blog/:id', ...act('social.request', 'editada', async (post, req) => {
+  const b = req.body;
+  await blog.save(post, { title: b.titulo, deck: b.linha_fina, body: b.texto, practice: b.pratica, kicker: b.editoria, line: b.lista, source: b.fonte, source_url: b.link, note: b.nota }, req.user.id);
+  return post.status === 'no_ar' ? 'Matéria atualizada no blog.' : 'Matéria salva.';
+}));
+router.post('/blog/:id/escrever', ...act('social.request', 'reescrita', async (post, req) => {
+  if (!post.news_id) throw Object.assign(new Error('Esta matéria não veio de uma notícia.'), { expose: true });
+  await blog.request(await news.get(post.news_id), { userId: req.user.id, force: true });
+  return 'Escrevendo a matéria. Leva cerca de 1 minuto.';
+}));
+router.post('/blog/:id/no-blog', ...act('social.request', 'no_blog', async (post, req) => {
+  await blog.setOnBlog(post, req.body.no_blog === '1');
+  return req.body.no_blog === '1' ? 'A matéria entra no blog junto com o post.' : 'Só o post sai. A matéria fica guardada.';
+}));
+router.post('/blog/:id/publicar', ...act('social.publish', 'publicada', async (post, req) => { await blog.publish(post, req.user.id); return 'Matéria no ar.'; }));
+router.post('/blog/:id/tirar-do-ar', ...act('social.publish', 'tirada_do_ar', async (post, req) => { await blog.takeDown(post, req.user.id); return 'A matéria saiu do blog. O texto fica guardado aqui.'; }));
+
+// ---------------------------------------------------------------- foto: só a que a equipe envia, com o crédito
+function imageType(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 100) return null;
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { type: 'image/png', ext: 'png' };
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { type: 'image/jpeg', ext: 'jpg' };
+  if (buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP') return { type: 'image/webp', ext: 'webp' };
+  return null;
+}
+router.get('/blog/:id/foto', requirePerm('social.read'), wrap(async (req, res) => {
+  const post = await postOf(req, res);
+  if (!post) return;
+  if (!post.image_key) return res.status(404).type('text').send('Sem foto.');
+  const headers = { 'Cache-Control': 'private, max-age=300', 'Content-Security-Policy': "default-src 'none'; sandbox" };
+  return webImage.send(req, res, { key: post.image_key, maxSide: 1600, headers, fallback: async () => {
+    const obj = await b2.getObject(post.image_key).catch(() => null);
+    if (!obj) return res.status(404).type('text').send('Sem foto.');
+    return res.set({ ...headers, 'Content-Type': obj.headers.get('content-type') || 'image/jpeg' }).send(Buffer.from(await obj.arrayBuffer()));
+  } });
+}));
+router.post('/blog/:id/foto', requirePerm('social.request'), express.raw({ type: () => true, limit: MAX_IMG }), wrap(async (req, res) => {
+  const post = isIntId(req.params.id) ? await blog.full(Number(req.params.id)) : null;
+  if (!post || !blogIds(req).includes(post.project_id)) return res.status(404).json({ ok: false, error: 'Matéria não encontrada.' });
+  if (!config.storageConfigured) return res.status(503).json({ ok: false, error: 'O armazenamento de arquivos não está configurado.' });
+  const credit = String(req.query.credito || '').trim(); const alt = String(req.query.descricao || '').trim();
+  if (!credit) return res.status(400).json({ ok: false, error: 'Escreva o crédito: de quem é a foto.' });
+  const img = imageType(req.body);
+  if (!img) return res.status(400).json({ ok: false, error: 'Envie a foto em JPEG, PNG ou WebP (até 8 MB).' });
+  const key = await b2.keyFor('blog', String(post.id), `foto-${crypto.randomBytes(8).toString('hex')}.${img.ext}`);
+  await b2.putObject(key, req.body, img.type);
+  await blog.setPhoto(post, { key, credit, alt });
+  if (post.image_key) await b2.deleteObject(post.image_key).catch(() => {});
+  await audit(req, 'blog.foto', 'blog_post', post.id);
+  await req.flash('ok', 'Foto na matéria.');
+  return res.json({ ok: true });
+}));
+router.post('/blog/:id/foto/tirar', ...act('social.request', 'foto_tirada', async (post) => {
+  await blog.setPhoto(post, {});
+  if (post.image_key) await b2.deleteObject(post.image_key).catch(() => {});
+  return 'A matéria fica só com texto.';
+}));
+
+module.exports = router;

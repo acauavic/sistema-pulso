@@ -105,6 +105,8 @@ const config = {
     key: env.YOURLS_KEY,
     internal: Boolean(env.SHORT_LINK_HOST),
   },
+  // BLOG_HOST: o painel responde pelo blog pulso.news nesse domínio (routes/blogPublic.js). Vazio = sem endereço público.
+  blogHost: String(env.BLOG_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, ''),
   // Encurtador de um projeto específico: YOURLS_LINK_<SLUG>/YOURLS_KEY_<SLUG> (ex.: YOURLS_LINK_PROJETO_100).
   // O projeto padrão usa as variáveis sem sufixo. Chave nenhuma fica no banco.
   // Conta de cada provedor por projeto: UPLOAD_POST_USER_<SLUG>, ZERNIO_PROFILE_ID_<SLUG>, OUTSTAND_ACCOUNTS_<SLUG>

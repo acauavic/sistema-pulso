@@ -84,8 +84,9 @@ async function carouselOf(req, res) {
 router.get('/social/noticias/carrossel/:rid', requirePerm('social.read'), wrap(async (req, res) => {
   const c = await carouselOf(req, res);
   if (!c) return;
-  const [cta, episodes] = await Promise.all([news.ctaOf(c.item), news.ctaEpisodes(c.item.project_id)]);
-  res.render('social/news-carousel', { title: 'Carrossel da notícia', tab: 'noticias', ...c, cta, episodes, LINES: news.LINES, canWork: can(req.user, 'social.request'), canEdit: can(req.user, 'covers.edit'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, day: c.item.day });
+  const blogOn = projects.has(projects.get(c.item.project_id), 'blog');
+  const [cta, episodes, blogPost] = await Promise.all([news.ctaOf(c.item), news.ctaEpisodes(c.item.project_id), blogOn ? require('../services/blog').byNews(c.item.id) : null]);
+  res.render('social/news-carousel', { title: 'Carrossel da notícia', tab: 'noticias', ...c, cta, episodes, blogOn, blogPost, LINES: news.LINES, canWork: can(req.user, 'social.request'), canEdit: can(req.user, 'covers.edit'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, day: c.item.day });
 }));
 
 router.post('/social/noticias/carrossel/:rid/legenda', requirePerm('social.request'), wrap(async (req, res) => {

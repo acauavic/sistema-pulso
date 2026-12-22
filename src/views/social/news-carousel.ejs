@@ -8,6 +8,7 @@
 <div class="toolbar">
   <a class="btn ghost sm" href="/social/noticias?dia=<%= day %>"><%- icon('arrow-left', 14) %> Notícias de <%= dl(day) %></a>
 </div>
+<% if (blogOn) { %><%- include('../blog/_tabs', { rid: item.request_id, postId: blogPost ? blogPost.id : null, on: 'carrossel', newsId: item.id, canWork: canWork }) %><% } %>
 
 <div class="stack">
 <section class="card">

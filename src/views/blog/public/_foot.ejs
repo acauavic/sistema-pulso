@@ -1,0 +1,12 @@
+</main>
+<footer class="foot"><div class="w">
+  <div><%- include('_wm') %><p>As notícias da saúde do Pulso. Os textos são feitos com apoio de inteligência artificial e revisados pela equipe antes de ir ao ar.</p></div>
+  <ul>
+    <li><a href="<%= base %>/sobre">Sobre</a></li>
+    <li><a href="https://podcastpulso.com">Podcast Pulso</a></li>
+    <li><a href="https://instagram.com/pulsopodcast">Instagram</a></li>
+    <li><a href="<%= base %>/feed.xml">RSS</a></li>
+    <% if (contact) { %><li><a href="mailto:<%= contact %>?subject=Corre%C3%A7%C3%A3o%20no%20pulso.news">Avisar um erro</a></li><% } %>
+  </ul>
+</div></footer>
+</body></html>
