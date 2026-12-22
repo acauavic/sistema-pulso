@@ -1,0 +1,54 @@
+<%# Notícias do dia (pulso.news). Jornada: ler os cartões, aprovar as que viram post, descartar o resto e abrir o que ficou pronto. Mesmas regras e rotas da tela atual. %>
+<%- include('../partials/head', { view: 'noticias', width: 'read', css: ['view-noticias'] }) %>
+<%- include('../partials/social-header', { tab: 'noticias' }) %>
+<%
+  var running = run && run.status === 'buscando', generating = items.some(function (n) { return n.gen_status === 'gerando'; });
+  var count = function (k, v) { return items.filter(function (n) { return n[k] === v; }).length; };
+  var dayText = day === today ? 'Hoje' : dt(day, { time: false });
+  var firstPending = (items.find(function (x) { return x.status === 'sugerida'; }) || {}).id;
+  var both = count('line', 'saude') && count('line', 'profissional');
+%>
+<div class="toolbar nb-gap">
+  <div class="nb-day"><a class="btn btn-secondary btn-icon" href="/social/noticias?dia=<%= prev %>" aria-label="Dia anterior" data-tooltip="Dia anterior"><%- ic('chevron-left') %></a><strong class="num"><%= dayText %></strong><% if (next) { %><a class="btn btn-secondary btn-icon" href="/social/noticias?dia=<%= next %>" aria-label="Dia seguinte" data-tooltip="Dia seguinte"><%- ic('chevron-right') %></a><a class="btn btn-ghost" href="/social/noticias">Hoje</a><% } %></div>
+  <% if (both) { %><div class="segmented" role="radiogroup" aria-label="Filtrar por linha" data-nb-filter="news-list"><button type="button" class="segmented-option" role="radio" aria-checked="true" data-value="">Todas <span class="num"><%= items.length %></span></button><% Object.keys(LINES).forEach(function (k) { %><button type="button" class="segmented-option" role="radio" aria-checked="false" data-value="<%= k %>"><%= k === 'saude' ? 'Saúde' : 'Profissionais' %> <span class="num"><%= count('line', k) %></span></button><% }) %></div><% } %>
+  <% if (canWork && configured && day === today && items.length && !running) { %><form class="toolbar-end" method="post" action="/social/noticias/buscar" data-busy="Buscando…" data-confirm="Buscar de novo as notícias de hoje? As que já estão aqui continuam; só entram as novas." data-confirm-label="Buscar de novo"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost" type="submit"><%- ic('atualizar') %>Buscar de novo</button></form><% } %>
+</div>
+<% if (!configured) { %><div class="banner banner-error nb-gap" role="alert"><%- ic('x-circulo', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">A busca de notícias está desligada</p><p>Falta a chave da IA no servidor. Avise a gestão.</p></div></div><% } %>
+<% if (run && run.status === 'erro') { %><div class="banner banner-error nb-gap" role="alert"><%- ic('x-circulo', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">A busca não terminou</p><p><%= run.error %></p></div></div><% } %>
+<% if (run && run.status === 'pronta' && run.error) { %><div class="banner banner-warn nb-gap"><%- ic('alerta', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">Faltou uma parte</p><p><%= run.error %>. Use Buscar de novo.</p></div></div><% } %>
+<% if (running) { %><div class="banner banner-info nb-gap" role="status" data-news-wait><%- ic('relogio', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">Buscando as notícias</p><p>Leva até cinco minutos. A lista aparece sozinha.</p></div></div><% } else if (generating) { %><span hidden data-news-wait></span><% } %>
+<% if (!items.length && !running) { %>
+<div class="card"><div class="empty"><%- ic('busca', 24, 'empty-icon') %><p class="empty-title"><%= day === today ? 'Nenhuma notícia ainda hoje' : 'Nenhuma notícia neste dia' %></p><p class="empty-desc">A busca roda sozinha todo dia às <%= hour %>h. Você aprova as que viram post e matéria.</p>
+  <% if (canWork && configured && day === today) { %><form method="post" action="/social/noticias/buscar" data-busy="Buscando…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-primary empty-action" type="submit"><%- ic('busca') %>Buscar agora</button></form><% } %></div></div>
+<% } else if (items.length) { %>
+<p class="text-2 nb-sum"><span class="num"><%= count('status', 'sugerida') %></span> para decidir · <span class="num"><%= count('status', 'aprovada') %></span> aprovadas · <span class="num"><%= count('status', 'descartada') %></span> descartadas</p>
+<div class="nb-news" id="news-list">
+<% items.forEach(function (n) { var off = n.status === 'descartada', single = (MODELS[n.model] || {}).single; %>
+  <article class="card nb-item<%= off ? ' is-off' : '' %>" id="n<%= n.id %>" data-line="<%= n.line %>" aria-labelledby="n<%= n.id %>-h">
+    <div class="nb-item-main">
+      <p class="text-sm text-2"><%= n.line === 'profissional' ? 'Profissionais' : 'Saúde' %><%= n.kicker ? ' · ' + n.kicker : '' %> · <%= n.source %><%= n.line === 'profissional' && n.published_at ? ' · ' + dt(n.published_at, { time: false }) : '' %></p>
+      <h2 class="nb-item-t" id="n<%= n.id %>-h"><%= n.title %></h2>
+      <% if (!off) { %><% if (n.summary) { %><p class="text-2"><%= n.summary %></p><% } %><% if (n.why) { %><p class="nb-why"><%= n.why %></p><% } %><% } %>
+      <a class="nb-link" href="<%= n.url %>" target="_blank" rel="noopener noreferrer">Abrir a fonte<%- ic('externo', 14) %></a>
+    </div>
+    <div class="nb-item-side">
+    <% if (n.status === 'aprovada') { %>
+      <% if (n.gen_status === 'gerando') { %><span class="status status-agendamento">Gerando</span><span class="text-sm text-2">Leva cerca de 1 minuto.</span>
+      <% } else if (n.gen_status === 'erro') { %><span class="status status-perdido">Não saiu</span><span class="text-sm text-bad"><%= n.gen_error %></span><% if (canWork) { %><button class="btn btn-secondary" type="button" data-modal-trigger="modal-n<%= n.id %>">Tentar de novo…</button><% } %>
+      <% } else if (n.request_id) { %><span class="status status-gravado"><%= n.request_status === 'aprovado' ? 'No Novo post' : 'Pronto' %></span><span class="text-sm text-2"><%= (MODELS[n.model] || {}).label %> · <%= single ? 'Post único' : (VERSIONS[n.version] || {}).label %></span><a class="btn btn-secondary" href="/social/noticias/carrossel/<%= n.request_id %>"><%= single ? 'Revisar post' : 'Revisar carrossel' %></a>
+      <% } else if (canWork) { %><span class="status status-prospeccao">Sem imagens</span><button class="btn btn-secondary" type="button" data-modal-trigger="modal-n<%= n.id %>">Gerar de novo…</button><% } %>
+    <% } else if (off) { %><span class="status status-prospeccao">Descartada</span><% if (canWork) { %><form method="post" action="/social/noticias/<%= n.id %>/descartar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="desfazer" value="1"><button class="btn btn-ghost" type="submit">Desfazer</button></form><% } %>
+    <% } else if (canWork) { %><button class="btn <%= n.id === firstPending ? 'btn-primary' : 'btn-secondary' %>" type="button" data-modal-trigger="modal-n<%= n.id %>" <%= configured ? '' : 'disabled' %>><%- ic('check') %>Aprovar…</button><form method="post" action="/social/noticias/<%= n.id %>/descartar"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost" type="submit">Descartar</button></form><% } %>
+    </div>
+  </article>
+  <% if (canWork && configured && !off && n.gen_status !== 'gerando') { %>
+  <dialog data-modal id="modal-n<%= n.id %>" aria-labelledby="m-n<%= n.id %>-h">
+    <div class="modal-header"><h2 class="modal-title" id="m-n<%= n.id %>-h">Post desta notícia</h2><button class="btn btn-icon btn-ghost" type="button" data-dismiss aria-label="Fechar"><%- ic('x') %></button></div>
+    <form method="post" action="/social/noticias/<%= n.id %>/aprovar" class="modal-body form" id="f-n<%= n.id %>" data-busy="Pedindo…" data-nb-when><input type="hidden" name="_csrf" value="<%= csrf %>"><p class="text-2"><%= n.title %></p><%- include('_news-pick', { MODELS: MODELS, VERSIONS: VERSIONS, model: n.model || 'manchete', version: n.version }) %></form>
+    <div class="modal-footer"><button class="btn btn-secondary" type="button" data-dismiss>Cancelar</button><button class="btn btn-primary" type="submit" form="f-n<%= n.id %>">Gerar</button></div>
+  </dialog>
+  <% } %>
+<% }) %>
+</div>
+<% } %>
+<%- include('../partials/foot', { js: ['noticias-blog'], legacyJs: ['noticias'] }) %>

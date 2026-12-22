@@ -1,0 +1,66 @@
+<%#
+  Uma matéria do blog. Jornada: a pessoa lê a matéria como o leitor vai ler, ajusta o texto no lugar e salva. A data, a foto e a
+  fonte ficam ao lado porque são eventuais. Mesmos campos e rotas da tela atual (views/blog/edit.ejs).
+%>
+<%- include('../partials/head', { view: 'blog', width: 'read', css: ['view-noticias'] }) %>
+<% var live = post.status === 'no_ar', writing = post.gen_status === 'gerando', edit = canWork && (!writing || typed); var min = Math.max(1, Math.round(words / 200)); %>
+<%- include('../partials/page-header', { menu: 'Blog', group: 'Operação', href: '/blog', title: post.title,
+  actions: '<a class="btn btn-secondary" href="/blog/' + post.id + '/previa" target="_blank">' + ic('olho') + 'Prévia</a>' }) %>
+<p class="nb-meta"><%- include('_status', { sit: sit }) %><% if (sit.at) { %><span class="num"><%= dt(sit.at) %></span><% } %><span class="num"><span data-words-out><%= words %></span> palavras · <span data-min-out><%= min %></span> min de leitura</span></p>
+<% if (post.news_id) { %><%- include('_parts', { rid: post.request_id, postId: post.id, on: 'materia', review: null, newsId: post.news_id, canWork: canWork }) %><% } %>
+<% if (writing && !typed) { %><div class="banner banner-info nb-gap" role="status" data-news-wait><%- ic('relogio', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">Escrevendo a matéria</p><p>Leva cerca de 1 minuto. O texto aparece sozinho.</p></div></div><% } %>
+<% if (post.gen_status === 'erro') { %><div class="banner banner-error nb-gap" role="alert"><%- ic('x-circulo', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">A matéria não foi escrita</p><p><%= post.gen_error %></p></div></div><% } %>
+<% if (post.review) { %><div class="banner banner-warn nb-gap" role="note"><%- ic('alerta', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">Confira antes de ir para o blog</p><p><%= post.review %><% if (post.publish_at && new Date(post.publish_at) <= new Date()) { %> A hora marcada já passou: a matéria entra no ar assim que for conferida.<% } %></p></div></div><% } %>
+
+<div class="nb-edit">
+<form method="post" action="/blog/<%= post.id %>" class="card nb-paper" id="materia" data-article<%= typed ? ' data-dirty' : '' %> data-busy="Salvando…">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <fieldset class="nb-fields" <%= edit ? '' : 'disabled' %>>
+    <div class="field"><label class="field-label" for="m-t">Título<span class="required" aria-hidden="true">*</span></label><textarea class="textarea nb-title" id="m-t" name="titulo" rows="2" required maxlength="140" data-chars="90"><%= post.title %></textarea><p class="field-help num" data-chars-out><%= post.title.length %> de 90 caracteres</p></div>
+    <div class="field"><label class="field-label" for="m-d">Linha fina</label><textarea class="textarea nb-deck" id="m-d" name="linha_fina" rows="2" maxlength="300" <%= live ? 'required' : '' %>><%= post.deck %></textarea></div>
+    <div class="field"><label class="field-label" for="m-x">Texto</label><textarea class="textarea nb-body" id="m-x" name="texto" rows="18" maxlength="12000" data-words <%= live ? 'required' : '' %> aria-describedby="m-x-h"><%= post.body %></textarea><p class="field-help" id="m-x-h">Linha em branco separa parágrafos. "## " no começo da linha vira subtítulo, e "- " vira lista.</p></div>
+    <div class="field"><label class="field-label" for="m-p">O que muda na prática</label><textarea class="textarea nb-body" id="m-p" name="pratica" rows="3" maxlength="1200" aria-describedby="m-p-h"><%= post.practice %></textarea><p class="field-help" id="m-p-h">Uma frase por linha. Em branco, a parte não aparece.</p></div>
+    <div class="field-row"><div class="field"><label class="field-label" for="m-k">Editoria</label><input class="input" id="m-k" name="editoria" maxlength="40" value="<%= post.kicker %>" placeholder="ex.: Saúde pública"></div>
+      <div class="field"><label class="field-label" for="m-l">Lista</label><select class="input" id="m-l" name="lista" data-ui="select"><% Object.keys(LINES).forEach(function (k) { %><option value="<%= k %>" <%= post.line === k ? 'selected' : '' %>><%= LINES[k] %></option><% }) %></select></div></div>
+    <% if (!post.news_id) { %><div class="field-row"><div class="field"><label class="field-label" for="m-f">Fonte</label><input class="input" id="m-f" name="fonte" maxlength="120" value="<%= post.source || '' %>" placeholder="ex.: Ministério da Saúde"></div><div class="field"><label class="field-label" for="m-u">Link da fonte</label><input class="input" id="m-u" name="link" type="url" maxlength="500" value="<%= post.source_url || '' %>" placeholder="https://…"></div></div><% } %>
+    <% if (live) { %><div class="field"><label class="field-label" for="m-n">O que mudou</label><input class="input" id="m-n" name="nota" maxlength="240" value="<%= post.note || '' %>" placeholder="ex.: Corrigido o número de municípios." aria-describedby="m-n-h"><p class="field-help" id="m-n-h">Aparece no fim da matéria, com a data da atualização.</p></div><% } %>
+  </fieldset>
+</form>
+<div class="nb-side">
+  <section class="card" aria-labelledby="s-pub"><div class="card-header"><h2 class="card-title" id="s-pub">Publicação</h2></div>
+    <div class="form">
+    <% if (live) { %>
+      <% if (publicUrl) { %><a class="btn btn-secondary nb-self" href="<%= publicUrl %>" target="_blank" rel="noopener"><%- ic('externo') %>Abrir no blog</a><% } %>
+      <% if (canPublish) { %><form method="post" action="/blog/<%= post.id %>/tirar-do-ar" data-confirm="Tirar esta matéria do blog? O link para de abrir. O texto fica guardado aqui e dá para publicar de novo." data-confirm-label="Tirar do ar" data-confirm-tone="danger"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger-ghost" type="submit">Tirar do ar</button></form><% } %>
+    <% } else { %>
+      <% if (post.status === 'rascunho') { %><%- include('_when', { post: post, canWork: canWork, canPublish: canPublish }) %><% } %>
+      <% if (canPublish && !writing && blogUrl && !post.review) { %><form method="post" action="/blog/<%= post.id %>/publicar" data-busy="Publicando…" data-confirm="Publicar a matéria no blog agora?" data-confirm-label="Publicar agora"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost" type="submit"><%= post.status === 'fora' ? 'Publicar de novo' : 'Publicar agora' %></button></form><% } %>
+    <% } %>
+    </div>
+  </section>
+  <section class="card" aria-labelledby="s-foto"><div class="card-header"><h2 class="card-title" id="s-foto">Foto</h2></div>
+    <% if (post.image_key) { %><img class="nb-photo" src="/blog/<%= post.id %>/foto?v=<%= new Date(post.updated_at).getTime() %>" alt="<%= post.image_alt || '' %>" width="1200" height="800"><p class="text-sm text-2"><%= post.image_credit %></p>
+    <% } else { %><p class="text-2">Sem foto, a matéria sai só com texto. A da fonte não entra: ela é do veículo.</p><% } %>
+    <% if (edit && storageOn) { %><div class="nb-acts"><button class="btn btn-secondary" type="button" data-modal-trigger="modal-foto"><%= post.image_key ? 'Trocar foto…' : 'Enviar foto…' %></button><% if (post.image_key) { %><form method="post" action="/blog/<%= post.id %>/foto/tirar" data-confirm="Tirar a foto da matéria? O arquivo é apagado, e não dá para desfazer." data-confirm-label="Tirar foto" data-confirm-tone="danger"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger-ghost" type="submit">Tirar foto</button></form><% } %></div><% } %>
+  </section>
+  <section class="card" aria-labelledby="s-fonte"><div class="card-header"><h2 class="card-title" id="s-fonte">Fonte</h2></div>
+    <p><% if (post.source_url) { %><a href="<%= post.source_url %>" target="_blank" rel="noopener noreferrer"><%= post.source || 'Abrir a fonte' %></a><% } else { %><span class="text-2"><%= post.source || 'Sem fonte.' %></span><% } %></p>
+    <p class="text-sm text-2 wrap-any nb-path"><%= publicPath %><%= post.published_at ? ' (não muda mais)' : '' %></p>
+    <% if (edit && post.news_id && post.status === 'rascunho') { %><form method="post" action="/blog/<%= post.id %>/escrever" data-busy="Pedindo…" data-confirm="Escrever de novo? O texto de agora é trocado pelo novo." data-confirm-label="Escrever de novo"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost nb-pull" type="submit"><%- ic('sparkle') %>Escrever de novo</button></form><% } %>
+  </section>
+</div>
+</div>
+<% if (edit) { %><div class="nb-save"><button class="btn btn-primary btn-lg" type="submit" form="materia"><%= post.review ? 'Salvar como conferida' : 'Salvar' %></button><span class="text-sm text-2" role="status" data-nb-dirty></span></div><% } %>
+<% if (edit && storageOn) { %>
+<dialog data-modal id="modal-foto" aria-labelledby="m-foto-h">
+  <div class="modal-header"><h2 class="modal-title" id="m-foto-h">Foto da matéria</h2><button class="btn btn-icon btn-ghost" type="button" data-dismiss aria-label="Fechar"><%- ic('x') %></button></div>
+  <form class="modal-body form" id="f-foto" data-blog-photo="/blog/<%= post.id %>/foto">
+    <div class="field"><label class="field-label" for="ft-a">Arquivo<span class="required" aria-hidden="true">*</span></label><input class="input nb-file" id="ft-a" type="file" name="arquivo" accept="image/jpeg,image/png,image/webp" required aria-describedby="ft-a-h"><p class="field-help" id="ft-a-h">Deitada, com 1200 px de largura ou mais. JPEG, PNG ou WebP, até 8 MB.</p></div>
+    <div class="field"><label class="field-label" for="ft-c">Crédito<span class="required" aria-hidden="true">*</span></label><input class="input" id="ft-c" name="credito" required maxlength="160" value="<%= post.image_credit || '' %>" placeholder="ex.: Foto: Ana Souza" aria-describedby="ft-c-h"><p class="field-help" id="ft-c-h">Use só foto da equipe ou com licença para publicar.</p></div>
+    <div class="field"><label class="field-label" for="ft-d">Descrição</label><input class="input" id="ft-d" name="descricao" maxlength="200" value="<%= post.image_alt || '' %>" placeholder="ex.: Enfermeira aplica vacina em criança" aria-describedby="ft-d-h"><p class="field-help" id="ft-d-h">Para quem usa leitor de tela.</p></div>
+    <p class="text-sm" role="status" data-photo-status></p>
+  </form>
+  <div class="modal-footer"><button class="btn btn-secondary" type="button" data-dismiss>Cancelar</button><button class="btn btn-primary" type="submit" form="f-foto">Enviar</button></div>
+</dialog>
+<% } %>
+<%- include('../partials/foot', { js: ['noticias-blog'], legacyJs: ['materia'].concat(writing && !typed ? ['noticias'] : []) }) %>

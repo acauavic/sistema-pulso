@@ -4,11 +4,12 @@
   if (form) {
     const t = form.querySelector('[data-chars]'); const w = form.querySelector('[data-words]');
     const count = (s) => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
+    const n = () => count(w.value) + count(form.elements.pratica.value);
     let dirty = form.hasAttribute('data-dirty');
     form.addEventListener('input', () => {
       dirty = true;
       form.querySelector('[data-chars-out]').textContent = `${t.value.length} de ${t.dataset.chars} caracteres`;
-      form.querySelector('[data-words-out]').textContent = `${count(w.value) + count(form.elements.pratica.value)} palavras`;
+      document.querySelector('[data-words-out]').textContent = document.querySelector('[data-min-out]') ? n() : `${n()} palavras`;
     });
     form.addEventListener('submit', () => { dirty = false; });
     window.addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });

@@ -1,0 +1,6 @@
+<%# As duas partes de uma notícia aprovada: o post e a matéria. Variáveis: rid, postId (vazio = ainda não pedida), on ('carrossel' | 'materia'), newsId, canWork, review. %>
+<nav class="page-tabs nb-parts" aria-label="Partes da notícia">
+  <% if (rid) { %><a role="tab" href="/social/noticias/carrossel/<%= rid %>" aria-selected="<%= on === 'carrossel' %>"<%- on === 'carrossel' ? ' aria-current="page"' : '' %>>Post</a><% } %>
+  <% if (postId) { %><a role="tab" href="/blog/<%= postId %>" aria-selected="<%= on === 'materia' %>"<%- on === 'materia' ? ' aria-current="page"' : '' %>>Matéria completa<% if (review) { %><span class="badge badge-warn">Conferir</span><% } %></a>
+  <% } else if (canWork) { %><form method="post" action="/blog/noticia/<%= newsId %>" data-busy="Pedindo…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost" type="submit"><%- ic('sparkle') %>Escrever a matéria</button></form><% } %>
+</nav>
