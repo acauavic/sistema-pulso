@@ -1,7 +1,7 @@
 // Blog pulso.news (blog.podcastpulso.com): a matéria de cada notícia aprovada em Social > Notícias.
 // 1. O carrossel ficou pronto: `request` cria a matéria e o trabalho 'blog_materia' escreve (a IA lê a fonte de novo).
 // 2. A equipe revisa no Studio (/blog/:id). O corpo é texto simples ("## subtítulo", "- item"), sempre escapado ao mostrar.
-// 3. `tick` põe no ar quando o post saiu de verdade nas redes. Texto da IA nasce com `review` e só sai depois que alguém confere e salva.
+// 3. `tick` põe no ar quando o post saiu de verdade nas redes, ou na data própria da matéria (`publish_at`), se houver. Texto da IA nasce com `review` e só sai depois que alguém confere e salva.
 // O endereço público é de `routes/blogPublic.js`; aqui não se monta página.
 const db = require('../db/pool');
 const config = require('../config');
@@ -93,14 +93,15 @@ function checks(written, source) {
 // ---------------------------------------------------------------- a IA escreve
 const SYSTEM = `
 
-Agora o texto é a matéria do blog, para quem quer entender a notícia além do post. Escreva do zero, com as suas palavras: nunca copie frase da fonte. Frase de alguém só entre aspas, igual à da fonte e com o nome de quem disse.
-Comece pelo fato. Parágrafos de até três frases. Sem conselho médico: diga o que foi decidido, medido ou anunciado, e por quem.`;
+Agora o texto é a matéria completa do blog, no estilo de uma boa newsletter: quem já viu o post vem aqui para entender a notícia inteira. Traga tudo o que a fonte dá e não coube no post: os números que faltaram, como foi feito, quem decidiu, prazos, diferenças entre regiões ou grupos, o que cada lado diz e o que a fonte ainda não responde. Escreva do zero, com as suas palavras: nunca copie frase da fonte. Frase de alguém só entre aspas, igual à da fonte e com o nome de quem disse.
+Abra com o fato e o motivo de ele importar para quem lê. Depois siga em seções com subtítulo que diz o que a seção conta (nada de "Introdução", "Contexto" ou "Conclusão"). Converse com o leitor sem perder a seriedade. Parágrafos de até três frases. Termine no último fato útil, sem resumo do que já foi dito.
+O tamanho vem da fonte: se ela é curta, a matéria também é. Nunca repita uma ideia nem acrescente conhecimento seu para encher. Sem conselho médico: diga o que foi decidido, medido ou anunciado, e por quem.`;
 const SCHEMA = {
   type: 'object', additionalProperties: false, required: ['titulo', 'linha_fina', 'texto', 'pratica'],
   properties: {
     titulo: { type: 'string', description: 'Título da matéria, até 90 caracteres, com o fato principal' },
     linha_fina: { type: 'string', description: 'Uma ou duas frases que completam o título sem repetir, até 220 caracteres' },
-    texto: { type: 'string', description: 'De 150 a 300 palavras. Parágrafos separados por linha em branco. Se ajudar, um ou dois subtítulos em linha própria começando com "## " e lista com "- ".' },
+    texto: { type: 'string', description: 'De 500 a 900 palavras quando a fonte tem material para isso; menos se ela é curta. Parágrafos separados por linha em branco. De três a cinco seções, cada uma com subtítulo em linha própria começando com "## ". Lista com "- " só para comparar números ou passos.' },
     pratica: { type: 'array', items: { type: 'string' }, description: 'O que muda na prática para o paciente ou para quem trabalha na saúde: até 3 frases curtas, só o que segue do fato. Vazio se a fonte não permite dizer.' },
   },
 };
@@ -151,6 +152,7 @@ ${page.text ? `Texto da fonte (pode estar incompleto):\n"""\n${page.text}\n"""` 
   const review = checks(next, [item.title, item.summary, item.source, page.text].filter(Boolean).join('\n'));
   review.unshift('A IA escreveu este texto e ninguém da equipe conferiu ainda.'); // decisão do dono (2026-12-22): nada vai ao ar sem uma pessoa ler
   if (!page.text) review.push('Não consegui abrir a página da fonte: o texto saiu só do resumo.');
+  if (words(page.text) >= 400 && words(next.body) < 350) review.push(`O texto saiu curto para uma matéria completa: ${words(next.body)} palavras. A fonte tem mais.`);
   const { rows: [out] } = await db.query(
     `UPDATE blog_posts b SET title = $2, deck = $3, body = $4, practice = $5, slug = $6, gen_status = 'pronto', gen_error = NULL, updated_by = NULL, updated_at = now(),
             review = CASE WHEN ${IS_OUT} THEN concat_ws(' ', 'O post já saiu nas redes.', $7::text) ELSE $7::text END
@@ -198,7 +200,15 @@ async function save(post, f, userId) {
   return out;
 }
 
-const setOnBlog = (post, on) => db.query('UPDATE blog_posts SET on_blog = $2, updated_at = now() WHERE id = $1', [post.id, Boolean(on)]);
+// Quando entra no ar: 'post' (junto com o post do Instagram), 'data' (hora própria, `at`) ou 'nao' (só o post sai; na escrita à mão, sem data).
+async function setWhen(post, mode, at = null) {
+  if (!['post', 'data', 'nao'].includes(mode)) throw fail('Escolha quando a matéria entra no ar.');
+  if (mode === 'data' && !(at instanceof Date && Number.isFinite(at.getTime()))) throw fail('Escolha o dia e a hora da matéria.');
+  if (mode === 'data' && at <= new Date()) throw fail('Essa hora já passou. Escolha uma hora à frente ou publique agora.');
+  if (mode === 'data' && (!post.deck || !post.body) && post.gen_status !== 'gerando') throw fail('Faltam a linha fina e o texto. Complete e salve antes de marcar a data.');
+  const { rowCount } = await db.query("UPDATE blog_posts SET on_blog = $2, publish_at = $3, updated_at = now() WHERE id = $1 AND status = 'rascunho'", [post.id, mode !== 'nao' || !post.news_id, mode === 'data' ? at : null]);
+  if (!rowCount) throw fail('Só dá para marcar a data de um rascunho.');
+}
 const setPhoto = (post, { key = null, credit = null, alt = null }) => db.query('UPDATE blog_posts SET image_key = $2, image_credit = $3, image_alt = $4, updated_at = now() WHERE id = $1', [post.id, key, clean(credit, 160) || null, clean(alt, 200) || null]);
 
 async function publish(post, userId) {
@@ -206,19 +216,20 @@ async function publish(post, userId) {
   if (post.gen_status === 'gerando') throw fail('A matéria está sendo escrita. Espere terminar.');
   if (!post.deck || !post.body) throw fail('Faltam a linha fina e o texto. Complete antes de publicar.');
   if (post.review) throw fail('Leia a matéria e salve como conferida antes de publicar.');
-  const { rows: [out] } = await db.query("UPDATE blog_posts SET status = 'no_ar', on_blog = true, published_at = coalesce(published_at, now()), updated_by = $2, updated_at = now() WHERE id = $1 AND gen_status IS DISTINCT FROM 'gerando' RETURNING *", [post.id, userId]);
+  const { rows: [out] } = await db.query("UPDATE blog_posts SET status = 'no_ar', on_blog = true, publish_at = NULL, published_at = coalesce(published_at, now()), updated_by = $2, updated_at = now() WHERE id = $1 AND gen_status IS DISTINCT FROM 'gerando' RETURNING *", [post.id, userId]);
   if (!out) throw fail('A matéria está sendo escrita. Espere terminar.');
   return out;
 }
 const takeDown = (post, userId) => db.query("UPDATE blog_posts SET status = 'fora', updated_by = $2, updated_at = now() WHERE id = $1 AND status = 'no_ar'", [post.id, userId]);
 
-// Rotina do worker: o post saiu nas redes, a matéria entra no blog. Rodar de novo não muda nada.
+// Rotina do worker: o post saiu nas redes (ou chegou a data própria), a matéria entra no blog. Rodar de novo não muda nada.
 async function tick() {
   if (!host()) return []; // sem endereço público, nada está "no ar"
   const { rows } = await db.query(
-    `UPDATE blog_posts b SET status = 'no_ar', published_at = now(), updated_at = now()
-      WHERE b.status = 'rascunho' AND b.on_blog AND b.news_id IS NOT NULL AND b.gen_status = 'pronto' AND b.review IS NULL AND b.deck <> '' AND b.body <> ''
-        AND EXISTS (SELECT 1 FROM projects pr WHERE pr.id = b.project_id AND (pr.modules->>'blog')::boolean) AND ${IS_OUT} RETURNING b.id`);
+    `UPDATE blog_posts b SET status = 'no_ar', publish_at = NULL, published_at = now(), updated_at = now()
+      WHERE b.status = 'rascunho' AND b.on_blog AND coalesce(b.gen_status, 'pronto') = 'pronto' AND b.review IS NULL AND b.deck <> '' AND b.body <> ''
+        AND EXISTS (SELECT 1 FROM projects pr WHERE pr.id = b.project_id AND (pr.modules->>'blog')::boolean)
+        AND CASE WHEN b.publish_at IS NOT NULL THEN b.publish_at <= now() ELSE b.news_id IS NOT NULL AND ${IS_OUT} END RETURNING b.id`);
   return rows.map((r) => r.id);
 }
 
@@ -229,8 +240,9 @@ function situation(p) {
   if (p.status === 'fora') return { key: 'fora', label: 'Fora do ar', cls: 'b-gray' };
   if (p.gen_status === 'gerando') return { key: 'gerando', label: 'Escrevendo', cls: 'b-amber' };
   if (p.gen_status === 'erro') return { key: 'erro', label: 'Não foi escrita', cls: 'b-red' };
-  if (p.review) return { key: 'conferir', label: 'Conferir', cls: 'b-amber' };
+  if (p.review) return { key: 'conferir', label: 'Conferir', cls: 'b-amber', at: p.publish_at };
   if (!p.on_blog) return { key: 'so_redes', label: 'Só nas redes', cls: 'b-gray' };
+  if (p.publish_at) return { key: 'agendada', label: 'Agendada', cls: 'b-st-agendado', at: p.publish_at };
   if (p.pub?.status === 'agendado') return { key: 'agendada', label: 'Agendada', cls: 'b-st-agendado', at: p.pub.at };
   if (p.pub?.status === 'revisao') return { key: 'revisao', label: 'Post em revisão', cls: 'b-amber' };
   return { key: 'rascunho', label: 'Rascunho', cls: 'b-gray' };
@@ -253,4 +265,4 @@ async function published(projectId, { line = '', q = '', page = 1, size = PAGE, 
 }
 const publicPost = async (projectId, slug) => (await db.query("SELECT * FROM blog_posts WHERE project_id = $1 AND slug = $2 AND status = 'no_ar'", [projectId, slug])).rows[0] || null;
 
-module.exports = { LINES, PAGE, host, base, pathOf, urlOf, project, httpUrl, slugify, bodyHtml, words, minutes, lines, checks, get, byNews, full, request, write, create, save, setOnBlog, setPhoto, publish, takeDown, tick, situation, list, published, publicPost };
+module.exports = { LINES, PAGE, host, base, pathOf, urlOf, project, httpUrl, slugify, bodyHtml, words, minutes, lines, checks, get, byNews, full, request, write, create, save, setWhen, setPhoto, publish, takeDown, tick, situation, list, published, publicPost };

@@ -50,7 +50,8 @@ Recomendação: **`blog.podcastpulso.com`**. O domínio já é do Pulso e já es
 - **Correção:** matéria alterada depois de publicada mostra "Atualizada em" e, se era erro, a nota do que mudou. Endereço não muda.
 
 ### Texto
-150 a 350 palavras, escritas do zero a partir dos fatos, sempre com o veículo citado e o link da original. Nada de parágrafo traduzido
+500 a 900 palavras quando a fonte tem conteúdo para isso (menos quando é curta: o texto não estica), em 3 a 5 partes com subtítulo,
+escritas do zero a partir dos fatos, sempre com o veículo citado e o link da original. Nada de parágrafo traduzido
 ou parafraseado frase a frase. Só dado que está na fonte, sem recomendação de tratamento. O rodapé diz que o texto é feito com apoio de
 IA e revisado pela equipe.
 
@@ -83,7 +84,7 @@ Item **Blog** no grupo Operação, abaixo de Social, com três abas:
 | | Produtora | Gestão |
 |---|---|---|
 | Editar matéria e montar edição | sim | sim |
-| Publicar matéria | junto com o post aprovado | sim, a qualquer hora |
+| Publicar matéria | junto com o post aprovado, ou na data própria que a gestão marcar | sim, a qualquer hora |
 | Aprovar e enviar newsletter | não | sim |
 | Ver e exportar assinantes | não | sim |
 

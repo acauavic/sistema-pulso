@@ -90,6 +90,24 @@ describe('blog pulso.news', () => {
     await blog.save(p, p, null); assert.ok((await blog.tick()).includes(p.id));
   });
 
+  it('data própria: sai na hora marcada, sem esperar o post e só depois de conferida', async () => {
+    const hour = 3600e3; const past = (id) => db.query("UPDATE blog_posts SET publish_at = now() - interval '1 minute' WHERE id = $1", [id]);
+    const { n, p } = await raw();
+    await assert.rejects(() => blog.setWhen(p, 'data', new Date(Date.now() - hour)), /já passou/); await assert.rejects(() => blog.setWhen(p, 'data', null), /dia e a hora/);
+    await blog.setWhen(p, 'data', new Date(Date.now() + hour)); assert.equal(blog.situation(await blog.full(p.id)).key, 'conferir');
+    await post(n, 'publicado'); await blog.save(p, p, null);
+    assert.ok(!(await blog.tick()).includes(p.id), 'o post saiu, mas a data da matéria é depois'); assert.equal(blog.situation(await blog.full(p.id)).key, 'agendada');
+    await past(p.id); assert.ok((await blog.tick()).includes(p.id)); assert.equal((await blog.get(p.id)).publish_at, null);
+    const early = await raw(); await blog.setWhen(early.p, 'data', new Date(Date.now() + hour)); await past(early.p.id);
+    assert.ok(!(await blog.tick()).includes(early.p.id), 'sem conferência não sai'); await blog.save(early.p, early.p, null); assert.ok((await blog.tick()).includes(early.p.id), 'sai sem o post');
+    const mine = await blog.create({ projectId: 1, title: 'Escrita à mão' }); await blog.save(mine, { ...mine, deck: 'Linha.', body: 'Texto.' }, null);
+    assert.ok(!(await blog.tick()).includes(mine.id)); await blog.setWhen(await blog.get(mine.id), 'data', new Date(Date.now() + hour)); await past(mine.id); assert.ok((await blog.tick()).includes(mine.id));
+    const w = await written(); const when = (as2, f) => as2.act(`/blog/${w.p.id}/quando`, f, { from: `/blog/${w.p.id}` });
+    await when(as.prod, { quando: 'data', data: '2099-01-01T07:00' }); assert.equal((await blog.get(w.p.id)).publish_at, null, 'produtora não marca data');
+    await when(as.prod, { quando: 'nao' }); assert.equal((await blog.get(w.p.id)).on_blog, false);
+    await when(as.gestao, { quando: 'data', data: '2099-01-01' }); assert.equal((await blog.get(w.p.id)).publish_at.toISOString(), '2099-01-01T10:00:00.000Z', 'sem hora, 7h de Brasília');
+  });
+
   it('só o post que saiu de verdade põe a matéria no ar, uma vez', async () => {
     for (const status of ['revisao', 'recusado', 'agendado', 'enviando', 'erro', 'simulado']) {
       const { n, p } = await written(); await post(n, status);
@@ -97,7 +115,7 @@ describe('blog pulso.news', () => {
       if (status === 'agendado') assert.equal(blog.situation(await blog.full(p.id)).key, 'agendada');
       if (status === 'recusado') { await post(n, 'publicado'); assert.ok((await blog.tick()).includes(p.id), 'recusado antes, publicado depois'); assert.deepEqual(await blog.tick(), []); }
     }
-    const off = await written(); await blog.setOnBlog(off.p, false); await post(off.n, 'publicado');
+    const off = await written(); await blog.setWhen(off.p, 'nao'); await post(off.n, 'publicado');
     assert.ok(!(await blog.tick()).includes(off.p.id), 'desligada fica só nas redes');
     const down = await written(); await post(down.n, 'parcial'); assert.ok((await blog.tick()).includes(down.p.id));
     await blog.takeDown(down.p, null); assert.ok(!(await blog.tick()).includes(down.p.id), 'tirada do ar não volta sozinha');

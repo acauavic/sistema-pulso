@@ -1,5 +1,5 @@
 <%- include('_top') %>
-<% if (home) { %><section class="hero"><h1>As notícias da saúde que importam</h1><p>O que foi decidido, medido e anunciado, em textos de um ou dois minutos e com o link da fonte.</p></section><% } %>
+<% if (home) { %><section class="hero"><h1>As notícias da saúde que importam</h1><p>O que foi decidido, medido e anunciado, explicado com contexto e com o link da fonte.</p></section><% } %>
 <div class="w">
 <% if (lead) { %><article class="lead<%= lead.image_key ? '' : ' txt' %>">
   <% if (lead.image_key) { %><a href="<%= base + pathOf(lead) %>" tabindex="-1" aria-hidden="true"><img class="foto" src="/foto/<%= lead.id %>" alt="" width="1200" height="800" fetchpriority="high"></a><% } %>

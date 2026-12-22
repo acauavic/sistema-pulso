@@ -10,7 +10,7 @@
 <% if (post.news_id) { %><%- include('_tabs', { rid: post.request_id, postId: post.id, on: 'materia', review: null, newsId: post.news_id, canWork: canWork }) %><% } %>
 <% if (writing && !typed) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Escrevendo a matéria. Leva cerca de 1 minuto; o texto aparece sozinho.</p><% } %>
 <% if (post.gen_status === 'erro') { %><p class="notice notice-bad" role="alert"><%= post.gen_error %></p><% } %>
-<% if (post.review) { %><p class="notice" role="note"><strong>Confira antes de ir para o blog.</strong> <%= post.review %> Leia o texto e toque em Salvar como conferida.</p><% } %>
+<% if (post.review) { %><p class="notice" role="note"><strong>Confira antes de ir para o blog.</strong> <%= post.review %> Leia o texto e toque em Salvar como conferida.<% if (post.publish_at && new Date(post.publish_at) <= new Date()) { %> A hora marcada já passou: a matéria entra no ar assim que for conferida.<% } %></p><% } %>
 
 <div class="blog-edit">
 <form method="post" action="/blog/<%= post.id %>" class="card stack" id="materia" data-article<%= typed ? ' data-dirty' : '' %>>
@@ -33,10 +33,8 @@
       <% if (publicUrl) { %><p class="m-0"><a href="<%= publicUrl %>" target="_blank" rel="noopener">Abrir no blog <%- icon('external-link', 12) %></a></p><% } %>
       <% if (canPublish) { %><form method="post" action="/blog/<%= post.id %>/tirar-do-ar" data-confirm="Tirar esta matéria do blog? O link para de abrir. O texto fica guardado aqui e dá para publicar de novo."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm danger" type="submit">Tirar do ar</button></form><% } %>
     <% } else { %>
-      <% if (post.news_id && post.status === 'rascunho') { %><form method="post" action="/blog/<%= post.id %>/no-blog"><input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label class="switch"><input type="checkbox" role="switch" name="no_blog" value="1" <%= post.on_blog ? 'checked' : '' %> <%= canWork ? '' : 'disabled' %> data-autosubmit aria-label="Publicar também no blog"><span class="switch-track" aria-hidden="true"></span><span>Publicar também no blog</span></label></form>
-        <p class="small muted m-0"><%= post.on_blog ? (post.review ? 'Depois de conferida, entra no ar quando o post sair no Instagram.' : 'Entra no ar sozinha quando o post sair no Instagram.') : 'Só o post sai. A matéria fica guardada.' %></p><% } %>
-      <% if (canPublish && !writing && blogUrl) { %><form method="post" action="/blog/<%= post.id %>/publicar" data-busy="Publicando…" data-confirm="Publicar a matéria no blog agora<%= post.news_id && post.status === 'rascunho' ? ', sem esperar o post' : '' %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%= post.status === 'fora' ? 'Publicar de novo' : post.news_id ? 'Publicar só no blog' : 'Publicar no blog' %></button></form>
+      <% if (post.status === 'rascunho') { %><%- include('_when', { post: post, canWork: canWork, canPublish: canPublish }) %><% } %>
+      <% if (canPublish && !writing && blogUrl) { %><form method="post" action="/blog/<%= post.id %>/publicar" data-busy="Publicando…" data-confirm="Publicar a matéria no blog agora<%= post.news_id && post.status === 'rascunho' ? ', sem esperar o post' : '' %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%= post.status === 'fora' ? 'Publicar de novo' : 'Publicar agora' %></button></form>
       <% } else if (!post.news_id && !canPublish) { %><p class="small muted m-0">A gestão publica esta matéria.</p><% } %>
     <% } %>
   </section>

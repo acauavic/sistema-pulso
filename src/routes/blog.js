@@ -16,6 +16,7 @@ const { can } = require('../permissions');
 const { pageOf } = require('../utils/pager');
 const { wrap, isIntId } = require('../utils/wrap');
 const { userMessage } = require('../utils/userMessage');
+const { parseInputDateTime, formatDateTime } = require('../utils/format');
 
 const router = express.Router();
 const MAX_IMG = 8 * 1024 * 1024;
@@ -105,9 +106,15 @@ router.post('/blog/:id/escrever', ...act('social.request', 'reescrita', async (p
   await blog.request(await news.get(post.news_id), { userId: req.user.id, force: true });
   return 'Escrevendo a matéria. Leva cerca de 1 minuto.';
 }));
-router.post('/blog/:id/no-blog', ...act('social.request', 'no_blog', async (post, req) => {
-  await blog.setOnBlog(post, req.body.no_blog === '1');
-  return req.body.no_blog === '1' ? 'A matéria entra no blog junto com o post.' : 'Só o post sai. A matéria fica guardada.';
+// Data própria publica sem o post aprovado, então marcar, trocar ou tirar a data é de quem publica (social.publish).
+router.post('/blog/:id/quando', ...act('social.request', 'quando', async (post, req) => {
+  const { quando } = req.body;
+  if ((quando === 'data' || post.publish_at) && !can(req.user, 'social.publish')) throw Object.assign(new Error('A data própria da matéria é escolhida pela gestão.'), { expose: true });
+  const at = quando === 'data' ? parseInputDateTime(/^\d{4}-\d{2}-\d{2}$/.test(req.body.data || '') ? `${req.body.data}T07:00` : req.body.data) : null; // o calendário deixa a hora em branco: vale 7h
+  await blog.setWhen(post, quando, at);
+  if (quando === 'data') return `A matéria entra no blog em ${formatDateTime(at)}${post.review ? ', se já estiver conferida' : ''}.`;
+  if (quando === 'nao') return post.news_id ? 'Só o post sai. A matéria fica guardada.' : 'A matéria ficou sem data.';
+  return 'A matéria entra no blog junto com o post.';
 }));
 router.post('/blog/:id/publicar', ...act('social.publish', 'publicada', async (post, req) => { await blog.publish(post, req.user.id); return 'Matéria no ar.'; }));
 router.post('/blog/:id/tirar-do-ar', ...act('social.publish', 'tirada_do_ar', async (post, req) => { await blog.takeDown(post, req.user.id); return 'A matéria saiu do blog. O texto fica guardado aqui.'; }));
