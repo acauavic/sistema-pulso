@@ -8,6 +8,7 @@ const guestsSvc = require('../services/guests');
 const people = require('../services/people'); // identidade do convidado: a pessoa e as participacoes dela ficam iguais
 const production = require('../services/production');
 const reminders = require('../services/reminders');
+const calendarInvites = require('../services/calendarInvites');
 const guestPhotos = require('../services/guestPhotos');
 const bulk = require('../services/guestBulk');
 const rules = require('../services/guestRules');
@@ -225,6 +226,26 @@ router.post('/convidados/em-massa', requirePerm('guests.write'), wrap(async (req
   res.redirect(back);
 }));
 
+// Convite da agenda: endereço do estúdio e duração, os mesmos para todas as gravações. Quem agenda edita daqui; o Google Agenda
+// e o convite por e-mail se ajustam logo depois (kickOnWrite).
+router.post('/convidados/:id/convite-agenda', requirePerm('guests.write'), wrap(async (req, res) => {
+  const guest = await findGuest(req.params.id);
+  if (!guest) return notFound(res);
+  const address = clean(req.body.endereco, 300);
+  if (!address) {
+    await req.flash('error', 'Informe o endereço do estúdio.');
+    return res.redirect(`/convidados/${guest.id}?abrir=convite-agenda`);
+  }
+  if (!await require('../services/googleCalendar').setRecordingMinutes(req.body.minutos)) {
+    await req.flash('error', 'Duração inválida. Use de 15 a 720 minutos.');
+    return res.redirect(`/convidados/${guest.id}?abrir=convite-agenda`);
+  }
+  await require('../services/settings').set('lembrete_endereco', address);
+  await audit(req, 'agenda.convite_editado', 'settings', null, { endereco: address, minutos: Number(req.body.minutos) });
+  await req.flash('ok', 'Convite da agenda salvo. Vale para todas as gravações marcadas.');
+  res.redirect(`/convidados/${guest.id}`);
+}));
+
 router.post('/convidados', requirePerm('guests.write'), wrap(async (req, res) => {
   const parsed = await parseGuestForm(req.body);
   const { values } = parsed;
@@ -271,7 +292,7 @@ router.get('/convidados/:id', requirePerm('guests.read'), wrap(async (req, res) 
   const inStage = guest.status === outreach.KINDS.guest.stage;
   // Tudo o que a página lê e não depende de outra leitura sai junto (antes: ~12 consultas em fila). Só o portal espera o episódio.
   const [{ rows: events }, clicks, thread, linkedTasks, episode, { rows: bookings }, { rows: [linkedSponsor] }, { rows: [pl] },
-    audPhotos, audPartners, reminderList, outHist, outKnown, outEval, audSettings] = await Promise.all([
+    audPhotos, audPartners, reminderList, outHist, outKnown, outEval, audSettings, agendaInvite] = await Promise.all([
     db.query(
       `SELECT e.*, u.name AS user_name FROM guest_events e LEFT JOIN users u ON u.id = e.user_id
         WHERE e.guest_id = $1 ORDER BY e.created_at DESC, e.id DESC LIMIT 200`, [guest.id]),
@@ -288,6 +309,7 @@ router.get('/convidados/:id', requirePerm('guests.read'), wrap(async (req, res) 
     outreach.history('guest', guest.id), outreach.knownAddresses('guest', guest.id, guest),
     (inStage || guest.status === outreach.KINDS.guest.manual) ? outreach.evaluateAll('guest', { ids: [guest.id] }) : new Map(),
     guest.audience_enabled ? audience.settings() : null,
+    ['em_agendamento', 'agendado'].includes(guest.status) ? calendarInvites.context() : null,
   ]);
   // página da plateia do convidado: só faz sentido com ele aberto para plateia
   const pagePlateia = guest.audience_enabled ? {
@@ -322,6 +344,7 @@ router.get('/convidados/:id', requirePerm('guests.read'), wrap(async (req, res) 
   for (const d of pautaDocs) if (d.id) { d.events = await pautaSvc.events(d.id); d.links = await require('../services/approvals').listFor({ pautaId: d.id }); }
   res.render('guests/show', {
     others, invitable,
+    agendaInvite, inviteEmailOn: agendaInvite ? await calendarInvites.enabled() : false,
     pautaSvc, showPauta, pautaDocs, today: require('../services/tasks').todayISO(),
     studio: studio && studio.state === 'aguardando' ? studio : null,
     dupes: can(req.user, 'guests.write') ? await require('../services/duplicates').findFor('guest', guest, { excludeId: guest.id }) : [],
@@ -329,7 +352,7 @@ router.get('/convidados/:id', requirePerm('guests.read'), wrap(async (req, res) 
     outreachCtx: { kind: 'guest', sm: outSm && !outSm.manual ? outSm : null, d: outSm && !outSm.manual ? outreach.describe(outSm) : null, hist: outHist, known: outKnown, firstChannel: (outSm && outSm.lastChannel) || (guest.instagram ? 'instagram' : guest.phone ? 'whatsapp' : guest.email ? 'email' : 'instagram'), today: require('../services/calendar').todayISO(), CHANNELS: outreach.CHANNELS, RESULTS: outreach.RESULTS, base: '/convidados', subjectId: guest.id },
     reminderList, photoFrame: guestPhotos.FRAME,
     pagePlateia, portalTab, plateia: { ...pl, price: guest.audience_enabled ? audience.money(audience.priceOf(guest, audSettings)) : null, generalPrice: guest.audience_enabled ? audience.money(audSettings.priceCents) : null, storageReady: config.storageConfigured, canSeeLeads: can(req.user, 'audience.read') }, bookings, linkedSponsor: linkedSponsor || null, episodeStages: require('../constants').EPISODE_STATUSES,
-    episode: episode.rows[0] || null, lossReasons: LOSS_REASONS, pendingStage: isStatus(req.query.para) ? req.query.para : null, storageReady: config.storageConfigured, openModal: ['contato', 'agenda', 'email', 'perda', 'foto', 'followup'].includes(req.query.abrir) ? req.query.abrir : null,
+    episode: episode.rows[0] || null, lossReasons: LOSS_REASONS, pendingStage: isStatus(req.query.para) ? req.query.para : null, storageReady: config.storageConfigured, openModal: ['contato', 'agenda', 'email', 'perda', 'foto', 'followup', 'convite-agenda'].includes(req.query.abrir) ? req.query.abrir : null,
     title: guest.name, guest, events, clicks, comments: thread, linkedTasks: linkedTasks.rows, clickKinds: CLICK_KINDS, profileLabels: PROFILE_BY_KEY,
     statuses: GUEST_STATUSES, statusInfo: STATUS_BY_KEY[guest.status],
     longUrl: guest.invite_token ? guestsSvc.longInviteUrl(guest.invite_token, guest.project_id) : null,

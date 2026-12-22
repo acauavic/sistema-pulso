@@ -141,6 +141,28 @@ describe('Google Agenda: o que tem data no painel acompanha o calendário do Pul
     gcal._cancelKick(); gcal.kickDelay.ms = 600_000;
   });
 
+  it('a produtora edita o convite da agenda na página do convidado: endereço e duração valem para todas as gravações', async () => {
+    await h.createUser({ name: 'Pri Produtora', email: 'pri@t.com', role: 'produtora' }); await h.createUser({ name: 'Edu Editor', email: 'edu@t.com', role: 'editor_video' });
+    const prod = h.client(app.base); await prod.login('pri@t.com');
+    const ed = h.client(app.base); await ed.login('edu@t.com');
+    const id = await guest('Gabi Agendada', 'agendado', `${day(60)} 14:00-03`);
+    const url = `/convidados/${id}`; const path = `${url}/convite-agenda`;
+    assert.match((await prod.get(url)).text, /id="modal-convite-agenda"/);
+    assert.doesNotMatch((await ed.get(url)).text, /modal-convite-agenda/);
+    assert.equal((await ed.act(path, { endereco: 'X', minutos: '60' }, { from: '/perfil' })).status, 403);
+
+    const before = await gcal.settings();
+    for (const bad of [{ endereco: '', minutos: '60' }, { endereco: 'Rua A, 1', minutos: '5' }]) assert.match((await prod.act(path, bad, { from: url })).location, /abrir=convite-agenda/);
+    assert.deepEqual(await gcal.settings(), before);
+
+    assert.equal((await prod.act(path, { endereco: 'Rua Nova, 10, São Paulo', minutos: '60' }, { from: url })).location, url);
+    await gcal.sync();
+    const ev = g.events.get(gid(id));
+    assert.equal(ev.location, 'Rua Nova, 10, São Paulo'); assert.equal(ev.end.dateTime, `${day(60)}T15:00:00`);
+    assert.deepEqual({ ...await gcal.settings(), gravacao: null }, { ...before, gravacao: null }, 'o que está ligado não muda');
+    assert.match((await prod.get(url)).text, /Rua Nova, 10, São Paulo/);
+  });
+
   it('a tela de integrações mostra o status, o que vai e o botão de sincronizar', async () => {
     const page = await admin.get('/integracoes');
     assert.match(page.text, /Google Agenda/); assert.match(page.text, /pulso@proj\.iam\.gserviceaccount\.com/); assert.match(page.text, /Sincronizar agora/); assert.match(page.text, /O que vai para a agenda/);

@@ -45,6 +45,15 @@ async function saveSettings(body) {
   return next;
 }
 
+// Só a duração da gravação (janela "Convite da agenda" do convidado); o que está ligado não muda. false = fora do limite.
+async function setRecordingMinutes(value) {
+  const minutes = clampMinutes(value, null);
+  if (minutes === null) return false;
+  const cur = await settings();
+  await settingsSvc.set('gcal_types', JSON.stringify({ ...cur, gravacao: { ...cur.gravacao, minutes } }));
+  return true;
+}
+
 // ---------------------------------------------------------------- acesso à API
 function credentials() {
   const raw = String(config.google.serviceAccount || '').trim();
@@ -228,7 +237,7 @@ async function status() {
 }
 
 module.exports = {
-  api, sync, tick, ping, status, payload, eventId, credentials, settings, saveSettings, kick, kickOnWrite, kickDelay, TIMED, DEFAULT_MINUTES,
+  api, sync, tick, ping, status, payload, eventId, credentials, settings, saveSettings, setRecordingMinutes, kick, kickOnWrite, kickDelay, TIMED, DEFAULT_MINUTES,
   MIRROR_TYPES, accessToken,
   _reset: () => { cache = new Map(); },
   _cancelKick: () => { if (kickTimer) clearTimeout(kickTimer); kickTimer = null; },

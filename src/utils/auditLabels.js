@@ -3,7 +3,7 @@
 const AREAS = {
   abordagem: 'Abordagem', automacao: 'Automação', busca: 'Busca', cadencia: 'Cadência', calendario: 'Calendário', capas: 'Capas',
   checklist: 'Checklist', convidado: 'Convidado', convidados: 'Convidados', convite: 'Convite', corte: 'Corte', episodio: 'Episódio',
-  estoque: 'Estoque', estudio: 'Estúdio', metas: 'Metas', financeiro: 'Financeiro', integracao: 'Integração', kit: 'Media kit', lembretes: 'Lembretes',
+  estoque: 'Estoque', estudio: 'Estúdio', metas: 'Metas', financeiro: 'Financeiro', integracao: 'Integração', kit: 'Media kit', lembretes: 'Lembretes', agenda: 'Agenda',
   lixeira: 'Lixeira', login: 'Acesso', notificacoes: 'Notificações', patrocinador: 'Patrocinador', patrocinio: 'Patrocínio', pedido: 'Pedido',
   pauta: 'Pauta', perfil: 'Perfil', projeto: 'Projeto', piloto_semana: 'Agenda da semana', plano: 'Plano', plateia: 'Plateia', portal: 'Portal do convidado', publicacao: 'Publicação',
   rotina: 'Rotina', senha: 'Senha', tarefa: 'Tarefa', trabalho: 'Trabalho em segundo plano', usuario: 'Usuário', whatsapp: 'WhatsApp',
@@ -21,7 +21,7 @@ const WHOLE = {
   'financeiro.comprovante': 'Comprovante anexado ao lançamento', 'financeiro.comprovante_tirado': 'Comprovante tirado do lançamento',
   'funcao.criada': 'Função criada', 'funcao.editada': 'Função alterada', 'funcao.duplicada': 'Função duplicada', 'funcao.padrao': 'Função voltou ao padrão', 'funcao.excluida': 'Função excluída', 'parceria.acordo': 'Acordo da parceria salvo', 'parceria.acerto': 'Acerto da parceria registrado', 'parceria.mes_fechado': 'Mês da parceria fechado', 'parceria.mes_reaberto': 'Mês da parceria reaberto', 'parceria.link': 'Link do extrato da parceria gerado', 'parceria.link_cancelado': 'Link do extrato da parceria cancelado', 'sessao.criada': 'Sessão de gravação marcada', 'sessao.editada': 'Sessão de gravação alterada', 'sessao.videos': 'Vídeos da sessão alterados', 'sessao.encerrada': 'Sessão de gravação encerrada', 'sessao.duracao': 'Duração da sessão corrigida', 'sessao.cancelada': 'Sessão de gravação cancelada', 'aprovacao.link': 'Link de aprovação gerado', 'aprovacao.cancelada': 'Link de aprovação cancelado', 'pauta.escrita': 'Pauta escrita', 'pauta.enviada': 'Pauta enviada para aprovação', 'pauta.ajustes': 'Pediram ajustes na pauta',
   'projeto.pessoas': 'Pessoas do projeto alteradas', 'capa.enviada': 'Capa pronta enviada', 'integracao.rede_ativada': 'Rede ativada para publicar', 'integracao.rede_desativada': 'Rede desativada para publicar', 'categoria.regras': 'Regras da categoria de vídeo alteradas',
-  'estudio.material_recebido': 'Material do estúdio marcado como recebido', 'integracao.teste_email': 'Teste de e-mail', 'agenda.estreias': 'Agenda de estreias ajustada', 'link_curto.criado': 'Link curto criado', 'link_curto.editado': 'Link curto alterado', 'integracao.teste_infinitepay': 'Teste da InfinitePay',
+  'estudio.material_recebido': 'Material do estúdio marcado como recebido', 'integracao.teste_email': 'Teste de e-mail', 'agenda.estreias': 'Agenda de estreias ajustada', 'agenda.convite_editado': 'Convite da agenda alterado', 'link_curto.criado': 'Link curto criado', 'link_curto.editado': 'Link curto alterado', 'integracao.teste_infinitepay': 'Teste da InfinitePay',
 };
 const WORDS = {
   excluida: 'excluída', excluido: 'excluído', atribuido: 'atribuído', lancado: 'lançado', visualizacao: 'visualização', reuniao: 'reunião',

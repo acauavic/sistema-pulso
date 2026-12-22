@@ -929,6 +929,10 @@ span.dot:not([data-dot]) { cursor: default; }
 .next-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
 .big-date { font-size: 18px; letter-spacing: .1em; color: var(--text); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .big-date .rel { font-size: 11px; color: var(--text-2); letter-spacing: .14em; }
+.agenda-invite { display: flex; gap: 12px; align-items: center; padding: 12px 0; margin-top: 12px; border-top: 1px solid var(--line); color: var(--text-2); }
+.agenda-invite > svg { flex: none; }
+.agenda-invite > div { flex: 1; min-width: 0; }
+.agenda-invite p { margin: 4px 0 0; color: var(--text); overflow-wrap: anywhere; }
 .mono-line { display: flex; gap: 16px; flex-wrap: wrap; font-family: var(--f-mono); font-size: 11px; letter-spacing: .12em; }
 .more-actions { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 .more-actions[open] { display: grid; gap: 10px; } .more-actions select { width: auto; min-width: 180px; }

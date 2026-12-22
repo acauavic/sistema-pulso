@@ -4,6 +4,13 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.31.0', date: '2026-12-22', title: 'Convite da agenda na página do convidado',
+    items: [
+      { kind: 'novo', text: 'Convidado em agendamento ou agendado mostra o endereço e a duração que vão no convite da agenda. Quem agenda, inclusive a produtora, muda ali mesmo em Editar; vale para todas as gravações e atualiza as já marcadas no Google Agenda.' },
+      { kind: 'correcao', text: 'Quando só o endereço ou a duração muda, o convite por e-mail ao convidado diz "Convite atualizado", e não mais que a data mudou.' },
+    ],
+  },
+  {
     version: '2.30.0', date: '2026-12-22', title: 'Notícias da saúde: carrosséis diários do pulso.news',
     items: [
       { kind: 'novo', text: 'Social > Notícias: toda manhã, às 6h, a IA (o Gemini, com a busca do Google) faz duas buscas: até 8 notícias da saúde em geral, das últimas 24 horas, e até 6 dos últimos 7 dias que afetam quem trabalha na saúde (decisões, ferramentas, mercado), no Brasil e no mundo. Cada uma vem com fonte, resumo e o link da matéria. O sistema abre cada link e só entra a matéria que existe, é recente e tem o título que a IA disse; nenhum link é inventado.' },

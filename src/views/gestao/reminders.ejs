@@ -8,6 +8,7 @@
   <section class="card">
     <div class="row spread"><h2>Endereço do estúdio</h2><button class="btn sm" type="button" data-modal-open="m-endereco"><%- icon('pencil', 14) %> Editar</button></div>
     <p><%= s.address %></p>
+    <p class="small muted">Vai no evento do Google Agenda, no convite por e-mail e no lembrete do dia. Quem agenda também edita na página do convidado, em Convite da agenda.</p>
     <% if (!s.addressSet) { %><p class="small warn">Usando o local da página da plateia. Coloque o endereço completo (rua, número, referência) para o lembrete do dia.</p><% } %>
   </section>
   <section class="card">

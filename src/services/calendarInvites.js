@@ -51,9 +51,9 @@ const wanted = async () => (await db.query(
   `SELECT id, name, email, proposed_at FROM guests WHERE status = 'agendado' AND proposed_at > now() AND email IS NOT NULL AND btrim(email) <> '' ORDER BY proposed_at`)).rows
   .filter((g) => isEmail(g.email.trim())).map((g) => ({ ...g, email: g.email.trim() }));
 
-async function deliver({ g, minutes, address, sequence, method }) {
+async function deliver({ g, minutes, address, sequence, method, moved = true }) {
   const body = ics({ guestId: g.id, name: g.name, email: g.email, start: g.proposed_at, minutes, sequence, method, address });
-  await mailer.sendCalendarInvite({ to: g.email, guestName: g.name, whenLabel: formatDateTime(g.proposed_at), address, method, ics: body, update: sequence > 0, projectId: g.project_id });
+  await mailer.sendCalendarInvite({ to: g.email, guestName: g.name, whenLabel: formatDateTime(g.proposed_at), address, method, ics: body, update: sequence > 0, moved, projectId: g.project_id });
 }
 
 async function save(g, { minutes, sequence, hash, sent }) {
@@ -75,9 +75,12 @@ async function tick() {
   for (const g of list) {
     const cur = haveBy.get(g.id); const h = hashOf(g, minutes, address);
     if (cur && cur.hash === h) continue;
+    const moved = !cur || new Date(cur.start_at).getTime() !== new Date(g.proposed_at).getTime();
     try {
+      // Já estava agendado quando o convite foi ligado e nunca recebeu e-mail: mudar só o local ou a duração não manda nada.
+      if (cur && !cur.sent_at && !moved && cur.email === g.email) { await save(g, { minutes, sequence: cur.sequence, hash: h, sent: false }); continue; }
       const sequence = cur ? cur.sequence + 1 : 0;
-      await deliver({ g, minutes, address, sequence, method: 'REQUEST' });
+      await deliver({ g, minutes, address, sequence, method: 'REQUEST', moved });
       await save(g, { minutes, sequence, hash: h, sent: true });
       out[cur && cur.sent_at ? 'updated' : 'sent'] += 1;
     } catch (err) { out.errors.push(`${g.name}: ${err.message}`); }
@@ -113,4 +116,4 @@ async function setEnabled(on) {
   await settingsSvc.set(KEY, on ? '1' : '0');
 }
 
-module.exports = { enabled, setEnabled, tick, ics, seed };
+module.exports = { context, enabled, setEnabled, tick, ics, seed };
