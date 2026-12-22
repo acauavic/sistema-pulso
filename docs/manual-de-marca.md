@@ -56,3 +56,8 @@
 ## Aplicações físicas (referência)
 
 - Backdrop de estúdio (letreiro neon, painel ripado preto, mesa com filete lime, tapete plum), caneca, camiseta "eu sentei à mesa", tote plum, boné com monograma, kit do convidado (caixa preta fosca, relevo seco, filete lime, interior plum, cartão de agradecimento). Poucos elementos, muito acabamento, **um único ponto lime**.
+
+## Exceção: pulso.news
+
+- O blog de notícias (`blog.podcastpulso.com`) e a newsletter usam **só Inter** e fundo branco, sem serifa nem mono, para serem reconhecidos como newsletter (aprovado pelo dono em
+  2026-12-22; protótipo em `docs/prototipos/blog/`). Do Pulso ficam a assinatura `pulso.news` e o lime, que marca só a ação de assinar e, no escuro, o ponto.

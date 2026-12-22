@@ -102,7 +102,7 @@ Isso diverge do manual do Pulso (Space Grotesk, serifa e mono). Aprovado, a exce
 
 ## Dados (para quem constrói)
 
-- `blog_posts`: projeto, notícia de origem (opcional, única), slug único por projeto, título, linha fina, corpo em HTML limpo pelo `richText`,
+- `blog_posts`: projeto, notícia de origem (opcional, única), slug único por projeto, título, linha fina, corpo em texto simples (`## `, `- `), escapado ao mostrar,
   editoria, linha, fonte, link, imagem, situação, `publish_at`, `published_at`, `corrected_at` e nota.
 - `newsletter_subscribers`: e-mail único por projeto, situação (pendente, ativo, saiu, devolvido), prova do aceite, chaves de confirmar e sair
   guardadas como hash.
