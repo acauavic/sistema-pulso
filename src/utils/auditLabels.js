@@ -9,7 +9,7 @@ const AREAS = {
   rotina: 'Rotina', senha: 'Senha', tarefa: 'Tarefa', trabalho: 'Trabalho em segundo plano', usuario: 'Usuário', whatsapp: 'WhatsApp',
 };
 const WHOLE = {
-  'login.ok': 'Entrou no sistema', 'login.falhou': 'Tentativa de entrar que falhou', 'senha.alterada': 'Trocou a senha',
+  'login.ok': 'Entrou no sistema', 'blog.quando': 'Data da matéria no blog alterada', 'login.falhou': 'Tentativa de entrar que falhou', 'senha.alterada': 'Trocou a senha',
   'convidado.etapa': 'Convidado mudou de etapa', 'patrocinador.etapa': 'Patrocinador mudou de etapa', 'episodio.etapa': 'Episódio mudou de etapa',
   'convidado.tambem_em_projeto': 'Convidado também em outro projeto', 'patrocinador.tambem_em_projeto': 'Negociação aberta também em outro projeto',
   'convidados.edicao_em_massa': 'Convidados editados em massa', 'convidados.importados': 'Convidados importados (planilha)',

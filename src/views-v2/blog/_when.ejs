@@ -6,7 +6,7 @@
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <fieldset class="nb-fs" <%= lock ? 'disabled' : '' %>><legend class="field-label">Quando entra no ar</legend>
   <% opts.forEach(function (o) { %><label class="radio-wrap nb-opt"><input class="radio" type="radio" name="quando" value="<%= o[0] %>" <%= mode === o[0] ? 'checked' : '' %> <%= o[0] === 'data' && !canPublish ? 'disabled' : '' %>><span class="radio-label"><%= o[1] %><small><%= o[2] %></small></span></label>
-  <% if (o[0] === 'data') { %><div class="nb-date" data-show="quando=data" <%= mode === 'data' ? '' : 'hidden' %>><label class="sr-only" for="nb-data">Dia e hora da matéria no blog</label><input class="input" type="datetime-local" id="nb-data" name="data" data-ui="date" data-min="today" data-time-default="07:00" value="<%= post.publish_at ? fmt.toInputValue(post.publish_at) : '' %>"></div><% } %><% }) %>
+  <% if (o[0] === 'data') { %><div class="nb-date" data-show="quando=data" <%= mode === 'data' ? '' : 'hidden' %>><label class="sr-only" for="nb-data">Dia e hora da matéria no blog</label><input class="input" type="datetime-local" id="nb-data" name="data" data-ui="date" data-shortcuts="hoje,amanha,segunda,semana" data-min="today" data-time-default="07:00" value="<%= post.publish_at ? fmt.toInputValue(post.publish_at) : '' %>"></div><% } %><% }) %>
   </fieldset>
   <% if (!lock) { %><button class="btn btn-secondary nb-self" type="submit" data-nb-when-save hidden>Salvar data</button><% } %>
 </form>
