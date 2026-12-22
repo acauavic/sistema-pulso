@@ -22,3 +22,4 @@ svg{display:block}.ic{width:20px;height:20px;fill:none;stroke:currentColor;strok
 #toast.on{opacity:1}
 @media(max-width:700px){.proto span{display:none}.proto select{flex:1;max-width:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+#toast button{border:0;background:none;color:var(--lime);font-weight:600;min-height:44px;padding:0 0 0 16px;margin:-12px 0}#toast.on{pointer-events:auto}

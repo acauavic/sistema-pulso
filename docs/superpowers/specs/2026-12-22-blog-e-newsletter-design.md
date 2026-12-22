@@ -57,7 +57,7 @@ IA e revisado pela equipe.
 ### Foto
 Blog é página permanente e aumenta o risco de direito autoral em relação ao post. A foto da matéria só entra quando a fonte está numa lista de fontes
 liberadas, mantida pela gestão e que começa vazia; as condições de cada fonte são conferidas antes de entrar. Nos outros casos vale a
-capa tipográfica do pulso.news, sem foto, ou uma foto própria enviada pela equipe.
+só texto (listas e matéria funcionam sem foto), foto de banco livre com crédito, ou uma foto própria enviada pela equipe.
 
 ## Newsletter
 
@@ -94,6 +94,7 @@ raios e estados. O blog é público e do Pulso. A proposta:
 
 - **Do redesign:** tipografia, escala, espaço, raios, componentes, foco e movimento, a partir de `Studio/redesign/css/tokens.css`.
 - **Do Pulso:** a assinatura pulso.news, preto e o lime `#C8FF42` como único acento. Nada do nome ou do verde da Health Scale.
+- **Formato de newsletter, sem invenção** (pedido do Matheus em 22/12): inscrição no topo, matéria principal, lista de textos com editoria, data e tempo de leitura, última edição ao lado; e-mail com marca centralizada, "Nesta edição", destaque e seções. Sem capa abstrata nem faixa colorida; lime só em Assinar, na ação do e-mail e no fio do topo dele.
 - Tema claro para leitura, escuro quando o aparelho pede. Texto da matéria maior que o da interface (18 px), linha de até 70 caracteres.
 - A tela **Blog** do Studio usa os componentes atuais e muda junto com o painel quando o redesign entrar no código.
 
