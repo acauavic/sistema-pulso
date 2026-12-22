@@ -1,7 +1,7 @@
 // Blog pulso.news (blog.podcastpulso.com): a matéria de cada notícia aprovada em Social > Notícias.
 // 1. O carrossel ficou pronto: `request` cria a matéria e o trabalho 'blog_materia' escreve (a IA lê a fonte de novo).
 // 2. A equipe revisa no Studio (/blog/:id). O corpo é texto simples ("## subtítulo", "- item"), sempre escapado ao mostrar.
-// 3. `tick` põe no ar quando o post saiu de verdade nas redes. O que tem motivo para conferir (`review`) espera alguém salvar.
+// 3. `tick` põe no ar quando o post saiu de verdade nas redes. Texto da IA nasce com `review` e só sai depois que alguém confere e salva.
 // O endereço público é de `routes/blogPublic.js`; aqui não se monta página.
 const db = require('../db/pool');
 const config = require('../config');
@@ -149,12 +149,13 @@ ${page.text ? `Texto da fonte (pode estar incompleto):\n"""\n${page.text}\n"""` 
   const next = { title: clean(w.titulo, 140), deck: clean(w.linha_fina, 300), body: block(w.texto, 12_000), practice: (w.pratica || []).map((l) => clean(l, 240)).filter(Boolean).slice(0, 3).join('\n') };
   if (!next.title || !next.deck || words(next.body) < 40) throw new Error('A IA devolveu a matéria incompleta. Escreva de novo.');
   const review = checks(next, [item.title, item.summary, item.source, page.text].filter(Boolean).join('\n'));
-  if (!page.text) review.unshift('Não consegui abrir a página da fonte: o texto saiu só do resumo.');
+  review.unshift('A IA escreveu este texto e ninguém da equipe conferiu ainda.'); // decisão do dono (2026-12-22): nada vai ao ar sem uma pessoa ler
+  if (!page.text) review.push('Não consegui abrir a página da fonte: o texto saiu só do resumo.');
   const { rows: [out] } = await db.query(
     `UPDATE blog_posts b SET title = $2, deck = $3, body = $4, practice = $5, slug = $6, gen_status = 'pronto', gen_error = NULL, updated_by = NULL, updated_at = now(),
             review = CASE WHEN ${IS_OUT} THEN concat_ws(' ', 'O post já saiu nas redes.', $7::text) ELSE $7::text END
       WHERE b.id = $1 AND b.status = 'rascunho' AND b.gen_status IN ('gerando', 'erro') RETURNING *`,
-    [post.id, next.title, next.deck, next.body, next.practice, await freeSlug(post.project_id, next.title, post.id), review.join(' ') || null]);
+    [post.id, next.title, next.deck, next.body, next.practice, await freeSlug(post.project_id, next.title, post.id), review.join(' ')]);
   return out || null;
 }
 jobs.register('blog_materia', async (job) => write(job.ref_id), {
@@ -204,7 +205,7 @@ async function publish(post, userId) {
   if (!host()) throw fail('O endereço do blog ainda não está ligado.');
   if (post.gen_status === 'gerando') throw fail('A matéria está sendo escrita. Espere terminar.');
   if (!post.deck || !post.body) throw fail('Faltam a linha fina e o texto. Complete antes de publicar.');
-  if (post.review) throw fail('Confira os avisos e salve a matéria antes de publicar.');
+  if (post.review) throw fail('Leia a matéria e salve como conferida antes de publicar.');
   const { rows: [out] } = await db.query("UPDATE blog_posts SET status = 'no_ar', on_blog = true, published_at = coalesce(published_at, now()), updated_by = $2, updated_at = now() WHERE id = $1 AND gen_status IS DISTINCT FROM 'gerando' RETURNING *", [post.id, userId]);
   if (!out) throw fail('A matéria está sendo escrita. Espere terminar.');
   return out;

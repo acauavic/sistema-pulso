@@ -6,9 +6,9 @@ module.exports = [
   {
     version: '2.31.0', date: '2026-12-22', title: 'Blog pulso.news: cada notícia aprovada vira também uma matéria',
     items: [
-      { kind: 'novo', text: 'Ao aprovar uma notícia, a IA escreve também a matéria do blog. Ela fica na aba "Matéria do blog", ao lado do post, para ler e ajustar, e entra no ar quando o post sai no Instagram.' },
+      { kind: 'novo', text: 'Ao aprovar uma notícia, a IA escreve também a matéria do blog. Ela fica na aba "Matéria do blog", ao lado do post, para ler e ajustar. Depois que alguém confere e salva, ela entra no ar quando o post sai no Instagram.' },
       { kind: 'novo', text: 'Menu Blog: todas as matérias com a situação de cada uma, busca e "Nova matéria" para escrever sem notícia de origem. A gestão pode publicar sem esperar o post e tirar do ar.' },
-      { kind: 'novo', text: 'Se a matéria traz um número que não está na fonte ou um trecho igual ao dela, o Studio avisa e espera alguém conferir e salvar antes de publicar.' },
+      { kind: 'novo', text: 'Se a matéria traz um número que não está na fonte ou um trecho igual ao dela, o Studio mostra o aviso na hora de conferir.' },
       { kind: 'ajuste', text: 'Quando os créditos da IA acabam, Notícias e Blog avisam na hora, em vez de ficar tentando.' },
     ],
   },

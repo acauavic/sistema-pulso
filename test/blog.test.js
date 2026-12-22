@@ -27,7 +27,8 @@ describe('blog pulso.news', () => {
     return { ...n, cover: c.id };
   };
   const post = (n, status) => one("INSERT INTO episode_publications (platforms, title, status, cover_ids, project_id, scheduled_at) VALUES ('{instagram}','x',$1,$2,1,now()) RETURNING id", [status, [n.cover]]);
-  const written = async (fields) => { const n = await item(fields); const p = await blog.request(n); return { n, p: await blog.write(p.id) }; };
+  const raw = async (fields) => { const n = await item(fields); const p = await blog.request(n); return { n, p: await blog.write(p.id) }; };
+  const written = async (fields) => { const { n, p } = await raw(fields); return { n, p: await blog.save(p, p, null) }; }; // conferida pela equipe
 
   before(async () => {
     await h.resetDb(); app = await h.startServer(); config.blogHost = HOST;
@@ -62,8 +63,9 @@ describe('blog pulso.news', () => {
   });
 
   it('a matéria nasce da notícia uma vez só, e a editada não é trocada', async () => {
-    const { n, p } = await written();
-    assert.equal(p.gen_status, 'pronto'); assert.equal(p.status, 'rascunho'); assert.equal(p.review, null); assert.equal(p.source_url, n.url); assert.equal(p.kicker, 'Saúde pública');
+    const { n, p } = await raw();
+    assert.equal(p.gen_status, 'pronto'); assert.equal(p.status, 'rascunho'); assert.match(p.review, /ninguém da equipe conferiu/); assert.equal(blog.situation(p).key, 'conferir');
+    await assert.rejects(() => blog.publish(p, null), /conferida/); assert.equal(p.source_url, n.url); assert.equal(p.kicker, 'Saúde pública');
     await blog.save(p, { ...p, body: 'Texto da equipe.' }, null);
     const before2 = asked; await blog.request(n);
     assert.equal(asked, before2); assert.equal((await blog.get(p.id)).body, 'Texto da equipe.'); assert.equal((await blog.get(p.id)).gen_status, 'pronto');
@@ -74,12 +76,18 @@ describe('blog pulso.news', () => {
 
   it('número fora da fonte e fonte fechada pedem conferência antes de ir ao ar', async () => {
     answer = { ...good(), linha_fina: 'São 9.999 cidades.' };
-    const { n, p } = await written(); answer = null;
+    const { n, p } = await raw(); answer = null;
     assert.match(p.review, /9\.999/);
     await post(n, 'publicado');
     assert.ok(!(await blog.tick()).includes(p.id), 'com aviso, espera a equipe');
     await blog.save(p, { ...p, deck: 'São 1.200 cidades.' }, null);
     assert.ok((await blog.tick()).includes(p.id), 'salvar vale como conferência');
+  });
+
+  it('texto que ninguém leu não vai ao ar, mesmo com o post publicado', async () => {
+    const { n, p } = await raw(); await post(n, 'publicado');
+    assert.ok(!(await blog.tick()).includes(p.id));
+    await blog.save(p, p, null); assert.ok((await blog.tick()).includes(p.id));
   });
 
   it('só o post que saiu de verdade põe a matéria no ar, uma vez', async () => {
