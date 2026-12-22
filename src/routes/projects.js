@@ -11,7 +11,7 @@ const router = express.Router();
 const PATH = '/gestao/projetos';
 // rótulo de cada módulo que um projeto pode usar (projects.modules)
 const MODULES = [['convidados', 'Convidados'], ['patrocinio', 'Patrocínio'], ['producao', 'Produção'], ['convites', 'Convites'], ['portal', 'Portal do convidado'],
-  ['plateia', 'Plateia'], ['media_kit', 'Media kit'], ['redes', 'Redes'], ['financeiro', 'Financeiro'], ['tarefas', 'Tarefas']];
+  ['plateia', 'Plateia'], ['media_kit', 'Media kit'], ['redes', 'Redes'], ['noticias', 'Notícias'], ['blog', 'Blog'], ['financeiro', 'Financeiro'], ['tarefas', 'Tarefas']];
 
 router.get(PATH, requirePerm('projects.manage'), wrap(async (req, res) => {
   await projects.refresh(true);

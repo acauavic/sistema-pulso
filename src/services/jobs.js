@@ -19,7 +19,7 @@ const CHANNEL = 'pulso_jobs';
 const CUTS = ['corte', 'capas_corte'];
 const HEAVY = ['finalizacao', 'transcricao'];
 const VIDEO = ['video_leve'];
-const NEWS = ['noticia_busca', 'noticia_imagens', 'noticia_carrossel'];
+const NEWS = ['noticia_busca', 'noticia_imagens', 'noticia_carrossel', 'blog_materia'];
 const SPECIAL = [...CUTS, ...HEAVY, ...VIDEO, ...NEWS];
 const cutSlots = () => Math.min(10, Math.max(1, Number(process.env.CORTES_EM_PARALELO) || 5));
 const LANE_KINDS = { cortes: CUTS, pesada: HEAVY, video: VIDEO, noticias: NEWS };
@@ -65,9 +65,11 @@ async function claim(lane = null) {
 // Vale tentar de novo? Cota da IA, rede, tempo esgotado e erro do lado do serviço, sim. O resto (arquivo inválido, dado faltando), não.
 const QUOTA = /\b429\b|quota|RESOURCE_EXHAUSTED|rate.?limit/i;
 const TRANSIENT = /ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|fetch failed|socket hang up|timeout|timed out|aborted|\b5\d\d\b|indisponível|unavailable|overloaded/i;
+const NO_CREDIT = /credits are depleted|prepayment/i; // sem crédito na conta da IA: só volta quando alguém pagar, repetir não adianta
 function retryDelay(err, attempt) {
   if (err && err.retryable === false) return null;
   const msg = String(err?.message || err);
+  if (NO_CREDIT.test(msg)) return null;
   if (QUOTA.test(msg)) return 15 * 60_000; // cota: espera a janela abrir de novo
   if (err?.retryable === true || TRANSIENT.test(msg)) return 30_000 * 4 ** (attempt - 1); // 30 s, 2 min, 8 min…
   return null;

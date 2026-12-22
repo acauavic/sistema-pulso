@@ -22,7 +22,7 @@ const ai = () => (config.anthropicConfigured ? 'anthropic' : config.geminiConfig
 const aiOn = () => Boolean(ai());
 const OFF = 'A busca de notícias está desligada: falta a chave da IA no servidor.';
 // Falha em português para a tela; o texto do provedor fica só no log.
-const say = (err, fallback) => (/\b429\b|quota|RESOURCE_EXHAUSTED/i.test(String(err?.message)) ? 'A cota da IA acabou por agora. Tente de novo mais tarde.' : userMessage(err, fallback, { log: 'notícias' }));
+const say = (err, fallback) => (/credits are depleted|prepayment/i.test(String(err?.message)) ? 'Os créditos da IA acabaram. Peça à gestão para colocar crédito e tente de novo.' : /\b429\b|quota|RESOURCE_EXHAUSTED/i.test(String(err?.message)) ? 'A cota da IA acabou por agora. Tente de novo mais tarde.' : userMessage(err, fallback, { log: 'notícias' }));
 async function aiSearch({ system, prompt }) {
   if (ai() === 'anthropic') return claude.search({ system, prompt, maxUses: 8 });
   if (ai() === 'gemini') return { ...(await gemini.search({ system, prompt, feature: 'noticias_busca' })), results: [] };
@@ -547,6 +547,8 @@ async function generate(itemId, { userId = null } = {}) {
   await db.query("UPDATE content_requests SET status = 'revisao', updated_at = now() WHERE id = $1", [requestId]);
   await db.query("UPDATE news_items SET request_id = $2, caption = $3, gen_status = 'pronto', gen_error = $4, updated_at = now() WHERE id = $1",
     [item.id, requestId, String(written.legenda || '').trim().slice(0, 2200), warnings.length ? warnings.join(' ') : null]);
+  // a matéria do blog é outro trabalho: se não der para pedir, o carrossel continua pronto e a aba da matéria mostra o que houve
+  await require('./blog').request(item, { userId }).catch((err) => console.error('blog: a matéria não foi pedida:', err.message));
   return { requestId, slides: slides.length };
 }
 
@@ -598,4 +600,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { dropRepeated, TRIES, oneNumber, ai, aiOn, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };
+module.exports = { say, aiJson, WRITE_SYSTEM, dropRepeated, TRIES, oneNumber, ai, aiOn, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };

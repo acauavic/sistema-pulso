@@ -89,7 +89,7 @@ function assert(req, projectId) {
 
 // De que módulo é uma tela (projects.modules): ao trocar para um projeto que não usa o módulo da tela aberta, a pessoa vai para o Início.
 const PATH_MODULES = [[/^\/convidados/, 'convidados'], [/^\/patrocinadores/, 'patrocinio'], [/^\/(episodios|conteudo|cortes|capas|sessoes)/, 'producao'],
-  [/^\/social/, 'redes'], [/^\/plateia/, 'plateia'], [/^\/financeiro/, 'financeiro'], [/^\/pautas/, 'producao'], [/^\/duplicatas/, 'convidados']];
+  [/^\/social/, 'redes'], [/^\/plateia/, 'plateia'], [/^\/financeiro/, 'financeiro'], [/^\/pautas/, 'producao'], [/^\/duplicatas/, 'convidados'], [/^\/blog/, 'blog']];
 const moduleOfPath = (p) => (PATH_MODULES.find(([re]) => re.test(String(p || ''))) || [])[1] || null;
 
 // Tela de um módulo que NENHUM projeto da pessoa usa não existe para ela (404): o menu já não mostra, e isto fecha o
@@ -124,6 +124,7 @@ const ITEMS = [
   [/^\/aprovacoes\/(\d+)(?:\/|$)/, 'SELECT project_id FROM approval_links WHERE id = $1'],
   [/^\/social\/publicacoes\/(\d+)(?:\/|$)/, `${PUB_PROJECT} WHERE p.id = $1`],
   [/^\/social\/comentarios\/(\d+)(?:\/|$)/, `${PUB_PROJECT} WHERE p.id = (SELECT publication_id FROM social_comments WHERE id = $1)`],
+  [/^\/blog\/(\d+)(?:\/|$)/, 'SELECT project_id FROM blog_posts WHERE id = $1'],
   [/^\/social\/ideias\/(\d+)(?:\/|$)/, 'SELECT project_id FROM social_ideas WHERE id = $1'],
   [/^\/financeiro\/estoque\/(\d+)(?:\/|$)/, 'SELECT project_id FROM fin_stock_items WHERE id = $1'],
   [/^\/plateia\/painel\/leads\/(\d+)(?:\/|$)/, 'SELECT g.project_id FROM plateia_leads l LEFT JOIN guests g ON g.id = l.guest_id WHERE l.id = $1'],

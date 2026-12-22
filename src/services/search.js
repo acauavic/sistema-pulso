@@ -200,4 +200,4 @@ async function references(q, user, pids = null) {
   return lists.flat().filter((r) => isRef(r.kind, r.url)).slice(0, 12);
 }
 
-module.exports = { ACTIONS, PROVIDERS, REFS, norm, search, references, actionsFor };
+module.exports = { ACTIONS, PROVIDERS, REFS, norm, match, search, references, actionsFor };

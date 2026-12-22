@@ -1,7 +1,7 @@
 // Auditoria legível: "corte.excluido" vira "Corte · excluído"; "convidado.etapa" vira "Convidado mudou de etapa".
 // Código novo que não estiver no dicionário sai pelo caminho genérico (área + verbo com acento), nunca cru.
 const AREAS = {
-  abordagem: 'Abordagem', automacao: 'Automação', busca: 'Busca', cadencia: 'Cadência', calendario: 'Calendário', capas: 'Capas',
+  abordagem: 'Abordagem', automacao: 'Automação', blog: 'Blog', busca: 'Busca', cadencia: 'Cadência', calendario: 'Calendário', capas: 'Capas',
   checklist: 'Checklist', convidado: 'Convidado', convidados: 'Convidados', convite: 'Convite', corte: 'Corte', episodio: 'Episódio',
   estoque: 'Estoque', estudio: 'Estúdio', metas: 'Metas', financeiro: 'Financeiro', integracao: 'Integração', kit: 'Media kit', lembretes: 'Lembretes',
   lixeira: 'Lixeira', login: 'Acesso', notificacoes: 'Notificações', patrocinador: 'Patrocinador', patrocinio: 'Patrocínio', pedido: 'Pedido',

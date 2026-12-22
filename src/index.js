@@ -18,6 +18,7 @@ const runsWorker = ROLE !== 'web';
 function registerRoutines() {
   const scheduler = require('./services/scheduler');
   scheduler.every('publicacoes', 30_000, () => require('./services/publishing').tick());
+  scheduler.every('blog', 30_000, () => require('./services/blog').tick(), { delayMs: 15_000 }); // o post da notícia saiu: a matéria entra no blog
   scheduler.every('contas-redes', 15 * 60_000, () => require('./services/socialHealth').tick(), { delayMs: 60_000 }); // vigia contas desconectadas e avisa a gestão
   scheduler.every('fila-travada', 60_000, () => require('./services/jobs').recoverStuck());
   scheduler.every('link-do-estudio', 10 * 60_000, () => require('./services/studioLinks').autoFinishTick(), { delayMs: 95_000 }); // estúdio que esqueceu o "Terminei o envio": 2 horas parado com tudo pronto = material recebido

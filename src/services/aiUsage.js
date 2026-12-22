@@ -18,6 +18,7 @@ const FEATURES = {
   ideias: 'Ideias para as redes',
   noticias_busca: 'Notícias da saúde: busca do dia',
   noticias_carrossel: 'Notícias da saúde: carrossel e legenda',
+  blog_materia: 'Blog: matéria escrita da notícia',
   outros: 'Outros',
 };
 const label = (key) => FEATURES[key] || FEATURES.outros;
