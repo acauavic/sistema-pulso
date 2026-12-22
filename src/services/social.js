@@ -251,7 +251,11 @@ jobs.register('social_ideias', async (job, ctx) => {
 const has = (text, keywords) => {
   if (!keywords.length) return true;
   const t = fingerprint(text);
-  return keywords.some((k) => { const n = fingerprint(k); return n && t.includes(n); });
+  return keywords.some((k) => {
+    const ep = /^ep0*(\d+)$/i.exec(k); // número de episódio (EP12): vale "ep 12", "EP.012" ou só "12"; "EP120" e "12 pacientes" não
+    if (ep) return new RegExp(`(^|[^a-z0-9])ep(isodio)? ?0*${ep[1]}(?![0-9])|^0*${ep[1]}$`).test(t);
+    const n = fingerprint(k); return n && t.includes(n);
+  });
 };
 
 async function record(rule, item, status, reply, error = null) {

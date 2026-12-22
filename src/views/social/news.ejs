@@ -21,25 +21,33 @@
 
 <% if (!configured) { %><p class="notice notice-bad">A busca de notícias está desligada: falta a chave da IA no servidor. Avise a gestão.</p><% } %>
 <% if (run && run.status === 'erro') { %><p class="notice notice-bad">A busca de <%= day === today ? 'hoje' : dl(day) %> não terminou: <%= run.error %></p><% } %>
-<% if (running) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Buscando as notícias das últimas 24 horas. Leva um ou dois minutos; a lista aparece sozinha.</p><% } else if (generating) { %><span hidden data-news-wait></span><% } %>
+<% if (run && run.status === 'pronta' && run.error) { %><p class="notice">Faltou uma parte: <%= run.error %>. Use Buscar de novo.</p><% } %>
+<% if (running) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Buscando as notícias. Leva até cinco minutos; a lista aparece sozinha.</p><% } else if (generating) { %><span hidden data-news-wait></span><% } %>
 
 <% if (!items.length && !running) { %>
   <div class="empty">
     <%- include('../partials/signal') %>
     <h3><%= day === today ? 'Nenhuma notícia ainda hoje' : 'Nenhuma notícia neste dia' %></h3>
-    <p>Toda manhã, às <%= hour %>h, o sistema busca as notícias de saúde das últimas 24 horas e sugere até 8. Você aprova as que viram carrossel no pulso.news.</p>
+    <p>Toda manhã, às <%= hour %>h, o sistema busca até <%= LINES.saude.max %> notícias da saúde das últimas 24 horas e até <%= LINES.profissional.max %> da semana que afetam quem trabalha na saúde. Você aprova as que viram carrossel no pulso.news.</p>
     <% if (canWork && configured && day === today) { %>
       <form method="post" action="/social/noticias/buscar" data-busy="Buscando…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn primary" type="submit"><%- icon('search') %> Buscar agora</button></form>
     <% } %>
   </div>
 <% } else if (items.length) { %>
   <p class="small muted"><span class="mono"><%= items.filter(function (n) { return n.status === 'sugerida'; }).length %></span> para decidir · <span class="mono"><%= items.filter(function (n) { return n.status === 'aprovada'; }).length %></span> aprovadas · <span class="mono"><%= items.filter(function (n) { return n.status === 'descartada'; }).length %></span> descartadas</p>
-  <div class="news-list">
+  <% var perLine = function (k) { return items.filter(function (n) { return n.line === k; }).length; }; %>
+  <% if (perLine('saude') && perLine('profissional')) { %>
+  <div class="seg news-lines" role="group" aria-label="Filtrar por linha" data-row-filter="news-list">
+    <button type="button" class="on" aria-pressed="true" data-value="">Todas <span class="mono"><%= items.length %></span></button>
+    <% Object.keys(LINES).forEach(function (k) { %><button type="button" aria-pressed="false" data-value="<%= k %>"><%= LINES[k].label %> <span class="mono"><%= perLine(k) %></span></button><% }) %>
+  </div>
+  <% } %>
+  <div class="news-list" id="news-list">
   <% var firstPending = (items.find(function (x) { return x.status === 'sugerida'; }) || {}).id; %>
   <% items.forEach(function (n) { var off = n.status === 'descartada'; %>
-    <article class="news-row<%= off ? ' is-off' : '' %>" id="n<%= n.id %>">
+    <article class="news-row<%= off ? ' is-off' : '' %>" id="n<%= n.id %>" data-filter-value="<%= n.line %>">
       <div class="news-main">
-        <p class="mono small muted m-0"><%= n.kicker ? '[ ' + n.kicker.toUpperCase() + ' ] · ' : '' %><%= n.source %><%= n.image_url ? ' · COM FOTO' : '' %></p>
+        <p class="mono small muted m-0"><%= n.line === 'profissional' ? 'PROFISSIONAIS · ' : '' %><%= n.kicker ? '[ ' + n.kicker.toUpperCase() + ' ] · ' : '' %><%= n.source %><%= n.line === 'profissional' && n.published_at ? ' · ' + fmt.formatDate(n.published_at).slice(0, 5) : '' %><%= n.image_url ? ' · COM FOTO' : '' %></p>
         <h3 class="news-title"><%= n.title %></h3>
         <% if (n.summary && !off) { %><p class="news-summary"><%= n.summary %></p><% } %>
         <% if (n.why && !off) { %><p class="small muted m-0"><%= n.why %></p><% } %>

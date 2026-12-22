@@ -12,7 +12,7 @@ const page = require('../src/services/newsPage');
 
 // Notícias da saúde (pulso.news): busca do dia com o Claude, aprovação, carrossel por pedido de conteúdo e o Novo post com NEWS.
 describe('notícias da saúde', () => {
-  const as = {}; let app;
+  const as = {}; let app; let site;
   const q = (sql, p) => h.db.query(sql, p).then((r) => r.rows);
   const realFetch = global.fetch;
   const sent = []; let reply = null;
@@ -73,7 +73,7 @@ describe('notícias da saúde', () => {
       const body = JSON.parse(opts.body); sent.push(body);
       return Response.json(reply ? reply(body) : (body.tools ? searchReply() : writeReply()));
     };
-    lp.setFetcher(async (u) => {
+    lp.setFetcher(site = async (u) => {
       if (/\.jpg$/.test(u)) return { status: 200, headers: { 'content-type': 'image/jpeg' }, body: PHOTO, url: u };
       if (/quebrado/.test(u)) return { status: 404, headers: { 'content-type': 'text/html' }, body: Buffer.from('não achei'), url: u };
       const title = /vacina/.test(u) ? 'Vacina nova no calendário' : /outro-assunto/.test(u) ? 'Câmara aprova reforma tributária' : /malaria/.test(u) ? 'Brasil deve registrar menor número de casos de malária em 48 anos' : 'SUS amplia teste de HPV para 1.200 municípios | Agência Brasil';
@@ -138,7 +138,7 @@ describe('notícias da saúde', () => {
     const frames = await q('SELECT * FROM episode_frames WHERE request_id = $1', [out.requestId]);
     assert.equal(frames.length, 1, 'a foto da matéria vira quadro do pedido');
     assert.equal(slides[0].spec.layers.find((l) => l.type === 'photo').ref, `f${frames[0].id}`);
-    assert.ok(slides[4].spec.layers.some((l) => l.type === 'tarja' && l.text === 'NEWS'), 'último slide pede NEWS');
+    assert.ok(slides[4].spec.layers.some((l) => l.type === 'tarja' && l.text === 'YOUTUBE'), 'último slide pede YOUTUBE');
     assert.ok(slides.every((s) => !JSON.stringify(s.spec).includes('Pulso Podcast')), 'assinatura pulso.news');
     const write = sent.find((b) => b.output_config?.format);
     assert.equal(write.output_config.format.type, 'json_schema');
@@ -158,6 +158,7 @@ describe('notícias da saúde', () => {
   it('agendar aprova o pedido e o Novo post nasce com os slides, a legenda e a automação NEWS; o post leva o projeto', async () => {
     const [a] = await q("SELECT * FROM news_items WHERE status = 'aprovada'");
     await auto.setLinks({ newsletter: 'https://newsletter.exemplo.com/assinar' });
+    await as.gestao.act(`/social/noticias/carrossel/${a.request_id}/chamada`, { chamada: 'newsletter' }, { from: `/social/noticias/carrossel/${a.request_id}` }); // a newsletter continua como opção
     let r = await as.gestao.act(`/social/noticias/carrossel/${a.request_id}/agendar`, {}, { from: `/social/noticias/carrossel/${a.request_id}` });
     assert.equal(r.location, `/social/novo?noticia=${a.request_id}`);
     const ids = (await q('SELECT id FROM episode_covers WHERE request_id = $1 ORDER BY position', [a.request_id])).map((x) => x.id);
@@ -265,8 +266,100 @@ describe('notícias da saúde', () => {
       assert.equal(write.generationConfig.responseSchema.type, 'OBJECT');
       assert.ok(!JSON.stringify(write.generationConfig.responseSchema).includes('additionalProperties'));
       const uses = await q("SELECT feature FROM ai_usage WHERE feature IN ('noticias_busca', 'noticias_carrossel') AND provider = 'gemini'");
-      assert.equal(uses.length, 2);
+      assert.equal(uses.length, 3, 'as duas buscas e a escrita');
     } finally { config.anthropicConfigured = before.a; config.geminiConfigured = before.g; config.gemini.key = before.k; }
+  });
+
+  it('linha dos profissionais: busca própria, chamada pelo episódio do assunto ou pelo canal, e trocar a chamada', async () => {
+    const PRO = 'https://exemplo.com.br/robo-cirurgia'; const DUP = 'https://outro.com.br/sus-teste-hpv';
+    const isPro = (b) => /só para quem trabalha na saúde/.test(JSON.stringify(b.system));
+    let episodio = 12;
+    lp.setFetcher(async (u) => (/\.jpg$/.test(u) ? { status: 200, headers: { 'content-type': 'image/jpeg' }, body: PHOTO, url: u } : {
+      status: 200, headers: { 'content-type': 'text/html' }, url: u,
+      body: Buffer.from(`<meta property="article:published_time" content="2027-02-01T08:00:00-03:00"><title>${u === PRO ? 'Robot performs remote brain surgery in China' : 'SUS amplia teste de HPV para 1.200 municípios'}</title><p>Texto da matéria.</p>`),
+    }));
+    reply = (b) => {
+      if (!b.tools) { const w = writeReply(); w.content[0].text = JSON.stringify({ ...JSON.parse(w.content[0].text), episodio, gancho: 'O robô já opera. A conversa é sobre quem comanda.' }); return w; }
+      if (!isPro(b)) return searchReply();
+      const list = [
+        { url: PRO, titulo: 'Robot performs remote brain surgery in China', titulo_pt: 'Robô faz cirurgia no cérebro a distância na China', fonte: 'Exemplo', publicada_em: '2027-02-01', resumo: 'x', por_que: 'x', editoria: 'Cirurgia', numero: '' },
+        { url: DUP, titulo: 'SUS amplia teste de HPV para 1.200 municípios', fonte: 'Outro', publicada_em: '2027-02-01', resumo: 'x', por_que: 'x', editoria: 'x', numero: '' }];
+      return { ...searchReply(), content: [{ type: 'web_search_tool_result', tool_use_id: 's', content: list.map((n) => ({ type: 'web_search_result', url: n.url, title: n.titulo, encrypted_content: 'e' })) }, { type: 'text', text: JSON.stringify({ noticias: list }) }] };
+    };
+    try {
+      await q("DELETE FROM news_items WHERE request_id IS NULL OR day = '2026-12-21'"); // a saúde volta a achar a do HPV
+      await news.fetchDay(1, { day: '2027-02-01' });
+      const items = await q("SELECT * FROM news_items WHERE day = '2027-02-01' ORDER BY id");
+      const pro = items.filter((n) => n.line === 'profissional');
+      assert.ok(items.some((n) => n.line === 'saude' && n.cta_kind === 'youtube'));
+      assert.deepEqual(pro.map((n) => n.title), ['Robô faz cirurgia no cérebro a distância na China'], 'confere pelo título original, mostra em português; o fato que a outra linha trouxe não repete');
+      const [g] = await q("INSERT INTO guests (name, email, project_id) VALUES ('Dra. Ana Lima', 'ana@x.com', 1) RETURNING id");
+      const ep = async (n, title, status, url, guest = null) => (await q('INSERT INTO episodes (number, title, status, youtube_url, guest_id, project_id) VALUES ($1,$2,$3,$4,$5,1) RETURNING id', [n, title, status, url, guest]))[0].id;
+      const e12 = await ep(12, 'Cirurgia robótica', 'publicado', 'https://youtu.be/doze', g.id); await ep(13, 'Ainda não saiu', 'gravado', null);
+      await q("INSERT INTO episode_metadata (episode_id, suggestions) VALUES ($1, $2)", [e12, JSON.stringify({ resumo: 'Como o robô muda a rotina do cirurgião.', temas: ['robótica'] })]);
+      // episódio da lista
+      await news.approve(pro[0], { model: 'manchete', version: 'completa', userId: null });
+      sent.length = 0;
+      const out = await news.generate(pro[0].id);
+      assert.match(sent[0].messages[0].content, /12: Cirurgia robótica \(com Dra\. Ana Lima\)\. Assunto: Como o robô muda a rotina do cirurgião\.\. robótica/); assert.doesNotMatch(sent[0].messages[0].content, /Ainda não saiu/);
+      const last = async () => (await q('SELECT * FROM episode_covers WHERE request_id = $1 ORDER BY position DESC LIMIT 1', [out.requestId]))[0];
+      assert.match(JSON.stringify((await last()).spec), /"EP12"/); assert.match(JSON.stringify((await last()).spec), /quem comanda/);
+      await news.readyToPost(out.requestId);
+      let d = await news.postDraft(out.requestId);
+      assert.equal(d.keyword, 'EP12'); assert.equal(auto.withKeyword(d.cta, d.keyword), d.cta, 'a chamada já pede a palavra');
+      assert.equal(auto.render(d.message, { linkSet: {} }), 'Oi, aqui está o episódio 12 do Pulso, com Dra. Ana Lima: https://youtu.be/doze', 'o link é o do episódio, não o do canal');
+      // número fora da lista: canal
+      episodio = 13; await news.approve(await news.get(pro[0].id), { model: 'manchete', version: 'completa', userId: null }); await news.generate(pro[0].id);
+      assert.equal((await news.get(pro[0].id)).cta_kind, 'youtube', 'episódio que não está no ar não vira chamada');
+      const word = (await last()).spec.layers.find((l) => l.id === 'palavra');
+      assert.equal(word.text, 'YOUTUBE'); assert.ok(require('../src/services/covers').engine.layerBox(require('../src/services/covers').measureContext(), word).w <= 912, 'a palavra cabe na margem');
+      // a pessoa troca pela tela, e refazer respeita
+      const url = `/social/noticias/carrossel/${out.requestId}`;
+      assert.match((await as.prod.get(url)).text, /Falta o link do canal do YouTube/);
+      await as.prod.act(`${url}/chamada`, { chamada: 'episodio', episodio: String(e12) }, { from: url });
+      assert.match((await as.prod.get(url)).text, /Comente EP12 e receba no direct/); assert.equal((await last()).label, 'Chamada EP12');
+      await news.approve(await news.get(pro[0].id), { model: 'manchete', version: 'completa', userId: null }); await news.generate(pro[0].id);
+      assert.equal((await news.get(pro[0].id)).cta_episode_id, e12, 'refazer não troca a escolha da pessoa');
+      await assert.rejects(news.setCta(await news.get(pro[0].id), { kind: 'episodio', episodeId: 99999 }), /episódio publicado/);
+      await news.readyToPost(out.requestId); d = await news.postDraft(out.requestId);
+      assert.match((await as.gestao.get(`/social/novo?noticia=${out.requestId}`)).text, /value="EP12"/);
+      assert.match((await as.prod.get('/social/noticias?dia=2027-02-01')).text, /data-value="profissional"/);
+      // do comentário ao direct: a palavra do post leva o link do episódio; outro número não leva nada; YOUTUBE leva o canal
+      await auto.setLinks({ newsletter: 'https://newsletter.exemplo.com/assinar', youtube_channel: 'https://www.youtube.com/@pulso' });
+      const ids = (await q('SELECT id FROM episode_covers WHERE request_id = $1 ORDER BY position', [out.requestId])).map((x) => x.id);
+      const comment = async (draft, ref, text) => {
+        const [had] = await q("SELECT p.id FROM episode_publications p WHERE p.results @> $1::jsonb", [JSON.stringify([{ ref }])]);
+        if (!had) {
+          const r = await as.gestao.act('/social/publicar', { tipo: 'carrossel', cover_ids: ids.join(','), platforms: 'instagram', title: ref, description: 'x', confirmar: '1', cta_on: '1', cta_instagram: draft.cta, auto_on: '1', auto_palavra: draft.keyword, auto_dias: '7', auto_mensagem: draft.message }, { from: '/social/novo' });
+          assert.match(r.location, /\/social\/publicacoes\/\d+/);
+          await q('UPDATE episode_publications SET results = $2 WHERE id = $1', [r.location.split('/').pop(), JSON.stringify([{ platform: 'instagram', ref, post_id: ref }])]);
+        }
+        const [m] = await q("INSERT INTO social_inbox (provider, event, network, account_id, post_ref, platform_post_id, comment_id, author_username, text, payload) VALUES ('outstand', 'comment.received', 'instagram', '1', $1, $1, $2, 'seguidora', $3, '{}') RETURNING id, comment_id", [ref, `${ref}-${text}`, text]);
+        await auto.handle({ ref_id: m.id });
+        return (await q("SELECT reply, status FROM social_events WHERE external_id = $1 AND status <> 'ignorado'", [m.comment_id]))[0]?.reply || null;
+      };
+      assert.match(await comment(d, 'post-ep', 'ep 12 quero'), /https:\/\/youtu\.be\/doze/);
+      assert.match(await comment(d, 'post-ep', '12'), /https:\/\/youtu\.be\/doze/);
+      assert.equal(await comment(d, 'post-ep', 'atendo 12 pacientes'), null);
+      await q('UPDATE episode_publications SET status = \'simulado\' WHERE cover_ids && $1::int[]', [ids]);
+      await news.setCta(await news.get(pro[0].id), { kind: 'youtube' });
+      assert.match(await comment(await news.postDraft(out.requestId), 'post-yt', 'Youtube'), /https:\/\/www\.youtube\.com\/@pulso/);
+    } finally { reply = null; lp.setFetcher(site); }
+  });
+
+  it('uma das duas buscas falha: a outra vale e a tela avisa', async () => {
+    reply = (b) => (/só para quem trabalha na saúde/.test(JSON.stringify(b.system)) ? { ...searchReply(), content: [{ type: 'text', text: 'sem json' }] } : searchReply());
+    try {
+      await news.fetchDay(1, { day: '2027-02-02' });
+      const [run] = await q("SELECT * FROM news_runs WHERE day = '2027-02-02'");
+      assert.equal(run.status, 'pronta'); assert.match(run.error, /Profissionais da saúde/);
+    } finally { reply = null; }
+  });
+
+  it('palavra com número de episódio: aceita as formas de escrever e não pega outro número', () => {
+    const { has } = require('../src/services/social');
+    for (const t of ['EP12', 'ep 12', 'Ep.012 por favor', '12', 'quero o episódio 12']) assert.equal(has(t, ['EP12']), true, t);
+    for (const t of ['EP120', 'atendo 12 pacientes', 'atendo 120', 'step 12', 'ep 1']) assert.equal(has(t, ['EP12']), false, t);
   });
 
   it('foto pequena: acha a versão maior na matéria; sem ela, o destaque usa a foto só no alto', () => {

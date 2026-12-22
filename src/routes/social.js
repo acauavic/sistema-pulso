@@ -208,7 +208,7 @@ router.post('/social/publicacoes/:id/:acao(atualizar|repetir|parar|cancelar)', r
 
 // ---------------------------------------------------------------- novo post (só o que ainda não foi usado)
 router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => {
-  // Vindo do carrossel de notícia ("Agendar"): nasce como carrossel, com os slides, a legenda e a automação NEWS já postos.
+  // Vindo do carrossel de notícia ("Agendar"): nasce como carrossel, com os slides, a legenda e a automação da chamada já postos.
   let news = isIntId(String(req.query.noticia || '')) ? await require('../services/news').postDraft(Number(req.query.noticia)) : null;
   if (news && !require('../services/scope').idsOf(req).includes(news.projectId)) news = null; // carrossel de outro projeto: abre o Novo post vazio
   if (news) req.query.tipo = news.coverIds.length === 1 ? 'imagem' : 'carrossel'; // modelo Destaque: post único
@@ -224,7 +224,7 @@ router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => 
     for (const c of images.posts) if (String(c.id) === key) Object.assign(c, { label: news.title, caption: news.description });
     req.query.item = key;
     Object.assign(defaultCtas, { instagram: news.cta });
-    Object.assign(autoDefaults, { keyword: news.keyword, message: news.message, on: true, newsletterMissing: !news.newsletterOk });
+    Object.assign(autoDefaults, { keyword: news.keyword, message: news.message, on: true, missing: news.missing });
   }
   res.render('social/new', {
     netOff: await require('../services/networkSwitch').offOf(require('../services/scope').target(req, {})),

@@ -1,11 +1,13 @@
 // Notícias da saúde (Social > Notícias; carrosséis diários do pulso.news no Instagram do Pulso).
-// 1. Toda manhã (NEWS_HOUR, Brasília) o Claude busca na web as notícias de saúde das últimas 24 h e sugere de 7 a 8.
+// 1. Toda manhã (NEWS_HOUR, Brasília) a IA busca na web as notícias das últimas 24 h, em duas linhas (LINES): a saúde em geral e o
+//    que afeta quem trabalha na saúde, no Brasil e no mundo.
 //    Só entra notícia cujo link veio da própria busca (a IA não inventa endereço), e link já sugerido antes não volta.
-// 2. A equipe aprova as que saem e escolhe o modelo (Manchete, Boletim, Dado) e a versão (curta: 3 slides; completa: 5).
+// 2. A equipe aprova as que saem e escolhe o modelo (Manchete, Boletim, Destaque) e a versão (curta: 3 slides; completa: 5).
 // 3. Para cada aprovada, o trabalho 'noticia_carrossel' lê a matéria, o Claude escreve os slides e a legenda, a foto da matéria
 //    vira o fundo da capa e os slides nascem como capas editáveis de um pedido de conteúdo (tipo carrossel, em revisão).
 // 4. Na tela do carrossel: revisar no editor, e "Agendar" aprova o pedido e abre o Novo post com os slides, a legenda e a
-//    automação NEWS (quem comentar recebe o link da newsletter no direct). Nada é publicado sem alguém agendar.
+//    automação da chamada (ctaOf): YOUTUBE manda o canal (o padrão); EP12, o episódio que trata do assunto; NEWS, a newsletter.
+//    Nada é publicado sem alguém agendar.
 const db = require('../db/pool');
 const config = require('../config');
 const jobs = require('./jobs');
@@ -35,7 +37,12 @@ const nd = require('./newsDesigns');
 const fmt = require('../utils/format');
 
 const TZ = 'America/Sao_Paulo';
-const PER_DAY = 8; // quantas a busca sugere
+// As duas linhas de notícia: quantas entram por dia (max), quantas a IA traz para a conferência (ask) e até quantos dias antes de
+// hoje vale (days). A dos profissionais aceita a semana: decisão de conselho e ferramenta nova não envelhecem num dia, e são poucas.
+const LINES = {
+  saude: { label: 'Saúde', max: 8, ask: 12, days: 1 },
+  profissional: { label: 'Profissionais da saúde', max: 6, ask: 12, days: 7 },
+};
 const KEYWORD = 'NEWS';
 const VERSIONS = { curta: { label: 'Curta', slides: 1, hint: '3 slides: capa, o resumo e a chamada' }, completa: { label: 'Completa', slides: 3, hint: '5 slides: capa, o que aconteceu, por que importa, o que muda e a chamada' } };
 const MODELS = nd.MODELS;
@@ -61,11 +68,20 @@ Critérios: fato novo e verificável (decisão do Ministério da Saúde, da Anvi
 Só notícia publicada nas últimas 24 horas: nada de retrospectiva, resumo do ano, agenda, página de tag, de categoria ou de busca.
 Nunca invente notícia, título, data ou endereço: use só o que a busca trouxe, com o link exato da matéria.`;
 
-function searchPrompt(day, recentTitles) {
-  return `Hoje é ${day}. Busque as notícias de saúde publicadas nas últimas 24 horas e escolha as ${PER_DAY} melhores para o pulso.news.
+const PRO_SYSTEM = `Você é o editor de notícias do pulso.news, o perfil de notícias de saúde do Pulso, um podcast brasileiro sobre saúde, inovação, empreendedorismo e negócios na saúde.
+Esta busca é só para quem trabalha na saúde: médicos, dentistas, enfermeiros, fisioterapeutas, psicólogos, nutricionistas, farmacêuticos e donos de clínica e consultório.
+Ache, com a busca na web, o que saiu nos últimos 7 dias, no Brasil e no mundo, e mexe com o trabalho dessas pessoas, para o bem ou para o mal: decisão de conselho ou de tribunal, regra nova, piso e remuneração, mercado de trabalho, plano de saúde e repasse, formação e residência, inteligência artificial, robô, equipamento e ferramenta nova, mudança no jeito de atender, segurança e saúde mental de quem atende.
+O teste de cada notícia: um profissional lê e pensa "isto muda o meu trabalho". Orientação para o paciente, campanha de vacinação, boletim de casos e descoberta sem efeito na prática ficam de fora: são da outra busca.
+Pelo menos um terço da lista vem de fora do Brasil, e de fora só entra o que um profissional brasileiro sente como dele: robô ou inteligência artificial fazendo parte do trabalho, técnica ou aparelho novo, estudo sobre a profissão, primeira vez de um procedimento. Lei, plano, reembolso, sindicato e orçamento de outro país ficam de fora.
+Prefira o que rende conversa entre colegas (uma novidade que assusta, anima ou divide opiniões) ao que é só burocracia. As mais novas primeiro. Fato novo e verificável, de veículo sério, órgão oficial ou revista científica. Para o que aconteceu fora, prefira a matéria em português; sem ela, use a original. Nada de publicidade, curso à venda, artigo de opinião, boletim ou newsletter, reunião marcada, inscrição, edital ou evento, retrospectiva, agenda, página de tag ou de busca.
+Nunca invente notícia, título, data ou endereço: use só o que a busca trouxe, com o link exato da matéria.`;
+const SYSTEMS = { saude: SEARCH_SYSTEM, profissional: PRO_SYSTEM };
+
+function searchPrompt(day, recentTitles, line) {
+  return `Hoje é ${day}. ${line === 'profissional' ? 'Busque as notícias dos últimos 7 dias que afetam quem trabalha na saúde, no Brasil e no mundo,' : 'Busque as notícias de saúde publicadas nas últimas 24 horas'} e escolha as ${LINES[line].ask} melhores para o pulso.news.
 ${recentTitles.length ? `Já sugerimos estas nos últimos dias (não repita o mesmo fato):\n${recentTitles.map((t) => `- ${t}`).join('\n')}\n` : ''}
 Responda só com um bloco JSON neste formato, sem texto antes ou depois:
-{"noticias":[{"url":"link exato da matéria","titulo":"título como o veículo publicou","fonte":"nome do veículo","publicada_em":"AAAA-MM-DD","resumo":"2 ou 3 frases com o fato, quem, quanto e quando","por_que":"1 frase: por que interessa a quem trabalha com saúde","editoria":"até 3 palavras, ex.: Saúde pública","numero":"o dado principal em até 8 caracteres (ex.: 37%, 1.200, R$ 2 bi) ou vazio"}]}`;
+{"noticias":[{"url":"link exato da matéria","titulo":"título como o veículo publicou, no idioma dele","titulo_pt":"o mesmo título em português, só se a matéria for em outro idioma; senão, vazio","fonte":"nome do veículo","publicada_em":"AAAA-MM-DD","resumo":"2 ou 3 frases com o fato, quem, quanto e quando","por_que":"1 frase: ${line === 'profissional' ? 'o que muda no trabalho do profissional da saúde' : 'por que interessa a quem trabalha com saúde'}","editoria":"até 3 palavras, ex.: Saúde pública","numero":"o dado principal em até 8 caracteres (ex.: 37%, 1.200, R$ 2 bi) ou vazio"}]}`;
 }
 
 // A lista que a IA respondeu. null = resposta ilegível (cortada, sem JSON), que é falha, e não "nenhuma notícia hoje".
@@ -77,7 +93,7 @@ function parseList(text) {
 }
 
 const itemOf = (n, url, hitTitle = '') => ({
-  url, title: clean(n.titulo || hitTitle, 300) || clean(hitTitle, 300), source: clean(n.fonte, 80) || new URL(url).hostname.replace(/^www\./, ''),
+  url, title: clean(n.titulo || hitTitle, 300) || clean(hitTitle, 300), title_pt: clean(n.titulo_pt, 300), source: clean(n.fonte, 80) || new URL(url).hostname.replace(/^www\./, ''),
   summary: clean(n.resumo, 700), why: clean(n.por_que, 300), kicker: clean(n.editoria, 40), number: clean(n.numero, 12),
   published_at: /^\d{4}-\d{2}-\d{2}$/.test(String(n.publicada_em || '')) ? `${n.publicada_em}T12:00:00-03:00` : null,
 });
@@ -97,11 +113,11 @@ function pickVerified(list, results) {
 }
 
 // O Studio abre cada link (seguindo o redirecionamento até a matéria): só entra a página que existe, que não é a capa do site,
-// cujo título bate com o que a IA disse e que é de hoje ou de ontem. A data é a da página; sem ela, a que a IA deu; sem nenhuma,
+// cujo título bate com o que a IA disse e que é de hoje ou dos últimos `days` dias. A data é a da página; sem ela, a que a IA deu; sem nenhuma,
 // não entra. Guarda o endereço final (a IA às vezes devolve um link do Google que expira) e a foto.
-async function checkPages(items, day) {
+async function checkPages(items, day, days = 1) {
   const lp = require('./linkPreview');
-  const oldest = new Date(`${day}T00:00:00-03:00`).getTime() - 86_400_000;
+  const oldest = new Date(`${day}T00:00:00-03:00`).getTime() - days * 86_400_000;
   const out = []; const seen = new Set();
   for (const n of items) {
     let res;
@@ -114,9 +130,33 @@ async function checkPages(items, day) {
     const when = newsPage.publishedOf(html) || (n.published_at && new Date(n.published_at));
     if (!when || when.getTime() < oldest) continue;
     seen.add(key);
-    out.push({ ...n, url: normUrl(n.url) === key ? n.url : finalUrl, image: newsPage.bestImage(html, finalUrl), published_at: when.toISOString() });
+    out.push({ ...n, title: n.title_pt || n.title, url: normUrl(n.url) === key ? n.url : finalUrl, image: newsPage.bestImage(html, finalUrl), published_at: when.toISOString() });
   }
   return out;
+}
+
+// Uma linha da busca: pede à IA, confere cada link e guarda as que passaram. Devolve quantas entraram.
+async function fetchLine(projectId, day, line) {
+  const { max, days } = LINES[line];
+  const { rows: recent } = await db.query("SELECT title, line, to_char(day, 'YYYY-MM-DD') AS day FROM news_items WHERE project_id = $1 AND day > $2::date - 3 - $3::int ORDER BY id DESC LIMIT 120", [projectId, day, days]);
+  const { text, results } = await aiSearch({ system: SYSTEMS[line], prompt: searchPrompt(day, recent.map((r) => r.title), line) });
+  const list = parseList(text);
+  if (!list) throw Object.assign(new Error('A IA não respondeu no formato esperado.'), { retryable: true });
+  const seen = new Set();
+  const candidates = results.length ? pickVerified(list, results) // Claude: só o que a busca trouxe
+    : list.filter((n) => { const k = normUrl(n.url); if (!k || seen.has(k)) return false; seen.add(k); return true; }).map((n) => itemOf(n, String(n.url).trim()));
+  const other = recent.filter((r) => r.day === day && r.line !== line); // o mesmo fato, por outro veículo, já veio na outra linha hoje
+  const items = (await checkPages(candidates.slice(0, max + 6), day, days)).filter((n) => !other.some((r) => newsPage.sameStory(r.title, n.title)));
+  console.log(`notícias (${line}): a IA sugeriu ${list.length}, ${items.length} passaram na conferência`);
+  let found = 0;
+  for (const n of items.slice(0, max)) {
+    const { rowCount } = await db.query(
+      `INSERT INTO news_items (project_id, day, title, source, url, summary, why, kicker, number, published_at, image_url, line)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (project_id, url) DO NOTHING`,
+      [projectId, day, n.title, n.source, n.url, n.summary || null, n.why || null, n.kicker || null, n.number || null, n.published_at, n.image || null, line]);
+    found += rowCount;
+  }
+  return found;
 }
 
 // Roda a busca de um projeto num dia. trigger 'manual' ("Buscar de novo") refaz mesmo que o dia já tenha rodada.
@@ -129,23 +169,13 @@ async function fetchDay(projectId, { trigger = 'rotina', userId = null, day = da
      RETURNING *`, [projectId, day, trigger, userId, force]);
   if (!run) return { busy: true };
   try {
-    const { rows: recent } = await db.query("SELECT title FROM news_items WHERE project_id = $1 AND day > $2::date - 4 ORDER BY id DESC LIMIT 40", [projectId, day]);
-    const { text, results } = await aiSearch({ system: SEARCH_SYSTEM, prompt: searchPrompt(day, recent.map((r) => r.title)) });
-    const list = parseList(text);
-    if (!list) throw Object.assign(new Error('A IA não respondeu no formato esperado.'), { retryable: true });
-    const seen = new Set();
-    const candidates = results.length ? pickVerified(list, results) // Claude: só o que a busca trouxe
-      : list.filter((n) => { const k = normUrl(n.url); if (!k || seen.has(k)) return false; seen.add(k); return true; }).map((n) => itemOf(n, String(n.url).trim()));
-    const items = await checkPages(candidates.slice(0, PER_DAY + 4), day);
-    let found = 0;
-    for (const n of items.slice(0, PER_DAY)) {
-      const { rowCount } = await db.query(
-        `INSERT INTO news_items (project_id, day, title, source, url, summary, why, kicker, number, published_at, image_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (project_id, url) DO NOTHING`,
-        [projectId, day, n.title, n.source, n.url, n.summary || null, n.why || null, n.kicker || null, n.number || null, n.published_at, n.image || null]);
-      found += rowCount;
+    let found = 0; const failed = [];
+    for (const line of Object.keys(LINES)) { // em sequência: a segunda busca já sabe o que a primeira trouxe
+      try { found += await fetchLine(projectId, day, line); } catch (err) { failed.push({ line, err }); }
     }
-    await db.query("UPDATE news_runs SET status = 'pronta', found = $3, finished_at = now() WHERE project_id = $1 AND day = $2", [projectId, day, found]);
+    if (failed.length === Object.keys(LINES).length) throw failed[0].err;
+    const partial = failed.map((f) => `a busca de "${LINES[f.line].label}" falhou (${say(f.err, 'tente de novo em alguns minutos')})`).join('; ') || null;
+    await db.query("UPDATE news_runs SET status = 'pronta', found = $3, error = $4, finished_at = now() WHERE project_id = $1 AND day = $2", [projectId, day, found, partial]);
     jobs.enqueue('noticia_imagens', { refId: projectId, payload: { day } }).catch(() => {}); // a foto de cada matéria, em segundo plano
     if (found) {
       await require('./notify').notify({
@@ -277,6 +307,56 @@ const SCHEMA = {
   },
 };
 
+// Linha dos profissionais: a notícia contada como história, com o que muda no trabalho, e a chamada ligada a um episódio.
+const PRO_WRITE = `
+
+Este post é da linha para quem trabalha na saúde. Além do fato, ele conta o que a notícia muda para o profissional:
+- Conte como uma história curta: comece pela cena ou pela decisão concreta (quem fez, onde, o quê) e siga a ordem do que aconteceu. A história é só o jeito de contar: nenhum detalhe que não esteja na matéria.
+- O que muda no trabalho pode ser leitura sua, desde que siga do fato e não prometa nem preveja como certeza. Não diga que a profissão vai acabar nem que alguém será substituído, a não ser citando quem disse.
+- Notícia ruim para o profissional: diga o problema sem alarme e aponte o que dá para saber, acompanhar ou aprender para se preparar. Notícia boa: diga como aproveitar.
+- Fale com o profissional por "você".
+O "gancho" é o último slide e leva da notícia para o podcast. Duas frases curtas: a primeira diz, com as palavras desta notícia, o que ela pede do profissional; a segunda diz onde a conversa continua. Com episódio, é o convidado e o assunto dele. Sem episódio, é o Pulso, onde grandes nomes da saúde falam de carreira, negócio e inovação; não diga que o Pulso já tratou deste tema. Se a notícia é ruim para o profissional, a primeira frase aponta o conhecimento como o que o diferencia. Não comece por "Acompanhe", "Confira" ou "Saiba", não use as expressões "atualizações" e "transformações", não faça pergunta nem promessa e não peça para comentar.
+Exemplos do jeito (não copie): "O robô opera, você decide. No Pulso, grandes nomes da saúde falam de carreira e inovação." / "Técnica boa também precisa ser explicada. Fabiana Bertotti fala de oratória para a saúde."`;
+const PRO_SCHEMA = {
+  ...SCHEMA, required: [...SCHEMA.required, 'episodio', 'gancho'],
+  properties: {
+    ...SCHEMA.properties,
+    episodio: { type: 'integer', description: 'Número do episódio da lista que trata do mesmo assunto da notícia, ou 0 se nenhum trata' },
+    gancho: { type: 'string', description: 'Texto do último slide, até 100 caracteres' },
+  },
+};
+
+// Episódios que a chamada pode indicar: publicados, com número e link no YouTube, do mesmo projeto.
+async function ctaEpisodes(projectId) {
+  return (await db.query(
+    `SELECT e.id, e.number, e.title, e.youtube_url, g.name AS guest, m.yt_title, g.topic,
+            coalesce(m.suggestions->>'resumo', m.sp_description, m.yt_description) AS about, m.suggestions->'temas' AS themes
+       FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id LEFT JOIN episode_metadata m ON m.episode_id = e.id
+      WHERE e.project_id = $1 AND e.status = 'publicado' AND e.number IS NOT NULL AND e.youtube_url ~ '^https://' ORDER BY e.number DESC LIMIT 100`, [projectId])).rows;
+}
+// O assunto de cada episódio, para a IA achar o que combina: o título aqui costuma ser só "Conversa com Fulano". Vale o que a
+// Finalização escreveu; sem isso, o título do vídeo no YouTube (oEmbed público), guardado na memória do processo.
+const ytTitles = new Map();
+async function ytTitle(url) {
+  if (ytTitles.has(url)) return ytTitles.get(url);
+  try {
+    const res = await require('./linkPreview').fetchBytes(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`, { accept: 'application/json' });
+    if (res?.status !== 200) return '';
+    const t = clean(JSON.parse(String(res.body)).title, 200);
+    if (t) ytTitles.set(url, t);
+    return t;
+  } catch { return ''; }
+}
+async function subjects(eps) {
+  return Promise.all(eps.map(async (e) => ({ ...e, subject: [e.yt_title || (e.about ? '' : await ytTitle(e.youtube_url)), e.about, (e.themes || []).join(', '), e.topic].filter(Boolean).join('. ') })));
+}
+// Quem não tem assunto conhecido fica fora da lista: escolher só pelo nome do convidado seria chute.
+const episodesPrompt = (eps) => `
+
+Episódios do Pulso já publicados:
+${eps.map((e) => `${e.number}: ${clean(e.title, 140)}${e.guest ? ` (com ${clean(e.guest, 80)})` : ''}. Assunto: ${clean(e.subject, 420)}`).join('\n') || '(nenhum)'}
+Em "episodio", ponha o número do que trata do mesmo assunto da notícia, a ponto de quem leu a notícia querer ouvir aquela conversa. Ser da área da saúde não basta. Na dúvida, 0.`;
+
 function writePrompt(item, version, articleText, model) {
   const n = VERSIONS[version].slides;
   const single = Boolean(MODELS[model]?.single);
@@ -289,7 +369,7 @@ Por que interessa: ${item.why || '(não informado)'}
 
 ${articleText ? `Texto da matéria (pode estar incompleto):\n"""\n${articleText}\n"""` : 'Não foi possível ler a matéria: use só o título e o resumo acima e não acrescente nenhum dado.'}
 
-${single ? 'É um post único (uma imagem só): o que importa é o título da capa, curto e forte, e a legenda, que conta a notícia. Em slides, escreva 1 slide com o resumo do fato.' : `Escreva o carrossel na versão ${version}: exatamente ${n} slide${n > 1 ? 's' : ''} de miolo${n === 1 ? ' (o resumo do fato e por que importa)' : ' (1: o que aconteceu; 2: por que importa, com o número se houver; 3: o que muda na prática)'}. A capa e a chamada final já são do modelo; não as escreva nos slides.`}`;
+${single ? 'É um post único (uma imagem só): o que importa é o título da capa, curto e forte, e a legenda, que conta a notícia. Em slides, escreva 1 slide com o resumo do fato.' : `Escreva o carrossel na versão ${version}: exatamente ${n} slide${n > 1 ? 's' : ''} de miolo${n === 1 ? ` (o resumo do fato e ${item.line === 'profissional' ? 'o que muda para o profissional' : 'por que importa'})` : ` (1: o que aconteceu; 2: ${item.line === 'profissional' ? 'o que muda para quem trabalha na saúde, com o número se houver; 3: o que fazer ou acompanhar a partir daqui' : 'por que importa, com o número se houver; 3: o que muda na prática'})`}. A capa e a chamada final já são do modelo; não as escreva nos slides.`}`;
 }
 
 // A página da matéria: texto para a IA, crédito da foto, se ela é restrita e a melhor versão dela.
@@ -323,6 +403,53 @@ async function photoOf(item, requestId, url = item.image_url) {
   } catch { return null; }
 }
 
+// A chamada de uma notícia: a palavra, o último slide, a linha no fim da legenda e a mensagem do direct. Episódio que saiu do ar
+// (ou perdeu o link) vira a chamada do canal. missing = o link que falta em Social > Automações para o direct sair.
+async function ctaOf(item) {
+  const linkSet = await require('./commentAutomation').links(item.project_id);
+  const ep = item.cta_kind === 'episodio' && item.cta_episode_id ? (await ctaEpisodes(item.project_id)).find((e) => e.id === item.cta_episode_id) : null;
+  if (ep) {
+    const who = ep.guest ? ` com ${clean(ep.guest, 80)}` : '';
+    return {
+      kind: 'episodio', keyword: `EP${ep.number}`, episode: ep, missing: null,
+      slide: { label: `Pulso · Episódio ${ep.number}`, headline: item.cta_hook || 'Este assunto já passou pela mesa do Pulso.', after: `e receba no direct o episódio${who}.` },
+      line: `Comente EP${ep.number} e receba no direct o episódio${who}.`,
+      message: `Oi, aqui está o episódio ${ep.number} do Pulso${who ? `,${who}` : ''}: ${ep.youtube_url}`, // o post não é do episódio: o link vai escrito
+    };
+  }
+  if (item.cta_kind !== 'newsletter') {
+    return {
+      kind: 'youtube', keyword: 'YOUTUBE', episode: null, missing: linkSet.youtube_channel ? null : 'do canal do YouTube',
+      slide: { label: 'Pulso no YouTube', headline: item.cta_hook || 'Conversas com quem está mudando o trabalho na saúde.', after: 'e receba no direct o link do nosso canal.' },
+      line: 'Comente YOUTUBE e receba no direct o link do canal do Pulso.', message: 'Oi, aqui está o canal do Pulso no YouTube: {canal}',
+    };
+  }
+  return {
+    kind: 'newsletter', keyword: KEYWORD, episode: null, missing: linkSet.newsletter ? null : 'da newsletter', slide: null, // o slide padrão do modelo
+    line: `Comente ${KEYWORD} e receba no direct o link da newsletter do pulso.news.`, message: 'Oi, aqui está o link para assinar a newsletter do pulso.news: {newsletter}',
+  };
+}
+
+// "Trocar a chamada": guarda a escolha da pessoa e refaz só o último slide (o post único não tem slide de chamada).
+async function setCta(item, { kind, episodeId = null, userId = null }) {
+  if (!['newsletter', 'episodio', 'youtube'].includes(kind)) throw new Error('Escolha a chamada do post.');
+  if (kind === 'episodio' && !(await ctaEpisodes(item.project_id)).some((e) => e.id === episodeId)) throw new Error('Escolha um episódio publicado, com o link do YouTube.');
+  if (item.gen_status === 'gerando') throw new Error('O post está sendo refeito. Espere ficar pronto.');
+  if (item.request_id && await inPost(item.request_id)) throw new Error('Este carrossel já está num post (em revisão, agendado ou publicado). Cancele o post antes de trocar a chamada.');
+  const same = kind === item.cta_kind && (kind !== 'episodio' || episodeId === item.cta_episode_id);
+  const next = { ...item, cta_kind: kind, cta_episode_id: kind === 'episodio' ? episodeId : null, cta_hook: same ? item.cta_hook : null }; // a frase da IA era da outra chamada
+  const cta = await ctaOf(next);
+  if (item.request_id && !MODELS[item.model]?.single) {
+    const { rows } = await db.query("SELECT * FROM episode_covers WHERE request_id = $1 AND kind = 'carousel' ORDER BY position", [item.request_id]);
+    const last = rows[rows.length - 1];
+    if (last && rows.length > 1) {
+      await require('./coverStore').updateCover(last, nd.ctaSlide(item.model, { cta }, rows.length).spec, {}, userId);
+      await db.query('UPDATE episode_covers SET label = $2 WHERE id = $1', [last.id, `Chamada ${cta.keyword}`]);
+    }
+  }
+  await db.query('UPDATE news_items SET cta_kind = $2, cta_episode_id = $3, cta_hook = $4, cta_manual = true, updated_at = now() WHERE id = $1', [item.id, next.cta_kind, next.cta_episode_id, next.cta_hook]);
+}
+
 const dateLabel = (d) => { const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}.${m}.${y}`; };
 
 // Um número em destaque por post: com vários, fica o do slide "por que importa" (o 2º) ou o primeiro que houver; os outros
@@ -333,12 +460,12 @@ function oneNumber(slides) {
 }
 
 // Monta os slides do modelo a partir do texto escrito (função pura: a tela e os testes usam).
-function slidesFor(item, written, model, photo, credit = '') {
+function slidesFor(item, written, model, photo, credit = '', cta = null) {
   const number = clean(written.numero, 12);
   return nd.buildCarousel(model, {
     headline: clean(written.titulo_capa, 160) || item.title,
     kicker: clean(written.editoria, 40) || item.kicker || 'Saúde', source: item.source, date: dateLabel(item.day), credit: photo ? credit : '',
-    number: number || item.number || '', keyword: KEYWORD, photo,
+    number: number || item.number || '', cta, photo,
     slides: oneNumber((written.slides || []).slice(0, VERSIONS[item.version || 'completa'].slides).map((s) => ({ label: clean(s.rotulo, 40) || 'O que aconteceu', number: clean(s.numero, 12), title: clean(s.titulo, 90), text: clean(s.texto, 400) }))),
   });
 }
@@ -348,7 +475,18 @@ async function generate(itemId, { userId = null } = {}) {
   if (!item || item.status !== 'aprovada') return null;
   const store = require('./coverStore');
   const page = await articlePage(item.url);
-  const written = await aiJson({ system: WRITE_SYSTEM, prompt: writePrompt(item, item.version, page.text, item.model), schema: SCHEMA });
+  const pro = item.line === 'profissional';
+  const eps = pro && !item.cta_manual ? (await subjects(await ctaEpisodes(item.project_id))).filter((e) => e.subject) : [];
+  const written = await aiJson({
+    system: pro ? WRITE_SYSTEM + PRO_WRITE : WRITE_SYSTEM, schema: pro ? PRO_SCHEMA : SCHEMA,
+    prompt: writePrompt(item, item.version, page.text, item.model) + (pro ? episodesPrompt(eps) : ''),
+  });
+  if (pro && !item.cta_manual) { // só vale episódio da lista que mandamos; nenhum = chamada para o canal
+    const ep = eps.find((e) => e.number === Number(written.episodio));
+    Object.assign(item, { cta_kind: ep ? 'episodio' : 'youtube', cta_episode_id: ep?.id || null, cta_hook: clean(written.gancho, 110) || null });
+    await db.query('UPDATE news_items SET cta_kind = $2, cta_episode_id = $3, cta_hook = $4 WHERE id = $1', [item.id, item.cta_kind, item.cta_episode_id, item.cta_hook]);
+  }
+  const cta = await ctaOf(item);
   // o pedido de conteúdo é o dono do carrossel: projeto, revisão e o caminho de publicar que já existe
   let requestId = item.request_id;
   if (!requestId) {
@@ -373,7 +511,7 @@ async function generate(itemId, { userId = null } = {}) {
     photo = null;
   }
   if (photo && !page.credit) warnings.push('Não achei o crédito desta foto na matéria. Confira de quem ela é antes de publicar.');
-  const slides = slidesFor(item, written, item.model, photo, page.credit);
+  const slides = slidesFor(item, written, item.model, photo, page.credit, cta);
   const buffers = photo ? await store.imageBuffers([{ ref: photo.ref, storage_key: photo.frame.storage_key }], [photo.ref]) : {};
   // as imagens novas nascem antes de as antigas saírem: se algo falhar no meio, o post anterior continua inteiro
   const { rows: old } = await db.query("SELECT id FROM episode_covers WHERE request_id = $1 AND kind = 'carousel'", [requestId]);
@@ -382,7 +520,7 @@ async function generate(itemId, { userId = null } = {}) {
     for (const [i, s] of slides.entries()) {
       const res = await store.render(s.spec, buffers, {});
       warnings.push(...s.issues);
-      const cover = await store.insertCover(null, { kind: 'carousel', spec: s.spec, ctx: {}, lint: res.lint, label: i === 0 ? 'Capa' : i === slides.length - 1 ? 'Chamada NEWS' : clean(written.slides?.[i - 1]?.rotulo, 40) || `Slide ${i + 1}`, group: `noticia-${item.id}`, position: i, requestId }, res, userId);
+      const cover = await store.insertCover(null, { kind: 'carousel', spec: s.spec, ctx: {}, lint: res.lint, label: i === 0 ? 'Capa' : i === slides.length - 1 ? `Chamada ${cta.keyword}` : clean(written.slides?.[i - 1]?.rotulo, 40) || `Slide ${i + 1}`, group: `noticia-${item.id}`, position: i, requestId }, res, userId);
       made.push(cover.id);
     }
     if (old.length && await inPost(requestId)) throw new Error('Este carrossel entrou num post enquanto era refeito: ficou como estava.');
@@ -423,15 +561,14 @@ async function readyToPost(requestId) {
   return `/social/novo?noticia=${requestId}`;
 }
 
-// O que o Novo post precisa para nascer preenchido: slides, legenda, chamada do Instagram e a automação NEWS.
+// O que o Novo post precisa para nascer preenchido: slides, legenda, chamada do Instagram e a automação dela.
 async function postDraft(requestId) {
   const c = await carousel(requestId);
   if (!c || c.item.request_status !== 'aprovado') return null;
-  const linkSet = await require('./commentAutomation').links(c.item.project_id);
+  const cta = await ctaOf(c.item);
   return {
     requestId, projectId: c.item.project_id, title: clean(c.item.title, 100), coverIds: c.slides.map((s) => s.id), description: c.item.caption || '',
-    cta: `Comente ${KEYWORD} e receba no direct o link da newsletter do pulso.news.`, keyword: KEYWORD,
-    message: 'Oi, aqui está o link para assinar a newsletter do pulso.news: {newsletter}', newsletterOk: Boolean(linkSet.newsletter),
+    cta: cta.line, keyword: cta.keyword, message: cta.message, missing: cta.missing,
   };
 }
 
@@ -443,4 +580,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { TRIES, oneNumber, ai, aiOn, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, PER_DAY, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };
+module.exports = { TRIES, oneNumber, ai, aiOn, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };

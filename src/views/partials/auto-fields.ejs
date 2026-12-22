@@ -6,7 +6,7 @@
 <% var bulkMode = typeof bulk !== 'undefined' && bulk; %>
 <details class="cta-box auto-box" data-auto-box<%= auto.on ? ' open' : '' %>>
   <summary><span class="cta-box-title">Automação no Instagram</span> <span class="small muted">quem comentar a palavra recebe o link no direct</span></summary>
-  <% if (auto.newsletterMissing) { %><p class="notice notice-bad small">Falta o link da newsletter (Social &gt; Automações). Sem ele, quem comentar NEWS não recebe o direct.</p><% } %>
+  <% if (auto.missing) { %><p class="notice notice-bad small">Falta o link <%= auto.missing %> (Social &gt; Automações). Sem ele, quem comentar <%= auto.keyword %> não recebe o direct.</p><% } %>
   <% if (!auto.heard) { %><p class="notice small">Falta ligar o aviso de comentários da Outstand (Integrações &gt; Comentários e directs). Sem ele, a automação fica criada, mas não responde.</p><% } %>
   <label class="check"><input type="checkbox" name="auto_on" value="1" data-auto-on<%= auto.on ? ' checked' : '' %>> Responder no direct quem comentar a palavra</label>
   <div class="grid-2 tight">

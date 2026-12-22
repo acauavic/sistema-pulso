@@ -33,7 +33,7 @@ router.get('/social/noticias', requirePerm('social.read'), wrap(async (req, res)
   const data = await news.day(ids, day);
   res.render('social/news', {
     title: 'Notícias da saúde', tab: 'noticias', ...data, today, prev: shiftDay(day, -1), next: day < today ? shiftDay(day, 1) : null,
-    canWork: can(req.user, 'social.request'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, hour: require('../config').anthropic.hour,
+    canWork: can(req.user, 'social.request'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, LINES: news.LINES, hour: require('../config').anthropic.hour,
   });
 }));
 
@@ -50,7 +50,7 @@ router.post('/social/noticias/buscar', requirePerm('social.request'), wrap(async
      ON CONFLICT (project_id, day) DO UPDATE SET status = 'buscando', trigger = 'manual', started_by = $3, started_at = now(), finished_at = NULL, error = NULL`,
     [pid, news.dayBR(), req.user.id]);
   await audit(req, 'noticias.buscar', 'project', pid);
-  await req.flash('ok', 'Buscando as notícias de hoje. Leva um ou dois minutos; a lista aparece sozinha.');
+  await req.flash('ok', 'Buscando as notícias de hoje. Leva até cinco minutos; a lista aparece sozinha.');
   res.redirect('/social/noticias');
 }));
 
@@ -84,7 +84,8 @@ async function carouselOf(req, res) {
 router.get('/social/noticias/carrossel/:rid', requirePerm('social.read'), wrap(async (req, res) => {
   const c = await carouselOf(req, res);
   if (!c) return;
-  res.render('social/news-carousel', { title: 'Carrossel da notícia', tab: 'noticias', ...c, canWork: can(req.user, 'social.request'), canEdit: can(req.user, 'covers.edit'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, day: c.item.day });
+  const [cta, episodes] = await Promise.all([news.ctaOf(c.item), news.ctaEpisodes(c.item.project_id)]);
+  res.render('social/news-carousel', { title: 'Carrossel da notícia', tab: 'noticias', ...c, cta, episodes, LINES: news.LINES, canWork: can(req.user, 'social.request'), canEdit: can(req.user, 'covers.edit'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, day: c.item.day });
 }));
 
 router.post('/social/noticias/carrossel/:rid/legenda', requirePerm('social.request'), wrap(async (req, res) => {
@@ -93,6 +94,18 @@ router.post('/social/noticias/carrossel/:rid/legenda', requirePerm('social.reque
   const caption = String(req.body.legenda || '').replace(/\r/g, '').trim().slice(0, 2200);
   await db.query('UPDATE news_items SET caption = $2, updated_at = now() WHERE id = $1', [c.item.id, caption]);
   await req.flash('ok', 'Legenda salva.');
+  res.redirect(`/social/noticias/carrossel/${req.params.rid}`);
+}));
+
+// "Trocar a chamada": newsletter, um episódio publicado ou o canal; refaz só o último slide.
+router.post('/social/noticias/carrossel/:rid/chamada', requirePerm('social.request'), wrap(async (req, res) => {
+  const c = await carouselOf(req, res);
+  if (!c) return;
+  try {
+    await news.setCta(c.item, { kind: String(req.body.chamada || ''), episodeId: isIntId(String(req.body.episodio || '')) ? Number(req.body.episodio) : null, userId: req.user.id });
+    await audit(req, 'noticias.chamada', 'news', c.item.id);
+    await req.flash('ok', 'Chamada trocada.');
+  } catch (err) { await req.flash('error', userMessage(err, 'Não deu para trocar a chamada agora. Tente de novo.', { log: 'Notícias' })); }
   res.redirect(`/social/noticias/carrossel/${req.params.rid}`);
 }));
 

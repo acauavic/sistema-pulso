@@ -187,16 +187,19 @@ function bodySlide(model, s, index, total) {
   return { spec: { format: 'post_4x5', width: W, height: H, bg: { kind: 'solid', color: t.bg }, layers }, issues };
 }
 
-// Último slide: a chamada para a newsletter. A palavra vai numa tarja (o único lime grande do carrossel).
+// Último slide: a chamada (n.cta: a palavra e, fora a newsletter, o rótulo, a frase e o que a pessoa recebe). A palavra vai numa
+// tarja (o único lime grande do carrossel), que encolhe até caber na largura.
 function ctaSlide(model, n, total) {
   const t = model === 'boletim' ? PLUM : THEMES[model]; // o boletim fecha em plum (rotação do manual)
-  const keyword = tidy(n.keyword || 'NEWS').toUpperCase();
+  const s = n.cta?.slide || { label: 'Newsletter pulso.news', headline: 'As notícias da saúde do dia na sua caixa de entrada.', after: 'e receba o link da newsletter no direct.' };
+  const tarja = { id: 'palavra', type: 'tarja', role: 'main', text: tidy(n.cta?.keyword || 'NEWS').toUpperCase(), x: M, y: 780, size: 170, font: { ...DISPLAY }, color: BRAND.black, bg: BRAND.lime, pad: { t: 14, r: 34, b: 30, l: 24 }, tracking: -0.04, lineHeight: 0.85 };
+  while (tarja.size > 80 && engine.layerBox(measureContext(), tarja).w > W - 2 * M) tarja.size -= 4;
   const layers = [
-    mono('secao', 'Newsletter pulso.news', M, 150, W - 2 * M, 28, t.mute),
-    text('chamada', 'As notícias da saúde do dia na sua caixa de entrada.', M, 250, W - 2 * M, 92, { color: t.fg, lh: 1.02 }),
+    mono('secao', s.label, M, 150, W - 2 * M, 28, t.mute),
+    fit('chamada', s.headline, { x: M, y: 250, w: W - 2 * M, h: 380 }, { max: 92, min: 56, color: t.fg, lh: 1.02, maxLines: 4 }).layer,
     text('comente', 'Comente', M, 690, 500, 64, { color: t.fg, font: { ...BODY, weight: 600 }, tracking: -0.02 }),
-    { id: 'palavra', type: 'tarja', role: 'main', text: keyword, x: M, y: 780, size: 170, font: { ...DISPLAY }, color: BRAND.black, bg: BRAND.lime, pad: { t: 14, r: 34, b: 30, l: 24 }, tracking: -0.04, lineHeight: 0.85 },
-    text('direct', 'e receba o link da newsletter no direct.', M, 1010, W - 2 * M, 44, { color: t.fg, font: BODY, tracking: -0.01, lh: 1.3 }),
+    tarja,
+    text('direct', s.after, M, 1010, W - 2 * M, 44, { color: t.fg, font: BODY, tracking: -0.01, lh: 1.3 }),
     ...footer(t, total - 1, total, { last: true }),
   ];
   return { spec: { format: 'post_4x5', width: W, height: H, bg: { kind: 'solid', color: t.bg }, layers }, issues: [] };
@@ -209,7 +212,7 @@ const PHOTO_BOX = { manchete: [W, 900], boletim: [W - 2 * M, 560], destaque: [W,
 const zoomOf = (model, p) => (p?.w && p?.h && PHOTO_BOX[model] ? Math.max(PHOTO_BOX[model][0] / p.w, PHOTO_BOX[model][1] / p.h) : 0);
 const tooSmall = (model, p) => zoomOf(model, p) > MAX_ZOOM;
 
-// n: { headline, kicker, source, date, number?, photo?: { ref, w, h, focus? }, keyword?, slides: [{ label, title?, text, number? }] }
+// n: { headline, kicker, source, date, number?, photo?: { ref, w, h, focus? }, cta?, slides: [{ label, title?, text, number? }] }
 // Devolve [{ spec, issues }] na ordem: capa, miolo, chamada. O modelo de post único devolve só a capa.
 function buildCarousel(model, n) {
   if (!COVERS[model]) throw new Error(`Modelo de carrossel desconhecido: ${model}`);
@@ -223,4 +226,4 @@ function buildCarousel(model, n) {
   ];
 }
 
-module.exports = { MODELS, THEMES, buildCarousel, zoomOf, tooSmall };
+module.exports = { MODELS, THEMES, buildCarousel, ctaSlide, zoomOf, tooSmall };

@@ -6,9 +6,10 @@ module.exports = [
   {
     version: '2.23.0', date: '2026-12-21', title: 'Notícias da saúde: carrosséis diários do pulso.news',
     items: [
-      { kind: 'novo', text: 'Social > Notícias: toda manhã, às 6h, a IA (o Gemini, com a busca do Google) busca as notícias de saúde das últimas 24 horas e sugere até 8, com fonte, resumo e o link da matéria. O sistema abre cada link e só entra a matéria que existe, é recente e tem o título que a IA disse; nenhum link é inventado.' },
+      { kind: 'novo', text: 'Social > Notícias: toda manhã, às 6h, a IA (o Gemini, com a busca do Google) faz duas buscas: até 8 notícias da saúde em geral, das últimas 24 horas, e até 6 dos últimos 7 dias que afetam quem trabalha na saúde (decisões, ferramentas, mercado), no Brasil e no mundo. Cada uma vem com fonte, resumo e o link da matéria. O sistema abre cada link e só entra a matéria que existe, é recente e tem o título que a IA disse; nenhum link é inventado.' },
       { kind: 'novo', text: 'Aprovar uma notícia pede o post: você escolhe o modelo e, nos carrosséis, a versão. Manchete e Boletim são carrosséis (curto, com 3 slides, ou completo, com 5); Destaque é um post único, com a foto cheia e a manchete centralizada. Em cerca de 1 minuto as imagens e a legenda ficam prontas, com a foto da matéria.' },
-      { kind: 'novo', text: 'Cada slide abre no editor completo de capas. "Agendar no Novo post" leva o carrossel para o Novo post com a legenda e a automação NEWS já preenchidas: quem comentar NEWS recebe no direct o link da newsletter.' },
+      { kind: 'novo', text: 'Cada slide abre no editor completo de capas. "Agendar no Novo post" leva o carrossel para o Novo post com a legenda e a automação já preenchidas: quem comentar YOUTUBE recebe no direct o link do canal do Pulso.' },
+      { kind: 'novo', text: 'Nas notícias para profissionais, o post conta o que muda no trabalho e a chamada muda com o assunto: se um episódio publicado trata do tema, "Comente EP12" manda o link dele no direct; se nenhum trata, "Comente YOUTUBE" manda o canal. Dá para trocar a chamada na página do post, inclusive para a newsletter (NEWS).' },
       { kind: 'novo', text: 'A assinatura pulso.news nas peças de notícia, no lugar de "Pulso Podcast".' },
       { kind: 'ajuste', text: 'Social > Automações ganha o link da newsletter ({newsletter} na mensagem do direct). A foto da matéria entra com o crédito, cortada pelos rostos; card com texto e foto de agência com reprodução proibida ficam de fora.' },
     ],
