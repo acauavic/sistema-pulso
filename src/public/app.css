@@ -1528,7 +1528,7 @@ dialog[data-material-dialog] .modal-actions { position: sticky; bottom: -20px; z
   .stepper li { flex: 0 0 auto; width: 116px; scroll-snap-align: start; }
   .tabbar, .subnav, .subnav-inner { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .tabbar > *, .subnav > *, .subnav-inner > * { flex: 0 0 auto; white-space: nowrap; }
   .subnav::-webkit-scrollbar, .subnav-inner::-webkit-scrollbar { display: none; }
-  .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .seg a { flex: 0 0 auto; white-space: nowrap; }
+  .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .seg a, .seg > button { flex: 0 0 auto; white-space: nowrap; }
   .cal-head { flex-wrap: wrap; } .cal-title { flex: 1; min-width: 0; margin: 0; font-size: 18px; text-align: center; } .cal-count { flex-basis: 100%; }
   .app-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "ico txt x" ". go go"; align-items: start; gap: 10px 12px; margin-top: -8px; }
   .app-card-ico { grid-area: ico; } .app-card-txt { grid-area: txt; } .app-card-act { display: contents; }
@@ -1744,7 +1744,8 @@ dialog.modal.gallery[open] { display: flex; flex-direction: column; }
 .editor-checks .piece-read { flex: 0 0 auto; } .editor-checks .piece-read[hidden] { display: none; }
 .editor-checks .piece-mini { width: 168px; } .editor-checks .piece-mini-sp { width: 64px; } .editor-checks .piece-mini-rl { width: 96px; }
 .editor-checks .lint { flex: 1 1 220px; min-width: 0; }
-.add-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 4px; } .add-row > .small { margin-right: 2px; }
+.add-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0 4px; } .add-row > .small { margin-right: 2px; }
+.align-row:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .props-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .props-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .props-tools { display: inline-flex; gap: 2px; flex: none; } .props-tools .icon-btn { padding: 6px; }
@@ -2602,6 +2603,7 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
 
 /* ---- Social > Notícias (pulso.news): cartões das notícias do dia e o carrossel de cada uma ---- */
 .news-head { justify-content: space-between; }
+.news-lines { margin-bottom: 16px; }
 .news-list { display: grid; gap: 8px; }
 .news-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); scroll-margin-top: 80px; }
 .news-row.is-off .news-title { color: var(--text-2); } /* descartada: apagada pela cor, não pela opacidade (o texto continua legível) */
