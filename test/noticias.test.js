@@ -140,7 +140,7 @@ describe('notícias da saúde', () => {
     assert.equal(slides[0].spec.layers.find((l) => l.type === 'photo').ref, `f${frames[0].id}`);
     assert.ok(slides[4].spec.layers.some((l) => l.type === 'tarja' && l.text === 'YOUTUBE'), 'último slide pede YOUTUBE');
     assert.ok(slides.every((s) => !JSON.stringify(s.spec).includes('Pulso Podcast')), 'assinatura pulso.news');
-    const write = sent.find((b) => b.output_config?.format);
+    const write = sent.find((b) => b.output_config?.format && /^Notícia aprovada/.test(b.messages[0].content));
     assert.equal(write.output_config.format.type, 'json_schema');
     assert.match(write.messages[0].content, /teste molecular de HPV/, 'o texto da matéria vai para o Claude');
     // editor: abre, mostra os 5 slides e salva
@@ -344,6 +344,27 @@ describe('notícias da saúde', () => {
       await q('UPDATE episode_publications SET status = \'simulado\' WHERE cover_ids && $1::int[]', [ids]);
       await news.setCta(await news.get(pro[0].id), { kind: 'youtube' });
       assert.match(await comment(await news.postDraft(out.requestId), 'post-yt', 'Youtube'), /https:\/\/www\.youtube\.com\/@pulso/);
+    } finally { reply = null; lp.setFetcher(site); }
+  });
+
+  it('o mesmo fato com outro título não repete na outra linha; se a comparação falhar, a busca vale assim mesmo', async () => {
+    const A = 'Anvisa aprova ampliação de uso de medicamentos para pacientes pediátricos'; const B = 'Anvisa amplia uso de remédios para lúpus e hemofilia'; const C = 'Conselho de Medicina muda regra da telemedicina';
+    const titles = { 'https://a.com.br/1': A, 'https://b.com.br/2': B, 'https://b.com.br/3': C };
+    const list = (urls) => ({ ...searchReply(), content: [{ type: 'web_search_tool_result', tool_use_id: 's', content: urls.map((url) => ({ type: 'web_search_result', url, title: titles[url], encrypted_content: 'e' })) },
+      { type: 'text', text: JSON.stringify({ noticias: urls.map((url) => ({ url, titulo: titles[url], fonte: 'X', publicada_em: '2027-03-01', resumo: `Resumo de ${url}`, por_que: 'x', editoria: 'x', numero: '' })) }) }] });
+    lp.setFetcher(async (u) => ({ status: 200, headers: { 'content-type': 'text/html' }, url: u, body: Buffer.from(`<meta property="article:published_time" content="2027-03-01T08:00:00-03:00"><title>${titles[u]}</title><p>x</p>`) }));
+    let answer; let asked;
+    reply = (b) => {
+      if (b.tools) return list(/só para quem trabalha na saúde/.test(JSON.stringify(b.system)) ? ['https://b.com.br/2', 'https://b.com.br/3'] : ['https://a.com.br/1']);
+      asked = b.messages[0].content; return { ...writeReply(), content: [{ type: 'text', text: answer }] };
+    };
+    const run = async () => { await q("DELETE FROM news_items WHERE day = '2027-03-01'"); await news.fetchDay(1, { day: '2027-03-01', trigger: 'manual', force: true }); return (await q("SELECT title FROM news_items WHERE day = '2027-03-01' ORDER BY id")).map((n) => n.title); };
+    try {
+      answer = JSON.stringify({ repetidas: [{ nova: 1, antiga: 1 }, { nova: 2, antiga: 99 }] });
+      assert.deepEqual(await run(), [A, C], 'sai a repetida; par com número que não existe é ignorado');
+      assert.match(asked, /Resumo de https:\/\/a\.com\.br\/1/, 'compara também pelo resumo');
+      answer = 'sem json';
+      assert.deepEqual(await run(), [A, B, C]);
     } finally { reply = null; lp.setFetcher(site); }
   });
 

@@ -28,9 +28,9 @@ async function aiSearch({ system, prompt }) {
   if (ai() === 'gemini') return { ...(await gemini.search({ system, prompt, feature: 'noticias_busca' })), results: [] };
   throw new Error(OFF);
 }
-async function aiJson({ system, prompt, schema }) {
-  if (ai() === 'anthropic') return claude.json({ system, prompt, schema });
-  if (ai() === 'gemini') return (await gemini.generateJson({ system, parts: [{ text: prompt }], schema: gemini.toGeminiSchema(schema), feature: 'noticias_carrossel', thinking: 'medium', temperature: 0.4 })).data;
+async function aiJson({ system, prompt, schema, feature = 'noticias_carrossel' }) {
+  if (ai() === 'anthropic') return claude.json({ system, prompt, schema, feature });
+  if (ai() === 'gemini') return (await gemini.generateJson({ system, parts: [{ text: prompt }], schema: gemini.toGeminiSchema(schema), feature, thinking: 'medium', temperature: 0.4 })).data;
   throw new Error(OFF);
 }
 const nd = require('./newsDesigns');
@@ -135,18 +135,36 @@ async function checkPages(items, day, days = 1) {
   return out;
 }
 
+// O mesmo fato por outro veículo muda quase todo o título ("ampliação de uso de medicamentos" × "amplia uso de remédios"): a IA
+// compara título e resumo com o que a outra linha já trouxe. Se ela falhar, fica só a comparação de palavras: melhor repetir que perder a busca.
+const REPEAT_SCHEMA = { type: 'object', additionalProperties: false, required: ['repetidas'], properties: { repetidas: { type: 'array', items: {
+  type: 'object', additionalProperties: false, required: ['nova', 'antiga'], properties: { nova: { type: 'integer', description: 'Número da notícia nova' }, antiga: { type: 'integer', description: 'Número da notícia antiga com o mesmo fato' } } } } } };
+async function dropRepeated(items, old, day) {
+  const fresh = items.filter((n) => !old.some((r) => r.day === day && newsPage.sameStory(r.title, n.title)));
+  if (!fresh.length || !old.length) return fresh;
+  const list = (rows) => rows.map((n, i) => `${i + 1}. ${n.title}${n.summary ? ` | ${n.summary}` : ''}`).join('\n');
+  try {
+    const { repetidas } = await aiJson({
+      feature: 'noticias_busca', schema: REPEAT_SCHEMA,
+      system: 'Você confere se notícias repetem o mesmo fato. Repetida é a que conta o mesmo acontecimento (a mesma decisão, o mesmo estudo, o mesmo anúncio), mesmo com outro título, outro veículo ou destaque para outra parte do fato. Mesmo tema ou mesmo órgão com acontecimentos diferentes não é repetida, e desdobramento novo de um caso também não. Na dúvida, não marque.',
+      prompt: `Notícias antigas:\n${list(old)}\n\nNotícias novas:\n${list(fresh)}\n\nListe só as novas que repetem uma antiga, com os dois números. Nenhuma: lista vazia.`,
+    });
+    const out = new Set((repetidas || []).filter((x) => fresh[x.nova - 1] && old[x.antiga - 1]).map((x) => x.nova - 1));
+    return fresh.filter((_, i) => !out.has(i));
+  } catch (err) { console.warn('notícias: a comparação de repetidas falhou:', err.message); return fresh; }
+}
+
 // Uma linha da busca: pede à IA, confere cada link e guarda as que passaram. Devolve quantas entraram.
 async function fetchLine(projectId, day, line) {
   const { max, days } = LINES[line];
-  const { rows: recent } = await db.query("SELECT title, line, to_char(day, 'YYYY-MM-DD') AS day FROM news_items WHERE project_id = $1 AND day > $2::date - 3 - $3::int ORDER BY id DESC LIMIT 120", [projectId, day, days]);
+  const { rows: recent } = await db.query("SELECT title, summary, line, to_char(day, 'YYYY-MM-DD') AS day FROM news_items WHERE project_id = $1 AND day > $2::date - 3 - $3::int ORDER BY id DESC LIMIT 120", [projectId, day, days]);
   const { text, results } = await aiSearch({ system: SYSTEMS[line], prompt: searchPrompt(day, recent.map((r) => r.title), line) });
   const list = parseList(text);
   if (!list) throw Object.assign(new Error('A IA não respondeu no formato esperado.'), { retryable: true });
   const seen = new Set();
   const candidates = results.length ? pickVerified(list, results) // Claude: só o que a busca trouxe
     : list.filter((n) => { const k = normUrl(n.url); if (!k || seen.has(k)) return false; seen.add(k); return true; }).map((n) => itemOf(n, String(n.url).trim()));
-  const other = recent.filter((r) => r.day === day && r.line !== line); // o mesmo fato, por outro veículo, já veio na outra linha hoje
-  const items = (await checkPages(candidates.slice(0, max + 6), day, days)).filter((n) => !other.some((r) => newsPage.sameStory(r.title, n.title)));
+  const items = await dropRepeated(await checkPages(candidates.slice(0, max + 6), day, days), recent.filter((r) => r.line !== line), day);
   console.log(`notícias (${line}): a IA sugeriu ${list.length}, ${items.length} passaram na conferência`);
   let found = 0;
   for (const n of items.slice(0, max)) {
@@ -580,4 +598,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { TRIES, oneNumber, ai, aiOn, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };
+module.exports = { dropRepeated, TRIES, oneNumber, ai, aiOn, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };

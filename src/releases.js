@@ -4,6 +4,12 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.30.1', date: '2026-12-22', title: 'Notícias: menos repetição entre as duas listas',
+    items: [
+      { kind: 'correcao', text: 'Social > Notícias: a mesma notícia, publicada por sites diferentes com títulos diferentes, aparecia em Saúde e em Profissionais da saúde. Agora a IA compara o fato, pelo título e pelo resumo, antes de pôr na segunda lista.' },
+    ],
+  },
+  {
     version: '2.30.0', date: '2026-12-22', title: 'Notícias da saúde: carrosséis diários do pulso.news',
     items: [
       { kind: 'novo', text: 'Social > Notícias: toda manhã, às 6h, a IA (o Gemini, com a busca do Google) faz duas buscas: até 8 notícias da saúde em geral, das últimas 24 horas, e até 6 dos últimos 7 dias que afetam quem trabalha na saúde (decisões, ferramentas, mercado), no Brasil e no mundo. Cada uma vem com fonte, resumo e o link da matéria. O sistema abre cada link e só entra a matéria que existe, é recente e tem o título que a IA disse; nenhum link é inventado.' },
