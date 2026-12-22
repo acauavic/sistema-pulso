@@ -10,6 +10,7 @@
 </div>
 <% if (blogOn) { %><%- include('../blog/_tabs', { rid: item.request_id, postId: blogPost ? blogPost.id : null, on: 'carrossel', review: blogPost && blogPost.review, newsId: item.id, canWork: canWork }) %><% } %>
 
+<%- include('../blog/_dates', { dates: dates, compact: false }) %>
 <div class="stack">
 <section class="card">
   <% var single = (MODELS[item.model] || {}).single; %>

@@ -6,8 +6,9 @@
 <% var live = post.status === 'no_ar', writing = post.gen_status === 'gerando', edit = canWork && (!writing || typed); var min = Math.max(1, Math.round(words / 200)); %>
 <%- include('../partials/page-header', { menu: 'Blog', group: 'Operação', href: '/blog', title: post.title,
   actions: '<a class="btn btn-secondary" href="/blog/' + post.id + '/previa" target="_blank">' + ic('olho') + 'Prévia</a>' }) %>
-<p class="nb-meta"><%- include('_status', { sit: sit }) %><% if (sit.at) { %><span class="num"><%= dt(sit.at) %></span><% } %><span class="num"><span data-words-out><%= words %></span> palavras · <span data-min-out><%= min %></span> min de leitura</span></p>
+<p class="nb-meta"><%- include('_status', { sit: sit }) %><span class="num"><span data-words-out><%= words %></span> palavras · <span data-min-out><%= min %></span> min de leitura</span></p>
 <% if (post.news_id) { %><%- include('_parts', { rid: post.request_id, postId: post.id, on: 'materia', review: null, newsId: post.news_id, canWork: canWork }) %><% } %>
+<%- include('_dates', { dates: dates, compact: false }) %>
 <% if (writing && !typed) { %><div class="banner banner-info nb-gap" role="status" data-news-wait><%- ic('relogio', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">Escrevendo a matéria</p><p>Leva cerca de 1 minuto. O texto aparece sozinho.</p></div></div><% } %>
 <% if (post.gen_status === 'erro') { %><div class="banner banner-error nb-gap" role="alert"><%- ic('x-circulo', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">A matéria não foi escrita</p><p><%= post.gen_error %></p></div></div><% } %>
 <% if (post.review) { %><div class="banner banner-warn nb-gap" role="note"><%- ic('alerta', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">Confira antes de ir para o blog</p><p><%= post.review %><% if (post.publish_at && new Date(post.publish_at) <= new Date()) { %> A hora marcada já passou: a matéria entra no ar assim que for conferida.<% } %></p></div></div><% } %>

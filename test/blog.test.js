@@ -108,6 +108,19 @@ describe('blog pulso.news', () => {
     await when(as.gestao, { quando: 'data', data: '2099-01-01' }); assert.equal((await blog.get(w.p.id)).publish_at.toISOString(), '2099-01-01T10:00:00.000Z', 'sem hora, 7h de Brasília');
   });
 
+  it('datas: notícia, post e matéria, cada uma com o nome do que é', async () => {
+    const { n, p } = await written(); await db.query("UPDATE news_items SET published_at = '2026-12-16T12:00:00-03:00' WHERE id = $1", [n.id]);
+    const read = async () => Object.fromEntries((await blog.datesByNews([n.id])).get(n.id).map((d) => [d.key, d]));
+    let d = await read(); assert.deepEqual(Object.keys(d), ['noticia', 'post', 'materia']); assert.match(d.noticia.day, /^qua, 16 dez/); assert.equal(d.noticia.time, ''); assert.equal(d.post.state, 'A agendar'); assert.equal(d.materia.day, undefined);
+    await post(n, 'agendado'); await db.query("UPDATE episode_publications SET scheduled_at = '2099-01-02T09:00:00-03:00' WHERE id = (SELECT max(id) FROM episode_publications)");
+    d = await read(); assert.match(d.post.day, /2 jan 2099$/); assert.equal(d.post.time, '09:00'); assert.equal(d.materia.day, d.post.day, 'sem data própria, vai com o post'); assert.match(d.materia.where, /junto com o post/);
+    const other = await written(); assert.equal((await blog.datesByNews([other.n.id])).get(other.n.id)[1].state, 'A agendar', 'o post de outra notícia não vaza');
+    await blog.setWhen(await blog.get(p.id), 'data', new Date('2099-01-05T07:00:00-03:00')); d = await read(); assert.match(d.materia.day, /5 jan 2099$/); assert.match(d.post.day, /2 jan 2099$/);
+    await blog.setWhen(await blog.get(p.id), 'nao'); d = await read(); assert.equal(d.materia.empty, 'Não vai ao blog'); assert.equal(d.materia.day, undefined);
+    assert.deepEqual(blog.dates(await blog.create({ projectId: 1, title: 'À mão' })).map((x) => x.key), ['materia']);
+    for (const u of ['/blog', `/blog/${p.id}`]) assert.match((await as.gestao.get(u)).text, /Matéria<\/(b|span)>/);
+  });
+
   it('só o post que saiu de verdade põe a matéria no ar, uma vez', async () => {
     for (const status of ['revisao', 'recusado', 'agendado', 'enviando', 'erro', 'simulado']) {
       const { n, p } = await written(); await post(n, status);

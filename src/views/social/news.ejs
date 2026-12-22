@@ -47,10 +47,11 @@
   <% items.forEach(function (n) { var off = n.status === 'descartada'; %>
     <article class="news-row<%= off ? ' is-off' : '' %>" id="n<%= n.id %>" data-filter-value="<%= n.line %>">
       <div class="news-main">
-        <p class="mono small muted m-0"><%= n.line === 'profissional' ? 'PROFISSIONAIS · ' : '' %><%= n.kicker ? '[ ' + n.kicker.toUpperCase() + ' ] · ' : '' %><%= n.source %><%= n.line === 'profissional' && n.published_at ? ' · ' + fmt.formatDate(n.published_at).slice(0, 5) : '' %><%= n.image_url ? ' · COM FOTO' : '' %></p>
+        <p class="mono small muted m-0"><%= n.line === 'profissional' ? 'PROFISSIONAIS · ' : '' %><%= n.kicker ? '[ ' + n.kicker.toUpperCase() + ' ] · ' : '' %><%= n.source %><%= n.image_url ? ' · COM FOTO' : '' %></p>
         <h3 class="news-title"><%= n.title %></h3>
         <% if (n.summary && !off) { %><p class="news-summary"><%= n.summary %></p><% } %>
         <% if (n.why && !off) { %><p class="small muted m-0"><%= n.why %></p><% } %>
+        <% if (dates.has(n.id)) { %><%- include('../blog/_dates', { dates: dates.get(n.id), compact: true }) %><% } else if (n.published_at) { %><span class="dates-line"><span><span class="muted">Notícia</span> <b><%= fmt.formatDate(n.published_at).slice(0, 5) %></b></span></span><% } %>
         <a class="small" href="<%= n.url %>" target="_blank" rel="noopener noreferrer">abrir a matéria <%- icon('external-link', 12) %></a>
       </div>
       <div class="news-side">

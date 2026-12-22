@@ -75,3 +75,18 @@
   .nb-thumb { width: 4.5rem; height: 3rem; }
   .nb-row-side { grid-column: 2; display: flex; align-items: center; gap: var(--s-2); }
 }
+
+/* datas: uma coluna por data, sempre com o nome do que é */
+.nb-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1px; margin: 0 0 var(--s-6); background: var(--line); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.nb-dates > div { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-4); background: var(--surface); min-width: 0; }
+.nb-dates dt { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-2); align-items: center; }
+.nb-dates dt > svg { color: var(--text-2); }
+.nb-dates dt b { font-weight: var(--fw-semibold); }
+.nb-dates dt span { grid-column: 2; font-size: var(--fs-12); color: var(--text-2); }
+.nb-dates dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); margin: 0; padding-left: calc(1rem + var(--s-2)); }
+.nb-dates time { font-size: var(--fs-20); font-weight: var(--fw-semibold); letter-spacing: -.01em; }
+.nb-dates time span { font-size: var(--fs-16); font-weight: var(--fw-regular); color: var(--text-2); letter-spacing: 0; }
+.nb-dates-none { font-size: var(--fs-16); color: var(--text-2); }
+.nb-dates-line { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); font-size: var(--fs-12); color: var(--text-2); }
+.nb-dates-line > span { display: inline-flex; align-items: center; gap: 4px; }
+.nb-dates-line b { color: var(--text); font-weight: var(--fw-medium); }

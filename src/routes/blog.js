@@ -45,7 +45,7 @@ router.get('/blog', requirePerm('social.read'), wrap(async (req, res) => {
   const q = String(typeof req.query.q === 'string' ? req.query.q : '').trim().slice(0, 80);
   const { page } = pageOf(req, 50);
   const { rows, hasNext } = await blog.list(ids, { q, page });
-  res.render('blog/index', { title: 'Blog', posts: rows.map((p) => ({ ...p, sit: blog.situation(p) })), q, LINES: blog.LINES, blogUrl: blog.base(), canWork: can(req.user, 'social.request'),
+  res.render('blog/index', { title: 'Blog', posts: rows.map((p) => ({ ...p, sit: blog.situation(p), dates: blog.dates(p) })), q, LINES: blog.LINES, blogUrl: blog.base(), canWork: can(req.user, 'social.request'),
     pager: { page, hasNext, url: (n) => `/blog?${new URLSearchParams({ ...(q ? { q } : {}), pagina: n })}` } });
 }));
 
@@ -76,7 +76,7 @@ router.post('/blog/noticia/:id', requirePerm('social.request'), wrap(async (req,
 
 // `typed`: o que a pessoa escreveu e não pôde ser salvo volta na tela, para nada se perder.
 function show(req, res, post, typed = null) {
-  res.render('blog/edit', { title: post.title, post: { ...post, ...typed }, typed: Boolean(typed), sit: blog.situation(post), LINES: blog.LINES, blogUrl: blog.base(), publicPath: blog.pathOf(post), publicUrl: blog.urlOf(post), words: blog.words(`${post.body} ${post.practice}`),
+  res.render('blog/edit', { title: post.title, post: { ...post, ...typed }, typed: Boolean(typed), sit: blog.situation(post), dates: blog.dates(post), LINES: blog.LINES, blogUrl: blog.base(), publicPath: blog.pathOf(post), publicUrl: blog.urlOf(post), words: blog.words(`${post.body} ${post.practice}`),
     canWork: can(req.user, 'social.request'), canPublish: can(req.user, 'social.publish'), storageOn: config.storageConfigured });
 }
 router.get('/blog/:id', requirePerm('social.read'), wrap(async (req, res) => { const post = await postOf(req, res); if (post) show(req, res, post); }));

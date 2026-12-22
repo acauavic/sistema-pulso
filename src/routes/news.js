@@ -3,6 +3,7 @@
 const express = require('express');
 const db = require('../db/pool');
 const news = require('../services/news');
+const blog = require('../services/blog');
 const projects = require('../services/projects');
 const scope = require('../services/scope');
 const { audit } = require('../services/audit');
@@ -31,7 +32,9 @@ router.get('/social/noticias', requirePerm('social.read'), wrap(async (req, res)
   const today = news.dayBR();
   const day = validDay(req.query.dia) || today;
   const data = await news.day(ids, day);
+  const dates = await blog.datesByNews(data.items.filter((n) => n.status === 'aprovada').map((n) => n.id));
   res.render('social/news', {
+    dates,
     title: 'Notícias da saúde', tab: 'noticias', ...data, today, prev: shiftDay(day, -1), next: day < today ? shiftDay(day, 1) : null,
     canWork: can(req.user, 'social.request'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, LINES: news.LINES, hour: require('../config').anthropic.hour,
   });
@@ -85,8 +88,8 @@ router.get('/social/noticias/carrossel/:rid', requirePerm('social.read'), wrap(a
   const c = await carouselOf(req, res);
   if (!c) return;
   const blogOn = projects.has(projects.get(c.item.project_id), 'blog');
-  const [cta, episodes, blogPost] = await Promise.all([news.ctaOf(c.item), news.ctaEpisodes(c.item.project_id), blogOn ? require('../services/blog').byNews(c.item.id) : null]);
-  res.render('social/news-carousel', { title: 'Carrossel da notícia', tab: 'noticias', ...c, cta, episodes, blogOn, blogPost, LINES: news.LINES, canWork: can(req.user, 'social.request'), canEdit: can(req.user, 'covers.edit'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, day: c.item.day });
+  const [cta, episodes, blogPost, dates] = await Promise.all([news.ctaOf(c.item), news.ctaEpisodes(c.item.project_id), blogOn ? blog.byNews(c.item.id) : null, blog.datesByNews([c.item.id])]);
+  res.render('social/news-carousel', { title: 'Carrossel da notícia', tab: 'noticias', ...c, cta, episodes, dates: dates.get(c.item.id), blogOn, blogPost, LINES: news.LINES, canWork: can(req.user, 'social.request'), canEdit: can(req.user, 'covers.edit'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, day: c.item.day });
 }));
 
 router.post('/social/noticias/carrossel/:rid/legenda', requirePerm('social.request'), wrap(async (req, res) => {

@@ -10,8 +10,8 @@
 <% if (posts.length) { %>
 <div class="blog-list">
   <% posts.forEach(function (p) { %><a class="req-row blog-row" href="/blog/<%= p.id %>">
-    <span class="blog-row-main"><strong><%= p.title %></strong><span class="mono small muted"><%= LINES[p.line].toUpperCase() %><%= p.kicker ? ' · ' + p.kicker : '' %><%= p.source ? ' · ' + p.source : '' %></span></span>
-    <span class="blog-row-side"><span class="badge <%= p.sit.cls %>"><%= p.sit.label %></span><% if (p.sit.at) { %><span class="mono small muted"><%= fmt.formatDateTime(p.sit.at) %></span><% } %></span>
+    <span class="blog-row-main"><strong><%= p.title %></strong><span class="mono small muted"><%= LINES[p.line].toUpperCase() %><%= p.kicker ? ' · ' + p.kicker : '' %><%= p.source ? ' · ' + p.source : '' %></span><%- include('_dates', { dates: p.dates, compact: true }) %></span>
+    <span class="blog-row-side"><span class="badge <%= p.sit.cls %>"><%= p.sit.label %></span></span>
   </a><% }) %>
 </div>
 <%- include('../partials/pager', { pager: pager }) %>

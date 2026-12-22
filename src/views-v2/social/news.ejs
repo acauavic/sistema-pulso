@@ -26,9 +26,10 @@
 <% items.forEach(function (n) { var off = n.status === 'descartada', single = (MODELS[n.model] || {}).single; %>
   <article class="card nb-item<%= off ? ' is-off' : '' %>" id="n<%= n.id %>" data-line="<%= n.line %>" aria-labelledby="n<%= n.id %>-h">
     <div class="nb-item-main">
-      <p class="text-sm text-2"><%= n.line === 'profissional' ? 'Profissionais' : 'Saúde' %><%= n.kicker ? ' · ' + n.kicker : '' %> · <%= n.source %><%= n.line === 'profissional' && n.published_at ? ' · ' + dt(n.published_at, { time: false }) : '' %></p>
+      <p class="text-sm text-2"><%= n.line === 'profissional' ? 'Profissionais' : 'Saúde' %><%= n.kicker ? ' · ' + n.kicker : '' %> · <%= n.source %></p>
       <h2 class="nb-item-t" id="n<%= n.id %>-h"><%= n.title %></h2>
       <% if (!off) { %><% if (n.summary) { %><p class="text-2"><%= n.summary %></p><% } %><% if (n.why) { %><p class="nb-why"><%= n.why %></p><% } %><% } %>
+      <% if (dates.has(n.id)) { %><%- include('../blog/_dates', { dates: dates.get(n.id), compact: true }) %><% } else if (n.published_at) { %><span class="nb-dates-line"><span><%- ic('link', 14) %>Notícia <b class="num"><%= dt(n.published_at, { time: false }) %></b></span></span><% } %>
       <a class="nb-link" href="<%= n.url %>" target="_blank" rel="noopener noreferrer">Abrir a fonte<%- ic('externo', 14) %></a>
     </div>
     <div class="nb-item-side">

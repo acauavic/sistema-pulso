@@ -3,12 +3,12 @@
   <p class="meta num"><% if (post.kicker) { %><b><%= post.kicker %></b><% } %><span><%= LINES[post.line] %></span></p>
   <h1><%= post.title %></h1>
   <% if (post.deck) { %><p class="deck"><%= post.deck %></p><% } %>
-  <div class="by"><p><b>Redação pulso.news</b><span class="num"><time datetime="<%= new Date(post.published_at || Date.now()).toISOString() %>"><%= day(post.published_at || Date.now()) %></time> · <%= minutes(post) %> min de leitura</span></p><button class="b line" type="button" data-copy="<%= url %>" hidden><%- icon('copy', 18) %><span aria-live="polite">Copiar link</span></button></div>
+  <div class="by"><p><b>Redação pulso.news</b><span class="num">Publicada em <time datetime="<%= new Date(post.published_at || post.publish_at || Date.now()).toISOString() %>"><%= day(post.published_at || post.publish_at || Date.now()) %></time> · <%= minutes(post) %> min de leitura</span></p><button class="b line" type="button" data-copy="<%= url %>" hidden><%- icon('copy', 18) %><span aria-live="polite">Copiar link</span></button></div>
   <% if (post.image_key) { %><figure><img class="foto" src="<%= preview ? '/blog/' + post.id + '/foto' : '/foto/' + post.id %>" alt="<%= post.image_alt || '' %>" width="1200" height="800" fetchpriority="high"><% if (post.image_credit) { %><figcaption><%= post.image_credit %></figcaption><% } %></figure><% } %>
   <div class="body">
     <%- bodyHtml %>
     <% if (practice.length) { %><h2>O que muda na prática</h2><ul><% practice.forEach(function (l) { %><li><%= l %></li><% }) %></ul><% } %>
-    <% if (post.source) { %><p class="src">Fonte: <% if (sourceUrl) { %><a href="<%= sourceUrl %>" rel="noopener"><%= post.source %> <%- icon('arrow-up-right', 16) %></a><% } else { %><%= post.source %><% } %></p><% } %>
+    <% if (post.source) { %><p class="src">Fonte: <% if (sourceUrl) { %><a href="<%= sourceUrl %>" rel="noopener"><%= post.source %> <%- icon('arrow-up-right', 16) %></a><% } else { %><%= post.source %><% } %><% if (post.news_at) { %><span class="num"> · notícia de <%= day(post.news_at) %></span><% } %></p><% } %>
     <% if (post.corrected_at) { %><p class="note">Atualizada em <%= day(post.corrected_at) %>.<%= post.correction_note ? ' ' + post.correction_note : '' %></p><% } %>
     <% if (post.news_id) { %><p class="note">Texto feito com apoio de inteligência artificial e revisado pela equipe do Pulso.</p><% } %>
   </div>

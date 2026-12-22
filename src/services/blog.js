@@ -110,8 +110,8 @@ const get = async (id) => (await db.query('SELECT * FROM blog_posts WHERE id = $
 const byNews = async (newsId) => (await db.query('SELECT * FROM blog_posts WHERE news_id = $1', [newsId])).rows[0] || null;
 
 // Publicações do carrossel desta notícia (o post usa os slides, e os slides são do pedido de conteúdo).
-const PUBS = `episode_publications p WHERE p.cover_ids && (SELECT coalesce(array_agg(c.id), '{}') FROM episode_covers c JOIN news_items n ON n.request_id = c.request_id WHERE n.id = b.news_id)`;
-const IS_OUT = `EXISTS (SELECT 1 FROM ${PUBS} AND p.status IN ('publicado', 'parcial'))`;
+const PUBS = (newsId) => `episode_publications p WHERE p.cover_ids && (SELECT coalesce(array_agg(c.id), '{}') FROM episode_covers c JOIN news_items ni ON ni.request_id = c.request_id WHERE ni.id = ${newsId})`;
+const IS_OUT = `EXISTS (SELECT 1 FROM ${PUBS('b.news_id')} AND p.status IN ('publicado', 'parcial'))`;
 
 // Pede a matéria de uma notícia. Já escrita, fica como está (refazer o carrossel não apaga o que a equipe editou); `force` reescreve.
 async function request(item, { userId = null, force = false } = {}) {
@@ -234,7 +234,7 @@ async function tick() {
 }
 
 // ---------------------------------------------------------------- situação (o que a equipe lê)
-const PUB_STATE = `(SELECT json_build_object('id', p.id, 'status', p.status, 'at', p.scheduled_at) FROM ${PUBS} ORDER BY (p.status IN ('publicado', 'parcial')) DESC, p.id DESC LIMIT 1) AS pub`;
+const pubState = (newsId) => `(SELECT json_build_object('id', p.id, 'status', p.status, 'at', coalesce(p.scheduled_at, CASE WHEN p.status IN ('publicado', 'parcial', 'enviando') THEN p.created_at END)) FROM ${PUBS(newsId)} ORDER BY (p.status IN ('publicado', 'parcial')) DESC, p.id DESC LIMIT 1) AS pub`;
 function situation(p) {
   if (p.status === 'no_ar') return { key: 'no_ar', label: 'No ar', cls: 'b-st-publicado', at: p.published_at };
   if (p.status === 'fora') return { key: 'fora', label: 'Fora do ar', cls: 'b-gray' };
@@ -247,11 +247,41 @@ function situation(p) {
   if (p.pub?.status === 'revisao') return { key: 'revisao', label: 'Post em revisão', cls: 'b-amber' };
   return { key: 'rascunho', label: 'Rascunho', cls: 'b-gray' };
 }
-const full = async (id) => (await db.query(`SELECT b.*, n.request_id, n.gen_status AS news_gen, to_char(n.day, 'YYYY-MM-DD') AS news_day, ${PUB_STATE} FROM blog_posts b LEFT JOIN news_items n ON n.id = b.news_id WHERE b.id = $1`, [id])).rows[0] || null;
+
+// As datas de uma notícia, cada uma com o nome do que é: a notícia na fonte, o post nas redes e a matéria no blog.
+const part = (at, opts) => new Date(at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', ...opts });
+function when(at, dayOnly) {
+  if (!at) return {};
+  const year = part(at, { year: 'numeric' }); const plain = (s) => s.replace(/\./g, '').replace(/ de /g, ' ');
+  return { at, day: `${plain(part(at, { weekday: 'short' }))}, ${plain(part(at, { day: 'numeric', month: 'short' }))}${year === part(Date.now(), { year: 'numeric' }) ? '' : ` ${year}`}`, time: dayOnly ? '' : part(at, { hour: '2-digit', minute: '2-digit' }) };
+}
+const POST_STATE = { publicado: ['Publicado', 'ok'], parcial: ['Publicado', 'ok'], enviando: ['Enviando', 'wait'], agendado: ['Agendado', 'soon'], revisao: ['Em revisão', 'wait'], erro: ['Não saiu', 'bad'] };
+const BLOG_TONE = { no_ar: 'ok', agendada: 'soon', gerando: 'wait', conferir: 'wait', revisao: 'wait', erro: 'bad' };
+function dates(p) {
+  const out = []; const pub = POST_STATE[p.pub?.status] ? p.pub : null;
+  if (p.news_id) {
+    out.push({ key: 'noticia', label: 'Notícia', where: `Saiu em ${p.source}`, ...when(p.news_at, true), empty: 'Data não informada' });
+    const [state, tone] = pub ? POST_STATE[pub.status] : ['A agendar', 'none'];
+    out.push({ key: 'post', label: 'Post', where: 'Nas redes sociais', ...when(pub?.at), empty: 'Sem data', state, tone });
+  }
+  if (p.id) {
+    const sit = situation(p); const withPost = p.news_id && p.on_blog && !p.publish_at && p.status === 'rascunho';
+    const at = p.status === 'fora' ? null : p.published_at || p.publish_at || (withPost ? pub?.at : null);
+    out.push({ key: 'materia', label: 'Matéria', where: withPost ? 'No blog, junto com o post' : 'No blog', ...when(at), empty: p.news_id && !p.on_blog ? 'Não vai ao blog' : 'Sem data', state: sit.label, tone: BLOG_TONE[sit.key] || 'none' });
+  }
+  return out;
+}
+async function datesByNews(newsIds) {
+  if (!newsIds.length) return new Map();
+  const { rows } = await db.query(`SELECT b.*, n.id AS news_id, n.source, n.published_at AS news_at, ${pubState('n.id')} FROM news_items n LEFT JOIN blog_posts b ON b.news_id = n.id WHERE n.id = ANY($1::int[])`, [newsIds]);
+  return new Map(rows.map((r) => [r.news_id, dates(r)]));
+}
+
+const full = async (id) => (await db.query(`SELECT b.*, n.request_id, n.gen_status AS news_gen, to_char(n.day, 'YYYY-MM-DD') AS news_day, n.published_at AS news_at, ${pubState('b.news_id')} FROM blog_posts b LEFT JOIN news_items n ON n.id = b.news_id WHERE b.id = $1`, [id])).rows[0] || null;
 
 async function list(projectIds, { q = '', page = 1, size = 50 } = {}) {
   const m = q ? search.match(['b.title', 'b.deck'], q, 1) : { sql: 'true', params: [] };
-  const { rows } = await db.query(`SELECT b.*, ${PUB_STATE} FROM blog_posts b WHERE b.project_id = ANY($1::int[]) AND ${m.sql} ORDER BY coalesce(b.published_at, b.created_at) DESC, b.id DESC LIMIT ${size + 1} OFFSET ${(page - 1) * size}`, [projectIds, ...m.params]);
+  const { rows } = await db.query(`SELECT b.*, n.published_at AS news_at, ${pubState('b.news_id')} FROM blog_posts b LEFT JOIN news_items n ON n.id = b.news_id WHERE b.project_id = ANY($1::int[]) AND ${m.sql} ORDER BY coalesce(b.published_at, b.created_at) DESC, b.id DESC LIMIT ${size + 1} OFFSET ${(page - 1) * size}`, [projectIds, ...m.params]);
   return { rows: rows.slice(0, size), hasNext: rows.length > size };
 }
 
@@ -263,6 +293,6 @@ async function published(projectId, { line = '', q = '', page = 1, size = PAGE, 
   const { rows } = await db.query(`SELECT b.* FROM blog_posts b WHERE ${where} ORDER BY b.published_at DESC, b.id DESC LIMIT ${size + 1} OFFSET ${(page - 1) * size}`, params);
   return { rows: rows.slice(0, size), hasNext: rows.length > size };
 }
-const publicPost = async (projectId, slug) => (await db.query("SELECT * FROM blog_posts WHERE project_id = $1 AND slug = $2 AND status = 'no_ar'", [projectId, slug])).rows[0] || null;
+const publicPost = async (projectId, slug) => (await db.query("SELECT b.*, n.published_at AS news_at FROM blog_posts b LEFT JOIN news_items n ON n.id = b.news_id WHERE b.project_id = $1 AND b.slug = $2 AND b.status = 'no_ar'", [projectId, slug])).rows[0] || null;
 
-module.exports = { LINES, PAGE, host, base, pathOf, urlOf, project, httpUrl, slugify, bodyHtml, words, minutes, lines, checks, get, byNews, full, request, write, create, save, setWhen, setPhoto, publish, takeDown, tick, situation, list, published, publicPost };
+module.exports = { LINES, PAGE, host, base, pathOf, urlOf, project, httpUrl, slugify, bodyHtml, words, minutes, lines, checks, get, byNews, full, request, write, create, save, setWhen, setPhoto, publish, takeDown, tick, situation, dates, datesByNews, list, published, publicPost };

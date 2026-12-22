@@ -482,7 +482,7 @@ function slidesFor(item, written, model, photo, credit = '', cta = null) {
   const number = clean(written.numero, 12);
   return nd.buildCarousel(model, {
     headline: clean(written.titulo_capa, 160) || item.title,
-    kicker: clean(written.editoria, 40) || item.kicker || 'Saúde', source: item.source, date: dateLabel(item.day), credit: photo ? credit : '',
+    kicker: clean(written.editoria, 40) || item.kicker || 'Saúde', source: item.source, date: `Notícia de ${dateLabel(item.published_at ? dayBR(item.published_at) : item.day)}`, credit: photo ? credit : '',
     number: number || item.number || '', cta, photo,
     slides: oneNumber((written.slides || []).slice(0, VERSIONS[item.version || 'completa'].slides).map((s) => ({ label: clean(s.rotulo, 40) || 'O que aconteceu', number: clean(s.numero, 12), title: clean(s.titulo, 90), text: clean(s.texto, 400) }))),
   });

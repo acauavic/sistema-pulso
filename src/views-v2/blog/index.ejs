@@ -11,8 +11,8 @@
 <div class="card card-flush"><ul class="nb-list">
   <% posts.forEach(function (p) { %><li><a class="nb-row" href="/blog/<%= p.id %>">
     <% if (p.image_key) { %><img class="nb-thumb" src="/blog/<%= p.id %>/foto?v=<%= new Date(p.updated_at).getTime() %>" alt="" width="96" height="64" loading="lazy" decoding="async"><% } else { %><span class="nb-thumb nb-thumb-none" aria-hidden="true"><%- ic('imagem', 20) %></span><% } %>
-    <span class="nb-row-main"><strong><%= p.title %></strong><span class="text-sm text-2"><%= LINES[p.line] %><%= p.kicker ? ' · ' + p.kicker : '' %><%= p.source ? ' · ' + p.source : '' %></span></span>
-    <span class="nb-row-side"><%- include('_status', { sit: p.sit }) %><% if (p.sit.at) { %><span class="text-sm text-2 num"><%= dt(p.sit.at) %></span><% } %></span>
+    <span class="nb-row-main"><strong><%= p.title %></strong><span class="text-sm text-2"><%= LINES[p.line] %><%= p.kicker ? ' · ' + p.kicker : '' %><%= p.source ? ' · ' + p.source : '' %></span><%- include('_dates', { dates: p.dates, compact: true }) %></span>
+    <span class="nb-row-side"><%- include('_status', { sit: p.sit }) %></span>
   </a></li><% }) %>
 </ul></div>
 <% if (pager.page > 1 || pager.hasNext) { %><nav class="pagination nb-gap" aria-label="Páginas"><% if (pager.page > 1) { %><a class="btn btn-secondary" href="<%= pager.url(pager.page - 1) %>" rel="prev">Mais recentes</a><% } %><span class="text-sm text-2 num">Página <%= pager.page %></span><% if (pager.hasNext) { %><a class="btn btn-secondary" href="<%= pager.url(pager.page + 1) %>" rel="next">Mais antigas</a><% } %></nav><% } %>

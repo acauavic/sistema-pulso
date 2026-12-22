@@ -7,6 +7,7 @@
 <%- include('../partials/social-header', { tab: 'noticias', back: '/social/noticias?dia=' + day, itemTitle: item.title, actions: act }) %>
 <p class="nb-meta"><span><%= LINES[item.line].label %> · <%= (MODELS[item.model] || {}).label %> · <%= single ? 'Post único' : slides.length + ' slides' %></span><a href="<%= item.url %>" target="_blank" rel="noopener noreferrer"><%= item.source %></a></p>
 <% if (blogOn) { %><%- include('../blog/_parts', { rid: item.request_id, postId: blogPost ? blogPost.id : null, on: 'carrossel', review: blogPost && blogPost.review, newsId: item.id, canWork: canWork }) %><% } %>
+<%- include('../blog/_dates', { dates: dates, compact: false }) %>
 <% if (item.gen_error) { %><div class="banner banner-warn nb-gap"><%- ic('alerta', 16, 'banner-icon') %><div class="banner-body"><p><%= item.gen_error %> Ajuste no editor.</p></div></div><% } %>
 <% if (item.image_url) { %><div class="banner banner-info nb-gap"><%- ic('info', 16, 'banner-icon') %><div class="banner-body"><p>A foto da capa é a da matéria (<%= item.source %>). Confira se pode usar.<% if (canEdit && slides[0]) { %> <a href="/capas/<%= slides[0].id %>/editar">Trocar a foto</a><% } %></p></div></div><% } %>
 <ol class="nb-slides<%= single ? ' is-single' : '' %>">
