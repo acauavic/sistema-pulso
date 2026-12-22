@@ -185,7 +185,7 @@
     if (!it.serverId) {
       const init = await json(it, `${it.ctx.base}iniciar`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: it.kind, rotulo: it.label, nome: it.name || it.file.name, caminho: it.path || '', tamanho: it.file.size, tipo: it.file.type, substituir: it.replaceId || '' }),
+        body: JSON.stringify({ ...(it.extra || {}), kind: it.kind, rotulo: it.label, nome: it.name || it.file.name, caminho: it.path || '', tamanho: it.file.size, tipo: it.file.type, substituir: it.replaceId || '' }),
       });
       it.serverId = init.id; it.partSize = init.partSize; it.totalParts = init.totalParts;
     }
@@ -313,7 +313,7 @@
     const wrap = (file) => (file instanceof File ? file : new File([file], file.name, { type: file.type, lastModified: file.lastModified })); // cópia leve (mesmo conteúdo) no mundo da janela de cima
     entries.forEach((e) => {
       items.push({
-        id: (seq += 1), file: wrap(e.file), name: e.name || '', path: e.path || '', kind: e.kind, label: e.label || '', ctx, status: 'queued', started: false, aborted: false,
+        id: (seq += 1), file: wrap(e.file), name: e.name || '', path: e.path || '', kind: e.kind, label: e.label || '', extra: e.extra || null, ctx, status: 'queued', started: false, aborted: false,
         serverId: e.resumeId || null, replaceId: e.replaceId || null, resumed: Boolean(e.resumeId),
         partSize: 0, totalParts: 0, doneBytes: 0, live: {}, xhrs: new Set(), error: '', note: '', fatal: false,
       });

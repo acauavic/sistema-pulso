@@ -4,7 +4,7 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
-    version: '2.23.0', date: '2026-12-21', title: 'Notícias da saúde: carrosséis diários do pulso.news',
+    version: '2.30.0', date: '2026-12-22', title: 'Notícias da saúde: carrosséis diários do pulso.news',
     items: [
       { kind: 'novo', text: 'Social > Notícias: toda manhã, às 6h, a IA (o Gemini, com a busca do Google) faz duas buscas: até 8 notícias da saúde em geral, das últimas 24 horas, e até 6 dos últimos 7 dias que afetam quem trabalha na saúde (decisões, ferramentas, mercado), no Brasil e no mundo. Cada uma vem com fonte, resumo e o link da matéria. O sistema abre cada link e só entra a matéria que existe, é recente e tem o título que a IA disse; nenhum link é inventado.' },
       { kind: 'novo', text: 'Aprovar uma notícia pede o post: você escolhe o modelo e, nos carrosséis, a versão. Manchete e Boletim são carrosséis (curto, com 3 slides, ou completo, com 5); Destaque é um post único, com a foto cheia e a manchete centralizada. Em cerca de 1 minuto as imagens e a legenda ficam prontas, com a foto da matéria.' },
@@ -12,6 +12,118 @@ module.exports = [
       { kind: 'novo', text: 'Nas notícias para profissionais, o post conta o que muda no trabalho e a chamada muda com o assunto: se um episódio publicado trata do tema, "Comente EP12" manda o link dele no direct; se nenhum trata, "Comente YOUTUBE" manda o canal. Dá para trocar a chamada na página do post, inclusive para a newsletter (NEWS).' },
       { kind: 'novo', text: 'A assinatura pulso.news nas peças de notícia, no lugar de "Pulso Podcast".' },
       { kind: 'ajuste', text: 'Social > Automações ganha o link da newsletter ({newsletter} na mensagem do direct). A foto da matéria entra com o crédito, cortada pelos rostos; card com texto e foto de agência com reprodução proibida ficam de fora.' },
+    ],
+  },
+  {
+    version: '2.29.1', date: '2026-12-21', title: 'Comentário não sai mais duplicado',
+    items: [
+      { kind: 'correcao', text: 'Clicar duas vezes em Comentar não grava mais o comentário repetido nem avisa a equipe em dobro: o botão trava no primeiro clique e o sistema ignora a repetição.' },
+    ],
+  },
+  {
+    version: '2.29.0', date: '2026-12-19', title: 'Episódios e Conteúdo mais diretos, no computador e no celular',
+    items: [
+      { kind: 'novo', text: 'O cartão do episódio no quadro diz o que falta para ele andar: "faltam os textos", "esperando revisão", "3 ajustes em aberto · Adriel", "esperando editor". Em âmbar quando está parado esperando alguém.' },
+      { kind: 'novo', text: 'Conteúdo > Quadro ganhou "Precisa de você" no topo: post que falhou ao publicar, vídeo que não terminou de subir, pedido atrasado e corte sem episódio, cada um com o motivo e o caminho.' },
+      { kind: 'ajuste', text: 'Na lista de cortes, situação, episódio, ordem e Filtros ficam numa linha só, com Selecionar e Agenda da semana à direita.' },
+      { kind: 'ajuste', text: 'No celular, o topo de Episódios, da página do episódio e da página do corte ficou mais curto: "Só os meus", "Sessões de gravação", Convidado, Editar e a lixeira foram para o menu "…", e as etapas do episódio viram uma linha ("06 de 08 · Em finalização").' },
+      { kind: 'ajuste', text: 'No celular, o botão do assistente sai do caminho enquanto você rola a página para baixo e volta ao subir.' },
+      { kind: 'ajuste', text: 'Página do episódio: com o próximo passo ainda bloqueado, o verde fica no que falta fazer; e o botão Conteúdo diz "1 de 11 no ar". No cartão do corte, o selo fica acima do título. "Mandar para a lixeira" do corte saiu de perto de "Refazer a leitura" e foi para o menu "…".' },
+    ],
+  },
+  {
+    version: '2.28.0', date: '2026-12-16', title: 'Ajustar agenda: arraste as estreias e salve de uma vez',
+    items: [
+      { kind: 'novo', text: 'Calendário > Ajustar agenda: as estreias dos próximos episódios, uma por linha, com os dias vagos à vista. Arraste para outro dia ou use Mudar data. Ao soltar sobre outro episódio, escolha entre trocar os dois ou encaixar e empurrar os seguintes uma semana.' },
+      { kind: 'novo', text: 'Nada muda até salvar: a revisão mostra cada data antes e depois e avisa sobre patrocinador no episódio, gravação depois da estreia, dia fora do costume e dois episódios no mesmo dia. Se alguém mudou a agenda nesse meio-tempo, nada é gravado por cima.' },
+      { kind: 'novo', text: 'Episódio com posts já agendados avisa na hora de mover, com o caminho para eles. Os posts continuam nos dias em que estavam.' },
+      { kind: 'ajuste', text: 'A equipe recebe um aviso só, com o resumo das mudanças. Nada é enviado ao convidado.' },
+    ],
+  },
+  {
+    version: '2.27.0', date: '2026-12-16', title: 'Ferramentas: QR Code com destino que você troca',
+    items: [
+      { kind: 'novo', text: 'O Painel de gestão ganhou o grupo Ferramentas. A primeira é QR Codes e links: cole o destino, e o QR Code aparece na hora para baixar em PNG (arte e vídeo) ou SVG (gráfica).' },
+      { kind: 'novo', text: 'Em "Trocar destino", você muda para onde o QR Code leva quando quiser, e ele continua o mesmo: o que já foi impresso ou está num vídeo segue valendo.' },
+      { kind: 'ajuste', text: 'A tela Links curtos, que ficava em Convites e parcerias, virou essa ferramenta. Os links dos convites e os endereços sem destino continuam nela, em abas.' },
+    ],
+  },
+  {
+    version: '2.26.0', date: '2026-12-16', title: 'Links curtos no próprio painel',
+    items: [
+      { kind: 'novo', text: 'O painel passa a responder pelos links curtos (link.podcastpulso.com). O servidor antigo deles saiu do ar; os links dos convites foram refeitos com os mesmos nomes, então o que já foi enviado volta a abrir.' },
+      { kind: 'novo', text: 'Gestão > Convites e parcerias > Links curtos: criar um link, baixar o QR Code, ver os cliques e trocar o destino sem mudar o QR Code já impresso.' },
+      { kind: 'novo', text: 'Link curto que o painel não conhece leva para o site do Pulso, em vez de dar erro, e aparece na aba "Sem destino" para receber o endereço certo.' },
+      { kind: 'ajuste', text: 'A contagem de cliques dos links recomeça do zero: o histórico ficou no servidor antigo.' },
+    ],
+  },
+  {
+    version: '2.25.1', date: '2026-12-15', title: 'Publicar direto segue a função da pessoa',
+    items: [
+      { kind: 'correcao', text: 'Gestão > Equipe > Funções: a caixa "Publicar direto e aprovar posts" agora vale em todo lugar onde um corte vira post: na página do corte, no Publicar em massa, na Agenda da semana e no reenviar e cancelar da publicação. Antes, só o Novo post seguia a função; nas outras telas, só quem trabalha como Gestão publicava direto, e o post de quem tinha a caixa marcada ia para a revisão mesmo assim. As funções de fábrica não mudam: a Gestão publica direto e a Produtora pede.' },
+      { kind: 'ajuste', text: 'Vale a função daquele projeto: com a caixa marcada só no Pulso ("Função neste projeto"), o post de um corte do Projeto 100 vai para a revisão. No Publicar em massa, se algum corte do lote é de um projeto sem a caixa, o lote todo vai para a revisão.' },
+      { kind: 'correcao', text: 'Na hora de sair, a publicação segue as redes desligadas do próprio projeto. Antes, valia sempre a lista do Pulso; como até aqui só o Pulso publicou, nenhum post foi afetado.' },
+    ],
+  },
+  {
+    version: '2.25.0', date: '2026-12-14', title: 'Cortes de teste já saem como Reel de teste',
+    items: [
+      { kind: 'novo', text: 'Os vídeos da categoria Cortes de teste já vêm com "Reel de teste" marcado onde se publica: na janela do corte, no Novo post, no Publicar em massa e na Agenda da semana. No Instagram, eles aparecem primeiro só para quem ainda não segue o perfil e viram Reel normal sozinhos se forem bem. Dá para desmarcar na hora.' },
+      { kind: 'ajuste', text: 'Na agenda, o "Reel de teste por dia" passa a contar só os outros cortes: os Cortes de teste vão como Reel de teste e a linha mostra "corte de teste".' },
+      { kind: 'novo', text: 'Gestão > Sistema > Categorias > Regras: a opção "No Instagram: Reel de teste" vale para qualquer categoria (vem ligada em Cortes de teste). Trocar um vídeo para uma categoria assim avisa que ele vai sair como Reel de teste.' },
+    ],
+  },
+  {
+    version: '2.24.1', date: '2026-12-14', title: 'Posts que saíram não aparecem mais como "o provedor não respondeu"',
+    items: [
+      { kind: 'correcao', text: 'Publicações: com muitos posts em andamento ao mesmo tempo (o X ficava até 24 h esperando saldo na Zernio), a rotina consultava sempre os mesmos 20 e não chegava nos mais novos. Depois de 2 dias, eles apareciam como "o provedor não respondeu" em todas as redes, mesmo tendo saído. Agora a rotina consulta todos em rodízio e, antes de desistir, pergunta ao provedor mais uma vez.' },
+      { kind: 'correcao', text: 'Os 30 posts de 03 a 13/12 que estavam assim (14 da Valeska Bruzzi, os outros do EP.023 e do EP.024) foram conferidos um a um com a Zernio e a Outstand: 17 saíram em todas as redes e 13 em todas menos no TikTok, que tinha limitado os posts do dia. Cada rede agora mostra o link do post, e o TikTok que não saiu mostra o motivo.' },
+      { kind: 'ajuste', text: 'Quando um post fica 2 dias sem confirmação de uma rede, a frase diz o que fazer: "confira no app da rede e, se não saiu, reenvie".' },
+    ],
+  },
+  {
+    version: '2.24.0', date: '2026-12-14', title: 'Enviar cortes: episódio e categoria conferidos antes de subir',
+    items: [
+      { kind: 'novo', text: 'Enviar cortes: antes de subir, a janela mostra cada vídeo com o formato e a duração e a categoria já sugerida, com o porquê ("nome tem teste", "horizontal · 9:12"). O episódio do lote é obrigatório e vale para todos: os cortes já nascem no episódio, sem o "atribuir" depois. Só o que foge do comum aparece aberto; arquivo que já subiu fica de fora, com "Enviar mesmo assim".' },
+      { kind: 'novo', text: 'Gestão > Sistema > Categorias > Regras: "Entra sozinho quando" (palavras no nome do arquivo, formato e duração mínima). Já vêm: nome com "teste" vai para Cortes de teste, horizontal com mais de 1 minuto para Corte Longo Horizontal e "bastidores" para Bastidores. Quando ninguém escolhe a categoria, o sistema aplica a regra depois de ler o vídeo e o cartão mostra "conferir" até alguém confirmar.' },
+      { kind: 'ajuste', text: 'O cartão do corte mostra o nome do arquivo (antes, só "Corte 641"). O aviso "o ideal é vertical" só aparece quando a categoria do vídeo não aceita horizontal. A janela da categoria diz o que ela decide: as capas que nascem e as redes já marcadas ao publicar.' },
+      { kind: 'ajuste', text: 'Os pedidos automáticos que nasciam com cada episódio (Cortes do episódio, Q&A, Bastidores e Conteúdo extra) foram desligados em Gestão > Rotinas, e os 20 do editor que venceram sem começar foram para a lixeira.' },
+    ],
+  },
+  {
+    version: '2.23.0', date: '2026-12-14', title: 'O sino só com o que pede você; o resto vira aviso na tela',
+    items: [
+      { kind: 'ajuste', text: 'Notificações: o sino agora recebe só o que pede uma pessoa (menção, comentário, tarefa para você, revisão, ajustes, aprovação e falha que precisa de alguém). Nos últimos 30 dias, essa regra teria deixado 61% menos avisos: o editor passaria de 20 para 4 por dia, e a gestão de 36 para 14.' },
+      { kind: 'novo', text: 'Aviso na tela: "corte pronto", "publicado" e "o estúdio começou a enviar" aparecem no canto da tela, com X para fechar; somem sozinhos em 10 segundos e esperam enquanto o mouse está em cima. Vários cortes prontos em seguida viram um aviso só ("3 cortes prontos"). Não vão para o sino nem para o celular.' },
+      { kind: 'ajuste', text: 'Falha ao publicar: um "Precisa de ação" por post, com todas as redes que falharam, em vez de um por rede e por erro. Ele sai do sino sozinho quando alguém reenvia, posta por fora ou o post sai; se falhar de novo, volta. A nova tentativa automática não avisa mais (a publicação mostra).' },
+      { kind: 'ajuste', text: 'Cortes novos: quem publica recebe um aviso por dia de cada pessoa que sobe ("8 cortes novos de Adriel hoje"), que se atualiza a cada corte, em vez de um aviso por corte.' },
+      { kind: 'ajuste', text: 'Tarefa atrasada avisa uma vez e depois uma vez por semana ("atrasada há 2 semanas"), e não mais todo dia. "Comentário precisa de você" é um aviso por post e por dia e sai do sino quando a equipe cuida de todos.' },
+      { kind: 'correcao', text: 'Ao publicar esta versão, os avisos que já não valiam saíram do sino (ficam lidos na lista "Todas"): falhas de posts que já estão no ar, falhas só no X (desligado), avisos repetidos e os "corte disponível" antigos, um por corte.' },
+      { kind: 'correcao', text: 'Comentários: "Aprovar todas" e "Tentar de novo todas" mexem só no projeto escolhido, como a contagem do botão.' },
+    ],
+  },
+  {
+    version: '2.22.0', date: '2026-12-14', title: 'Capas em lote: trocar a imagem por um quadro do vídeo ou uma fotografia; categoria Cortes de teste',
+    items: [
+      { kind: 'novo', text: 'Capas em lote: cada corte ganhou "Trocar a imagem", que abre a janela Ajustar capa já na aba Foto. Dá para escolher um quadro do vídeo ou uma fotografia da gravação (Material > Fotografias), marcar o rosto, aproximar e salvar sem sair da página: a miniatura troca na própria linha e o que foi escrito nas outras fica.' },
+      { kind: 'novo', text: 'Nova categoria de vídeo "Cortes de teste" (Gestão > Sistema > Categorias). Os 79 cortes com "teste" no nome (TESTE VIRAL, TESTE MANCHETE, TESTE HORIZONTAL…) já estão nela.' },
+      { kind: 'ajuste', text: 'Os 27 cortes horizontais (16:9) com mais de 1 minuto que estavam em "Cortes do episódio" passaram para "Corte Longo Horizontal".' },
+    ],
+  },
+  {
+    version: '2.20.4', date: '2026-12-14', title: 'Material do estúdio não fica mais "enviando" quando o estúdio esquece de avisar',
+    items: [
+      { kind: 'correcao', text: 'Quando o estúdio subia tudo pelo link e não clicava "Terminei o envio", o vídeo ficava como "O estúdio está enviando" por até 7 dias. Agora, depois de 2 horas sem nada subindo e com tudo inteiro, o sistema dá o material como recebido, fecha o link e avisa a equipe, como faria o botão do estúdio.' },
+      { kind: 'novo', text: 'Aba Material do vídeo: "Marcar como recebido" no cartão do link do estúdio, para quem já conferiu o material e não quer esperar. O que tiver ficado pela metade é cancelado (com confirmação).' },
+      { kind: 'ajuste', text: 'Envio que parou no meio aparece como "O envio parou" (chip "parado"), e não mais como "enviando". O convidado gravado só mostra "Copiar link do estúdio" enquanto o estúdio ainda não começou a enviar.' },
+    ],
+  },
+  {
+    version: '2.20.3', date: '2026-12-13', title: 'Rede desligada fica de fora também do que já estava agendado; o motivo do X sem saldo aparece',
+    items: [
+      { kind: 'correcao', text: 'Post agendado antes de a rede ser desativada ia para ela mesmo assim. Agora, na hora de sair, a rede desativada fica de fora (aparece como "Desativada", sem falha e sem nova tentativa), e o que estava esperando resposta dela para de esperar.' },
+      { kind: 'correcao', text: 'Quando a Zernio está sem saldo (cada post no X é cobrado lá), o painel dizia "A rede recusou sem dizer o motivo" e tentava de novo. Agora diz que o provedor está sem saldo, não tenta de novo sozinho e não deixa a publicação presa em "enviando" por um dia.' },
+      { kind: 'ajuste', text: 'Conteúdo: a falha numa rede desativada não aparece mais como "Falhou em …" no cartão nem no filtro "Falha ao publicar".' },
     ],
   },
   {

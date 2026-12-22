@@ -259,11 +259,9 @@ router.get('/social/instagram/sugestoes', requirePerm('social.read'), wrap(async
 }));
 
 router.post('/social/publicar', requirePerm('social.request'), wrap(async (req, res) => {
-  const review = !can(req.user, 'social.publish'); // produtora: vai para a revisão da gestão
   const media = MEDIA[req.body.tipo] ? req.body.tipo : 'video';
   const back = `/social/novo?tipo=${media}`;
   const fail = async (msg) => { await req.flash('error', msg); return res.redirect(back); };
-  if (req.body.confirmar !== '1' && !review) return fail('Confirme o envio marcando "Entendi que isto publica nas redes escolhidas".');
   const platforms = [].concat(req.body.platforms || []).map(String).filter((p) => up.PLATFORMS[p]);
   let scheduledAt = null;
   if (req.body.agendar) { const d = fmt.parseInputDateTime(String(req.body.agendar)); if (!d) return fail('Data de agendamento inválida.'); scheduledAt = d.toISOString(); }
@@ -279,6 +277,10 @@ router.post('/social/publicar', requirePerm('social.request'), wrap(async (req, 
     const ids = String(req.body.cover_ids || '').split(',').map(Number).filter(Number.isInteger);
     target = { coverIds: ids };
   }
+  // sai direto com a caixa "Publicar direto e aprovar posts" na função, no projeto do corte ou da imagem; sem ela, vai para a
+  // revisão da gestão
+  const review = !can(req.user, 'social.publish', await publishing.pubProject({ clip_id: target.clipId, episode_id: target.episodeId, cover_ids: target.coverIds }));
+  if (req.body.confirmar !== '1' && !review) return fail('Confirme o envio marcando "Entendi que isto publica nas redes escolhidas".');
   const ig = require('../services/igPeople').parse(req.body, { media, platforms });
   if (ig.error) return fail(ig.error);
   try {
@@ -554,7 +556,7 @@ router.post('/social/comentarios/buscar', requirePerm('social.automate'), wrap(a
 
 router.post('/social/comentarios/aprovar-todas', requirePerm('social.comments'), wrap(async (req, res) => {
   const pubId = isIntId(String(req.body.pub || '')) ? Number(req.body.pub) : null;
-  const n = await replies.approveAll({ userId: req.user.id, pubId });
+  const n = await replies.approveAll({ userId: req.user.id, pubId, pids: require('../services/scope').idsOf(req) });
   await audit(req, 'respostas_ia.aprovadas', 'publication', pubId, { n });
   await req.flash('ok', n ? `${fmt.plural(n, 'resposta foi', 'respostas foram')} para a fila. Saem aos poucos, no ritmo configurado.` : 'Nada para aprovar.');
   res.redirect(backTo(req));
@@ -562,7 +564,7 @@ router.post('/social/comentarios/aprovar-todas', requirePerm('social.comments'),
 
 router.post('/social/comentarios/tentar-todas', requirePerm('social.comments'), wrap(async (req, res) => {
   const pubId = isIntId(String(req.body.pub || '')) ? Number(req.body.pub) : null;
-  const { replies: n, dms } = await replies.retryAll({ userId: req.user.id, pubId });
+  const { replies: n, dms } = await replies.retryAll({ userId: req.user.id, pubId, pids: require('../services/scope').idsOf(req) });
   await audit(req, 'respostas_ia.tentar_todas', 'publication', pubId, { n, dms });
   const parts = [n ? fmt.plural(n, 'resposta voltou', 'respostas voltaram') : '', dms ? fmt.plural(dms, 'direct voltou', 'directs voltaram') : ''].filter(Boolean);
   await req.flash('ok', parts.length ? `${parts.join(' e ')} para a fila. Saem aos poucos, no ritmo configurado.` : 'Nada com erro para tentar de novo.');

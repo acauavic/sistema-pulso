@@ -30,7 +30,7 @@
     <% }) %>
   </ul>
   <% if (can('comments.write')) { %>
-  <form method="post" action="/comentarios" class="comment-form" data-comment-form>
+  <form method="post" action="/comentarios" class="comment-form" data-comment-form data-busy="">
     <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tipo" value="<%= type %>"><input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="voltar" value="<%= back %>#comentarios">
     <%- include('rich-editor', { name: 'texto_html', attach: 'anexos', placeholder: 'Escreva um comentário… use @ para chamar alguém. Cole imagens, anexe arquivos ou grave um áudio.', label: 'Comentário', size: 'sm', audio: true, mentions: true, required: true, ctrlEnter: true }) %>
     <div class="row"><button class="btn icon-only" type="submit" aria-label="Comentar" title="Comentar (Ctrl+Enter)"><%- icon('send', 16) %></button></div>

@@ -239,12 +239,34 @@ async function dispatchSoon(pubId, opts) {
   return pub ? { ...pub, background: true } : null;
 }
 
+// O projeto de uma publicação (para as contas, as redes ativas e quem publica direto): o do corte, senão o do episódio, senão o
+// da imagem (a capa não tem projeto: vale o do corte ou do episódio dela).
+async function pubProject(pub) {
+  const { rows: [r] } = await db.query(
+    `SELECT coalesce((SELECT project_id FROM episode_clips WHERE id = $1), (SELECT project_id FROM episodes WHERE id = $2),
+            (SELECT coalesce(cl.project_id, e.project_id) FROM episode_covers c LEFT JOIN episode_clips cl ON cl.id = c.clip_id
+               LEFT JOIN episodes e ON e.id = coalesce(c.episode_id, cl.episode_id) WHERE c.id = $3)) AS id`,
+    [pub.clip_id || null, pub.episode_id || null, (pub.cover_ids || [])[0] || pub.cover_id || null])
+    .catch((err) => { console.error('Projeto da publicação:', err.message); return { rows: [{}] }; });
+  return r?.id ?? null;
+}
+// Linha de uma rede desativada em Integrações > Contas das redes: fica de fora, sem falha e sem nova tentativa.
+const OFF_HINT = 'Rede desativada em Integrações > Contas das redes: ficou de fora.';
+const offRow = (p, provider = null) => ({ platform: p, ok: false, skipped: true, status: 'skipped', url: null, error: null, hint: OFF_HINT, code: 'desativada', retry_at: null, action: false, provider });
+
 async function dispatch(pubId, { only = null, keep = [], trigger = 'agora' } = {}) {
   await social.syncLive();
   const { rows: [pub] } = await db.query(
     "UPDATE episode_publications SET status = 'enviando', retry_at = NULL, request_id = NULL, job_id = NULL, attempts = attempts + 1, updated_at = now() WHERE id = $1 AND status IN ('enviando','agendado') RETURNING *", [pubId]);
   if (!pub) return null;
-  const platforms = only || pub.platforms;
+  let platforms = only || pub.platforms;
+  // agendado antes de a gestão desligar uma rede: ela fica de fora agora, na hora de sair
+  const offNow = (await require('./networkSwitch').offOf(await pubProject(pub))).filter((p) => platforms.includes(p));
+  if (offNow.length) {
+    platforms = platforms.filter((p) => !offNow.includes(p));
+    keep = [...keep.filter((r) => !offNow.includes(r.platform)), ...offNow.map((p) => offRow(p, pub.options?.routes?.[p] || null))];
+    if (!platforms.length) return finalize(pub, keep, await startAttempt(pub.id, trigger, offNow));
+  }
   const attempt = await startAttempt(pub.id, trigger, platforms);
   let outcomes = [];
   try {
@@ -401,8 +423,10 @@ const finishAttempt = (attempt, results) => (!attempt ? Promise.resolve() : db.q
 async function finalize(pub, results, attempt) {
   const inAttempt = attempt ? attempt.platforms : pub.platforms;
   const tries = { ...(pub.options?.tries || {}) };
+  const off = await require('./networkSwitch').offOf(await pubProject(pub));
   const out = results.map((r) => {
     if (!inAttempt.includes(r.platform) || r.simulated || r.skipped) return r;
+    if (!r.ok && off.includes(r.platform)) return { ...offRow(r.platform, r.provider || null), error: r.error || null }; // desligada: sem nova tentativa e sem aviso
     const n = (tries[r.platform] || 0) + 1; tries[r.platform] = n;
     if (r.ok) return { ...r, code: null, hint: null, retry_at: null, tries: n };
     const c = E.classify(r.error, { code: r.code, tries: n });
@@ -417,6 +441,7 @@ async function finalize(pub, results, attempt) {
     "UPDATE episode_publications SET status = $2, results = $3, retry_at = $4, error = $5, options = options || $6, updated_at = now() WHERE id = $1 RETURNING *",
     [pub.id, state, JSON.stringify(out), retryAt, error, JSON.stringify({ tries })]);
   await finishAttempt(attempt, out);
+  await settle(saved, ['atencao']); // a conferência de antes do horário deixou de valer: agora vale o que aconteceu no envio
   const failed = out.filter((r) => inAttempt.includes(r.platform) && !r.ok && !r.skipped);
   if (failed.length) console.warn(`[publicação ${pub.id}] ${failed.map((r) => `${r.platform}: ${r.code}${r.retry_at ? ` → nova tentativa ${r.retry_at}` : ' → precisa de ação'} (${String(r.error).slice(0, 160)})`).join(' | ')}`);
   // fila do YouTube: a vaga sai na hora exata e quem chega 30 s depois perde; além da rotina (a cada 30 s), um despertador neste processo
@@ -436,25 +461,30 @@ function finalState(results) {
 }
 
 // ---------------------------------------------------------------- avisos
-// Quem pediu a publicação sabe quando saiu (e por onde) e quando vai tentar de novo; quem pediu e a gestão sabem quando precisa de ação.
-// Cada aviso sai uma vez por publicação (dedupe), não a cada tentativa; a linha do tempo do episódio ganha só o que mudou.
+// A regra do sino: aviso só quando uma pessoa precisa agir, uma vez por publicação, e ele sai do sino sozinho quando deixa de valer.
+// - "Precisa de ação" (falha que não se resolve sozinha): quem pediu e a gestão, um aviso por publicação que junta as redes com problema.
+//   Some quando nenhuma rede precisa mais de ação (reenviou, postou por fora, saiu) e volta a avisar se o problema voltar.
+// - Nova tentativa automática: sem aviso (é o sistema trabalhando); a publicação e o cartão do corte mostram "Nova tentativa em …".
+// - Saiu: aviso na tela para quem pediu (se estiver com o painel aberto); a agenda e a publicação mostram "No ar".
+// A linha do tempo do episódio continua ganhando o que mudou.
+const settle = (pub, topics) => require('./notify').clearTopics({ entity: { type: 'publication', id: pub.id }, topics }).catch((err) => console.error('Aviso de publicação:', err.message));
 async function tell(pub, results, failed, { inAttempt = pub.platforms, auto = false } = {}) {
   const ok = results.filter((r) => r.ok && !r.simulated);
   const newlyOk = ok.filter((r) => inAttempt.includes(r.platform));
   const waiting = results.filter((r) => !r.ok && r.retry_at);
   const action = failed.filter((r) => r.action);
   if (ok.length && !waiting.length) { if (newlyOk.length) await afterPublished(pub, results); } else if (newlyOk.length) await addEvent(pub.episode_id, pub.created_by, `Publicado em ${names(newlyOk.map((r) => r.platform))}: ${pub.title}`);
-  if (waiting.length && failed.some((r) => r.retry_at)) {
-    if (!auto) await addEvent(pub.episode_id, pub.created_by, `Falha passageira em ${names(waiting.map((r) => r.platform))}: nova tentativa automática às ${E.hhmm(new Date(pub.retry_at))}.`);
-    await tellCreator(pub, `Tentando de novo: ${pub.title}`, `${ok.length ? `Já saiu em ${names(ok.map((r) => r.platform))}. ` : ''}${waiting.map((r) => `${labelOf(r.platform)}: ${r.hint}`).join(' ')}`, `pub-${pub.id}-tentando`);
+  if (waiting.length && failed.some((r) => r.retry_at) && !auto) {
+    await addEvent(pub.episode_id, pub.created_by, `Falha passageira em ${names(waiting.map((r) => r.platform))}: nova tentativa automática às ${E.hhmm(new Date(pub.retry_at))}.`);
   }
-  for (const r of action) {
-    await addEvent(pub.episode_id, pub.created_by, `Falha ao publicar em ${labelOf(r.platform)}: ${r.hint}`);
-    await alertTeam(pub, `Precisa de ação: ${pub.title}`, `${labelOf(r.platform)}: ${r.hint}`, `pub-${pub.id}-acao-${r.platform}-${r.code}`);
-  }
+  for (const r of action) await addEvent(pub.episode_id, pub.created_by, `Falha ao publicar em ${labelOf(r.platform)}: ${r.hint}`);
+  const open = results.filter((r) => !r.ok && !r.skipped && r.action);
+  if (action.length) {
+    await alertTeam(pub, { title: `Precisa de ação: ${pub.title}`, body: open.map((r) => `${labelOf(r.platform)}: ${r.hint}`).join(' · '), dedupe: `pub-${pub.id}-acao`, topic: 'acao' });
+  } else if (!open.length) await settle(pub, ['acao']);
 }
 
-// Saiu em todas as redes que restavam: guarda o link do YouTube no episódio (só se estiver vazio) e avisa quem pediu.
+// Saiu em todas as redes que restavam: guarda o link do YouTube no episódio (só se estiver vazio) e avisa quem pediu, na tela.
 async function afterPublished(pub, results = pub.results || []) {
   const okList = results.filter((r) => r.ok).map((r) => r.platform);
   if (!pub.clip_id && pub.media === 'video') {
@@ -462,17 +492,20 @@ async function afterPublished(pub, results = pub.results || []) {
     if (yt) await db.query("UPDATE episodes SET youtube_url = $2, updated_at = now() WHERE id = $1 AND coalesce(youtube_url, '') = ''", [pub.episode_id, yt.url]);
   }
   await addEvent(pub.episode_id, pub.created_by, `Publicado: ${pub.title}`);
-  await tellCreator(pub, `Publicado: ${pub.title}`, `${okList.join(', ')}${pub.attempts > 1 ? ` (depois de ${pub.attempts} tentativas)` : ''}`);
+  await require('./notify').toast([pub.created_by], {
+    title: `Publicado: ${pub.title}`, body: `${names(okList)}${pub.attempts > 1 ? ` (depois de ${pub.attempts} tentativas)` : ''}`, url: `/social/publicacoes/${pub.id}`,
+    group: 'publicados', groupTitle: '{n} posts publicados', groupUrl: '/conteudo?vista=agenda',
+  });
 }
 
-// Rotina do sistema: avisa quem pediu a publicação.
-async function tellCreator(pub, title, body, dedupe = null) {
-  await require('./notify').notify({ type: 'rotina', users: [pub.created_by], title, body, url: `/social/publicacoes/${pub.id}`, entity: { type: pub.clip_id ? 'clip' : 'episode', id: pub.clip_id || pub.episode_id }, dedupe: dedupe || `pub-${pub.id}-${title.slice(0, 20)}` }).catch((err) => console.error('Aviso de publicação:', err.message));
-}
-// Precisa de ação: quem pediu e a gestão (que cuida das contas e do provedor).
-async function alertTeam(pub, title, body, dedupe) {
+// Precisa de ação / atenção antes de publicar: quem pediu e a gestão (que cuida das contas e do provedor). Um aviso por publicação e
+// assunto (dedupe + merge 'reopen'): atualiza no lugar e só avisa de novo se a pessoa já tinha lido ou o problema tinha passado.
+async function alertTeam(pub, { title, body, dedupe, topic }) {
   const { rows } = await db.query("SELECT id FROM users WHERE active AND role IN ('superadmin','gestao')");
-  await require('./notify').notify({ type: 'rotina', users: [pub.created_by, ...rows.map((r) => r.id)], title, body, url: `/social/publicacoes/${pub.id}`, entity: { type: 'publication', id: pub.id }, dedupe }).catch((err) => console.error('Aviso de publicação:', err.message));
+  await require('./notify').notify({
+    type: 'rotina', users: [pub.created_by, ...rows.map((r) => r.id)], title, body, url: `/social/publicacoes/${pub.id}`,
+    entity: { type: 'publication', id: pub.id }, dedupe, topic, merge: 'reopen',
+  }).catch((err) => console.error('Aviso de publicação:', err.message));
 }
 
 // ---------------------------------------------------------------- andamento
@@ -518,6 +551,8 @@ async function refresh(pubId) {
     return final;
   } catch (err) {
     console.error(`[publicação ${pub.id}] não consegui consultar o status:`, err.message);
+    // vai para o fim da fila da rotina (ela consulta quem está há mais tempo sem consulta): uma que sempre falha não toma a vez das outras
+    await db.query('UPDATE episode_publications SET updated_at = now() WHERE id = $1', [pub.id]).catch(() => {});
     return pub;
   }
 }
@@ -563,7 +598,9 @@ async function tick() {
       RETURNING id`);
   for (const p of due) await dispatch(p.id, { trigger: 'agendado' });
   await retryDue();
-  const { rows: running } = await db.query("SELECT id FROM episode_publications WHERE status = 'enviando' AND (request_id IS NOT NULL OR job_id IS NOT NULL) AND updated_at < now() - interval '10 seconds' ORDER BY id LIMIT 20");
+  // em rodízio: primeiro quem está há mais tempo sem consulta (cada consulta mexe em updated_at). Por id, com mais de 20 em andamento
+  // (o X ficava 24 h esperando saldo na Zernio), os mais novos nunca eram consultados e, depois de 2 dias, viravam "sem resposta".
+  const { rows: running } = await db.query("SELECT id FROM episode_publications WHERE status = 'enviando' AND (request_id IS NOT NULL OR job_id IS NOT NULL) AND updated_at < now() - interval '10 seconds' ORDER BY updated_at, id LIMIT 20");
   for (const p of running) await refresh(p.id);
   await recoverInterrupted();
   await giveUpSilent();
@@ -703,15 +740,19 @@ async function recoverInterrupted() {
   }
 }
 
-// Sem resposta do provedor por 2 dias: as redes que seguem "enviando" ficam com o motivo e pedem ação (não reenvia às cegas).
+// Envio que não fechou em 2 dias: antes de desistir, pergunta ao provedor mais uma vez (o post pode ter saído sem que a rotina tenha
+// consultado). As redes que ele ainda não fechou ficam com o motivo e pedem ação (não reenvia às cegas: pode estar no ar).
+const NOT_CONFIRMED = 'Depois de 2 dias, o provedor ainda não confirmou este post.';
 async function giveUpSilent() {
   const { rows } = await db.query(
-    `SELECT p.* FROM episode_publications p
+    `SELECT p.id FROM episode_publications p
       WHERE p.status = 'enviando' AND (p.request_id IS NOT NULL OR p.job_id IS NOT NULL)
         AND (SELECT max(started_at) FROM publication_attempts a WHERE a.publication_id = p.id) < now() - interval '48 hours'
       LIMIT 5`);
-  for (const pub of rows) {
-    const results = (pub.results || []).map((r) => (r.ok || r.status === 'failed' ? r : { ...r, ok: false, status: 'failed', error: 'O provedor não respondeu sobre este envio por mais de 2 dias.', code: 'sem_resposta' }));
+  for (const { id } of rows) {
+    const pub = await refresh(id);
+    if (!pub || pub.status !== 'enviando') continue; // o provedor respondeu: refresh já gravou o que saiu e o que falhou
+    const results = (pub.results || []).map((r) => (r.ok || r.status === 'failed' ? r : { ...r, ok: false, status: 'failed', error: NOT_CONFIRMED, code: 'sem_resposta' }));
     await finalize(pub, results, await openAttempt(pub.id));
   }
 }
@@ -737,9 +778,10 @@ async function precheckScheduled() {
     Object.assign(precheck, { ok: false, error: String(err.message).slice(0, 300), code: err.code || null });
     const c = E.classify(err.message, { code: err.code });
     console.warn(`[publicação ${pub.id}] conferência antes do horário: ${err.message}`);
-    await alertTeam(pub, `Atenção antes de publicar: ${pub.title}`, `Agendado para ${E.hhmm(new Date(pub.scheduled_at))}. ${c.hint}. Conferimos de novo a cada hora${c.terminal ? '' : '; se continuar, envie o arquivo de novo'}.`, `pub-${pub.id}-confere-${new Date().toISOString().slice(0, 10)}`);
+    await alertTeam(pub, { title: `Atenção antes de publicar: ${pub.title}`, body: `Agendado para ${E.hhmm(new Date(pub.scheduled_at))}. ${c.hint}. Conferimos de novo a cada hora${c.terminal ? '' : '; se continuar, envie o arquivo de novo'}.`, dedupe: `pub-${pub.id}-confere`, topic: 'atencao' });
   }
   await db.query("UPDATE episode_publications SET options = options || $2 WHERE id = $1", [pub.id, JSON.stringify({ precheck })]);
+  if (precheck.ok) await settle(pub, ['atencao']); // conferiu de novo e está tudo certo: o aviso de antes sai do sino
   return precheck;
 }
 
@@ -798,6 +840,7 @@ async function sendAgain(cur, targets, extra, from) {
       WHERE id = $1 AND status = ANY($3) RETURNING *`,
     [cur.id, JSON.stringify({ tries, ...extra }), from, platforms]);
   if (!claimed) return null;
+  await settle(claimed, ['acao']); // alguém agiu (reenviou): o "Precisa de ação" sai do sino; se falhar de novo, volta a avisar
   const keep = (cur.results || []).filter((r) => !targets.includes(r.platform));
   return dispatchSoon(claimed.id, { only: keep.length ? targets : null, keep, trigger: 'manual' });
 }
@@ -845,6 +888,7 @@ async function markManual(pubId, { platform, url, user }) {
     [pub.id, state, JSON.stringify(results), platforms, E.nextRetry(results)]);
   await addEvent(pub.episode_id, user?.id, `Postado por fora no ${labelOf(platform)}: ${pub.title}`);
   if (state === 'publicado' && pub.status !== 'publicado') await afterPublished(saved, results);
+  if (!results.some((r) => !r.ok && !r.skipped && r.action)) await settle(saved, ['acao']);
   return { pub: saved };
 }
 
@@ -874,6 +918,7 @@ async function stopRetries(pubId) {
 async function cancel(pubId) {
   const { rows: [pub] } = await db.query("DELETE FROM episode_publications WHERE id = $1 AND status IN ('agendado','revisao','recusado') RETURNING *", [pubId]);
   if (pub) await addEvent(pub.episode_id, null, pub.status === 'agendado' ? `Agendamento cancelado: ${pub.title}` : `Pedido de publicação retirado: ${pub.title}`);
+  if (pub) await settle(pub, ['acao', 'atencao']);
   return pub || null;
 }
 
@@ -929,4 +974,4 @@ async function resubmit(pubId, user) {
   return pub || null;
 }
 
-module.exports = { clipCovers, isWide, resumeAfterOutage, stallCheck, orphanClip, networkOf, parseLinks, markManual, createManual, loadTarget, create, dispatch, refresh, tick, retry, resend, textOf, retryDue, stopRetries, recoverInterrupted, precheckScheduled, fillLinks, attemptsOf, cancel, approve, reject, resubmit, finalState, MEDIA_LABEL };
+module.exports = { clipCovers, isWide, pubProject, resumeAfterOutage, stallCheck, giveUpSilent, orphanClip, networkOf, parseLinks, markManual, createManual, loadTarget, create, dispatch, refresh, tick, retry, resend, textOf, retryDue, stopRetries, recoverInterrupted, precheckScheduled, fillLinks, attemptsOf, cancel, approve, reject, resubmit, finalState, MEDIA_LABEL };

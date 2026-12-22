@@ -79,7 +79,7 @@ describe('link do estúdio: o material da gravação sobe direto para o episódi
     assert.equal((await pub('POST', `/estudio/${token}/arquivos/iniciar`, { json: { nome: 'CAM_A/C0001.MP4', caminho: 'CAM_A/C0001.MP4', tamanho: a.length } })).json.code, 'ja_enviado', 'o mesmo arquivo não sobe duas vezes');
     assert.equal((await pub('POST', `/estudio/${token}/arquivos/iniciar`, { json: { caminho: 'CAM_A/.DS_Store', tamanho: 10 } })).status, 400, 'arquivo de sistema não sobe');
     const notes = await q("SELECT title FROM notifications WHERE type = 'episodio'");
-    assert.ok(notes.some((n) => /O estúdio começou a enviar o material do EP\.001/.test(n.title)), 'a equipe sabe que começou a chegar');
+    assert.ok(!notes.some((n) => /O estúdio começou a enviar/.test(n.title)), '"começou a enviar" é aviso na tela, não vai para o sino');
     assert.match((await as.prod.get(`/episodios/${epId}`)).text, /estúdio<\/span>/, 'o arquivo leva a marca do estúdio');
   });
 
@@ -151,5 +151,41 @@ describe('link do estúdio: o material da gravação sobe direto para o episódi
     assert.match(page, /Mandar no WhatsApp/);
     assert.match(page, new RegExp(`wa\\.me/5511988887777\\?text=${encodeURIComponent('Oi! Link de Dra. Ana Lima: ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
     assert.ok(page.includes(encodeURIComponent(links.urlOf(l))));
+  });
+
+  it('estúdio que esquece o "Terminei": 2 horas sem nada subindo, com tudo pronto, o sistema dá o material como recebido e avisa', async () => {
+    const l = await links.resend(epId, u.prod.id);
+    const r = await send(l.token, 'CAM_D/C0009.MP4', crypto.randomBytes(5000)); assert.equal(r.done.status, 200, r.done.text);
+    assert.equal(await links.autoFinishTick(), 0, 'subiu agora: espera');
+    let page = (await as.prod.get(`/episodios/${epId}`)).text;
+    assert.match(page, /O estúdio está enviando/); assert.match(page, /Marcar como recebido/);
+    await q("UPDATE episode_upload_links SET last_activity_at = now() - interval '3 hours' WHERE id = $1", [l.id]);
+    assert.equal(await links.autoFinishTick(), 1);
+    assert.equal(await links.autoFinishTick(), 0, 'uma vez só');
+    const [row] = await q('SELECT finished_at, finish_reason, finished_by FROM episode_upload_links WHERE id = $1', [l.id]);
+    assert.ok(row.finished_at); assert.equal(row.finish_reason, 'automatico'); assert.equal(row.finished_by, null);
+    assert.equal((await pub('GET', `/estudio/${l.token}`)).status, 404, 'o link fechou');
+    page = (await as.prod.get(`/episodios/${epId}`)).text;
+    assert.match(page, /Material recebido/); assert.match(page, /o sistema fechou o link depois de 2 horas/); assert.doesNotMatch(page, /Marcar como recebido/);
+    assert.match((await q("SELECT string_agg(message, ' | ') AS m FROM episode_events WHERE episode_id = $1", [epId]))[0].m, /Material dado como recebido: 1 arquivo e nada subindo há 2 horas/);
+    assert.equal((await q("SELECT count(*)::int AS n FROM notifications WHERE dedupe_key = $1", [`estudio-fim-${l.id}`]))[0].n > 0, true);
+  });
+
+  it('envio parado no meio: o cartão diz que parou, o sistema não fecha sozinho e a equipe marca como recebido (o que parou é cancelado)', async () => {
+    const l = await links.resend(epId, u.prod.id);
+    const ok = await send(l.token, 'CAM_E/C0010.MP4', crypto.randomBytes(4000)); assert.equal(ok.done.status, 200);
+    const half = await send(l.token, 'CAM_E/C0011.MP4', crypto.randomBytes(64 * 1024 * 2), { stop: true });
+    await q("UPDATE episode_upload_links SET last_activity_at = now() - interval '3 hours' WHERE id = $1", [l.id]);
+    assert.equal(await links.autoFinishTick(), 0, 'com arquivo pela metade, espera a equipe ou o estúdio');
+    const page = (await as.prod.get(`/episodios/${epId}`)).text;
+    assert.match(page, /O envio parou\./); assert.match(page, />parado</); assert.match(page, /arquivo que não terminou é cancelado/);
+    assert.equal((await as.editor.act(`/episodios/${epId}/estudio/recebido`, {}, { from: `/episodios/${epId}` })).status, 403);
+    assert.equal((await as.prod.act(`/episodios/${epId}/estudio/recebido`, {}, { from: `/episodios/${epId}` })).status, 302);
+    const [row] = await q('SELECT finish_reason, finished_by FROM episode_upload_links WHERE id = $1', [l.id]);
+    assert.equal(row.finish_reason, 'equipe'); assert.equal(row.finished_by, u.prod.id);
+    assert.equal((await q('SELECT 1 FROM episode_files WHERE id = $1', [half.id])).length, 0, 'o envio pela metade foi cancelado');
+    assert.match((await as.prod.get(`/episodios/${epId}`)).text, /Marcado como recebido por Paula Produtora/);
+    assert.ok((await q("SELECT 1 FROM audit_log WHERE action = 'estudio.material_recebido'")).length);
+    assert.equal((await as.prod.act(`/episodios/${epId}/estudio/recebido`, {}, { from: `/episodios/${epId}` })).status, 302, 'de novo: só avisa que já fechou');
   });
 });

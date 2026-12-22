@@ -11,6 +11,7 @@ function createApp() {
   app.set('views', path.join(__dirname, 'views'));
 
   app.use('/static', require('./utils/staticFiles').staticFiles(mw.staticDir)); // Brotli/gzip prontos em memória + cache longo com ?v=
+  app.use(require('./services/shortLinks').middleware); // link.podcastpulso.com: só redireciona, nada do painel abre nesse domínio
   // O domínio decide o que a página pode ser: painel na casa, público no projeto (services/hostContext.js).
   app.use(require('./services/hostContext').middleware);
   // Ícones na raiz: o navegador e o iOS pedem esses caminhos sozinhos (convite e media kit não têm <link rel="icon">).
@@ -81,6 +82,7 @@ function createApp() {
   app.use(require('./routes/attachments')); // anexos (imagem, PDF, HTML, ZIP, áudio) e miniatura de links
   app.use(require('./routes/tasks'));
   app.use(require('./routes/outreach')); // Cadência de abordagem: registro por canal, follow-ups e painel da gestão
+  app.use(require('./routes/shortLinks')); // Gestão > Ferramentas > QR Codes e links: destino, imagem e endereços sem destino
   app.use(require('./routes/catalog')); // Gestão > Sistema > Categorias
   app.use(require('./routes/projects')); // Gestão > Sistema > Projetos: nome, sigla e quem participa
   app.use(require('./routes/roles')); // Gestão > Equipe > Funções: o que cada função acessa

@@ -1,0 +1,101 @@
+<%- include('../partials/head') %>
+<%
+  // Ferramenta QR Codes e links: o QR Code leva ao link curto (link.podcastpulso.com/nome), e o link curto leva ao destino.
+  // Por isso o destino muda quando quiser e o QR Code, já impresso ou num vídeo, continua o mesmo.
+  var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
+  var n = function (c) { return c === 1 ? '1 CLIQUE' : c.toLocaleString('pt-BR') + ' CLIQUES'; };
+%>
+<div class="page-head"><div><span class="kicker">Gestão · Ferramentas</span><h1>QR Codes e links</h1></div>
+  <button class="btn primary" type="button" data-modal-open="link-novo"><%- icon('qr-code') %> Novo QR Code</button></div>
+<%- include('../partials/gestao-nav', { active: 'links' }) %>
+<p class="lead">Crie um QR Code e troque para onde ele leva quando quiser. O QR Code não muda: o que já foi impresso ou está num vídeo continua valendo.</p>
+<% if (!active) { %><p class="notice">Os links curtos ainda não são respondidos pelo painel neste servidor: falta a variável SHORT_LINK_HOST.</p><% } %>
+
+<div class="tabs-wrap" data-tabs data-default="links">
+  <div class="seg seg-tabs" role="tablist" aria-label="O que ver">
+    <button type="button" role="tab" data-tab-btn="links">QR Codes <span class="mono"><%= links.length %></span></button>
+    <button type="button" role="tab" data-tab-btn="convites">Convites <span class="mono"><%= invites.length %></span></button>
+    <button type="button" role="tab" data-tab-btn="sem-destino">Sem destino <span class="mono"><%= misses.length %></span></button>
+  </div>
+
+  <div class="pane" data-pane-id="links"><section class="card">
+    <% if (!links.length) { %><p class="muted m-0">Nenhum QR Code ainda. Use Novo QR Code, cole o destino e baixe a imagem.</p><% } else { %>
+    <ul class="plain cat-list">
+      <% links.forEach(function (l) { %>
+      <li class="cat-row qr-row">
+        <a class="qr-thumb" href="<%= path %>?qr=<%= l.id %>" aria-label="Ver e baixar o QR Code de <%= l.title || l.keyword %>" title="Ver e baixar"><img src="<%= path %>/<%= l.id %>/qr.svg" alt="" width="56" height="56" loading="lazy" decoding="async"></a>
+        <span class="cat-name"><strong><%= l.title || l.keyword %></strong><span class="cat-rules mono small muted link-line"><%= linkHost %>/<%= l.keyword %></span><span class="cat-rules small muted link-line">Leva para <%= targetOf(l) %></span></span>
+        <span class="mono small muted"><%= n(l.clicks) %></span>
+        <span class="row cat-actions">
+          <a class="btn sm ghost" href="<%= path %>?qr=<%= l.id %>"><%- icon('qr-code', 14) %> Ver e baixar</a>
+          <button class="btn sm" type="button" data-fill-modal="link-editar" data-fill-action="<%= path %>/<%= l.id %>" data-fill="<%= JSON.stringify({ titulo: l.title, destino: targetOf(l) }) %>"><%- icon('pencil', 14) %> Trocar destino</button>
+        </span>
+      </li>
+      <% }) %>
+    </ul><% } %>
+  </section></div>
+
+  <div class="pane" data-pane-id="convites"><section class="card">
+    <% if (!invites.length) { %><p class="muted m-0">O link curto de cada convite aparece aqui quando ele é gerado no cadastro do convidado.</p><% } else { %>
+    <ul class="plain cat-list">
+      <% invites.forEach(function (l) { %>
+      <li class="cat-row">
+        <span class="cat-name"><strong><a href="/convidados/<%= l.guest_id %>"><%= l.guest_name %></a></strong><span class="cat-rules mono small muted link-line"><%= linkHost %>/<%= l.keyword %></span></span>
+        <span class="mono small muted"><%= n(l.clicks) %></span>
+        <span class="row cat-actions"><button class="btn sm ghost" type="button" data-copy="<%= shortUrlOf(l.keyword) %>"><%- icon('copy', 14) %> Copiar</button></span>
+      </li>
+      <% }) %>
+    </ul><% } %>
+  </section></div>
+
+  <div class="pane" data-pane-id="sem-destino"><section class="card">
+    <p class="small muted m-0">Endereços que alguém abriu e o painel não conhece. Por enquanto, quem abre vai para o site do projeto. Dê o destino e o link (e o QR Code dele) volta a funcionar.</p>
+    <% if (misses.length) { %>
+    <ul class="plain cat-list">
+      <% misses.forEach(function (m) { %>
+      <li class="cat-row">
+        <span class="cat-name"><strong class="mono"><%= linkHost %>/<%= m.keyword %></strong><% if (m.note) { %><span class="cat-rules small muted"><%= m.note %></span><% } %></span>
+        <span class="mono small muted"><%= m.hits === 1 ? 'ABERTO 1 VEZ' : 'ABERTO ' + m.hits + ' VEZES' %></span>
+        <span class="row cat-actions"><button class="btn sm" type="button" data-fill-modal="link-novo" data-fill-action="<%= path %>" data-fill="<%= JSON.stringify({ nome: m.keyword }) %>">Definir destino</button></span>
+      </li>
+      <% }) %>
+    </ul><% } %>
+  </section></div>
+</div>
+
+<dialog class="modal" id="link-novo" aria-labelledby="link-novo-h">
+  <form method="post" action="<%= path %>" class="stack" data-fill-form><%- csrfField %>
+    <h2 id="link-novo-h">Novo QR Code</h2>
+    <label>Para onde leva<input type="text" name="destino" maxlength="2000" required inputmode="url" placeholder="ex.: https://site.com/pagina" autocapitalize="off" spellcheck="false"></label>
+    <div><label for="link-nome">Endereço curto</label><input type="text" id="link-nome" name="nome" maxlength="80" placeholder="ex.: promo-natal" autocapitalize="off" spellcheck="false" autocomplete="off">
+      <p class="field-help">O que vem depois de <%= linkHost || 'link.podcastpulso.com' %>/. Em branco, o sistema escolhe. Só ele não muda depois: é o que fica dentro do QR Code.</p></div>
+    <label>Para que é<input type="text" name="titulo" maxlength="160" placeholder="ex.: QR Code da moldura do patrocinador"></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Criar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="link-editar" aria-labelledby="link-editar-h">
+  <form method="post" action="" class="stack" data-fill-form><%- csrfField %>
+    <h2 id="link-editar-h">Trocar destino</h2>
+    <label>Para onde leva<input type="text" name="destino" maxlength="2000" required inputmode="url" autocapitalize="off" spellcheck="false"></label>
+    <label>Para que é<input type="text" name="titulo" maxlength="160"></label>
+    <p class="small muted">Vale na hora para quem ler o QR Code ou abrir o link. O QR Code e o endereço curto continuam os mesmos.</p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<% if (shown) { %>
+<dialog class="modal" id="qr-ver" data-open-on-load aria-labelledby="qr-ver-h">
+  <div class="stack">
+    <h2 id="qr-ver-h"><%= shown.title || shown.keyword %></h2>
+    <img class="qr-big" src="<%= path %>/<%= shown.id %>/qr.svg" alt="QR Code de <%= linkHost %>/<%= shown.keyword %>" width="260" height="260">
+    <div class="stack-sm"><p class="mono small m-0 link-line"><%= linkHost %>/<%= shown.keyword %></p><p class="small muted m-0 link-line">Leva para <%= targetOf(shown) %></p></div>
+    <p class="small muted m-0">PNG para arte e vídeo; SVG para a gráfica, porque não perde qualidade em tamanho nenhum.</p>
+    <div class="row modal-actions">
+      <a class="btn primary" href="<%= path %>/<%= shown.id %>/qr.png?baixar=1" download data-no-skeleton><%- icon('download') %> Baixar PNG</a>
+      <a class="btn" href="<%= path %>/<%= shown.id %>/qr.svg?baixar=1" download data-no-skeleton>Baixar SVG</a>
+      <button class="btn ghost" type="button" data-copy="<%= shortUrlOf(shown.keyword) %>">Copiar link</button>
+      <button class="btn ghost" type="button" data-modal-close>Fechar</button>
+    </div>
+  </div>
+</dialog>
+<% } %>
+<%- include('../partials/foot') %>

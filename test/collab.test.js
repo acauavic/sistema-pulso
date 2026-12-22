@@ -57,6 +57,28 @@ describe('colaboração: comentários, notificações, responsável, tarefas, ro
       assert.doesNotMatch(page, /<script>alert\(1\)/);
     });
 
+    it('clique repetido em Comentar: um comentário e um aviso só; texto diferente, outra pessoa ou anexo diferente continuam valendo', async () => {
+      await clear();
+      const g2 = await guest(u.prod.id, { name: 'Dra. Repetida' });
+      const count = async () => (await h.db.query("SELECT count(*)::int n FROM comments WHERE entity_type = 'guest' AND entity_id = $1", [g2.id])).rows[0].n;
+      const send = (c, texto, extra = {}) => json(c, 'POST', '/comentarios', { tipo: 'guest', id: g2.id, texto, ...extra });
+      const twice = await Promise.all([send(as.gestao, 'Valeu, @Paula!'), send(as.gestao, 'Valeu, @Paula!'), send(as.gestao, 'Valeu, @Paula!')]);
+      assert.deepEqual(twice.map((r) => r.status), [200, 200, 200], 'quem clicou de novo não vê erro');
+      assert.equal(new Set(twice.map((r) => r.json.comment.id)).size, 1, 'as três respostas são do mesmo comentário');
+      assert.equal(await count(), 1);
+      assert.equal((await notes(u.prod.id, 'comentario')).length, 1, 'um aviso só');
+      await send(as.gestao, 'Valeu mesmo!'); assert.equal(await count(), 2, 'texto diferente');
+      await send(as.editor, 'Valeu mesmo!'); assert.equal(await count(), 3, 'outra pessoa');
+      const file = async () => (await h.db.query("INSERT INTO attachments (kind, filename, content_type, size_bytes, storage_key, uploaded_by) VALUES ('file', 'a.pdf', 'application/pdf', 1, 'teste/a.pdf', $1) RETURNING id", [u.gestao.id])).rows[0].id;
+      const [f1, f2] = [await file(), await file()];
+      await send(as.gestao, 'Segue', { anexos: [f1] }); await send(as.gestao, 'Segue', { anexos: [f1] });
+      assert.equal(await count(), 4, 'o mesmo anexo de novo é repetição');
+      await send(as.gestao, 'Segue', { anexos: [f2] }); assert.equal(await count(), 5, 'outro anexo é outro comentário');
+      await h.db.query("UPDATE comments SET created_at = now() - interval '5 minutes' WHERE entity_id = $1 AND entity_type = 'guest'", [g2.id]);
+      await send(as.gestao, 'Valeu mesmo!'); assert.equal(await count(), 6, 'repetir de propósito mais tarde vale');
+      assert.match((await as.gestao.get(`/convidados/${g2.id}`)).text, /action="\/comentarios" class="comment-form" data-comment-form data-busy=""/, 'o botão trava depois do primeiro clique');
+    });
+
     it('validação e permissão: vazio, tipo desconhecido, item inexistente; apagar só o próprio (ou a gestão)', async () => {
       assert.equal((await json(as.gestao, 'POST', '/comentarios', { tipo: 'guest', id: g.id, texto: '  ' })).status, 422);
       assert.equal((await json(as.gestao, 'POST', '/comentarios', { tipo: 'planeta', id: 1, texto: 'x' })).status, 400);

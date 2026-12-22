@@ -55,8 +55,9 @@
     });
   }
 
-  // Vídeo editado e cortes: escolher e enviar (um vídeo por clique no botão, vários nos cortes).
-  document.querySelectorAll('[data-uploader]').forEach((box) => {
+  // Vídeo editado e cortes: escolher e enviar (um vídeo por clique no botão, vários nos cortes). A janela "Enviar cortes" do Conteúdo
+  // (data-triage) tem a conferência antes de subir, logo abaixo.
+  document.querySelectorAll('[data-uploader]:not([data-triage])').forEach((box) => {
     const input = box.querySelector('[data-files]');
     const startBtn = box.querySelector('[data-start]');
     const queue = box.querySelector('[data-queue]');
@@ -78,6 +79,162 @@
         uploads().add(ok, { base: box.dataset.base, csrf: box.dataset.csrf, where: box.dataset.where || '', hash: box.dataset.hash });
         if (box.dataset.closeOnStart) box.closest('dialog')?.close(); // a bandeja mostra o andamento; a página se atualiza no fim
       }
+    });
+  });
+
+  // ---------------------------------------------------------------- cortes: conferir antes de subir
+  // Jornada: o editor escolhe a leva de cortes; antes de subir, confere o episódio do lote (obrigatório, começa vazio) e a categoria de
+  // cada vídeo, já sugerida pela regra "Entra sozinho quando" de cada categoria (a mesma do servidor, services/autoCategory.js), com o
+  // formato e a duração lidos aqui no computador. Só as exceções ficam abertas; os da categoria de sempre ficam num grupo que abre.
+  // Arquivo que já subiu (mesmo nome e tamanho) ou que já está na fila fica de fora, com "Enviar mesmo assim".
+  function videoMeta(file) {
+    return new Promise((resolve) => {
+      const v = document.createElement('video'); const url = URL.createObjectURL(file); let over = false;
+      const done = (r) => { if (over) return; over = true; URL.revokeObjectURL(url); v.removeAttribute('src'); resolve(r); };
+      v.preload = 'metadata'; v.muted = true;
+      v.onloadedmetadata = () => done(v.videoWidth && v.videoHeight ? { w: v.videoWidth, h: v.videoHeight, ms: Number.isFinite(v.duration) ? Math.round(v.duration * 1000) : 0 } : null);
+      v.onerror = () => done(null);
+      setTimeout(() => done(null), 4000); // formato que o navegador não abre (MKV, alguns MOV): o servidor confere depois de subir
+      v.src = url;
+    });
+  }
+  async function mapLimit(list, limit, fn, onEach) {
+    const out = new Array(list.length); let i = 0; let n = 0;
+    await Promise.all(Array.from({ length: Math.min(limit, list.length) }, async () => {
+      while (i < list.length) { const k = i; i += 1; out[k] = await fn(list[k]); n += 1; onEach?.(n); }
+    }));
+    return out;
+  }
+  const normTxt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const tokensOf = (name) => normTxt(name).replace(/\.[a-z0-9]{2,4}$/, '').split(/[^a-z0-9]+/).filter(Boolean);
+  const wordIn = (nameTokens, word) => { const w = tokensOf(word); return w.length > 0 && ` ${nameTokens.join(' ')} `.includes(` ${w.join(' ')} `); };
+  const formatOf = (w, h) => { if (!w || !h) return null; const r = w / h; return r < 0.7 ? 'vertical' : r <= 1.2 ? 'quadrado' : 'horizontal'; };
+  function suggestCategory(rules, name, meta) {
+    const nameTokens = tokensOf(name); const format = meta ? formatOf(meta.w, meta.h) : null;
+    for (const r of rules) {
+      const hit = (r.words || []).find((w) => wordIn(nameTokens, w));
+      if (r.words?.length && !hit) continue;
+      if (r.formats?.length && !(format && r.formats.includes(format))) continue;
+      if (r.minSeconds && !(meta && meta.ms > r.minSeconds * 1000)) continue;
+      const parts = []; if (hit) parts.push(`nome tem "${hit}"`); if (r.formats?.length) parts.push(format); if (r.minSeconds) parts.push(clock(meta.ms));
+      return { key: r.key, reason: parts.join(' · ') };
+    }
+    return null;
+  }
+
+  document.querySelectorAll('[data-uploader][data-triage]').forEach((box) => {
+    const $ = (sel) => box.querySelector(sel);
+    const input = $('[data-files]'); const pickBtn = $('[data-start]'); const pick = $('[data-triage-pick]'); const panel = $('[data-triage-panel]');
+    const epSel = $('[data-triage-ep]'); const sum = $('[data-triage-sum]'); const dupBox = $('[data-triage-dupes]');
+    const list = $('[data-triage-list]'); const more = $('[data-triage-more]'); const moreSum = $('[data-triage-more-sum]'); const rest = $('[data-triage-rest]');
+    const err = $('[data-triage-err]'); const sendBtn = $('[data-triage-send]'); const sendLabel = $('[data-triage-send-label]'); const catTpl = $('[data-triage-cats]');
+    const dlg = box.closest('dialog');
+    const defType = box.dataset.defaultType || 'cortes';
+    let rules = []; try { rules = JSON.parse($('[data-triage-rules]')?.textContent || '[]'); } catch { rules = []; }
+    const known = new Set([...catTpl.options].map((o) => o.value));
+    const labelOf = (key) => [...catTpl.options].find((o) => o.value === key)?.textContent || key;
+    let rows = []; let token = 0;
+    refreshWhenDone(box);
+    input.hidden = true;
+
+    const setEp = (v) => { epSel.value = v; epSel.dispatchEvent(new Event('change', { bubbles: true })); };
+    function reset() {
+      token += 1; rows = []; list.replaceChildren(); rest.replaceChildren(); more.hidden = true; more.open = false;
+      dupBox.hidden = true; dupBox.replaceChildren(); err.textContent = ''; sum.textContent = '';
+      panel.hidden = true; pick.hidden = false; box.classList.remove('is-checking'); sendBtn.disabled = false; epSel.removeAttribute('aria-invalid'); setEp('');
+    }
+    const sending = () => rows.filter((r) => !r.skip);
+    function refreshSummary() {
+      const go = sending();
+      const by = new Map(); go.forEach((r) => by.set(r.select.value, (by.get(r.select.value) || 0) + 1));
+      const parts = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${labelOf(k)}`);
+      const unread = go.filter((r) => !r.meta).length;
+      sum.textContent = [`${go.length} ${go.length === 1 ? 'vídeo' : 'vídeos'}`, ...parts].join(' · ').toUpperCase() + (unread ? ` · ${unread} SEM FORMATO LIDO AQUI (O SISTEMA CONFERE DEPOIS)` : '');
+      sendLabel.textContent = go.length ? `Enviar ${go.length} ${go.length === 1 ? 'vídeo' : 'vídeos'}` : 'Nada para enviar';
+      sendBtn.disabled = !go.length;
+      rows.forEach((r) => { r.li.classList.toggle('is-skipped', r.skip); r.select.disabled = r.skip; });
+    }
+    function rowFor(r) {
+      const li = document.createElement('li'); li.className = 'triage-row';
+      const file = document.createElement('div'); file.className = 'triage-file';
+      const name = document.createElement('strong'); name.className = 'triage-name'; name.textContent = r.file.name.replace(/\.[A-Za-z0-9]{2,4}$/, ''); name.title = r.file.name;
+      const meta = document.createElement('span'); meta.className = 'mono small muted';
+      meta.textContent = [r.meta ? formatOf(r.meta.w, r.meta.h) : 'formato lido depois', r.meta && r.meta.ms ? clock(r.meta.ms) : null, fmtBytes(r.file.size)].filter(Boolean).join(' · ').toUpperCase();
+      file.append(name, meta);
+      const sel = catTpl.cloneNode(true); sel.hidden = false; sel.removeAttribute('aria-hidden'); sel.removeAttribute('tabindex'); sel.removeAttribute('data-triage-cats');
+      sel.setAttribute('aria-label', `Categoria de ${r.file.name}`); sel.value = r.initial;
+      sel.addEventListener('change', () => { why.textContent = sel.value === r.suggested?.key ? r.suggested.reason.toUpperCase() : (sel.value === r.initial ? '' : 'ESCOLHIDA POR VOCÊ'); refreshSummary(); });
+      const why = document.createElement('span'); why.className = 'mono small muted triage-why'; why.textContent = r.suggested ? r.suggested.reason.toUpperCase() : '';
+      li.append(file, sel, why);
+      r.select = sel; r.li = li;
+      return li;
+    }
+    function showDupes() {
+      const dup = rows.filter((r) => r.dupe);
+      dupBox.replaceChildren(); dupBox.hidden = !dup.length;
+      if (!dup.length) return;
+      const p = document.createElement('p'); p.className = 'm-0';
+      p.textContent = `${dup.length === 1 ? 'Este arquivo já subiu' : `${dup.length} arquivos já subiram`} antes e ${dup.length === 1 ? 'fica' : 'ficam'} de fora: ${dup.map((r) => `${r.file.name} (${r.dupe})`).join('; ')}.`;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'link small';
+      const update = () => { b.textContent = dup.every((r) => !r.skip) ? 'Deixar de fora' : 'Enviar mesmo assim'; };
+      b.addEventListener('click', () => { const on = dup.some((r) => r.skip); dup.forEach((r) => { r.skip = !on; }); update(); refreshSummary(); });
+      update(); dupBox.append(p, b);
+    }
+    async function build(files) {
+      const my = (token += 1);
+      pick.hidden = true; panel.hidden = false; box.classList.add('is-checking'); err.textContent = ''; sendBtn.disabled = true; sendLabel.textContent = 'Lendo os vídeos…';
+      sum.textContent = `LENDO ${files.length} ${files.length === 1 ? 'VÍDEO' : 'VÍDEOS'}…`;
+      const metas = await mapLimit(files, 3, videoMeta, (n) => { if (my === token) sum.textContent = `LENDO ${n} DE ${files.length}…`; });
+      let repeated = [];
+      try {
+        const res = await fetch('/cortes/conferir', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-csrf-token': box.dataset.csrf }, body: JSON.stringify({ arquivos: files.map((f) => ({ nome: f.name, tamanho: f.size })) }) });
+        const out = await res.json().catch(() => ({})); if (res.ok && out.ok) repeated = out.repetidos || [];
+      } catch { /* sem conexão agora: a conferência de repetidos fica para a próxima vez */ }
+      if (my !== token) return; // escolheu outros arquivos enquanto lia
+      rows = files.map((file, i) => {
+        const meta = metas[i];
+        const s = suggestCategory(rules, file.name, meta);
+        const suggested = s && known.has(s.key) ? s : null;
+        const was = repeated.find((x) => x.nome === file.name && x.tamanho === file.size);
+        const queued = uploads()?.has(box.dataset.base, file.name, file.size);
+        const dupe = queued ? 'já está na fila de envio' : was ? `já é ${was.titulo}` : null;
+        return { file, meta, suggested, initial: suggested ? suggested.key : defType, dupe, skip: Boolean(dupe) };
+      });
+      const odd = rows.filter((r) => r.initial !== defType || !r.meta || r.dupe);
+      const plain = rows.filter((r) => !odd.includes(r));
+      const fold = rows.length > 4 && plain.length > 0;
+      list.replaceChildren(...(fold ? odd : rows).map(rowFor));
+      rest.replaceChildren(...(fold ? plain : []).map(rowFor));
+      more.hidden = !fold; more.open = !odd.length; // nada fora do comum: o grupo já vem aberto
+      if (fold) moreSum.textContent = `${plain.length} ${plain.length === 1 ? 'vídeo' : 'vídeos'} em ${labelOf(defType)}`;
+      showDupes(); refreshSummary();
+      (epSel.closest('label')?.querySelector('.combo-trigger') || epSel).focus?.();
+    }
+
+    pickBtn.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => { const files = [...input.files]; input.value = ''; if (files.length) build(files); });
+    $('[data-triage-reset]').addEventListener('click', () => { reset(); input.click(); });
+    epSel.addEventListener('change', () => { if (epSel.value) { epSel.removeAttribute('aria-invalid'); if (/episódio/.test(err.textContent)) err.textContent = ''; } });
+    dlg?.addEventListener('close', () => { if (!box.dataset.sent) reset(); delete box.dataset.sent; });
+    sendBtn.addEventListener('click', () => {
+      const go = sending();
+      if (!go.length) return;
+      if (!epSel.value) {
+        err.textContent = 'Escolha o episódio do lote antes de enviar.'; epSel.setAttribute('aria-invalid', 'true');
+        epSel.checkValidity(); // a lista com busca marca o campo em vermelho e leva o foco para ele (combo.js)
+        (epSel.closest('label')?.querySelector('.combo-trigger') || epSel).focus?.();
+        return;
+      }
+      const entries = go.map((r) => {
+        const v = r.select.value; const extra = { episodio: epSel.value };
+        if (r.suggested && v === r.suggested.key) Object.assign(extra, { categoria: v, categoria_por: 'sugestao', motivo: r.suggested.reason });
+        else if (v !== r.initial || r.suggested) Object.assign(extra, { categoria: v, categoria_por: 'pessoa' });
+        return { file: r.file, kind: 'corte', label: '', extra };
+      });
+      uploads().add(entries, { base: box.dataset.base, csrf: box.dataset.csrf, where: box.dataset.where || '', hash: box.dataset.hash });
+      box.dataset.sent = '1';
+      reset();
+      if (box.dataset.closeOnStart) dlg?.close(); // a bandeja mostra o andamento; a página se atualiza no fim
     });
   });
 
@@ -638,10 +795,13 @@
     if (next) list.insertBefore(li, next); else list.insertBefore(li, list.querySelector('[data-no-comments]') || null);
   }
 
+  let sending = false;
   const submitComment = async (general) => {
     const rte = form.querySelector('[data-rich]'); const html = rte.rte.getHTML(); const ids = [...rte.querySelectorAll('.rte-chip input')].map((i) => i.value);
     if (!html && !ids.length) { rte.rte.focus(); return; }
     if (rte.rte.pending()) { window.alert('Espere o envio do anexo terminar.'); return; }
+    if (sending) return; // Ctrl+Enter repetido não passa pelos botões travados
+    sending = true;
     const buttons = form.querySelectorAll('button'); buttons.forEach((b) => { b.disabled = true; });
     try {
       // só o início marcado, sem o fim: vale como comentário naquele ponto
@@ -655,7 +815,7 @@
       clearSelection(); rte.rte.reset(); node.classList.add('just-added'); node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       setTimeout(() => node.classList.remove('just-added'), 2400);
       rte.rte.focus();
-    } catch { window.alert('Sem conexão. Tente de novo.'); } finally { buttons.forEach((b) => { b.disabled = false; }); }
+    } catch { window.alert('Sem conexão. Tente de novo.'); } finally { sending = false; buttons.forEach((b) => { b.disabled = false; }); }
   };
   form?.addEventListener('submit', (e) => { e.preventDefault(); submitComment(false); });
   review?.querySelector('[data-general]')?.addEventListener('click', () => submitComment(true));

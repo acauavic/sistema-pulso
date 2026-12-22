@@ -1,7 +1,7 @@
 <%# "Campos do cartão": cada pessoa escolhe o que aparece nos cartões deste quadro (guardado no navegador). Variável: cardUi =
    services/cardFields.forList(lista). As partes dos cartões levam cardUi.attr('chave'); src/public/card-fields.js aplica. %>
 <details class="cal-filter cf" data-popover data-cf-menu="<%= cardUi.list %>">
-  <summary class="btn sm ghost"><%- icon('eye', 14) %> Campos do cartão</summary>
+  <summary class="btn sm ghost" aria-label="Campos do cartão" title="Campos do cartão"><%- icon('eye', 14) %> <span class="cf-label">Campos do cartão</span></summary>
   <div class="cal-filter-panel cf-panel" role="group" aria-label="Campos do cartão">
     <p class="cf-title mono">O QUE APARECE NO CARTÃO</p>
     <div class="cf-list">

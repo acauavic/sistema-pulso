@@ -61,6 +61,7 @@ describe('follow-up marcado à mão (Em negociação, Em agendamento) e motivo d
   });
 
   it('marcar pela tela: data rápida, outra data (vence a rápida), validações, remover e permissão', async () => {
+    const day = (n) => cal.addDays(cal.todayISO(), n); // a tela recusa data passada pelo dia de verdade, e não pela quarta fixa
     const id = await sponsor('Tela Patrocinador'); const url = `/patrocinadores/${id}/follow-up`; const from = `/patrocinadores/${id}`;
     let r = await post(asProd, url, { quando: day(3) }, from); assert.equal(r.status, 302);
     assert.equal((await sponsorRow(id)).follow_up_on, day(3));

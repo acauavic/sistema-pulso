@@ -69,4 +69,36 @@ describe('Redes ativas e desativadas (Integrações > Contas das redes)', () => 
     const none = await bulk.eligible([clip.id], ['x', 'threads']);
     assert.equal(none.ok.length, 0); assert.match(none.skipped[0].why, /desativadas no projeto deste corte/);
   });
+
+  it('Zernio sem saldo: o motivo aparece (não "recusou sem dizer"), sem nova tentativa, e o post segurado deixa de ficar "processando"', () => {
+    const E = require('../src/services/publishErrors');
+    const msg = 'Your balance was $0. This X post waited 24 hours for funds and was not published. Add funds in Billing, then retry it.';
+    const c = E.classify(msg, { tries: 1 });
+    assert.equal(c.code, 'provedor_saldo'); assert.equal(c.terminal, true); assert.equal(c.retryAt, null);
+    assert.match(E.sentence(c), /sem saldo.*Zernio, cada post no X é cobrado.*desative a rede em Integrações/);
+    const zn = require('../src/services/zernio');
+    const held = zn.normalizeResults({ status: 'publishing', platforms: [{ platform: 'twitter', status: 'pending', errorMessage: 'Your Zernio balance is $0, so this X post is waiting. It publishes automatically once you add funds in Billing.' }] });
+    assert.deepEqual([held[0].platform, held[0].status, held[0].ok], ['x', 'failed', false]); assert.match(held[0].error, /balance is \$0/);
+    const busy = zn.normalizeResults({ status: 'publishing', platforms: [{ platform: 'twitter', status: 'pending' }] });
+    assert.equal(busy[0].status, 'processing', 'pendente sem motivo continua esperando');
+    const board = require('../src/services/contentBoard');
+    const pubs = [{ id: 1, status: 'parcial', project_id: 1, results: [{ platform: 'instagram', ok: true }, { platform: 'x', ok: false, code: 'provedor_saldo' }] }];
+    assert.equal(board.failOf(pubs).platforms[0], 'x');
+    assert.equal(board.failOf(pubs, (p, net) => net === 'x'), null, 'rede desativada não é falha a resolver');
+  });
+
+  it('agendado antes de desligar a rede: na hora de sair, ela fica de fora, sem falha e sem nova tentativa', async () => {
+    const publishing = require('../src/services/publishing');
+    assert.ok((await sw.offOf(1)).includes('x'), 'o X segue desligado no Pulso');
+    const [pub] = await q(`INSERT INTO episode_publications (episode_id, clip_id, media, platforms, title, status, scheduled_at, provider) VALUES ($1, $2, 'video', '{instagram,x}', 'O gancho', 'agendado', now() - interval '1 minute', 'uploadpost') RETURNING *`, [ep.id, clip.id]);
+    const out = await publishing.dispatch(pub.id);
+    const x = out.results.find((r) => r.platform === 'x');
+    assert.deepEqual([x.skipped, x.code, x.ok, x.retry_at], [true, 'desativada', false, null]);
+    assert.match(x.hint, /Rede desativada em Integrações > Contas das redes/);
+    assert.ok(out.results.find((r) => r.platform === 'instagram').ok, 'o Instagram sai');
+    assert.equal(out.retry_at, null);
+    const page = (await gestao.get(`/social/publicacoes/${pub.id}`)).text;
+    assert.match(page, />Desativada</);
+  });
 });
+

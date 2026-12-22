@@ -122,6 +122,14 @@ describe('Respostas por IA nos comentários (Social > Comentários)', () => {
     await R.sweep(); await R.classifyPublication(pub.id);
     assert.equal((await q('SELECT count(*)::int AS n FROM social_comments'))[0].n, 12);
     assert.equal((await byText('50% das mulheres mentem')).status, 'proposta');
+    // um "precisa de você" por post (não um por leitura), e ele sai do sino quando a equipe cuida de todos
+    const teamNote = () => q("SELECT n.read_at FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.role = 'produtora' AND n.title ~ 'precisa(m)? de você'");
+    assert.equal((await teamNote()).length, 1);
+    const waiting = (await q("SELECT id FROM social_comments WHERE publication_id = $1 AND status = 'equipe'", [pub.id])).map((c) => c.id);
+    for (const id of waiting) await R.skip(id, gestaoId);
+    assert.ok((await teamNote()).every((n) => n.read_at), 'nenhum comentário esperando: o aviso fica lido');
+    // os próximos testes usam estes comentários como "precisa de você": volta como estava
+    await q("UPDATE social_comments SET status = 'equipe', dm_status = NULL, decided_by = NULL, decided_at = NULL WHERE id = ANY($1::bigint[])", [waiting]);
   });
 
   // Como o Instagram devolve de verdade (pela Outstand): dentro da conversa as respostas vêm SEM o nome, e cada resposta vem

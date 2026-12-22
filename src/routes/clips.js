@@ -22,7 +22,10 @@ const router = express.Router();
 const MAX_PART = 70 * 1024 * 1024;
 const POST_KINDS = ['post_quote', 'post_split', 'carousel'];
 const canCut = (role) => can(role, 'production.review') || can(role, 'production.edit');
-const canPublish = (role) => can(role, 'production.review');
+// Publicar o corte direto nas redes: a caixa "Publicar direto e aprovar posts" na função da pessoa, no projeto do corte (Gestão >
+// Equipe > Funções). Sem ela, quem monta posts pede, e o post vai para a revisão da gestão. `who` é a pessoa (req.user).
+const canPublish = (who, projectId = null) => can(who, 'social.publish', projectId);
+const NO_PUBLISH = 'Sua função não publica nas redes.';
 const canCover = (role) => can(role, 'covers.edit'); // escolher e editar a capa (a produtora também)
 const wantsJson = (req) => /json/.test(req.get('accept') || '');
 const notFound = (res) => res.status(404).render('error', { title: 'Não encontrado', message: 'Não encontrado.' });
@@ -75,7 +78,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   let filterUi = null;
 
   // Quadro
-  let columns = []; let hiddenOld = 0;
+  let columns = []; let hiddenOld = 0; let attention = [];
   const tipo = ['video', 'imagem', 'pedido'].includes(req.query.tipo) ? req.query.tipo : '';
   if (vista === 'quadro') {
     const built = await board.build({ episodeId: only, projectIds: pids, recentDays: req.query.publicados === 'todos' || only ? null : 60 }); // de um episódio: tudo o que já saiu
@@ -91,6 +94,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
       const cap = col.key === 'pronto' ? 30 : cards.length;
       return { ...col, total: cards.length, cards: cards.slice(0, cap) };
     });
+    attention = board.attention(built.cards.filter(keep));
   }
 
   // Cortes: situação (só os prontos para postar), ordem e páginas de 60
@@ -164,20 +168,35 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   const pedir = Object.prototype.hasOwnProperty.call(R.KINDS, req.query.pedir) ? req.query.pedir : (req.query.pedir === '1' ? 'trailer' : null);
   await require('../services/catalog').refresh();
   res.render('content/index', {
-    filterUi, videoTypes: require('../services/catalog').videoOptions(), cardUi: vista === 'quadro' || vista === 'cortes' ? require('../services/cardFields').forList(vista === 'quadro' ? 'conteudo' : 'cortes') : null,
+    filterUi, videoTypes: require('../services/catalog').videoOptions(), catRules: require('../services/autoCategory').forClient(), cardUi: vista === 'quadro' || vista === 'cortes' ? require('../services/cardFields').forList(vista === 'quadro' ? 'conteudo' : 'cortes') : null,
     netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
     uploadPost: up, autoDefaults: vista === 'cortes' ? await require('../services/commentAutomation').formDefaults({}) : null, situacao, ordem, readyCount, clipPager, clipTotals,
     tabCounts: { cortes: allClips.length, posts: postCountRow.rows[0].n, agenda: agendaCount }, agenda, statusLabel: require('../services/social').STATUS_LABEL,
-    columns, hiddenOld, tipo, vista,
+    columns, hiddenOld, attention, tipo, vista,
     requests: shownRequests, openRequests: shownRequests.filter((r) => R.OPEN.includes(r.status)), people: people.rows, episodeList: episodeList.rows, K: R.KINDS, S: R.STATUSES, F: R.FORMATS,
     pedir, today: new Date().toISOString().slice(0, 10), isLate: R.isLate, stageLabel: board.STAGE_LABEL,
     title: 'Conteúdo', clips: list, episodes: episodes.rows, postGroups, only, onlyEpisode: only ? byEpisode[only] || null : null,
     moments, running, storageReady: config.storageConfigured, aiReady: config.groqConfigured && config.geminiConfigured && config.storageConfigured,
-    perm: { cut: canCut(req.user.role), publish: canPublish(req.user.role) || can(req.user, 'social.request'), direct: canPublish(req.user.role), request: R.canRequest(req.user.role), review: R.canReview(req.user.role), approve: can(req.user, 'production.review') || can(req.user, 'production.manage'), cover: canCover(req.user.role) }, C,
+    perm: { cut: canCut(req.user.role), publish: canPublish(req.user) || can(req.user, 'social.request'), direct: canPublish(req.user), request: R.canRequest(req.user.role), review: R.canReview(req.user.role), approve: can(req.user, 'production.review') || can(req.user, 'production.manage'), cover: canCover(req.user.role) }, C,
   });
 }));
 
 // ---------------------------------------------------------------- envio dos cortes (vários vídeos de uma vez)
+// Antes de subir: algum destes arquivos (mesmo nome e mesmo tamanho) já virou corte? A janela de envio avisa e deixa de fora.
+router.post('/cortes/conferir', requirePerm('episodes.read'), wrap(async (req, res) => {
+  if (!canCut(req.user.role)) return res.status(403).json({ ok: false, error: 'Só o editor e a gestão enviam cortes.' });
+  const safeName = require('../services/production').safeName;
+  const files = (Array.isArray(req.body.arquivos) ? req.body.arquivos : []).slice(0, 200)
+    .map((f) => ({ nome: safeName(String(f?.nome || '')), tamanho: Number(f?.tamanho) })).filter((f) => f.nome && Number.isSafeInteger(f.tamanho) && f.tamanho > 0);
+  if (!files.length) return res.json({ ok: true, repetidos: [] });
+  const { rows } = await db.query(
+    `SELECT c.id, c.title, c.post_title, c.filename, c.size_bytes, c.created_at FROM episode_clips c
+      WHERE c.status <> 'enviando' AND (c.filename, c.size_bytes) IN (SELECT * FROM unnest($1::text[], $2::bigint[]))
+        AND (c.project_id IS NULL OR c.project_id = ANY($3::int[])) ORDER BY c.id DESC`,
+    [files.map((f) => f.nome), files.map((f) => f.tamanho), req.scope.ids]);
+  res.json({ ok: true, repetidos: rows.map((r) => ({ nome: r.filename, tamanho: Number(r.size_bytes), id: r.id, titulo: r.post_title || r.title, em: r.created_at })) });
+}));
+
 router.post('/cortes/iniciar', requirePerm('episodes.read'), wrap(async (req, res) => {
   if (!canCut(req.user.role)) return uploadError(res, 403, 'Só o editor e a gestão enviam cortes.');
   if (!config.storageConfigured) return uploadError(res, 503, 'Armazenamento (Backblaze) não configurado.');
@@ -186,8 +205,25 @@ router.post('/cortes/iniciar', requirePerm('episodes.read'), wrap(async (req, re
   if (!Number.isSafeInteger(size) || size <= 0) return uploadError(res, 400, 'Arquivo vazio.');
   if (size > clips.MAX_BYTES) return uploadError(res, 400, 'Arquivo grande demais para um corte.');
   if (!clips.VIDEO_EXT.includes(extOf(filename))) return uploadError(res, 400, `Envie vídeo (${clips.VIDEO_EXT.join(', ')}).`);
-  // corte solto: nasce no projeto escolhido no menu (em "Todos os projetos", no padrão); ao ser atribuído a um episódio, vai para o dele
-  const { clip, partSize, totalParts } = await clips.startUpload({ filename, size, contentType: req.body.tipo, userId: req.user.id, projectId: require('../services/scope').target(req, req.body) });
+  // A janela de envio manda o episódio do lote e a categoria de cada vídeo (sugerida pela regra da categoria e conferida por quem envia).
+  let episodeId = null;
+  if (req.body.episodio !== undefined && req.body.episodio !== null && req.body.episodio !== '') {
+    if (!isIntId(String(req.body.episodio))) return uploadError(res, 400, 'Escolha o episódio.');
+    const { rows: [ep] } = await db.query('SELECT id, status, project_id FROM episodes WHERE id = $1', [req.body.episodio]);
+    if (!ep || !clips.ELIGIBLE_STATUSES.includes(ep.status) || !require('../services/scope').canSee(req, ep.project_id)) return uploadError(res, 400, 'Escolha um episódio já gravado.');
+    episodeId = ep.id;
+  }
+  let videoType = null;
+  if (req.body.categoria) {
+    const catalog = require('../services/catalog'); await catalog.refresh();
+    if (!catalog.isVideoType(String(req.body.categoria))) return uploadError(res, 400, 'Escolha uma categoria da lista.');
+    videoType = String(req.body.categoria);
+  }
+  // corte solto: nasce no projeto escolhido no menu (em "Todos os projetos", no padrão); com episódio, no projeto dele
+  const { clip, partSize, totalParts } = await clips.startUpload({
+    filename, size, contentType: req.body.tipo, userId: req.user.id, projectId: require('../services/scope').target(req, req.body), episodeId,
+    videoType, videoTypeBy: req.body.categoria_por === 'sugestao' ? 'sugestao' : 'pessoa', videoTypeReason: req.body.categoria_por === 'sugestao' ? String(req.body.motivo || '').slice(0, 120) || null : null,
+  });
   res.json({ ok: true, id: clip.id, partSize, totalParts });
 }));
 
@@ -337,7 +373,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   // independentes entre si: saem juntas (antes, uma depois da outra)
   const [provider, ls, social, thread, request, versions, replace] = await Promise.all([
     socialApi.active(), socialApi.liveState(),
-    canPublish(req.user.role) ? socialApi.connectedAll({ projectId: c.project_id }) : null, // cada rede com a conta do projeto, no provedor dela
+    canPublish(req.user, c.project_id) ? socialApi.connectedAll({ projectId: c.project_id }) : null, // cada rede com a conta do projeto, no provedor dela
     require('../services/comments').list('clip', c.id),
     c.request_id ? require('../services/contentRequests').get(c.request_id) : null,
     clips.versionsOf(c.id), clips.replaceState(c),
@@ -351,7 +387,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   ]);
   await require('../services/catalog').refresh();
   const vf = require('../services/videoFormats');
-  const formats = { sizes: vf.sizesFor(c), label: vf.LABELS[vf.clipFormat(c)] || null, format: vf.clipFormat(c), mismatch: vf.mismatch(c), networks: vf.networksFor(c), ruled: vf.rulesOf(c.video_type).networks.length > 0, wideCover: covers.rows.some((cv) => cv.kind === 'youtube_thumb' && (cv.id === c.cover_id || cv.id === c.cover_alt_id)), KIND_SIZE: vf.KIND_SIZE, SIZE_LABELS: vf.SIZE_LABELS, SIZE_HINT: vf.SIZE_HINT };
+  const formats = { sizes: vf.sizesFor(c), label: vf.LABELS[vf.clipFormat(c)] || null, format: vf.clipFormat(c), mismatch: vf.mismatch(c), networks: vf.networksFor(c), ruled: vf.rulesOf(c.video_type).networks.length > 0, igTrial: vf.igTrial(c), wideCover: covers.rows.some((cv) => cv.kind === 'youtube_thumb' && (cv.id === c.cover_id || cv.id === c.cover_alt_id)), KIND_SIZE: vf.KIND_SIZE, SIZE_LABELS: vf.SIZE_LABELS, SIZE_HINT: vf.SIZE_HINT };
   res.render('content/clip', {
     formats, netOff: await require('../services/networkSwitch').offOf(c.project_id),
     videoTypes: require('../services/catalog').videoOptions(c.video_type), K: require('../services/contentRequests').KINDS,
@@ -360,7 +396,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
     title: c.title, clip: c, covers: covers.rows, publications: pubs.rows, episodes: episodes.rows, episode: ep.rows[0] || null, social,
     uploadPost: up, uploadLive: ls.live, testAt: ls.testAt, provider, L, C, videoTags: await socialApi.videoTags(),
     running: ['enviando', 'processando'].includes(c.status) || pubs.rows.some((p) => p.status === 'enviando'),
-    perm: { cut: canCut(req.user.role), publish: canPublish(req.user.role) || can(req.user, 'social.request'), direct: canPublish(req.user.role), guest: can(req.user, 'guests.write'), cover: canCover(req.user.role) },
+    perm: { cut: canCut(req.user.role), publish: canPublish(req.user, c.project_id) || can(req.user, 'social.request', c.project_id), direct: canPublish(req.user, c.project_id), guest: can(req.user, 'guests.write'), cover: canCover(req.user.role) },
   });
 }));
 
@@ -383,8 +419,9 @@ router.post('/cortes/:id/categoria', requirePerm('episodes.read'), wrap(async (r
   const c = await findClip(req); if (!c) return notFound(res);
   const out = await clips.setCategory([c.id], req.body.video_type, req.user);
   if (out.error) await req.flash('error', out.error);
-  else await req.flash('ok', `Categoria: ${out.label}.`);
-  res.redirect(`/cortes/${c.id}`);
+  else if (!out.n && c.video_type === req.body.video_type) await req.flash('ok', `Categoria confirmada: ${out.label}.`);
+  else await req.flash('ok', `Categoria: ${out.label}.${out.covers ? ' A capa no tamanho que a categoria pede está sendo montada.' : ''}${(require('../services/videoFormats').igTrial({ video_type: req.body.video_type }) ? ' Ao publicar, sai como Reel de teste no Instagram (dá para desmarcar na hora).' : '')}`);
+  res.redirect(`/cortes/${c.id}#categoria`);
 }));
 
 router.post('/cortes/:id/atribuir', requirePerm('episodes.read'), wrap(async (req, res) => {
@@ -486,11 +523,13 @@ function readPublishForm(req) {
   return { platforms, title, description, scheduledAt };
 }
 
-async function publish(req, res, { episodeId, clipId }) {
+async function publish(req, res, { episodeId, clipId, projectId }) {
   const home = clipId ? `/cortes/${clipId}` : `/episodios/${episodeId}#publicacao`;
-  // corte: a produtora pode pedir (vai para a revisão da gestão); o episódio inteiro só a gestão publica
-  const review = !canPublish(req.user.role) && Boolean(clipId) && can(req.user, 'social.request');
-  if (!canPublish(req.user.role) && !review) return deny(req, res, 'Só a gestão publica nas redes.');
+  // corte: sai direto pela função naquele projeto; quem só monta posts pede (vai para a revisão da gestão). O episódio inteiro é
+  // passo da finalização: publica quem revisa e finaliza o vídeo ("Revisar, aprovar e publicar").
+  const direct = clipId ? canPublish(req.user, projectId) : can(req.user, 'production.review', projectId);
+  const review = !direct && Boolean(clipId) && can(req.user, 'social.request', projectId);
+  if (!direct && !review) return deny(req, res, NO_PUBLISH);
   const form = readPublishForm(req);
   const fail = async (msg) => { if (wantsJson(req)) return res.status(422).json({ ok: false, error: msg }); await req.flash('error', msg); return res.redirect(home); };
   if (form.scheduledAt === 'invalid') return fail('Data de agendamento inválida.');
@@ -513,11 +552,13 @@ async function publish(req, res, { episodeId, clipId }) {
 }
 router.post('/episodios/:id/publicar', requirePerm('episodes.read'), wrap(async (req, res) => {
   if (!isIntId(req.params.id)) return notFound(res);
-  return publish(req, res, { episodeId: req.params.id, clipId: null });
+  const { rows: [e] } = await db.query('SELECT id, project_id FROM episodes WHERE id = $1', [req.params.id]);
+  if (!e) return notFound(res);
+  return publish(req, res, { episodeId: e.id, clipId: null, projectId: e.project_id });
 }));
 router.post('/cortes/:id/publicar', requirePerm('episodes.read'), wrap(async (req, res) => {
   const c = await findClip(req); if (!c) return notFound(res);
-  return publish(req, res, { episodeId: c.episode_id, clipId: c.id });
+  return publish(req, res, { episodeId: c.episode_id, clipId: c.id, projectId: c.project_id });
 }));
 
 async function findPub(req) {
@@ -526,20 +567,25 @@ async function findPub(req) {
   return p || null;
 }
 const pubHome = (p) => (p.clip_id ? `/cortes/${p.clip_id}` : `/episodios/${p.episode_id}#publicacao`);
+// Reenviar e cancelar: quem publica direto no projeto da publicação (como no Social); a do episódio inteiro, também quem o finaliza.
+const canRun = async (req, p) => {
+  const pid = await publishing.pubProject(p);
+  return canPublish(req.user, pid) || (!p.clip_id && can(req.user, 'production.review', pid));
+};
 router.post('/episodios/:id/publicacoes/:pid/atualizar', requirePerm('episodes.read'), wrap(async (req, res) => {
   const p = await findPub(req); if (!p) return notFound(res);
   await publishing.refresh(p.id);
   res.redirect(pubHome(p));
 }));
 router.post('/episodios/:id/publicacoes/:pid/repetir', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canPublish(req.user.role)) return deny(req, res, 'Só a gestão publica nas redes.');
   const p = await findPub(req); if (!p) return notFound(res);
+  if (!(await canRun(req, p))) return deny(req, res, NO_PUBLISH);
   await publishing.retry(p.id);
   res.redirect(pubHome(p));
 }));
 router.post('/episodios/:id/publicacoes/:pid/cancelar', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canPublish(req.user.role)) return deny(req, res, 'Só a gestão publica nas redes.');
   const p = await findPub(req); if (!p) return notFound(res);
+  if (!(await canRun(req, p))) return deny(req, res, NO_PUBLISH);
   await publishing.cancel(p.id);
   res.redirect(pubHome(p));
 }));

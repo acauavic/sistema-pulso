@@ -218,17 +218,51 @@
   window.pulsoSound = { key: SOUND_KEY, on: soundOn, set: (on) => { try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* sem armazenamento */ } if (on) { unlock(); window.pulsoChime(); } } };
   document.querySelectorAll('[data-sound-toggle]').forEach((box) => { box.checked = soundOn(); box.addEventListener('change', () => window.pulsoSound.set(box.checked)); });
 
-  // aviso flutuante: some sozinho em 8 s (mensagem: 15 s, com destaque); clicar abre o item
+  // Aviso flutuante (o "aviso na tela"): fecha no X ou sozinho em 10 s (mensagem: 15 s, com destaque) e pausa enquanto o mouse ou o
+  // foco está nele, para dar tempo de ler. Clicar no texto abre o item. Avisos do mesmo grupo (t.group, ex.: cortes que ficaram
+  // prontos) se juntam num só ("3 cortes prontos", t.groupTitle com {n}) em vez de empilhar, e o tempo recomeça a cada um novo.
+  const toastGroups = new Map();
+  const iconX = () => {
+    const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg');
+    [['viewBox', '0 0 24 24'], ['width', '16'], ['height', '16'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']].forEach(([k, v]) => svg.setAttribute(k, v));
+    ['M18 6 6 18', 'm6 6 12 12'].forEach((d) => { const path = document.createElementNS(ns, 'path'); path.setAttribute('d', d); svg.appendChild(path); });
+    return svg;
+  };
+  const fillToast = (box, t, n) => {
+    const main = box.querySelector('.toast-main');
+    const many = n > 1 && t.groupTitle;
+    main.replaceChildren();
+    if (t.tone === 'chat') { const k = document.createElement('span'); k.className = 'kicker'; k.textContent = 'Mensagem'; main.appendChild(k); }
+    const strong = document.createElement('strong'); strong.textContent = many ? t.groupTitle.replace('{n}', n) : t.title; main.appendChild(strong);
+    const text = many ? (t.groupBody || t.title) : t.body;
+    if (text) { const p = document.createElement('span'); p.textContent = text; main.appendChild(p); }
+    const href = many ? (t.groupUrl || t.url) : t.url;
+    if (main.tagName === 'A' && href) main.href = href;
+  };
   window.pulsoToast = (t) => {
-    if (!toasts) return;
-    const el = document.createElement(t.url ? 'a' : 'div');
-    el.className = `toast ${t.tone || ''}`; if (t.url) el.href = t.url;
-    if (t.tone === 'chat') { const k = document.createElement('span'); k.className = 'kicker'; k.textContent = 'Mensagem'; el.appendChild(k); }
-    el.setAttribute('role', 'status');
-    const strong = document.createElement('strong'); strong.textContent = t.title || ''; el.appendChild(strong);
-    if (t.body) { const p = document.createElement('span'); p.textContent = t.body; el.appendChild(p); }
-    toasts.appendChild(el);
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, t.tone === 'chat' ? 15000 : 8000);
+    if (!toasts || !t || !t.title) return;
+    const life = t.tone === 'chat' ? 15000 : 10000;
+    let box = t.group ? toastGroups.get(t.group) : null;
+    if (box && !box.isConnected) { toastGroups.delete(t.group); box = null; }
+    if (box) { box.pulsoCount += 1; fillToast(box, t, box.pulsoCount); box.pulsoRestart(); return; }
+    box = document.createElement('div');
+    box.className = `toast ${t.tone || ''}`;
+    box.setAttribute('role', 'status');
+    const main = document.createElement(t.url || t.groupUrl ? 'a' : 'div'); main.className = 'toast-main';
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'toast-close'; close.setAttribute('aria-label', 'Fechar aviso'); close.appendChild(iconX());
+    box.append(main, close);
+    box.pulsoCount = 1; fillToast(box, t, 1);
+    let left = life; let started = 0; let timer = null; let gone = false;
+    const remove = () => { if (gone) return; gone = true; clearTimeout(timer); if (t.group && toastGroups.get(t.group) === box) toastGroups.delete(t.group); box.classList.add('out'); setTimeout(() => box.remove(), 300); };
+    const run = () => { clearTimeout(timer); started = Date.now(); timer = setTimeout(remove, left); };
+    const pause = () => { clearTimeout(timer); left = Math.max(2000, left - (Date.now() - started)); };
+    box.pulsoRestart = () => { left = life; if (!box.matches(':hover, :focus-within')) run(); };
+    box.addEventListener('mouseenter', pause); box.addEventListener('mouseleave', run);
+    box.addEventListener('focusin', pause); box.addEventListener('focusout', (e) => { if (!box.contains(e.relatedTarget)) run(); });
+    close.addEventListener('click', remove);
+    toasts.appendChild(box);
+    if (t.group) toastGroups.set(t.group, box);
+    run();
   };
   if (window.EventSource) {
     const es = new EventSource('/eventos');
@@ -246,8 +280,11 @@
       window.pulsoToast({ title: n.title, body: n.body, url: n.url });
       window.pulsoBrowserAlert?.(n); // aba em segundo plano: alerta do sistema (push.js)
     });
-    // avisos que deixaram de valer (a tarefa começou ou terminou): o contador se refaz pelo servidor
+    // avisos que deixaram de valer (a tarefa começou ou terminou) ou que mudaram no lugar ("8 cortes novos"): o contador se refaz
     es.addEventListener('notifications-read', () => refresh());
+    es.addEventListener('notifications-changed', () => refresh());
+    // aviso só na tela (não vai para o sino): resultado do que a própria pessoa fez
+    es.addEventListener('toast', (e) => { let t; try { t = JSON.parse(e.data); } catch { return; } window.pulsoToast(t); });
     // Mensagem não é Notificação: não soma no sino; tem o aviso próprio (destaque e som) e o contador de Mensagens
     es.addEventListener('chat-alert', (e) => {
       let n; try { n = JSON.parse(e.data); } catch { return; }

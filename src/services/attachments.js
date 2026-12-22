@@ -64,10 +64,11 @@ async function store({ buf, filename, contentType, user, durationMs = null }) {
 }
 
 // Liga ao item os anexos que a pessoa enviou e ainda estavam soltos (ou já eram desse item). Nunca rouba anexo de outra pessoa.
-async function link(ids, entityType, entityId, user) {
+// q: a conexão de uma transação já aberta (sem ela, usa o pool).
+async function link(ids, entityType, entityId, user, q = db) {
   const list = [...new Set((ids || []).map(Number).filter(Number.isInteger))].slice(0, 60);
   if (!list.length) return 0;
-  const { rowCount } = await db.query(
+  const { rowCount } = await q.query(
     `UPDATE attachments SET entity_type = $2, entity_id = $3
       WHERE id = ANY($1) AND ((entity_id IS NULL AND uploaded_by = $4) OR (entity_type = $2 AND entity_id = $3))`, [list, entityType, entityId, user.id]);
   return rowCount;

@@ -26,7 +26,7 @@ async function generateInvite(guest, userId, { regenerate = false } = {}) {
   if (!shortUrl) {
     try {
       ({ shortUrl, keyword } = await yourls.shorten(longUrl, {
-        title: `${(require('./projects').get(guest.project_id) || {}).name || ''} — Convite (${guest.name})`.trim(), guestName: guest.name, projectId: guest.project_id,
+        title: `${(require('./projects').get(guest.project_id) || {}).name || ''} — Convite (${guest.name})`.trim(), guestName: guest.name, projectId: guest.project_id, guestId: guest.id,
       }));
     } catch (err) {
       warning = err.message;

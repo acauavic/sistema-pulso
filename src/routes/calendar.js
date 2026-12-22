@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../db/pool');
 const cal = require('../services/calendar');
+const premieres = require('../services/premieres');
 const { audit } = require('../services/audit');
 const { requirePerm } = require('../middleware');
 const { can, ROLES } = require('../permissions');
@@ -48,9 +49,32 @@ router.get('/calendario', requirePerm('calendar.read'), wrap(async (req, res) =>
     myDuties: duties(user.role), myRoleLabel: ROLES[user.role].label,
     ownerInfo: cfg.owner && cfg.owner !== user.id && ownerRole ? { name: person ? person.name : 'essa pessoa', roleLabel: ROLES[ownerRole].label, duties: duties(ownerRole) } : null,
     title: 'Calendário', cfg, win, byDay, list, views, active, people, types, modes: cal.MODES, today: cal.todayISO(),
-    href: hrefFor(cfg), viewHref: (v) => `/calendario?v=${v.key}&data=${cfg.data}`, dayLabel: cal.dayLabel, dayShort: cal.dayShort, canShare: can(user, 'calendar.share'),
+    href: hrefFor(cfg), viewHref: (v) => `/calendario?v=${v.key}&data=${cfg.data}`, dayLabel: cal.dayLabel, dayShort: cal.dayShort, canShare: can(user, 'calendar.share'), canAdjust: canAdjust(user),
     deletable: active && active.kind !== 'casa' && (active.ownerId === user.id || can(user, 'calendar.share')) ? active : null,
   });
+}));
+
+// Ajustar agenda: as estreias de todos os episódios, para arrastar e trocar de lugar; grava tudo de uma vez depois da revisão.
+const canAdjust = (user) => can(user, 'episodes.write') || can(user, 'guests.write');
+const PREMIERES = '/calendario/estreias';
+router.get(PREMIERES, requirePerm('calendar.read'), wrap(async (req, res) => {
+  if (!canAdjust(req.user)) return res.redirect('/calendario');
+  const data = await premieres.list({ user: req.user, pids: require('../services/scope').idsOf(req) });
+  const many = new Set(data.items.map((i) => i.project)).size > 1;
+  const tags = Object.fromEntries((many ? require('../services/projects').all() : []).map((p) => [p.id, p.sigla]));
+  return res.render('calendar/estreias', { title: 'Ajustar agenda', data: { ...data, tags } });
+}));
+
+router.post(PREMIERES, requirePerm('calendar.read'), wrap(async (req, res) => {
+  const fail = (code, error, conflicts) => res.status(code).json({ ok: false, error, conflicts });
+  if (!canAdjust(req.user)) return fail(403, 'Sua função não dá acesso à agenda dos episódios.');
+  const { moves, error } = premieres.parse(req.body.mudancas);
+  if (error) return fail(400, error);
+  const r = await premieres.save({ user: req.user, pids: require('../services/scope').idsOf(req), moves });
+  if (r.conflicts) return fail(409, 'A agenda mudou depois que você abriu esta tela. Nada foi salvo. Recarregue para ver como está agora.', r.conflicts);
+  await audit(req, 'agenda.estreias', 'calendar', null, { mudancas: r.done.map(premieres.lineOf) });
+  await req.flash('ok', `Agenda salva: ${r.done.length === 1 ? '1 estreia mudou' : `${r.done.length} estreias mudaram`}. O media kit e os portais já mostram as datas novas; o site atualiza em até 15 minutos.`);
+  return res.json({ ok: true, url: PREMIERES });
 }));
 
 router.post('/calendario/visualizacoes', requirePerm('calendar.read'), wrap(async (req, res) => {

@@ -46,7 +46,12 @@ async function usersWithRoles(roles, { house = false, pid = null } = {}) {
 // Cria as notificações. users: ids (repetidos e nulos são ignorados). broadcast: soma quem tem os papéis configurados para o tipo.
 // dedupe: mesma chave para a mesma pessoa não duplica (ex.: "tarefa vence hoje" uma vez por dia).
 // topic: assunto do aviso dentro da entidade ('prazo', 'bloqueada'), para clearTopics marcar como lido quando deixa de valer.
-async function notify({ type, users = [], broadcast = false, title, body = null, url = null, actorId = null, entity = null, dedupe = null, topic = null, projectId = null, house = false }) {
+// merge: com dedupe, o aviso que já existe é atualizado no lugar (título, texto, endereço) em vez de ficar como estava.
+//   'quiet'  = volume (ex.: "8 cortes novos hoje"): volta a ficar não lido, mas sem aviso na tela nem no celular;
+//   'reopen' = problema (ex.: "Precisa de ação"): se a pessoa já tinha lido (ou ele tinha deixado de valer), avisa de novo; se ainda
+//              estava não lido, só atualiza o texto.
+// A regra do sino: aqui entra só o que pede uma pessoa. Resultado do que a própria pessoa fez vai por toast() (aviso na tela).
+async function notify({ type, users = [], broadcast = false, title, body = null, url = null, actorId = null, entity = null, dedupe = null, topic = null, projectId = null, house = false, merge = null }) {
   if (!TYPES.includes(type)) throw new Error(`Tipo de notificação desconhecido: ${type}`);
   const cfg = (await settings())[type];
   if (!cfg.in_app && !cfg.email) return [];
@@ -58,21 +63,45 @@ async function notify({ type, users = [], broadcast = false, title, body = null,
     `SELECT u.id, u.email, u.name FROM users u WHERE u.active AND u.id = ANY($1::uuid[])
        AND NOT EXISTS (SELECT 1 FROM notification_mutes m WHERE m.user_id = u.id AND m.type = $2)`, [ids, type]);
   if (!active.length) return [];
-  // uma gravação para todas as pessoas (antes: um INSERT por pessoa)
+  const merging = Boolean(merge && dedupe);
+  // uma gravação para todas as pessoas (antes: um INSERT por pessoa). "old" é a foto de antes do INSERT (mesma instrução): diz se a
+  // pessoa já tinha lido o aviso que vai ser atualizado.
   const { rows: inserted } = await db.query(
     // project_id: o projeto do item que o aviso aponta (quem não participa dele não vê o aviso)
-    `INSERT INTO notifications (user_id, type, title, body, url, actor_id, entity_type, entity_id, dedupe_key, read_at, topic, project_id)
+    `WITH old AS (SELECT user_id, read_at FROM notifications WHERE dedupe_key = $9::text AND user_id = ANY($1::uuid[]))
+     INSERT INTO notifications AS n (user_id, type, title, body, url, actor_id, entity_type, entity_id, dedupe_key, read_at, topic, project_id)
      SELECT u, $2::text, $3::text, $4::text, $5::text, $6::uuid, $7::text, $8::int, $9::text, CASE WHEN $10::boolean THEN NULL ELSE now() END, $11::text, coalesce($12::int, ${PROJECT_OF}) FROM unnest($1::uuid[]) AS u
-     ON CONFLICT (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING *`,
+     ON CONFLICT (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO ${merging
+    ? `UPDATE SET title = EXCLUDED.title, body = EXCLUDED.body, url = EXCLUDED.url, actor_id = EXCLUDED.actor_id, read_at = EXCLUDED.read_at,
+          entity_type = EXCLUDED.entity_type, entity_id = EXCLUDED.entity_id, project_id = EXCLUDED.project_id, created_at = now(), emailed_at = NULL`
+    : 'NOTHING'}
+     RETURNING n.*, (n.xmax = 0) AS inserted, (SELECT o.read_at FROM old o WHERE o.user_id = n.user_id) AS was_read_at`,
     [active.map((u) => u.id), type, String(title).slice(0, 300), body ? String(body).slice(0, 1000) : null, url, actorId, entity?.type || null, entity?.id || null, dedupe, cfg.in_app, topic, projectId]);
   const byUser = new Map(inserted.map((n) => [String(n.user_id), n]));
   const created = active.map((u) => byUser.get(String(u.id))).filter(Boolean); // mesma ordem de antes
+  // Avisa (e-mail, celular, aviso na tela) o que é novo para a pessoa: o aviso que acabou de nascer e, no merge 'reopen', o que ela já
+  // tinha lido. O resto (merge 'quiet', ou atualização de um aviso ainda não lido) só refaz o contador.
+  const fresh = (n) => n.inserted || (merge === 'reopen' && n.was_read_at);
+  const alert = created.filter((n) => fresh(n) && !n.read_at);
+  const quiet = created.filter((n) => !fresh(n) && !n.read_at);
   // e-mail vai pela fila (com novas tentativas), fora da requisição
-  if (cfg.email) for (const u of active) { const n = byUser.get(String(u.id)); if (n && u.email) await jobs.enqueue('email_notificacao', { refId: n.id, maxAttempts: 5 }); }
+  if (cfg.email) for (const u of active) { const n = byUser.get(String(u.id)); if (n && fresh(n) && u.email) await jobs.enqueue('email_notificacao', { refId: n.id, maxAttempts: 5 }); }
   // aviso na hora para quem está com o painel aberto (badge + aviso flutuante)
-  for (const n of created.filter((x) => !x.read_at)) await require('./push').queue(n); // aparelhos com o painel fechado
-  for (const n of created.filter((x) => !x.read_at)) await realtime.publish([n.user_id], { type: 'notification', id: n.id, kind: n.type, title: n.title, body: n.body, url: n.url ? `/notificacoes/${n.id}/abrir` : null });
+  for (const n of alert) await require('./push').queue(n); // aparelhos com o painel fechado
+  for (const n of alert) await realtime.publish([n.user_id], { type: 'notification', id: n.id, kind: n.type, title: n.title, body: n.body, url: n.url ? `/notificacoes/${n.id}/abrir` : null });
+  if (quiet.length) await realtime.publish(quiet.map((n) => n.user_id), { type: 'notifications-changed' });
   return created;
+}
+
+// Aviso na tela (o "toast"): resultado do que a própria pessoa fez (o corte ficou pronto, a leitura da IA terminou, o post saiu).
+// Não vai para o sino nem para o celular: aparece só para quem está com o painel aberto, fecha no X ou sozinho em 10 s. O que ele diz
+// tem que continuar visível na tela certa (ex.: o cartão do corte mostra "sem episódio"), para perder o aviso não perder nada.
+// group: avisos do mesmo grupo se juntam num só ("3 cortes prontos") em vez de empilhar.
+async function toast(users, { title, body = null, url = null, group = null, groupTitle = null, groupBody = null, groupUrl = null, tone = null } = {}) {
+  const ids = [...new Set((users || []).filter(Boolean).map(String))];
+  if (!ids.length || !title) return;
+  const cut = (v, n) => (v ? String(v).slice(0, n) : null);
+  await realtime.publish(ids, { type: 'toast', title: cut(title, 200), body: cut(body, 300), url, group, groupTitle: cut(groupTitle, 120), groupBody: cut(groupBody, 200), groupUrl, tone }).catch(() => {});
 }
 
 jobs.register('email_notificacao', async (job) => {
@@ -119,4 +148,4 @@ async function clearTopics({ entity, topics, users = null }) {
   return rows.length;
 }
 
-module.exports = { TYPES, settings, notify, unreadCount, list, markRead, markAllRead, usersWithRoles, clearTopics };
+module.exports = { TYPES, settings, notify, toast, unreadCount, list, markRead, markAllRead, usersWithRoles, clearTopics };

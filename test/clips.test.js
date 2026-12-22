@@ -42,8 +42,8 @@ describe('cortes enviados pelo editor', { skip: !hasFfmpeg && 'precisa de ffmpeg
     return { status: r.status, json: j, text, location: r.headers.get('location') };
   };
   // envia um vídeo pelo mesmo caminho do navegador: iniciar -> partes -> concluir
-  const uploadClip = async (c, name, data, { stop = false } = {}) => {
-    const init = await call(c, 'POST', '/cortes/iniciar', { json: { nome: name, tamanho: data.length, tipo: 'video/mp4' } });
+  const uploadClip = async (c, name, data, { stop = false, extra = {} } = {}) => {
+    const init = await call(c, 'POST', '/cortes/iniciar', { json: { ...extra, nome: name, tamanho: data.length, tipo: 'video/mp4' } });
     if (init.status !== 200) return { init };
     const { id, partSize, totalParts } = init.json;
     for (let n = 1; n <= totalParts; n += 1) {
@@ -170,7 +170,7 @@ describe('cortes enviados pelo editor', { skip: !hasFfmpeg && 'precisa de ffmpeg
     assert.equal(v.cover_id, covers[0].id, 'a primeira capa já fica escolhida');
     assert.equal((await h.db.query('SELECT count(*)::int n FROM episode_frames WHERE clip_id=$1 AND episode_id IS NULL', [v.id])).rows[0].n, 6);
     assert.equal(hz.status, 'pronto'); assert.equal(hz.width, 640);
-    assert.match(hz.note, /horizontal/, 'avisa que corte horizontal não é o ideal para Reels/TikTok/Shorts');
+    assert.equal(hz.note, null, 'horizontal sem regra de formato na categoria é escolha, não erro: sem aviso');
   });
 
   it('lote (cortes importados): reaproveita a fala, não avisa ninguém e mantém a nota de origem', async () => {
@@ -226,7 +226,7 @@ describe('cortes enviados pelo editor', { skip: !hasFfmpeg && 'precisa de ffmpeg
     assert.notEqual((await clipRow(v.id)).cover_id, null);
     assert.match((await as.gestao.get(`/conteudo?vista=cortes&episodio=${ep.id}`)).text, /Momentos que a IA sugere cortar/, 'com o filtro do episódio, aparecem os momentos da análise como dica');
     const epPage = (await as.gestao.get(`/episodios/${ep.id}`)).text;
-    assert.match(epPage, /Conteúdo <span class="mono small">0\/1<\/span>/, 'o episódio só mostra o resumo (publicados/total) e o link');
+    assert.match(epPage, /Conteúdo <span class="mono small">0 de 1 no ar<\/span>/, 'o episódio só mostra o resumo (no ar de quantos) e o link');
     assert.doesNotMatch(epPage, /cover-pick/, 'cortes não ficam dentro do card do episódio');
   });
 
@@ -267,14 +267,86 @@ describe('cortes enviados pelo editor', { skip: !hasFfmpeg && 'precisa de ffmpeg
     const again = await clipRow(c.id);
     assert.equal(again.note, null);
     assert.equal((await h.db.query('SELECT count(*)::int n FROM episode_covers WHERE clip_id=$1', [c.id])).rows[0].n, 3);
-    // a gestão soube uma vez que o corte ficou disponível ("ler de novo" não repete); quem subiu não recebe esse aviso
+    // a gestão soube uma vez que o corte ficou disponível ("ler de novo" não repete); quem subiu não recebe esse aviso no sino
+    // (o "pronto" dele é aviso na tela)
+    // é um aviso por dia de cada pessoa que sobe ("3 cortes novos de Edu hoje"), que se atualiza a cada corte
     const { rows: notes } = await h.db.query(
-      `SELECT u.role, n.title, n.body, n.url FROM notifications n JOIN users u ON u.id = n.user_id
-        WHERE n.type = 'episodio' AND n.entity_type = 'clip' AND n.entity_id = $1 ORDER BY n.id`, [c.id]);
-    assert.ok(notes.some((n) => n.role === 'gestao'), 'a gestão recebe');
-    assert.equal(notes.filter((n) => n.role === 'gestao').length, 1, 'uma vez só, mesmo lendo de novo');
+      `SELECT u.role, n.title, n.body, n.url, n.entity_id FROM notifications n JOIN users u ON u.id = n.user_id
+        WHERE n.type = 'episodio' AND n.dedupe_key LIKE 'cortes-novos-%' ORDER BY n.id`);
+    assert.equal(notes.filter((n) => n.role === 'gestao').length, 1, 'um aviso só, que se atualiza (e "ler de novo" não avisa)');
     assert.ok(!notes.some((n) => n.role === 'editor_video'), 'o editor que subiu não recebe');
-    assert.match(notes[0].title, new RegExp(`^Corte disponível: ${c.title}`)); assert.match(notes[0].body, /subiu o corte\. .*publicar\./); assert.equal(notes[0].url, `/cortes/${c.id}`);
+    const g = notes.find((n) => n.role === 'gestao');
+    assert.match(g.title, /^(Corte novo de \S+: |\d+ cortes novos de \S+ hoje)/); assert.match(g.body, /publicar\.|O último: /);
+    const { rows: mine } = await h.db.query("SELECT title FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.role = 'editor_video' AND n.title LIKE '%está pronto%'");
+    assert.equal(mine.length, 0, '"está pronto" não vai mais para o sino de quem subiu');
+  });
+
+  it('envio com conferência: episódio do lote e categoria sugerida pela regra; sem escolha, o servidor aplica a regra depois de ler o vídeo', async () => {
+    const catalog = require('../src/services/catalog');
+    const teste = await catalog.create('video', 'Cortes de teste');
+    const longo = await catalog.create('video', 'Corte Longo Horizontal');
+    assert.equal((await catalog.setRules(teste.key, { auto: { words: 'teste', formats: [], minSeconds: '' } })).ok, true);
+    assert.equal((await catalog.setRules(longo.key, { auto: { words: '', formats: ['horizontal'], minSeconds: '3' } })).ok, true);
+    // a janela manda o episódio do lote e a categoria aceita da sugestão
+    const a = await uploadClip(as.editor, 'TESTE VIRAL - corte 9.mp4', vertical, { extra: { episodio: ep.id, categoria: teste.key, categoria_por: 'sugestao', motivo: 'nome tem "teste"' } });
+    assert.equal(a.done.status, 200, a.done.text);
+    let row = await clipRow(a.id);
+    assert.deepEqual([row.episode_id, row.project_id, row.video_type, row.video_type_by, row.video_type_reason], [ep.id, ep.project_id, teste.key, 'sugestao', 'nome tem "teste"']);
+    // ninguém escolheu (o navegador não leu o formato): o servidor lê o vídeo, aplica a regra e pede para conferir
+    const b = await uploadClip(as.editor, 'longo sem escolha.mp4', horizontal, { extra: { episodio: ep.id } });
+    // quem escolheu não é mexido pela regra
+    const c = await uploadClip(as.editor, 'escolhido à mão.mp4', horizontal, { extra: { episodio: ep.id, categoria: 'cortes', categoria_por: 'pessoa' } });
+    await runAll();
+    row = await clipRow(b.id);
+    assert.deepEqual([row.status, row.video_type, row.video_type_by], ['pronto', longo.key, 'sistema']); assert.equal(row.video_type_reason, 'horizontal · 0:05');
+    row = await clipRow(c.id); assert.deepEqual([row.video_type, row.video_type_by], ['cortes', 'pessoa']);
+    // o cartão mostra o nome do arquivo e o "conferir"; a janela de envio traz as regras e o episódio obrigatório
+    const page = (await as.editor.get(`/conteudo?vista=cortes&episodio=${ep.id}`)).text;
+    assert.match(page, /class="clip-cat-check"/); assert.match(page, /longo sem escolha/);
+    assert.match(page, /data-triage /); assert.match(page, /data-triage-rules>\[\{"key":"/); assert.match(page, /<select data-triage-ep required>/);
+    const detail = (await as.editor.get(`/cortes/${b.id}`)).text;
+    assert.match(detail, /ESCOLHIDA PELO SISTEMA · HORIZONTAL · 0:05/); assert.match(detail, /decide as capas que nascem/);
+    const conf = await call(as.editor, 'POST', `/cortes/${b.id}/categoria`, { form: { video_type: longo.key } });
+    assert.equal(conf.status, 302);
+    row = await clipRow(b.id); assert.deepEqual([row.video_type, row.video_type_by, row.video_type_reason], [longo.key, 'pessoa', null], 'confirmar tira o "conferir"');
+    // episódio não gravado e categoria fora da lista: recusa
+    const [pre] = (await h.db.query("INSERT INTO episodes (number, title, status) VALUES (99, 'Ainda na pauta', 'pre_producao') RETURNING id")).rows;
+    assert.equal((await call(as.editor, 'POST', '/cortes/iniciar', { json: { nome: 'x.mp4', tamanho: 10, tipo: 'video/mp4', episodio: pre.id } })).status, 400);
+    assert.equal((await call(as.editor, 'POST', '/cortes/iniciar', { json: { nome: 'x.mp4', tamanho: 10, tipo: 'video/mp4', categoria: 'nao_existe' } })).status, 400);
+    // arquivo que já subiu (mesmo nome e tamanho): a janela avisa antes
+    const dup = await call(as.editor, 'POST', '/cortes/conferir', { json: { arquivos: [{ nome: 'longo sem escolha.mp4', tamanho: horizontal.length }, { nome: 'novo.mp4', tamanho: 10 }] } });
+    assert.deepEqual(dup.json.repetidos.map((x) => [x.nome, x.id]), [['longo sem escolha.mp4', b.id]]);
+    assert.equal((await call(as.prod, 'POST', '/cortes/conferir', { json: { arquivos: [] } })).status, 403, 'quem não envia cortes não confere');
+  });
+
+  it('regra "Entra sozinho quando": palavra inteira, sem acento, formato e duração; palavra vale antes de formato', async () => {
+    const catalog = require('../src/services/catalog'); const auto = require('../src/services/autoCategory');
+    await catalog.refresh(true);
+    const teste = (await h.db.query("SELECT key FROM video_types WHERE label = 'Cortes de teste'")).rows[0].key;
+    const longo = (await h.db.query("SELECT key FROM video_types WHERE label = 'Corte Longo Horizontal'")).rows[0].key;
+    await catalog.setRules('bastidores', { auto: { words: 'bastidores, edição final', formats: [], minSeconds: '' } });
+    const s = (filename, w, hh, ms) => auto.suggest({ filename, width: w, height: hh, durationMs: ms })?.key || null;
+    assert.equal(s('TESTE MANCHETE - CORTE 13.mp4', 1080, 1920, 30000), teste);
+    assert.equal(s('CORTE 51 V1 - testamos 20 vezes.mp4', 1080, 1920, 30000), null, '"testamos" não é "teste"');
+    assert.equal(s('O intestino importa.mp4', 1080, 1920, 30000), null);
+    assert.equal(s('longo.mp4', 1920, 1080, 90000), longo);
+    assert.equal(s('curto.mp4', 1920, 1080, 2000), null, 'precisa durar mais que o mínimo');
+    assert.equal(s('TESTE HORIZONTAL.mp4', 1920, 1080, 120000), teste, 'regra com palavra vale antes da de formato');
+    assert.equal(s('Bastidores da gravação.MOV', null, null, null), 'bastidores', 'palavra vale mesmo sem formato lido');
+    assert.equal(s('EDICAO FINAL 3.mp4', 1080, 1920, 30000), 'bastidores', 'sem diferença de acento e maiúscula, expressão inteira');
+    assert.equal(auto.suggest({ filename: 'longo.mp4', width: 1920, height: 1080, durationMs: 90000 }).reason, 'horizontal · 1:30');
+    // a regra aparece na lista de categorias e na janela Regras
+    const cats = (await as.gestao.get('/gestao/categorias')).text;
+    assert.match(cats, /ENTRA SOZINHO: NOME COM &#34;TESTE&#34;|ENTRA SOZINHO: NOME COM "TESTE"/);
+    assert.match(cats, /name="auto_palavras" value="teste"/);
+    // salvar pela tela
+    const save = await call(as.gestao, 'POST', `/gestao/categorias/video/${teste}/regras`, { form: { auto_palavras: 'teste, piloto', auto_minimo: '' } });
+    assert.equal(save.status, 302);
+    await catalog.refresh(true);
+    assert.deepEqual(catalog.rulesOf(teste).auto.words, ['teste', 'piloto']);
+    assert.equal((await call(as.gestao, 'POST', `/gestao/categorias/video/${teste}/regras`, { form: { auto_palavras: 'teste', auto_minimo: 'abc' } })).status, 302);
+    await catalog.refresh(true);
+    assert.deepEqual(catalog.rulesOf(teste).auto.words, ['teste', 'piloto'], 'duração inválida não salva nada');
   });
 
   it('um arquivo que não é vídeo de verdade vira erro claro (e dá para excluir)', async () => {

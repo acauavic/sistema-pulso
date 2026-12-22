@@ -140,7 +140,13 @@ router.get('/episodios', requirePerm('episodes.read'), wrap(async (req, res) => 
             (SELECT count(*)::int FROM episode_files f WHERE f.episode_id = e.id AND f.status = 'pronto') AS files,
             (SELECT count(*)::int FROM tasks t WHERE t.episode_id = e.id) AS tasks,
             (SELECT count(*)::int FROM tasks t WHERE t.episode_id = e.id AND t.status = 'feito') AS tasks_done,
-            (SELECT count(*)::int FROM episode_comments c WHERE c.episode_id = e.id AND NOT c.resolved) AS open_comments
+            (SELECT count(*)::int FROM episode_comments c WHERE c.episode_id = e.id AND NOT c.resolved) AS open_comments,
+            -- para a pendência do cartão (services/episodePending.js)
+            (SELECT count(*)::int FROM episode_files f WHERE f.episode_id = e.id AND f.kind = 'bruto_video' AND f.status = 'pronto') AS raw_files,
+            (SELECT p.state FROM pautas p WHERE p.episode_id = e.id AND p.kind = 'roteiro' LIMIT 1) AS roteiro_state,
+            EXISTS (SELECT 1 FROM episode_metadata m WHERE m.episode_id = e.id AND coalesce(m.yt_title, '') <> '' AND coalesce(m.thumb_text, '') <> '') AS has_texts,
+            (SELECT count(*)::int FROM episode_covers c WHERE c.episode_id = e.id AND c.clip_id IS NULL AND c.kind = 'youtube_thumb') AS covers,
+            (SELECT count(*)::int FROM episode_covers c WHERE c.episode_id = e.id AND c.clip_id IS NULL AND c.kind = 'youtube_thumb' AND c.approved) AS covers_ok
        FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id LEFT JOIN users u ON u.id = e.editor_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY e.number DESC NULLS LAST, e.id DESC LIMIT 500`, params);
@@ -166,7 +172,7 @@ router.get('/episodios', requirePerm('episodes.read'), wrap(async (req, res) => 
   res.render('episodes/index', { filterUi: f.ui, cardUi: require('../services/cardFields').forList('episodios'), title: res.locals.videoLabel || 'Episódios',
     videoFirst: chosen.default_format === 'video', ...created,
     view, mine, episodes: rows, columns, order, stages: C.EPISODE_STAGES, statuses: C.EPISODE_STATUSES,
-    pautaCols, pautaSvc, today: require('../services/tasks').todayISO() });
+    pautaCols, pautaSvc, pending: require('../services/episodePending').pending, today: require('../services/tasks').todayISO() });
 }));
 
 router.get('/episodios/novo', requirePerm('episodes.write'), wrap(async (req, res) => {
@@ -446,6 +452,12 @@ const studioRoute = (action) => wrap(async (req, res) => {
       await audit(req, 'estudio.link_fechado', 'episode', ep.id, {});
     }
     await req.flash('ok', 'Link do estúdio fechado.');
+  } else if (action === 'recebido') {
+    const r = await studioLinks.markReceived(ep.id, req.user);
+    if (r.error) { await req.flash('error', r.error); return res.redirect(back(ep.id, '#link-estudio')); }
+    await prod.addEvent(ep.id, req.user.id, 'arquivo', `Material do link do estúdio marcado como recebido por ${req.user.name}: ${r.ready} arquivo${r.ready === 1 ? '' : 's'}${r.canceled ? ` (${r.canceled} pela metade cancelado${r.canceled === 1 ? '' : 's'})` : ''}`);
+    await audit(req, 'estudio.material_recebido', 'episode', ep.id, { arquivos: r.ready, cancelados: r.canceled });
+    await req.flash('ok', 'Material marcado como recebido. O link do estúdio foi fechado.');
   } else {
     const fresh = action === 'reenvio' ? await studioLinks.resend(ep.id, req.user.id) : await studioLinks.create(ep.id, req.user.id);
     const msg = action === 'reenvio' ? `Reenvio do material pedido por ${req.user.name}: link novo do estúdio` : `Link do estúdio gerado por ${req.user.name}`;
@@ -457,6 +469,7 @@ const studioRoute = (action) => wrap(async (req, res) => {
 router.post('/episodios/:id/estudio/gerar', requirePerm('production.upload'), studioRoute('gerar'));
 router.post('/episodios/:id/estudio/reenvio', requirePerm('production.upload'), studioRoute('reenvio'));
 router.post('/episodios/:id/estudio/fechar', requirePerm('production.upload'), studioRoute('fechar'));
+router.post('/episodios/:id/estudio/recebido', requirePerm('production.upload'), studioRoute('recebido'));
 
 // Organizar um arquivo do material bruto: tipo e rótulo (o estúdio só envia; a equipe organiza depois).
 router.post('/episodios/:id/arquivos/:fid/organizar', requirePerm('production.upload'), wrap(async (req, res) => {

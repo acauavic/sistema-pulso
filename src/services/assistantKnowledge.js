@@ -15,6 +15,16 @@ const TOPICS = [
     ],
   },
   {
+    key: 'links-curtos', title: 'QR Codes e links curtos', words: ['ferramentas', 'gerar qr code', 'criar qr code', 'qr code dinâmico', 'link curto', 'links curtos', 'encurtador', 'encurtar', 'qr code do link', 'yourls', 'link.podcastpulso.com', 'trocar destino do qr'],
+    where: 'Gestão > Ferramentas > QR Codes e links', perm: 'integrations.manage',
+    steps: [
+      'Em "Novo QR Code", cole para onde ele leva e escolha o endereço curto (em branco, o sistema escolhe). O QR Code aparece na hora, para baixar em PNG (arte e vídeo) ou SVG (gráfica).',
+      'Para mudar para onde um QR Code leva, use "Trocar destino": vale na hora, e o QR Code já impresso continua o mesmo.',
+      'A aba Convites mostra o link curto de cada convidado e os cliques. Ele nasce sozinho quando o convite é gerado.',
+      'A aba Sem destino mostra endereços que alguém abriu e o painel não conhece (quem abre vai para o site). "Definir destino" faz o link voltar a funcionar.',
+    ],
+  },
+  {
     key: 'categorias', title: 'Categorias de tarefa e tipos de vídeo', words: ['categoria', 'categorias', 'tipo de vídeo', 'tipos de vídeo', 'tipo de video', 'novo tipo', 'bastidor', 'vídeos entregues', 'videos entregues', 'desativar categoria'],
     where: 'Gestão > Sistema > Categorias', perm: 'catalog.manage',
     steps: [
@@ -42,6 +52,26 @@ const TOPICS = [
       'No episódio, as abas YouTube e Spotify têm o mesmo botão; a capa enviada aparece como as outras e precisa ser aprovada.',
       'Imagem fora da proporção é recortada no centro; para reposicionar, use Editar capa (editor completo).',
       'O topo do corte mostra o formato (vertical, quadrado ou horizontal). Corte horizontal ganha capas 16:9, vai para o YouTube como vídeo normal (com a capa 16:9) e para o Facebook como vídeo, não Reel.',
+    ],
+  },
+  {
+    key: 'enviar_cortes', title: 'Enviar cortes: episódio e categoria', words: ['enviar cortes', 'subir cortes', 'categoria do corte', 'categoria errada', 'cortes de teste', 'corte longo', 'episódio do corte', 'atribuir episódio', 'entra sozinho'],
+    where: 'Conteúdo > Enviar cortes; Gestão > Sistema > Categorias > Regras', perm: 'production.edit',
+    steps: [
+      'Em Conteúdo, "Enviar cortes" e escolha os vídeos. Antes de subir, a janela mostra cada um com o formato, a duração e a categoria já sugerida (com o porquê).',
+      'Escolha o episódio do lote (obrigatório): todos os cortes já nascem nele. Confira as categorias que aparecem abertas e troque se precisar; as da categoria de sempre ficam num grupo que abre.',
+      'Arquivo que já subiu fica de fora, com "Enviar mesmo assim". Depois de enviar, a janela fecha e a bandeja mostra o andamento.',
+      'As regras de sugestão ficam em cada categoria, em Regras > "Entra sozinho quando" (palavras no nome do arquivo, formato e duração mínima). Quando ninguém escolhe, o sistema aplica a regra depois de ler o vídeo e o cartão mostra "conferir" até alguém confirmar na página do corte.',
+    ],
+  },
+  {
+    key: 'capas_lote_imagem', title: 'Trocar a imagem nas capas em lote', words: ['capas em lote', 'trocar imagem', 'trocar a imagem', 'trocar foto da capa', 'fotografia na capa', 'quadro do vídeo', 'frame do vídeo', 'imagem da capa'],
+    where: 'Conteúdo > Cortes > Selecionar > Capas e textos', perm: 'covers.edit',
+    steps: [
+      'Em cada corte, "Trocar a imagem" abre a janela Ajustar capa na aba Foto.',
+      'Escolha em "Quadros do vídeo" ou "Fotos da gravação" (as fotografias do Material do episódio); toque no rosto se o recorte ficou fora do lugar e use Aproximar ou Afastar.',
+      'Salvar troca a imagem na hora e a miniatura muda na própria linha; o texto escrito nas outras linhas continua lá. Se a capa não era a escolhida, use "Salvar as capas" para deixá-la escolhida.',
+      'Capa enviada pronta (sem modelo) não troca a imagem por aqui: o botão usa uma das capas do corte montadas pelos modelos.',
     ],
   },
   {
@@ -222,7 +252,7 @@ const TOPICS = [
       'Reler vários cortes com a IA: Conteúdo > Cortes, Selecionar, marque os cortes e toque em "Reler com IA" (o filtro "Leitura da IA incompleta" acha os que ficaram sem capa ou sem a leitura). A legenda que já existe e as capas editadas ou aprovadas ficam.',
       'No editor completo, aba Foto e fundo: aproximar, mover, girar 90° e espelhar a foto (o rosto continua no lugar), brilho, contraste, saturação e preto e branco, a cor do fundo, e trocar a foto por um quadro do vídeo, uma fotografia do material bruto (HEIC não abre, use JPG/PNG/WebP) ou uma imagem enviada. Nas capas antigas e nos posts também dá para inverter, desfocar e escurecer. A fotografia entra em pé e aparece em poucos segundos; os rostos são conferidos logo depois, sem segurar a imagem. Na aba Camadas, a sombra do texto vai para qualquer lado, com contorno e fundo atrás do texto.',
       'Automação "comentou, recebe no direct": ao publicar (um corte, um post ou vários), abra "Automação no Instagram" e marque "Responder no direct quem comentar a palavra". A palavra padrão é o primeiro nome do convidado (ex.: TAMIRIS); a chamada do Instagram passa a ser "Comente TAMIRIS e receba no direct o link do episódio completo". A mensagem usa {episodio} (link do episódio no YouTube; antes da estreia, o canal), {comunidade}, {canal}, {spotify} e {convidado}. Os links ficam em Social > Automações. Para funcionar, a gestão liga uma vez em Integrações > Comentários e directs: reconectar o Instagram com acesso às mensagens e cadastrar o aviso (webhook) na Outstand. O Instagram só deixa uma resposta no direct por comentário, até 7 dias depois dele.',
-      'Publicar vários cortes de uma vez: Conteúdo > Cortes, "Prontos para postar" (dá para filtrar por episódio e ordenar), "Selecionar", marque os cortes e toque em "Publicar". Escolha as redes, o dia de início, a janela do dia (ex.: das 08:00 às 22:00), quantos por dia e quantos vão ao Instagram como Reel de teste. A agenda aparece para conferir: dá para mudar o horário de um corte e marcar ou desmarcar o Reel de teste. Depois, "Agendar". A produtora manda para a revisão da gestão.',
+      'Publicar vários cortes de uma vez: Conteúdo > Cortes, "Prontos para postar" (dá para filtrar por episódio e ordenar), "Selecionar", marque os cortes e toque em "Publicar". Escolha as redes, o dia de início, a janela do dia (ex.: das 08:00 às 22:00), quantos por dia e quantos vão ao Instagram como Reel de teste. A agenda aparece para conferir: dá para mudar o horário de um corte e marcar ou desmarcar o Reel de teste. Depois, "Agendar". Quem não tem "Publicar direto e aprovar posts" na função manda para a revisão da gestão.',
       'Capas de vários cortes: com os cortes marcados, "Capas e textos" abre uma linha por corte para escolher a capa e reescrever o texto. "Sugerir textos para todos" pede 3 opções à IA para cada um. Ao salvar, o texto novo vira uma capa nova sobre o mesmo quadro do vídeo e fica escolhida.',
       'Chamada no fim da legenda, por rede: na janela de publicar, "Chamada no fim da legenda, por rede" mostra a chamada de cada rede (YouTube: inscreva-se; Instagram: siga o perfil; TikTok: segue; LinkedIn: siga, com motivo profissional). A IA escreve uma para cada corte; sem ela, entra uma padrão da rede. Dá para editar, apagar a de uma rede ou desmarcar "Terminar a legenda com a chamada da rede". A legenda em si não leva a chamada.',
       'Botão "Sugerir com IA" embaixo do texto da capa, do título e da legenda dos cortes, do Novo post e do título/descrição do YouTube: atalhos (outras opções, mais curto, em pergunta, frase do convidado, com número, mais sério, mais leve, com hashtags na legenda) ou um pedido livre. Vêm 3 opções; tocar aplica e "Desfazer" volta.',
@@ -278,10 +308,11 @@ const TOPICS = [
     ],
   },
   {
-    key: 'calendario', title: 'Calendário e Google Agenda', words: ['calendário', 'calendario', 'agenda', 'google agenda', 'google', 'convite da gravação', 'visualização', 'visualizacao'],
+    key: 'calendario', title: 'Calendário e Google Agenda', words: ['calendário', 'calendario', 'agenda', 'ajustar agenda', 'trocar episódio de data', 'data de estreia', 'google agenda', 'google', 'convite da gravação', 'visualização', 'visualizacao'],
     where: '/calendario', perm: 'calendar.read',
     steps: [
       'O Calendário reúne tudo que tem data (gravações, lembretes, tarefas com hora, publicações, posts, contas e parcerias), com filtros por tipo e responsável e visualizações salvas.',
+      'Para mudar a data de estreia de vários episódios, use "Ajustar agenda" no Calendário: arraste para outro dia ou use "Mudar data"; sobre outro episódio, escolha trocar os dois ou encaixar e empurrar os seguintes. Nada muda até "Revisar e salvar". Os posts já agendados continuam nos mesmos dias: a tela avisa ao mover.',
       'A integração com o Google Agenda (Integrações) envia o que a gestão escolher para a agenda do Pulso (gravações, lembretes, posts e outros tipos; os que têm horário pedem uma duração). O convite da gravação ao e-mail do convidado é opcional (vem desligado).',
       'Pelo assistente: "calendario" lista o que há nos próximos dias.',
     ],
@@ -310,7 +341,7 @@ const TOPICS = [
     key: 'social', title: 'Social e conteúdo', words: ['social', 'redes', 'post', 'publicação', 'instagram', 'ideias', 'insights', 'automação', 'automacao', 'corte', 'cortes', 'conteúdo', 'conteudo', 'carrossel', 'story'],
     where: '/social', perm: 'social.read',
     steps: [
-      'Social: publicações (a produtora pede e a gestão aprova), novo post, ideias por episódio (IA), insights e automações de comentários e directs. Conteúdo (cortes) guarda os cortes enviados, com título, legenda e capas sugeridos.',
+      'Social: publicações (quem não tem "Publicar direto e aprovar posts" na função pede, e a gestão aprova), novo post, ideias por episódio (IA), insights e automações de comentários e directs. Conteúdo (cortes) guarda os cortes enviados, com título, legenda e capas sugeridos.',
       'No Instagram (Reels, post e carrossel) dá para convidar até 3 perfis para collab e marcar pessoas na janela de publicar: busca com sugestões (o convidado do episódio já vem no collab); em foto, toque na imagem para posicionar a marcação. Stories não têm collab.',
       'As publicações saem pelo Upload-Post, pela Zernio ou pela Outstand: a gestão escolhe em Integrações > Redes sociais (e testa a conexão). Ali também liga ou desliga a publicação de verdade de cada um (no modo de teste o pedido é montado, mas nada sai). Cada publicação é acompanhada por onde saiu. Insights, comentários, directs e automações são do Upload-Post.',
       'Cada rede pode sair por um provedor diferente: em Integrações > "Cada rede por um provedor" a gestão manda, por exemplo, o X pela Zernio e o resto pela Outstand. A publicação para várias redes é dividida sozinha. O painel vigia as contas a cada 15 minutos: conta desconectada ou que precisa reconectar aparece em "Contas das redes" (Integrações), em um alerta nas telas do Social e como aviso para a gestão; reconecta-se no painel do provedor e "Verificar agora" confere na hora.',
@@ -347,6 +378,7 @@ const TOPICS = [
       'Abra o corte e clique em publicar. Com o Instagram marcado, marque "Reel de teste" no bloco do Instagram.',
       'Escolha como liberar para os seguidores: "Libera sozinho se for bem" (o Instagram decide nas primeiras 72 horas) ou "Eu libero no app".',
       'Reel de teste não aceita collab: com a opção marcada, o collab sai do formulário.',
+      'Os vídeos da categoria Cortes de teste já vêm com "Reel de teste" marcado na janela de publicar, no Novo post, no Publicar em massa e na Agenda da semana (dá para desmarcar). Outra categoria pode fazer o mesmo: Gestão > Sistema > Categorias > Regras > No Instagram > Reel de teste. Na agenda, o "Reel de teste por dia" conta só os outros cortes.',
       'Depois de publicado, a marca "Reel de teste" aparece na publicação, na lista de publicações, no corte e no quadro do Conteúdo. Para mostrar aos seguidores, abra o Reel no app do Instagram e escolha compartilhar com os seguidores.',
     ],
   },
@@ -366,7 +398,7 @@ const TOPICS = [
     steps: [
       'Quando o convidado é marcado como gravado, o episódio ganha um link para o estúdio subir o material da gravação. Ele aparece no próximo passo do convidado ("Copiar link do estúdio") e na aba Material do episódio.',
       'Copie o link e mande ao estúdio pelo WhatsApp (ou use "Mandar no WhatsApp", se o número do estúdio estiver em Gestão > WhatsApp dos convites). O estúdio abre sem login, arrasta as pastas ou os arquivos e espera subir; se a internet cair, continua de onde parou.',
-      'No fim, o estúdio clica "Terminei o envio": o link fecha e a equipe recebe o aviso. O material aparece na aba Material, com a marca "estúdio".',
+      'No fim, o estúdio clica "Terminei o envio": o link fecha e a equipe recebe o aviso. Se o estúdio esquecer, o sistema dá o material como recebido depois de 2 horas sem nada subindo (com tudo inteiro) e avisa do mesmo jeito. A equipe também pode usar "Marcar como recebido" no cartão do link. O material aparece na aba Material, com a marca "estúdio".',
       'Precisa de mais material? "Pedir reenvio" na aba Material gera um link novo (o antigo deixa de funcionar); o que já chegou continua. O link também fecha sozinho depois de 7 dias sem uso.',
       'Para organizar, use o lápis de cada arquivo: muda o tipo (vídeo bruto, áudio, bastidores, foto, outro) e o rótulo (ex.: Câmera 2).',
     ],

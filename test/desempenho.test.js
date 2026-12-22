@@ -77,7 +77,7 @@ describe('desempenho: sem N+1, leitura repetida uma vez por página, índices e 
     let created;
     const qs = await countQueries(async () => { created = await send(); });
     assert.equal(created.length, 3);
-    assert.equal(qs.filter((q) => q.startsWith('INSERT INTO notifications')).length, 1);
+    assert.equal(qs.filter((q) => /INSERT INTO notifications/.test(q)).length, 1, 'uma instrução só (o WITH antes do INSERT lê o estado anterior na mesma instrução)');
     assert.equal((await send()).length, 0, 'a chave de deduplicação segura a segunda vez');
   });
 

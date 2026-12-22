@@ -7,7 +7,7 @@
     <% if (aiOn) { %><button class="btn" type="button" data-cover-ai-all><%- icon('sparkles', 16) %> Sugerir textos para todos</button><% } %>
   </div>
 </div>
-<p class="lead">Escolha a capa de cada corte. Para trocar o texto, escreva o novo: ao salvar, o sistema monta uma capa nova com ele, sobre o mesmo quadro do vídeo, e ela fica escolhida.</p>
+<p class="lead">Escolha a capa de cada corte. Para trocar o texto, escreva o novo: ao salvar, o sistema monta uma capa nova com ele, sobre a mesma imagem, e ela fica escolhida. Para trocar a imagem, use <strong>Trocar a imagem</strong> e escolha um quadro do vídeo ou uma fotografia da gravação.</p>
 <p class="small muted" data-cover-ai-status role="status" aria-live="polite"></p>
 
 <form method="post" action="/conteudo/capas-em-lote" data-busy="Salvando as capas…" data-cover-batch>
@@ -29,6 +29,12 @@
         <% if (v.spec && v.spec.model && coverModels[v.spec.model]) { %><span class="mono small muted cover-model"><%= coverModels[v.spec.model].name %></span><% } %>
       </label>
       <% }) %>
+      <% if (c.photoCover) { %>
+      <div class="bulk-cover-photo">
+        <button class="btn sm" type="button" data-ajustar-open="/capas/<%= c.photoCover.id %>/ajustar" data-ajustar-tab="foto" data-ajustar-stay="<%= c.id %>"><%- icon('image', 14) %> Trocar a imagem</button>
+        <span class="small muted" data-photo-note="<%= c.id %>" role="status" aria-live="polite">Quadro do vídeo ou fotografia da gravação</span>
+      </div>
+      <% } %>
     </div>
     <div class="stack">
       <input type="hidden" name="antes_<%= c.id %>" value="<%= c.text %>">
@@ -42,5 +48,9 @@
   <div class="row top-gap"><button class="btn primary" type="submit">Salvar as capas</button><a class="btn ghost" href="<%= backHref %>">Cancelar</a></div>
 </form>
 <%- include('../partials/ai-assist') %>
+<%- include('../partials/cover-adjust') %>
+<script src="/static/design/engine.js?v=<%= assetV %>" defer></script>
+<script src="/static/design/models.js?v=<%= assetV %>" defer></script>
+<script src="/static/capas.js?v=<%= assetV %>" defer></script>
 <script src="/static/capaslote.js?v=<%= assetV %>" defer></script>
 <%- include('../partials/foot') %>

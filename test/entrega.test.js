@@ -31,7 +31,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     h.b2Store.set(key, { body: Buffer.alloc(bytes, 7), contentType: 'video/mp4' });
     return (await q("INSERT INTO episode_clips (title, source, status, episode_id, storage_key, size_bytes, content_type, width, height, duration_ms) VALUES ('Corte', 'upload', 'pronto', $1, $2, $3, 'video/mp4', 1080, 1920, $4) RETURNING *", [ep.id, key, bytes, durationMs]))[0];
   };
-  const notes = (titleLike) => q("SELECT n.title, n.body, u.name FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.title LIKE $1 ORDER BY n.id", [titleLike]);
+  const notes = (titleLike) => q("SELECT n.title, n.body, n.read_at, u.name FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.title LIKE $1 ORDER BY n.id", [titleLike]);
 
   before(async () => {
     await h.resetDb(); app = await h.startServer();
@@ -108,7 +108,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     assert.match(pub.error, /parou de entregar o arquivo em 0,0 MB de 0,0 MB: terminated \(UND_ERR_SOCKET: other side closed\)/);
     const [att] = await publishing.attemptsOf(pub.id);
     assert.equal(att.trigger, 'agora'); assert.ok(att.finished_at); assert.match(att.error, /parou de entregar/);
-    assert.equal((await notes('Tentando de novo:%')).length, 1, 'quem pediu sabe que vai tentar de novo (um aviso só)');
+    assert.equal((await notes('Tentando de novo:%')).length, 0, 'nova tentativa automática não vai para o sino (a publicação mostra)');
     // antes da hora, a rotina não mexe
     await publishing.tick(); assert.equal(posts('outstand').length, 0);
     // o Backblaze volta a entregar o arquivo inteiro; a hora chega
@@ -130,8 +130,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     assert.deepEqual(list.map((a) => a.trigger), ['automatico', 'agora']);
     assert.ok(list[0].outcome.every((x) => x.ok));
     assert.equal(list[0].media.files[0].onde, 'outstand');
-    const [pubNote] = await notes('Publicado:%');
-    assert.match(pubNote.body, /depois de 2 tentativas/);
+    assert.equal((await notes('Publicado:%')).length, 0, '"Publicado" é aviso na tela de quem pediu, não do sino');
   });
 
   it('o editor envia o vídeo de novo: enquanto o corte processa a publicação espera, e depois sai com o arquivo novo', async () => {
@@ -205,12 +204,33 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     assert.equal(ig.code, 'conta'); assert.equal(ig.action, true); assert.match(ig.hint, /precisa ser reconectada em Integrações/);
     let n = await notes('Precisa de ação: Conta vencida');
     assert.deepEqual(n.map((x) => x.name).sort(), ['admin', 'gestao', 'prod'], 'quem pediu e a gestão');
-    // reenviar na mão e falhar do mesmo jeito não repete o aviso
+    // reenviar na mão tira o aviso do sino; falhar do mesmo jeito reabre o mesmo aviso (não cria outro)
     const again = await publishing.retry(pub.id);
+    n = await notes('Precisa de ação: Conta vencida');
+    assert.ok(n.every((x) => x.read_at), 'reenviou: o aviso sai do sino enquanto tenta');
     setO(again.request_id, { instagram: ['failed', 'Access token has expired'] });
     await publishing.refresh(pub.id);
     n = await notes('Precisa de ação: Conta vencida');
-    assert.equal(n.length, 3);
+    assert.equal(n.length, 3, 'um aviso por pessoa, mesmo falhando de novo');
+    assert.ok(n.every((x) => !x.read_at), 'falhou de novo: volta a ficar não lido');
+    assert.match(n[0].body, /^Instagram: .*reconectada/);
+  });
+
+  it('a mesma publicação falhando em duas redes vira um aviso só, com as duas, e sai do sino quando o post sai', async () => {
+    const clip = await mkClip('pp/cortes/7/video-d2.mp4');
+    const pub = await publishing.create({ clipId: clip.id, platforms: ['instagram', 'tiktok'], title: 'Duas contas', description: 'L', userId: u.prod.id });
+    setO(pub.request_id, { instagram: ['failed', 'Access token has expired'], tiktok: ['failed', 'Access token has expired'] });
+    await publishing.refresh(pub.id);
+    let n = await notes('Precisa de ação: Duas contas');
+    assert.equal(n.length, 3, 'um por pessoa, não um por rede');
+    assert.match(n[0].body, /Instagram: .* · TikTok: /);
+    // resolvido: reenviou e saiu, e o aviso sai do sino sozinho
+    const again = await publishing.retry(pub.id);
+    setO(again.request_id, { instagram: ['published'], tiktok: ['published'] });
+    await publishing.refresh(pub.id);
+    assert.equal((await pubRow(pub.id)).status, 'publicado');
+    n = await notes('Precisa de ação: Duas contas');
+    assert.ok(n.length === 3 && n.every((x) => x.read_at), 'post no ar: ninguém fica com o aviso pendente');
   });
 
   it('tentativas esgotadas param e pedem ação (sem insistir para sempre)', async () => {
@@ -328,7 +348,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     } finally { st.ttMax = 600; }
   });
 
-  it('agendado com o arquivo ilegível: a conferência antes do horário avisa a equipe com antecedência (uma vez por dia)', async () => {
+  it('agendado com o arquivo ilegível: a conferência antes do horário avisa a equipe com antecedência (uma vez por publicação)', async () => {
     const key = 'pp/cortes/12/video-j.mp4';
     const clip = await mkClip(key);
     st.broken.set(key, 500);
@@ -458,6 +478,64 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     p = await pubRow(pub.id);
     assert.deepEqual(p.platforms, ['instagram', 'facebook', 'threads']);
     assert.equal(p.options.texts.threads, undefined, 'mesmo texto da publicação: sem texto próprio');
+  });
+
+  // Incidente de 03 a 13/12/2026: o X ficava 24 h "em envio" na Zernio (sem saldo) e havia de 27 a 60 posts em andamento ao mesmo
+  // tempo; a rotina consultava sempre os mesmos 20 (os de id menor) e os mais novos nunca eram consultados. Depois de 48 h viravam
+  // "o provedor não respondeu" em todas as redes, mas tinham saído (os da Valeska, EP.025): a equipe reagendou cortes que já estavam no ar.
+  const mkRunning = async (title, { netStatus, platforms = ['instagram'], provider = 'outstand', startedAgo = '5 minutes' }) => {
+    st.seq += 1;
+    const id = provider === 'zernio' ? `zp${st.seq}` : `op${st.seq}`;
+    if (provider === 'zernio') st.zPosts[id] = { _id: id, status: 'scheduled', platforms: platforms.map((p) => ({ platform: p === 'x' ? 'twitter' : p, accountId: 'ZX1', status: netStatus })) };
+    else {
+      st.oPosts[id] = {
+        id, scheduled: true,
+        socialAccounts: platforms.map((network) => {
+          const [status, error = null] = [].concat(typeof netStatus === 'string' ? netStatus : netStatus[network]); // 'pending' ou ['failed', 'motivo']
+          const live = status === 'published';
+          return { id: `${network}-acc`, network, username: 'podcastpulso', status, error: status === 'failed' ? error : null, platformPostId: live ? `${network}-${id}` : null, platformPostUrl: live ? `https://www.instagram.com/reel/${id}/` : null };
+        }),
+      };
+    }
+    const pending = platforms.map((platform) => ({ platform, ok: false, skipped: false, status: 'processing', url: null, error: null, provider, ref: id })); // o que o provedor devolve ao criar o post
+    const [p] = await q(`INSERT INTO episode_publications (episode_id, platforms, title, status, media, provider, request_id, options, results, updated_at)
+      VALUES ($1, $2, $3, 'enviando', 'video', $4, $5, $6, $7, now() - interval '1 minute') RETURNING *`,
+    [ep.id, platforms, title, provider, id, JSON.stringify({ parts: [{ provider, request_id: id, platforms }] }), JSON.stringify(pending)]);
+    await q(`INSERT INTO publication_attempts (publication_id, trigger, platforms, started_at, refs) VALUES ($1, 'agendado', $2, now() - $3::interval, $4)`,
+      [p.id, platforms, startedAgo, JSON.stringify([{ provider, request_id: id }])]);
+    return p;
+  };
+
+  it('mais de 20 posts em andamento: a rotina consulta todos em rodízio, e o mais novo não fica esquecido', async () => {
+    const waiting = []; for (let i = 0; i < 22; i += 1) waiting.push(await mkRunning(`Rodízio esperando ${i}`, { netStatus: 'pending' }));
+    const out = []; for (let i = 0; i < 3; i += 1) out.push(await mkRunning(`Rodízio saiu ${i}`, { netStatus: 'published' }));
+    const thirtySecondsPass = () => h.db.query("UPDATE episode_publications SET updated_at = updated_at - interval '30 seconds' WHERE status = 'enviando'");
+    for (let t = 0; t < 3; t += 1) { await publishing.tick(); await thirtySecondsPass(); }
+    for (const p of out) {
+      const now = await pubRow(p.id);
+      assert.equal(now.status, 'publicado', `${p.title}: saiu, mesmo com 22 mais antigos esperando a rede`);
+      assert.match(now.results[0].url, /^https:\/\/www\.instagram\.com\/reel\//);
+    }
+    assert.ok((await pubRow(waiting[21].id)).status === 'enviando', 'o que a rede ainda não fechou continua em andamento');
+    await q("DELETE FROM episode_publications WHERE title LIKE 'Rodízio %'");
+  });
+
+  it('48 h sem fechar: antes de desistir, pergunta ao provedor; o que saiu fica no ar com o link e o que falhou leva o motivo real', async () => {
+    const tiktokLimit = 'TikTok API error (spam_risk_too_many_posts): This TikTok creator has made too many posts via OpenAPI in the last 24 hours.';
+    const old = await mkRunning('Esquecido 48 h', { platforms: ['instagram', 'tiktok'], netStatus: { instagram: ['published'], tiktok: ['failed', tiktokLimit] }, startedAgo: '49 hours' });
+    const stillOpen = await mkRunning('X sem fechar 48 h', { provider: 'zernio', platforms: ['x'], netStatus: 'pending', startedAgo: '49 hours' });
+    await publishing.giveUpSilent();
+    const p = await pubRow(old.id);
+    const ig = p.results.find((r) => r.platform === 'instagram'); const tt = p.results.find((r) => r.platform === 'tiktok');
+    assert.equal(ig?.ok, true, 'o Instagram saiu: fica no ar');
+    assert.match(ig.url, /^https:\/\/www\.instagram\.com\/reel\//);
+    assert.equal(tt.code, 'tiktok_limite_diario', 'o TikTok leva o motivo que a rede deu, não "sem resposta"');
+    assert.ok(!p.results.some((r) => r.code === 'sem_resposta'));
+    assert.equal(p.status, 'parcial');
+    const x = await pubRow(stillOpen.id);
+    assert.equal(x.status, 'erro', 'a rede que ainda não fechou depois de 2 dias pede ação');
+    assert.equal(x.results[0].code, 'sem_resposta');
+    assert.match(x.results[0].error, /ainda não confirmou/, 'a frase diz o que houve: o provedor foi consultado e o post ainda não fechou');
   });
 
   it('cada resposta que já vimos vira um código, a frase certa e a decisão certa (tentar de novo ou pedir ação)', () => {

@@ -164,6 +164,7 @@ async function fetchPost(post, mine) {
   try {
     const list = await require('./outstand').listComments({ postRef: post.post_ref, network: post.network });
     await ingest(post, list, mine[post.network]);
+    if (post.publication_id) await settlePost(post.publication_id); // respondido direto no app da rede: o "precisa de você" deixa de valer
     return { read: list.length };
   } catch (err) { return { read: 0, error: err.message }; }
 }
@@ -375,16 +376,21 @@ jobs.register('comentarios_ia', async (job) => {
   return classifyPublication(job.ref_id);
 });
 
-// Avisos para gestão e produtora: comentário que precisa de alguém (um aviso por lote) e respostas esperando aprovação (um por dia).
+// Avisos para gestão e produtora: comentário que precisa de alguém e respostas esperando aprovação (um por dia).
+// O "precisa de você" é um aviso por post e por dia, com a conta de quantos esperam: antes era um por lote lido (o mesmo post
+// chegava a avisar 6 vezes). Some do sino quando a equipe cuida de todos (settleTeam).
 async function warnTeam(post, needTeam, proposed) {
   const { notify } = require('./notify');
   if (needTeam.length) {
     const first = needTeam[0];
+    const { rows: [{ n }] } = await db.query("SELECT count(*)::int AS n FROM social_comments WHERE publication_id = $1 AND status = 'equipe'", [post.id]);
+    const total = Math.max(needTeam.length, n);
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
     await notify({
       type: 'redes', broadcast: true,
-      title: needTeam.length === 1 ? `Comentário precisa de você · ${post.title || 'post'}` : `${needTeam.length} comentários precisam de você · ${post.title || 'post'}`,
+      title: total === 1 ? `Comentário precisa de você · ${post.title || 'post'}` : `${total} comentários precisam de você · ${post.title || 'post'}`,
       body: `@${first.author_username || 'alguém'}: ${String(first.text).slice(0, 180)}`, url: '/social/comentarios?vista=equipe',
-      dedupe: `redes-equipe:${first.id}`, entity: { type: 'publication', id: post.id }, topic: 'comentarios-equipe',
+      dedupe: `redes-equipe:${post.id}:${day}`, merge: 'reopen', entity: { type: 'publication', id: post.id }, topic: 'comentarios-equipe',
     });
   }
   if (proposed) {
@@ -614,24 +620,47 @@ function estimate(rows, c, { now = new Date(), nextAt = null } = {}) {
 
 // ---------------------------------------------------------------- ações da equipe
 const ACTIONABLE = ['proposta', 'equipe', 'erro'];
+// A equipe cuidou de comentários destes posts: o "precisa de você" do post sai do sino quando não sobra nenhum esperando por alguém.
+async function settlePost(pubId) {
+  const { rows: [left] } = await db.query("SELECT 1 FROM social_comments WHERE publication_id = $1 AND status = 'equipe' LIMIT 1", [pubId]);
+  if (!left) await require('./notify').clearTopics({ entity: { type: 'publication', id: pubId }, topics: ['comentarios-equipe'] }).catch(() => {});
+}
+async function settleTeam(commentIds) {
+  const ids = [].concat(commentIds || []).map(Number).filter(Number.isInteger);
+  if (!ids.length) return;
+  const { rows } = await db.query('SELECT DISTINCT publication_id AS id FROM social_comments WHERE id = ANY($1::bigint[]) AND publication_id IS NOT NULL', [ids]);
+  for (const r of rows) await settlePost(r.id);
+}
 async function approve(ids, userId) {
   const { rowCount } = await db.query(
     `UPDATE social_comments SET status = 'aprovada', decided_by = $2, decided_at = now(), error = NULL, attempts = 0, updated_at = now(),
         dm_status = CASE WHEN dm_status = 'proposta' THEN 'aprovada' ELSE dm_status END
       WHERE id = ANY($1::bigint[]) AND status = ANY($3) AND coalesce(reply_text, '') <> ''`, [ids, userId, ACTIONABLE]);
+  if (rowCount) await settleTeam(ids);
   return rowCount;
 }
-async function approveAll({ userId, pubId = null }) {
-  const { rows } = await db.query(`SELECT id FROM social_comments WHERE status = 'proposta' ${pubId ? 'AND publication_id = $1' : ''}`, pubId ? [pubId] : []);
+// Os comentários do recorte da tela (post e projetos escolhidos), para "Aprovar todas" e "Tentar de novo todas" mexerem só no que a
+// pessoa está vendo e contando (antes, aprovava também as de outros projetos).
+const scoped = (pubId, pids) => ({
+  from: `social_comments c LEFT JOIN episode_publications p ON p.id = c.publication_id LEFT JOIN episode_clips cl ON cl.id = p.clip_id
+          LEFT JOIN episodes e ON e.id = coalesce(p.episode_id, cl.episode_id)`,
+  where: `${pubId ? ' AND c.publication_id = $1' : ''}${inProject(pids)}`, args: pubId ? [pubId] : [],
+});
+async function approveAll({ userId, pubId = null, pids = null }) {
+  const q = scoped(pubId, pids);
+  const { rows } = await db.query(`SELECT c.id FROM ${q.from} WHERE c.status = 'proposta'${q.where}`, q.args);
   return approve(rows.map((r) => r.id), userId);
 }
 // "Tentar de novo" em massa: toda resposta que deu erro (com o texto pronto) volta para a fila, e o direct que deu erro também
 // (o envio da resposta e o do direct são separados). Devolve { replies, dms }.
-async function retryAll({ userId, pubId = null }) {
-  const where = pubId ? 'AND publication_id = $1' : ''; const args = pubId ? [pubId] : [];
-  const { rows } = await db.query(`SELECT id FROM social_comments WHERE status = 'erro' AND coalesce(reply_text, '') <> '' ${where}`, args);
+async function retryAll({ userId, pubId = null, pids = null }) {
+  const q = scoped(pubId, pids);
+  const { rows } = await db.query(`SELECT c.id FROM ${q.from} WHERE c.status = 'erro' AND coalesce(c.reply_text, '') <> ''${q.where}`, q.args);
   const replies = rows.length ? await approve(rows.map((r) => r.id), userId) : 0;
-  const { rowCount: dms } = await db.query(`UPDATE social_comments SET dm_status = 'aprovada', dm_error = NULL WHERE dm_status = 'erro' AND coalesce(dm_text, '') <> '' ${where}`, args);
+  const { rows: dmRows } = await db.query(`SELECT c.id FROM ${q.from} WHERE c.dm_status = 'erro' AND coalesce(c.dm_text, '') <> ''${q.where}`, q.args);
+  const { rowCount: dms } = dmRows.length
+    ? await db.query("UPDATE social_comments SET dm_status = 'aprovada', dm_error = NULL WHERE id = ANY($1::bigint[]) AND dm_status = 'erro'", [dmRows.map((r) => r.id)])
+    : { rowCount: 0 };
   return { replies, dms };
 }
 // Texto escrito (ou editado) por alguém: vai para a fila. Só emoji = reação.
@@ -652,6 +681,7 @@ async function setReply(id, text, userId, { dm } = {}) {
     `UPDATE social_comments SET reply_text = $2, action = $3, status = 'aprovada', decided_by = $4, decided_at = now(), error = NULL, attempts = 0, updated_at = now(),
         dm_text = $5, dm_status = $6, dm_error = NULL
       WHERE id = $1 AND status IN ('proposta','equipe','erro','aprovada','ignorada')`, [id, t, action, userId, dmText, dmStatus]);
+  if (rowCount) await settleTeam([id]);
   return rowCount ? { ok: true } : { error: 'Este comentário já foi respondido.' };
 }
 // Tira só o direct (a resposta pública continua).
@@ -660,6 +690,7 @@ async function skip(id, userId) {
   const { rowCount } = await db.query(
     `UPDATE social_comments SET status = 'ignorada', dm_status = CASE WHEN dm_status IN ('proposta','aprovada','erro') THEN 'pulada' ELSE dm_status END, reason = coalesce(nullif(reason, ''), 'Sem resposta'), decided_by = $2, decided_at = now(), updated_at = now()
       WHERE id = $1 AND status IN ('proposta','equipe','erro','aprovada')`, [id, userId]);
+  if (rowCount) await settleTeam([id]);
   return rowCount;
 }
 const unqueue = (id) => db.query("UPDATE social_comments SET status = 'proposta', updated_at = now() WHERE id = $1 AND status = 'aprovada'", [id]).then((r) => r.rowCount);

@@ -93,7 +93,8 @@ describe('Respostas por IA: convite para seguir e direct com a comunidade (Insta
   it('o direct sai depois da resposta pública, no ritmo do dia, com o link e o id de quem comentou', async () => {
     await as.prod.act('/social/comentarios/aprovar-todas', {}, { from: '/social/comentarios' });
     await R.setConfig({ mode: 'aprovar', per_hour: '60', from: '0', to: '24', dm_on: '1', dm_per_day: '2', invite_on: '1' });
-    const t0 = Date.parse('2026-11-20T15:00:00Z');
+    // relativo a hoje: data fixa sai do limite de um direct por pessoa a cada 30 dias e quebra o teste mais tarde
+    const t0 = Date.parse(`${new Date(Date.now() - 5 * 86400_000).toISOString().slice(0, 10)}T15:00:00Z`);
     assert.equal((await R.dmTick({ now: new Date(t0) })).reason, 'sem link da comunidade');
     await require('../src/services/commentAutomation').setLinks({ whatsapp_community: 'https://chat.whatsapp.com/pulso' });
     assert.equal((await R.dmTick({ now: new Date(t0) })).reason, 'fila vazia', 'antes da resposta pública, o direct espera');

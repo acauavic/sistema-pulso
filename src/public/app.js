@@ -48,14 +48,14 @@
   });
 
   // envio que demora (publicar, reenviar: o vídeo sobe antes para o provedor): <form data-busy="Enviando…"> mostra o andamento no
-  // botão e trava o formulário, para o clique não se repetir. Os botões são travados depois do envio montado (o clicado leva o valor).
+  // botão e trava o formulário, para o clique não se repetir (data-busy="" só trava: botão que é só ícone). Os botões são travados depois do envio montado (o clicado leva o valor).
   document.addEventListener('submit', (e) => {
     const form = e.target;
     if (e.defaultPrevented || !form.matches || !form.matches('form[data-busy]')) return;
     if (form.dataset.sent) { e.preventDefault(); return; }
     form.dataset.sent = '1'; form.setAttribute('aria-busy', 'true');
     const btn = e.submitter && form.contains(e.submitter) ? e.submitter : form.querySelector('button[type=submit], button:not([type])');
-    if (btn) { btn.idleNodes = [...btn.childNodes]; btn.textContent = form.dataset.busy; }
+    if (btn && form.dataset.busy) { btn.idleNodes = [...btn.childNodes]; btn.textContent = form.dataset.busy; }
     setTimeout(() => form.querySelectorAll('button').forEach((b) => { b.disabled = true; }), 0);
   });
   // voltar pelo navegador (página guardada): o formulário volta a funcionar
@@ -638,3 +638,21 @@ document.addEventListener('click', (e) => {
   btn.textContent = original ? 'Ver na versão leve' : 'Ver no original';
   const label = btn.parentElement.querySelector('[data-video-label]'); if (label) label.textContent = original ? 'Original' : 'Versão leve · 720p';
 });
+
+// Celular: o botão do assistente sai do caminho enquanto a pessoa rola para baixo (cobria abas e itens de lista) e volta ao
+// subir ou ao chegar ao fim da página. Só esconde depois do primeiro pedaço da tela.
+(() => {
+  const fab = document.querySelector('.assist-fab'); if (!fab) return;
+  const narrow = window.matchMedia('(max-width: 860px)');
+  let last = window.scrollY; let ticking = false;
+  const update = () => {
+    ticking = false;
+    const y = window.scrollY; const dy = y - last;
+    if (Math.abs(dy) < 8) return;
+    const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+    const away = narrow.matches && dy > 0 && y > 120 && !atEnd && fab.getAttribute('aria-expanded') !== 'true';
+    document.documentElement.classList.toggle('fab-away', away);
+    last = y;
+  };
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+})();

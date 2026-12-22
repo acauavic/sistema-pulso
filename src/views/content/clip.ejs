@@ -28,12 +28,20 @@
     <span class="kicker"><%= clip.title %> · <%= episode ? epLabel(episode) : 'sem episódio ainda' %></span>
     <h1><%= clip.post_title || clip.title %> <span class="badge <%= ST[0] %>" data-clip-badge><%= ST[1] %></span> <%- include('../partials/project-tag', { id: clip.project_id }) %></h1>
     <p class="handle muted"><%= clip.duration_ms ? fmt.formatClock(clip.duration_ms) : '—' %><%= formats.label ? ' · ' + formats.label.toUpperCase() : '' %><%= clip.width ? ' · ' + clip.width + '×' + clip.height : '' %><%= clip.size_bytes ? ' · ' + fmt.formatBytes(clip.size_bytes) : '' %><%= clip.filename ? ' · ' + clip.filename : '' %></p>
-    <p class="clip-category small"><span class="mono muted">CATEGORIA</span> <span class="badge b-gray"><%= (K[clip.video_type] && K[clip.video_type].label) || clip.video_type %></span><% if (perm.cut) { %> <button class="link small" type="button" data-modal-open="modal-categoria">mudar</button><% } %></p>
+    <p class="clip-category small" id="categoria"><span class="mono muted">CATEGORIA</span> <span class="badge b-gray"><%= (K[clip.video_type] && K[clip.video_type].label) || clip.video_type %></span><% if (clip.video_type_by === 'sistema') { %> <span class="mono small warn-text">ESCOLHIDA PELO SISTEMA<%= clip.video_type_reason ? ' · ' + clip.video_type_reason.toUpperCase() : '' %></span><% if (perm.cut) { %> <form method="post" action="/cortes/<%= clip.id %>/categoria" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="video_type" value="<%= clip.video_type %>"><button class="link small" type="submit">confirmar</button></form><% } %><% } %><% if (perm.cut) { %> <button class="link small" type="button" data-modal-open="modal-categoria" aria-label="Mudar a categoria do vídeo">mudar</button><% } %></p>
   </div>
   <div class="row">
     <a class="btn ghost" href="/conteudo<%= episode ? '?episodio=' + episode.id : '' %>" data-back-memory><%- icon('arrow-left') %> <span data-back-label>Conteúdo</span></a>
     <% if (episode) { %><a class="btn" href="/episodios/<%= episode.id %>">Episódio</a><% } %>
-    <% if (ready) { %><a class="btn" href="/cortes/<%= clip.id %>/video?baixar=1"><%- icon('download') %> Baixar</a><% } %>
+    <% if (ready) { %><a class="btn" href="/cortes/<%= clip.id %>/video?baixar=1" aria-label="Baixar o vídeo"><%- icon('download') %> <span class="lbl-desk">Baixar</span></a><% } %>
+    <% if (perm.cut) { /* destrutivo e raro: fica no menu da linha, longe de "Refazer a leitura" */ %>
+    <details class="row-menu">
+      <summary class="btn icon-only" aria-label="Mais ações"><%- icon('ellipsis') %></summary>
+      <div class="row-menu-list">
+        <form method="post" action="/cortes/<%= clip.id %>/excluir" data-confirm="Mandar este corte para a lixeira? Fica 15 dias lá, com as capas e o vídeo, e dá para restaurar."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link danger-link" type="submit"><%- icon('trash-2', 14) %> Mandar para a lixeira</button></form>
+      </div>
+    </details>
+    <% } %>
   </div>
 </div>
 
@@ -181,7 +189,7 @@
           <p class="field-help m-0"><%= formats.ruled ? 'Já marcadas pela regra da categoria ' + ((K[clip.video_type] && K[clip.video_type].label) || '') + '. As outras continuam disponíveis.' : 'As de sempre. A gestão define as redes de cada categoria em Gestão > Categorias.' %><%= formats.format === 'horizontal' ? ' Corte horizontal: no YouTube vai como vídeo normal' + (formats.wideCover ? ', com a capa 16:9' : '') + '; no Facebook, como vídeo.' : '' %></p>
         </fieldset>
         <% if (formats.mismatch) { %><p class="notice small m-0"><%= formats.mismatch %> Dá para publicar mesmo assim.</p><% } %>
-        <%- include('../partials/ig-people', { episodeId: clip.episode_id, photo: false, videoTags }) %>
+        <%- include('../partials/ig-people', { episodeId: clip.episode_id, photo: false, videoTags, trialDefault: formats.igTrial ? 'auto' : null }) %>
         <label>Título <small class="counter" data-counter-for="pub_title" data-max="<%= L.LIMITS.shorts.title.max %>" data-ideal="<%= L.LIMITS.shorts.title.ideal %>"></small><input type="text" id="pub_title" name="title" data-ai="titulo" data-ai-clip="<%= clip.id %>" value="<%= clip.post_title || '' %>" maxlength="100" required placeholder="O gancho do corte (use Sugerir com IA)"></label>
         <label>Legenda <small class="counter" data-counter-for="pub_desc" data-max="<%= L.LIMITS.instagram.caption %>"></small><textarea id="pub_desc" name="description" data-ai="descricao" data-ai-clip="<%= clip.id %>" rows="5"><%= clip.caption || '' %></textarea></label>
         <%- include('../partials/cta-fields', { ctas: ctas, nets: boxes.map(function (b) { return { key: b.key, label: UP[b.key].label }; }) }) %>
@@ -220,14 +228,11 @@
     </section>
     <% } %>
 
-    <% if (perm.cut) { %>
+    <% if (perm.cut && (clip.status === 'pronto' || clip.status === 'erro')) { %>
     <section class="card">
       <h2>Ações</h2>
       <div class="row">
-        <% if (clip.status === 'pronto' || clip.status === 'erro') { %>
         <form method="post" action="/cortes/<%= clip.id %>/reprocessar" class="inline" data-confirm="Refazer a leitura? A IA lê o vídeo de novo e sugere título, legenda e capas novos."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%- icon('refresh-cw', 14) %> Refazer a leitura</button></form>
-        <% } %>
-        <form method="post" action="/cortes/<%= clip.id %>/excluir" class="inline push-right" data-confirm="Mandar este corte para a lixeira? Fica 15 dias lá, com as capas e o vídeo, e dá para restaurar."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small danger-link" type="submit">mandar para a lixeira</button></form>
       </div>
       <p class="small muted">Refazer a leitura: a IA ouve a fala, olha os quadros e sugere título, legenda e capas de novo.</p>
     </section>
@@ -280,7 +285,7 @@
         <% videoTypes.forEach(function (k) { %><option value="<%= k %>" <%= clip.video_type === k ? 'selected' : '' %>><%= (K[k] && K[k].label) || k %></option><% }) %>
       </select>
     </label>
-    <p class="small muted">As categorias são os tipos de vídeo de Gestão &gt; Sistema &gt; Categorias. Servem para achar e filtrar os vídeos em Conteúdo &gt; Cortes.</p>
+    <p class="small muted">A categoria decide as capas que nascem, as redes que já vêm marcadas ao publicar e se o Instagram recebe como Reel de teste, e serve para achar e filtrar os vídeos em Conteúdo &gt; Cortes. Trocar refaz as capas que faltarem para a regra nova. As categorias e as regras ficam em Gestão &gt; Sistema &gt; Categorias.</p>
     <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
   </form>
 </dialog>
