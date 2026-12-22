@@ -1,0 +1,24 @@
+/* Base do redesign (Studio/redesign/css/tokens.css): Inter, escala, base 4, raios e movimento. Space Grotesk só na assinatura pulso.news. */
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-500.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:400;font-display:swap;src:url(fonts/grotesk-400.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:700;font-display:swap;src:url(fonts/grotesk-700.woff2) format("woff2")}
+:root{color-scheme:light dark;--lime:#C8FF42;--black:#0A0A0A;--plum:#2D1B4E;--bone:#F0EDE3;
+--r-item:6px;--r-ctl:8px;--r-card:10px;--r-modal:14px;--ease:cubic-bezier(.2,.8,.2,1);--h:2.75rem}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:400 1rem/1.55 Inter,-apple-system,"Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;background:light-dark(#fff,#0A0A0A)}
+h1,h2,h3,p,ul,ol,figure,dl,dd{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2,h3{font-weight:600;letter-spacing:-.022em;line-height:1.15;text-wrap:balance}
+a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+svg{display:block}.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.proto{display:flex;align-items:center;gap:12px;padding:6px 16px;background:#262824;color:#E9EBE4;font-size:.8125rem}
+.proto select{height:44px;max-width:18rem;flex:0 1 18rem;border-radius:8px;border:1px solid #868B80;background:#0E0F0D;color:#fff;padding:0 10px;font-size:1rem;color-scheme:dark}
+.wm{font:700 1.75rem/1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.06em;white-space:nowrap}
+.wm i{font-style:normal;color:var(--dot,var(--lime))}.wm b{font-weight:400;letter-spacing:-.05em;margin-left:.02em;opacity:.72}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:#20231D;color:#F4F4F0;border-radius:10px;padding:12px 18px;box-shadow:0 0 0 1px #ffffff24,0 16px 40px #0006;opacity:0;pointer-events:none;transition:opacity .18s var(--ease);z-index:80;max-width:calc(100vw - 32px)}
+#toast.on{opacity:1}
+@media(max-width:700px){.proto span{display:none}.proto select{flex:1;max-width:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
