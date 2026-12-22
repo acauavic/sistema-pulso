@@ -73,22 +73,32 @@ router.post('/blog/noticia/:id', requirePerm('social.request'), wrap(async (req,
   }
 }));
 
-router.get('/blog/:id', requirePerm('social.read'), wrap(async (req, res) => {
-  const post = await postOf(req, res);
-  if (!post) return;
-  res.render('blog/edit', { title: post.title, post, sit: blog.situation(post), LINES: blog.LINES, blogUrl: blog.base(), publicPath: blog.pathOf(post), publicUrl: blog.urlOf(post), words: blog.words(`${post.body} ${post.practice}`),
+// `typed`: o que a pessoa escreveu e não pôde ser salvo volta na tela, para nada se perder.
+function show(req, res, post, typed = null) {
+  res.render('blog/edit', { title: post.title, post: { ...post, ...typed }, typed: Boolean(typed), sit: blog.situation(post), LINES: blog.LINES, blogUrl: blog.base(), publicPath: blog.pathOf(post), publicUrl: blog.urlOf(post), words: blog.words(`${post.body} ${post.practice}`),
     canWork: can(req.user, 'social.request'), canPublish: can(req.user, 'social.publish'), storageOn: config.storageConfigured });
-}));
+}
+router.get('/blog/:id', requirePerm('social.read'), wrap(async (req, res) => { const post = await postOf(req, res); if (post) show(req, res, post); }));
 
 router.get('/blog/:id/previa', requirePerm('social.read'), wrap(async (req, res) => {
   const post = await postOf(req, res);
   if (post) res.render('blog/public/post', { ...postLocals(projects.get(post.project_id), post), preview: true });
 }));
 
-router.post('/blog/:id', ...act('social.request', 'editada', async (post, req) => {
+router.post('/blog/:id', requirePerm('social.request'), wrap(async (req, res) => {
+  const post = await postOf(req, res);
+  if (!post) return;
   const b = req.body;
-  await blog.save(post, { title: b.titulo, deck: b.linha_fina, body: b.texto, practice: b.pratica, kicker: b.editoria, line: b.lista, source: b.fonte, source_url: b.link, note: b.nota }, req.user.id);
-  return post.status === 'no_ar' ? 'Matéria atualizada no blog.' : 'Matéria salva.';
+  const f = { title: b.titulo, deck: b.linha_fina, body: b.texto, practice: b.pratica, kicker: b.editoria, line: b.lista, source: b.fonte, source_url: b.link, note: b.nota };
+  try { await blog.save(post, f, req.user.id); } catch (err) {
+    if (!err.expose) throw err;
+    res.locals.flash = { type: 'error', message: err.message };
+    const typed = Object.fromEntries(['title', 'deck', 'body', 'practice', 'kicker', 'line', ...(post.news_id ? [] : ['source', 'source_url']), 'note'].map((k) => [k, String(f[k] ?? '')]));
+    res.status(409); show(req, res, (await blog.full(post.id)) || post, typed); return;
+  }
+  await audit(req, 'blog.editada', 'blog_post', post.id);
+  await req.flash('ok', post.status === 'no_ar' ? 'Matéria atualizada no blog.' : 'Matéria salva.');
+  res.redirect(`/blog/${post.id}`);
 }));
 router.post('/blog/:id/escrever', ...act('social.request', 'reescrita', async (post, req) => {
   if (!post.news_id) throw Object.assign(new Error('Esta matéria não veio de uma notícia.'), { expose: true });

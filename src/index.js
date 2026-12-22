@@ -81,6 +81,7 @@ async function main() {
   require('./services/videoViews'); // registra 'video_leve' (versão leve para assistir)
   require('./services/socialRendition'); // registra 'video_redes' (versão em 1080p para as redes)
   require('./services/news'); // registra 'noticia_carrossel' e 'noticia_imagens' (notícias da saúde)
+  require('./services/blog'); // idem: a matéria do blog
   require('./services/guestVideos'); // registra 'video_convidado' (story de lançamento e teaser)
   const chat = require('./services/chat'); // registra 'chat_tarefa'
 

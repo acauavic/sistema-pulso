@@ -56,6 +56,8 @@ describe('blog pulso.news', () => {
     assert.deepEqual(blog.checks(w('Chega a 1.200 cidades por 45 mil reais.'), SOURCE), []);
     assert.match(blog.checks(w('Chega a 1.300 cidades.'), SOURCE).join(), /1\.300/);
     assert.match(blog.checks(w('Vai oferecer o teste molecular de HPV em 1.200 municípios a partir de março, com investimento.'), SOURCE).join(), /Trecho igual/);
+    const none = (t, src) => assert.deepEqual(blog.checks(w(t), src), [], t); const warn = (t, src) => assert.match(blog.checks(w(t), src).join(), /Número/, t);
+    warn('São 45 mil.', 'São 45 milhões.'); warn('São 2 bilhões.', 'São 2 milhões.'); warn('São 45.', 'São 45 mil.'); none('São 45.000.000.', 'São 45 milhões.'); none('São 1,5 milhão.', 'São 1.500.000.');
     assert.deepEqual(blog.checks(w('A pasta disse: "vai oferecer o teste molecular de HPV em 1.200 municípios a partir de março, com investimento".'), SOURCE), [], 'citação entre aspas pode');
   });
 
@@ -65,6 +67,7 @@ describe('blog pulso.news', () => {
     await blog.save(p, { ...p, body: 'Texto da equipe.' }, null);
     const before2 = asked; await blog.request(n);
     assert.equal(asked, before2); assert.equal((await blog.get(p.id)).body, 'Texto da equipe.'); assert.equal((await blog.get(p.id)).gen_status, 'pronto');
+    assert.equal(await blog.write(p.id), null, 'trabalho repetido não troca o texto da equipe'); assert.equal((await blog.get(p.id)).body, 'Texto da equipe.');
     const other = await written();
     assert.equal(other.p.slug, `${p.slug}-2`, 'mesmo título, outro endereço');
   });
@@ -142,6 +145,9 @@ describe('blog pulso.news', () => {
     assert.equal((await as.prod.get(`/blog/${p.id}/previa`)).status, 200);
     const save = await as.prod.act(`/blog/${p.id}`, { titulo: 'Título da Produtora', linha_fina: 'Linha.', texto: 'Texto.', pratica: '', editoria: 'SUS', lista: 'saude' }, { from: `/blog/${p.id}` });
     assert.ok([302, 303].includes(save.status)); assert.equal((await blog.get(p.id)).title, 'Título da Produtora');
+    const bad = await as.prod.act(`/blog/${p.id}`, { titulo: ' ', linha_fina: 'Linha digitada', texto: 'Texto digitado', pratica: '', editoria: '', lista: 'saude' }, { from: `/blog/${p.id}` });
+    assert.equal(bad.status, 409); assert.match(bad.text, /Texto digitado/); assert.match(bad.text, /Escreva o título/);
+    config.blogHost = ''; await assert.rejects(() => blog.publish(p, null), /endereço do blog/); assert.deepEqual(await blog.tick(), []); config.blogHost = HOST;
     assert.equal((await as.prod.act(`/blog/${p.id}/publicar`, {}, { from: `/blog/${p.id}` })).status, 403);
     await as.gestao.act(`/blog/${p.id}/publicar`, {}, { from: `/blog/${p.id}` }); assert.equal((await blog.get(p.id)).status, 'no_ar');
     await as.gestao.act(`/blog/${p.id}/tirar-do-ar`, {}, { from: `/blog/${p.id}` }); assert.equal((await blog.get(p.id)).status, 'fora');

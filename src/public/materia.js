@@ -4,7 +4,7 @@
   if (form) {
     const t = form.querySelector('[data-chars]'); const w = form.querySelector('[data-words]');
     const count = (s) => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
-    let dirty = false;
+    let dirty = form.hasAttribute('data-dirty');
     form.addEventListener('input', () => {
       dirty = true;
       form.querySelector('[data-chars-out]').textContent = `${t.value.length} de ${t.dataset.chars} caracteres`;

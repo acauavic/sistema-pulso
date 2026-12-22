@@ -49,8 +49,8 @@ const EPISODE = `SELECT e.id, e.number, e.title, e.youtube_url, g.name AS guest,
   WHERE e.project_id = $1 AND e.status = 'publicado' AND e.number IS NOT NULL AND e.youtube_url ~ '^https://' ORDER BY coalesce(e.aired_on, e.published_at::date) DESC NULLS LAST, e.number DESC LIMIT 1`;
 const lastEpisode = async (pid) => (await db.query(EPISODE, [pid])).rows[0] || null;
 
-const image = (req, res, key, version) => {
-  const headers = { ...HEADERS, 'Cache-Control': 'public, max-age=3600', 'Content-Security-Policy': "default-src 'none'; sandbox" };
+const image = (req, res, key, version, age = 3600) => {
+  const headers = { ...HEADERS, 'Cache-Control': `public, max-age=${age}`, 'Content-Security-Policy': "default-src 'none'; sandbox" };
   return webImage.send(req, res, { key, version, maxSide: 1600, headers, fallback: async () => {
     const obj = await b2.getObject(key).catch(() => null);
     if (!obj) return notFound(req, res);
@@ -100,7 +100,7 @@ router.get('/:year(\\d{4})/:slug([a-z0-9-]{1,100})', wrap(async (req, res) => {
 router.get('/foto/:id(\\d{1,9})', wrap(async (req, res) => {
   const post = await blog.get(Number(req.params.id));
   if (!post || post.status !== 'no_ar' || !post.image_key || post.project_id !== req.blogProject.id) return notFound(req, res);
-  return image(req, res, post.image_key, '');
+  return image(req, res, post.image_key, '', 60);
 }));
 router.get('/capa-do-episodio', wrap(async (req, res) => {
   const ep = await lastEpisode(req.blogProject.id);

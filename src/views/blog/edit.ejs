@@ -3,27 +3,27 @@
   Uma matéria do blog. Jornada: depois de conferir o post, a pessoa lê a matéria, ajusta o texto e salva. Ela entra no ar com o
   post; a gestão também pode publicar só no blog. Foto, situação e fonte ficam ao lado porque são eventuais.
 %>
-<% var live = post.status === 'no_ar', writing = post.gen_status === 'gerando', edit = canWork && !writing; %>
+<% var live = post.status === 'no_ar', writing = post.gen_status === 'gerando', edit = canWork && (!writing || typed); %>
 <div class="toolbar"><a class="btn ghost sm" href="/blog"><%- icon('arrow-left', 14) %> Matérias</a></div>
 <div class="page-head blog-head"><div><span class="kicker">Matéria do blog</span><h1><%= post.title %></h1></div>
   <div class="row"><span class="badge <%= sit.cls %>"><%= sit.label %></span><% if (sit.at) { %><span class="mono small muted"><%= fmt.formatDateTime(sit.at) %></span><% } %><% if (edit && post.news_id && post.status === 'rascunho') { %><form method="post" action="/blog/<%= post.id %>/escrever" class="inline" data-busy="Pedindo…" data-confirm="Escrever de novo? O texto de agora é trocado pelo novo."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost sm" type="submit"><%- icon('sparkles', 14) %> Escrever de novo</button></form><% } %></div></div>
 <% if (post.news_id) { %><%- include('_tabs', { rid: post.request_id, postId: post.id, on: 'materia', newsId: post.news_id, canWork: canWork }) %><% } %>
-<% if (writing) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Escrevendo a matéria. Leva cerca de 1 minuto; o texto aparece sozinho.</p><% } %>
+<% if (writing && !typed) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Escrevendo a matéria. Leva cerca de 1 minuto; o texto aparece sozinho.</p><% } %>
 <% if (post.gen_status === 'erro') { %><p class="notice notice-bad" role="alert"><%= post.gen_error %></p><% } %>
 <% if (post.review) { %><p class="notice" role="note"><strong>Confira antes de ir para o blog.</strong> <%= post.review %> Salvar a matéria confirma que você conferiu.</p><% } %>
 
 <div class="blog-edit">
-<form method="post" action="/blog/<%= post.id %>" class="card stack" id="materia" data-article>
+<form method="post" action="/blog/<%= post.id %>" class="card stack" id="materia" data-article<%= typed ? ' data-dirty' : '' %>>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <fieldset class="plain stack" <%= edit ? '' : 'disabled' %>>
   <label>Título<textarea name="titulo" rows="2" required maxlength="140" class="blog-title" data-chars="90"><%= post.title %></textarea><span class="field-help mono" data-chars-out><%= post.title.length %> de 90 caracteres</span></label>
-  <label>Linha fina<textarea name="linha_fina" rows="3" maxlength="300"><%= post.deck %></textarea><span class="field-help">Uma ou duas frases que completam o título.</span></label>
-  <label>Texto<textarea name="texto" rows="16" maxlength="12000" class="blog-body" data-words><%= post.body %></textarea><span class="field-help"><span class="mono" data-words-out><%= words %> palavras</span> · Linha em branco separa parágrafos. "## " no começo da linha vira subtítulo, e "- " vira lista.</span></label>
+  <label>Linha fina<textarea name="linha_fina" <%= live ? 'required' : '' %> rows="3" maxlength="300"><%= post.deck %></textarea><span class="field-help">Uma ou duas frases que completam o título.</span></label>
+  <label>Texto<textarea name="texto" <%= live ? 'required' : '' %> rows="16" maxlength="12000" class="blog-body" data-words><%= post.body %></textarea><span class="field-help"><span class="mono" data-words-out><%= words %> palavras</span> · Linha em branco separa parágrafos. "## " no começo da linha vira subtítulo, e "- " vira lista.</span></label>
   <label>O que muda na prática<textarea name="pratica" rows="3" maxlength="1200"><%= post.practice %></textarea><span class="field-help">Uma frase por linha. Em branco, a parte não aparece.</span></label>
   <div class="grid-2 tight"><label>Editoria<input name="editoria" maxlength="40" value="<%= post.kicker %>" placeholder="ex.: Saúde pública"></label>
   <label>Lista<select name="lista"><% Object.keys(LINES).forEach(function (k) { %><option value="<%= k %>" <%= post.line === k ? 'selected' : '' %>><%= LINES[k] %></option><% }) %></select></label></div>
   <% if (!post.news_id) { %><div class="grid-2 tight"><label>Fonte<input name="fonte" maxlength="120" value="<%= post.source || '' %>" placeholder="ex.: Ministério da Saúde"></label><label>Link da fonte<input name="link" type="url" maxlength="500" value="<%= post.source_url || '' %>" placeholder="https://…"></label></div><% } %>
-  <% if (live) { %><label>O que mudou<input name="nota" maxlength="240" placeholder="ex.: Corrigido o número de municípios."><span class="field-help">Aparece no fim da matéria, com a data da atualização.</span></label><% } %>
+  <% if (live) { %><label>O que mudou<input name="nota" maxlength="240" value="<%= post.note || '' %>" placeholder="ex.: Corrigido o número de municípios."><span class="field-help">Aparece no fim da matéria, com a data da atualização.</span></label><% } %>
   </fieldset>
 </form>
 <div class="stack blog-side">
@@ -36,8 +36,8 @@
       <% if (post.news_id && post.status === 'rascunho') { %><form method="post" action="/blog/<%= post.id %>/no-blog"><input type="hidden" name="_csrf" value="<%= csrf %>">
         <label class="switch"><input type="checkbox" role="switch" name="no_blog" value="1" <%= post.on_blog ? 'checked' : '' %> <%= canWork ? '' : 'disabled' %> data-autosubmit aria-label="Publicar também no blog"><span class="switch-track" aria-hidden="true"></span><span>Publicar também no blog</span></label></form>
         <p class="small muted m-0"><%= post.on_blog ? 'Entra no ar sozinha quando o post sair no Instagram.' : 'Só o post sai. A matéria fica guardada.' %></p><% } %>
-      <% if (canPublish && !writing) { %><form method="post" action="/blog/<%= post.id %>/publicar" data-busy="Publicando…" data-confirm="Publicar a matéria no blog agora<%= post.news_id && post.status === 'rascunho' ? ', sem esperar o post' : '' %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%= post.status === 'fora' ? 'Publicar de novo' : post.news_id ? 'Publicar só no blog' : 'Publicar no blog' %></button></form>
-      <% } else if (!post.news_id) { %><p class="small muted m-0">A gestão publica esta matéria.</p><% } %>
+      <% if (canPublish && !writing && blogUrl) { %><form method="post" action="/blog/<%= post.id %>/publicar" data-busy="Publicando…" data-confirm="Publicar a matéria no blog agora<%= post.news_id && post.status === 'rascunho' ? ', sem esperar o post' : '' %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%= post.status === 'fora' ? 'Publicar de novo' : post.news_id ? 'Publicar só no blog' : 'Publicar no blog' %></button></form>
+      <% } else if (!post.news_id && !canPublish) { %><p class="small muted m-0">A gestão publica esta matéria.</p><% } %>
     <% } %>
   </section>
   <section class="card stack">
@@ -71,5 +71,5 @@
 </dialog>
 <% } %>
 <script src="/static/materia.js?v=<%= assetV %>" defer></script>
-<% if (writing) { %><script src="/static/noticias.js?v=<%= assetV %>" defer></script><% } %>
+<% if (writing && !typed) { %><script src="/static/noticias.js?v=<%= assetV %>" defer></script><% } %>
 <%- include('../partials/foot') %>

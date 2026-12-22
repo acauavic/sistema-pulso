@@ -65,10 +65,11 @@ function bodyHtml(text) {
 // Números que aparecem no texto, com "45 mil" valendo 45000 também.
 function numbers(text) {
   const out = [];
-  for (const m of String(text || '').matchAll(/(\d[\d.,]*\d|\d)(\s*(mil|milh|bilh))?/gi)) {
+  for (const m of String(text || '').matchAll(/(\d[\d.,]*\d|\d)(\s*(milh|bilh|mil))?/gi)) {
     const n = Number(m[1].replace(/\.(?=\d{3}(?!\d))/g, '').replace(',', '.'));
-    const times = { mil: 1e3, milh: 1e6, bilh: 1e9 }[(m[3] || '').toLowerCase()] || 1;
-    if (Number.isFinite(n)) out.push({ raw: m[0].trim(), forms: [n, Math.round(n * times)] });
+    const unit = (m[3] || '').toLowerCase();
+    const times = { mil: 1e3, milh: 1e6, bilh: 1e9 }[unit];
+    if (Number.isFinite(n)) out.push({ raw: `${m[1]}${unit ? ` ${{ mil: 'mil', milh: 'milhões', bilh: 'bilhões' }[unit]}` : ''}`, forms: [times ? Math.round(n * times) : n] });
   }
   return out;
 }
@@ -123,14 +124,15 @@ async function request(item, { userId = null, force = false } = {}) {
        ON CONFLICT (news_id) DO UPDATE SET updated_at = now() RETURNING *`,
       [item.project_id, item.id, await freeSlug(item.project_id, item.title), clean(item.title, 140), clean(item.kicker, 40), item.line === 'profissional' ? 'profissional' : 'saude', clean(item.source, 120), httpUrl(item.url), userId]));
   }
-  await db.query("UPDATE blog_posts SET gen_status = 'gerando', gen_error = NULL, updated_at = now() WHERE id = $1", [post.id]);
+  const { rowCount } = await db.query("UPDATE blog_posts SET gen_status = 'gerando', gen_error = NULL, updated_at = now() WHERE id = $1 AND status = 'rascunho'", [post.id]);
+  if (!rowCount) throw fail('A matéria acabou de ir para o blog. Edite o texto em vez de escrever de novo.');
   await jobs.enqueue('blog_materia', { refId: post.id, payload: { userId }, createdBy: userId, maxAttempts: 2 });
   return get(post.id);
 }
 
 async function write(postId) {
   const post = await get(postId);
-  if (!post || !post.news_id || post.status !== 'rascunho') return null;
+  if (!post || !post.news_id || post.status !== 'rascunho' || post.gen_status === 'pronto') return null; // já pronta: repetir o trabalho não troca o texto da equipe
   const news = require('./news');
   const item = await news.get(post.news_id);
   const page = await news.articlePage(item.url);
@@ -151,7 +153,7 @@ ${page.text ? `Texto da fonte (pode estar incompleto):\n"""\n${page.text}\n"""` 
   const { rows: [out] } = await db.query(
     `UPDATE blog_posts b SET title = $2, deck = $3, body = $4, practice = $5, slug = $6, gen_status = 'pronto', gen_error = NULL, updated_by = NULL, updated_at = now(),
             review = CASE WHEN ${IS_OUT} THEN concat_ws(' ', 'O post já saiu nas redes.', $7::text) ELSE $7::text END
-      WHERE b.id = $1 AND b.status = 'rascunho' RETURNING *`,
+      WHERE b.id = $1 AND b.status = 'rascunho' AND b.gen_status IN ('gerando', 'erro') RETURNING *`,
     [post.id, next.title, next.deck, next.body, next.practice, await freeSlug(post.project_id, next.title, post.id), review.join(' ') || null]);
   return out || null;
 }
@@ -184,28 +186,34 @@ async function save(post, f, userId) {
   if (post.status === 'no_ar' && (!v.deck || !v.body)) throw fail('A matéria está no ar: a linha fina e o texto não podem ficar vazios.');
   const changed = ['title', 'deck', 'body', 'practice'].some((k) => v[k] !== post[k]);
   const live = post.status === 'no_ar';
-  return (await db.query(
+  const { rows: [out] } = await db.query(
     `UPDATE blog_posts SET title=$2, deck=$3, body=$4, practice=$5, kicker=$6, line=$7, source=$8, source_url=$9, slug=$10, updated_by=$11, updated_at=now(), review=NULL,
             corrected_at = CASE WHEN $12 THEN now() ELSE corrected_at END, correction_note = CASE WHEN $12 THEN $13 ELSE correction_note END,
             gen_status = CASE WHEN gen_status = 'erro' THEN 'pronto' ELSE gen_status END, gen_error = NULL
-      WHERE id=$1 RETURNING *`,
+      WHERE id=$1 AND status=$14 AND gen_status IS DISTINCT FROM 'gerando' RETURNING *`,
     [post.id, v.title, v.deck, v.body, v.practice, v.kicker, v.line, v.source, v.source_url, post.published_at ? post.slug : await freeSlug(post.project_id, v.title, post.id), userId,
-      live && changed, clean(f.note, 240) || null])).rows[0];
+      live && changed, clean(f.note, 240) || null, post.status]);
+  if (!out) throw fail('A situação da matéria mudou enquanto você editava. Confira e salve de novo.');
+  return out;
 }
 
 const setOnBlog = (post, on) => db.query('UPDATE blog_posts SET on_blog = $2, updated_at = now() WHERE id = $1', [post.id, Boolean(on)]);
 const setPhoto = (post, { key = null, credit = null, alt = null }) => db.query('UPDATE blog_posts SET image_key = $2, image_credit = $3, image_alt = $4, updated_at = now() WHERE id = $1', [post.id, key, clean(credit, 160) || null, clean(alt, 200) || null]);
 
 async function publish(post, userId) {
+  if (!host()) throw fail('O endereço do blog ainda não está ligado.');
   if (post.gen_status === 'gerando') throw fail('A matéria está sendo escrita. Espere terminar.');
   if (!post.deck || !post.body) throw fail('Faltam a linha fina e o texto. Complete antes de publicar.');
   if (post.review) throw fail('Confira os avisos e salve a matéria antes de publicar.');
-  return (await db.query("UPDATE blog_posts SET status = 'no_ar', on_blog = true, published_at = coalesce(published_at, now()), updated_by = $2, updated_at = now() WHERE id = $1 RETURNING *", [post.id, userId])).rows[0];
+  const { rows: [out] } = await db.query("UPDATE blog_posts SET status = 'no_ar', on_blog = true, published_at = coalesce(published_at, now()), updated_by = $2, updated_at = now() WHERE id = $1 AND gen_status IS DISTINCT FROM 'gerando' RETURNING *", [post.id, userId]);
+  if (!out) throw fail('A matéria está sendo escrita. Espere terminar.');
+  return out;
 }
 const takeDown = (post, userId) => db.query("UPDATE blog_posts SET status = 'fora', updated_by = $2, updated_at = now() WHERE id = $1 AND status = 'no_ar'", [post.id, userId]);
 
 // Rotina do worker: o post saiu nas redes, a matéria entra no blog. Rodar de novo não muda nada.
 async function tick() {
+  if (!host()) return []; // sem endereço público, nada está "no ar"
   const { rows } = await db.query(
     `UPDATE blog_posts b SET status = 'no_ar', published_at = now(), updated_at = now()
       WHERE b.status = 'rascunho' AND b.on_blog AND b.news_id IS NOT NULL AND b.gen_status = 'pronto' AND b.review IS NULL AND b.deck <> '' AND b.body <> ''
