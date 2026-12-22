@@ -9,6 +9,7 @@ const people = require('../services/people'); // identidade do convidado: a pess
 const production = require('../services/production');
 const reminders = require('../services/reminders');
 const calendarInvites = require('../services/calendarInvites');
+const recordingPlace = require('../services/recordingPlace');
 const guestPhotos = require('../services/guestPhotos');
 const bulk = require('../services/guestBulk');
 const rules = require('../services/guestRules');
@@ -226,8 +227,8 @@ router.post('/convidados/em-massa', requirePerm('guests.write'), wrap(async (req
   res.redirect(back);
 }));
 
-// Convite da agenda: endereço do estúdio e duração, os mesmos para todas as gravações. Quem agenda edita daqui; o Google Agenda
-// e o convite por e-mail se ajustam logo depois (kickOnWrite).
+// Convite da agenda: endereço do estúdio e duração gerais. Quem agenda edita daqui e escolhe se as gravações já marcadas mudam junto;
+// o Google Agenda e o convite por e-mail se ajustam logo depois (kickOnWrite).
 router.post('/convidados/:id/convite-agenda', requirePerm('guests.write'), wrap(async (req, res) => {
   const guest = await findGuest(req.params.id);
   if (!guest) return notFound(res);
@@ -236,13 +237,17 @@ router.post('/convidados/:id/convite-agenda', requirePerm('guests.write'), wrap(
     await req.flash('error', 'Informe o endereço do estúdio.');
     return res.redirect(`/convidados/${guest.id}?abrir=convite-agenda`);
   }
-  if (!await require('../services/googleCalendar').setRecordingMinutes(req.body.minutos)) {
+  const minutes = Number(req.body.minutos);
+  if (!Number.isInteger(minutes) || minutes < 15 || minutes > 720) {
     await req.flash('error', 'Duração inválida. Use de 15 a 720 minutos.');
     return res.redirect(`/convidados/${guest.id}?abrir=convite-agenda`);
   }
+  const all = req.body.alcance === 'todas';
+  await recordingPlace.beforeChange(all);
+  await require('../services/googleCalendar').setRecordingMinutes(minutes);
   await require('../services/settings').set('lembrete_endereco', address);
-  await audit(req, 'agenda.convite_editado', 'settings', null, { endereco: address, minutos: Number(req.body.minutos) });
-  await req.flash('ok', 'Convite da agenda salvo. Vale para todas as gravações marcadas.');
+  await audit(req, 'agenda.convite_editado', 'settings', null, { endereco: address, minutos: minutes, ja_marcadas: all });
+  await req.flash('ok', all ? 'Convite da agenda salvo. Vale para as próximas gravações e para as já marcadas.' : 'Convite da agenda salvo. Vale para as próximas gravações; as já marcadas ficam como estavam.');
   res.redirect(`/convidados/${guest.id}`);
 }));
 
@@ -309,7 +314,7 @@ router.get('/convidados/:id', requirePerm('guests.read'), wrap(async (req, res) 
     outreach.history('guest', guest.id), outreach.knownAddresses('guest', guest.id, guest),
     (inStage || guest.status === outreach.KINDS.guest.manual) ? outreach.evaluateAll('guest', { ids: [guest.id] }) : new Map(),
     guest.audience_enabled ? audience.settings() : null,
-    ['em_agendamento', 'agendado'].includes(guest.status) ? calendarInvites.context() : null,
+    ['em_agendamento', 'agendado'].includes(guest.status) ? recordingPlace.general() : null,
   ]);
   // página da plateia do convidado: só faz sentido com ele aberto para plateia
   const pagePlateia = guest.audience_enabled ? {
@@ -344,7 +349,7 @@ router.get('/convidados/:id', requirePerm('guests.read'), wrap(async (req, res) 
   for (const d of pautaDocs) if (d.id) { d.events = await pautaSvc.events(d.id); d.links = await require('../services/approvals').listFor({ pautaId: d.id }); }
   res.render('guests/show', {
     others, invitable,
-    agendaInvite, inviteEmailOn: agendaInvite ? await calendarInvites.enabled() : false,
+    agendaInvite, agendaPlace: agendaInvite && recordingPlace.placeOf(guest, agendaInvite), inviteEmailOn: agendaInvite ? await calendarInvites.enabled() : false,
     pautaSvc, showPauta, pautaDocs, today: require('../services/tasks').todayISO(),
     studio: studio && studio.state === 'aguardando' ? studio : null,
     dupes: can(req.user, 'guests.write') ? await require('../services/duplicates').findFor('guest', guest, { excludeId: guest.id }) : [],

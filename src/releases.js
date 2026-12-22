@@ -6,7 +6,7 @@ module.exports = [
   {
     version: '2.31.0', date: '2026-12-22', title: 'Convite da agenda na página do convidado',
     items: [
-      { kind: 'novo', text: 'Convidado em agendamento ou agendado mostra o endereço e a duração que vão no convite da agenda. Quem agenda, inclusive a produtora, muda ali mesmo em Editar; vale para todas as gravações e atualiza as já marcadas no Google Agenda.' },
+      { kind: 'novo', text: 'Convidado em agendamento ou agendado mostra o endereço e a duração que vão no convite da agenda. Quem agenda, inclusive a produtora, muda ali mesmo em Editar e escolhe: só daqui para frente (as já marcadas ficam como estão) ou também as já marcadas. A mesma escolha vale em Gestão > Lembretes da gravação.' },
       { kind: 'correcao', text: 'Quando só o endereço ou a duração muda, o convite por e-mail ao convidado diz "Convite atualizado", e não mais que a data mudou.' },
     ],
   },

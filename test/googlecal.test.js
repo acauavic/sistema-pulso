@@ -141,7 +141,7 @@ describe('Google Agenda: o que tem data no painel acompanha o calendário do Pul
     gcal._cancelKick(); gcal.kickDelay.ms = 600_000;
   });
 
-  it('a produtora edita o convite da agenda na página do convidado: endereço e duração valem para todas as gravações', async () => {
+  it('a produtora edita o convite da agenda na página do convidado: só daqui para frente ou também as já marcadas', async () => {
     await h.createUser({ name: 'Pri Produtora', email: 'pri@t.com', role: 'produtora' }); await h.createUser({ name: 'Edu Editor', email: 'edu@t.com', role: 'editor_video' });
     const prod = h.client(app.base); await prod.login('pri@t.com');
     const ed = h.client(app.base); await ed.login('edu@t.com');
@@ -155,8 +155,31 @@ describe('Google Agenda: o que tem data no painel acompanha o calendário do Pul
     for (const bad of [{ endereco: '', minutos: '60' }, { endereco: 'Rua A, 1', minutos: '5' }]) assert.match((await prod.act(path, bad, { from: url })).location, /abrir=convite-agenda/);
     assert.deepEqual(await gcal.settings(), before);
 
-    assert.equal((await prod.act(path, { endereco: 'Rua Nova, 10, São Paulo', minutos: '60' }, { from: url })).location, url);
     await gcal.sync();
+    const old = g.events.get(gid(id)); assert.ok(old.location);
+    const { rows: [ses] } = await q("INSERT INTO recording_sessions (project_id, starts_at, planned_minutes) VALUES ((SELECT id FROM projects ORDER BY id LIMIT 1), $1, 120) RETURNING id", [`${day(62)} 10:00-03`]);
+    const sid = gcal.eventId(`gravacao-sessao-${ses.id}`);
+    // sem escolha = só daqui para frente: a marcada fica igual, inclusive no lembrete; a nova sai com o endereço novo
+    assert.equal((await prod.act(path, { endereco: 'Rua Nova, 10, São Paulo', minutos: '60' }, { from: url })).location, url);
+    const later = await guest('Hugo Depois', 'agendado', `${day(61)} 14:00-03`);
+    await gcal.sync();
+    assert.deepEqual([g.events.get(gid(id)).location, g.events.get(gid(id)).end], [old.location, old.end]);
+    assert.equal(g.events.get(sid).location, old.location);
+    assert.equal(g.events.get(gid(later)).location, 'Rua Nova, 10, São Paulo'); assert.equal(g.events.get(gid(later)).end.dateTime, `${day(61)}T15:00:00`);
+    const rem = require('../src/services/reminders');
+    const text = async (x) => rem.message('dia', (await q('SELECT * FROM guests WHERE id = $1', [x])).rows[0], await rem.settings());
+    assert.ok((await text(id)).includes(old.location)); assert.match(await text(later), /Rua Nova, 10/);
+    // segunda mudança só para frente: cada uma guarda o que valia quando foi marcada
+    await admin.act('/gestao/lembretes', { campo: 'endereco', valor: 'Rua Três, 3', alcance: 'novas' }, { from: '/gestao/lembretes' });
+    await gcal.sync();
+    assert.equal(g.events.get(gid(id)).location, old.location); assert.equal(g.events.get(gid(later)).location, 'Rua Nova, 10, São Paulo');
+    // saiu de Agendado e voltou: agendamento novo, endereço novo
+    await q("UPDATE guests SET status = 'em_agendamento' WHERE id = $1", [later]); await q("UPDATE guests SET status = 'agendado' WHERE id = $1", [later]);
+    await gcal.sync(); assert.equal(g.events.get(gid(later)).location, 'Rua Três, 3');
+
+    await prod.act(path, { endereco: 'Rua Nova, 10, São Paulo', minutos: '60', alcance: 'todas' }, { from: url });
+    await gcal.sync();
+    assert.equal(g.events.get(sid).location, 'Rua Nova, 10, São Paulo');
     const ev = g.events.get(gid(id));
     assert.equal(ev.location, 'Rua Nova, 10, São Paulo'); assert.equal(ev.end.dateTime, `${day(60)}T15:00:00`);
     assert.deepEqual({ ...await gcal.settings(), gravacao: null }, { ...before, gravacao: null }, 'o que está ligado não muda');

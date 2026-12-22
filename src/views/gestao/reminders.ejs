@@ -36,6 +36,7 @@
     <% } else if (f[0] === 'endereco') { %><label>Endereço<input type="text" name="valor" value="<%= f[2] %>" maxlength="300"></label>
     <% } else { %><label>Mensagem<textarea name="valor" rows="7" maxlength="1500" required><%= f[2] %></textarea></label><% } %>
     <p class="small muted"><%= f[3] %></p>
+    <% if (f[0] === 'endereco') { %><%- include('../partials/recording-scope', { inviteEmailOn: inviteEmailOn }) %><% } %>
     <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
   </form>
 </dialog>

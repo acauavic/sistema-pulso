@@ -68,7 +68,7 @@ describe('convite de calendário por e-mail ao convidado', () => {
 
   it('mudar o endereço: quem recebeu ganha o convite atualizado, sem dizer que a data mudou; quem nunca recebeu continua sem e-mail', async () => {
     const id = await guest('Muda Local', 'local@ex.com'); await invites.tick();
-    const r = await admin.act(`/convidados/${id}/convite-agenda`, { endereco: 'Rua Nova, 10, São Paulo', minutos: '90' }, { from: `/convidados/${id}` });
+    const r = await admin.act(`/convidados/${id}/convite-agenda`, { endereco: 'Rua Nova, 10, São Paulo', minutos: '90', alcance: 'todas' }, { from: `/convidados/${id}` });
     assert.equal(r.status, 302);
     await invites.tick();
     const upd = sent('local@ex.com')[1];

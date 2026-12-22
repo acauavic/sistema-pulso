@@ -60,12 +60,13 @@ function hourLabel(d) {
 // Texto pronto para o WhatsApp.
 function message(kind, guest, s, { withAddress = false } = {}) {
   const rec = new Date(guest.proposed_at);
+  const address = guest.recording_address || s.address; // já marcada quando o endereço geral mudou
   const vars = {
     nome: guest.name, primeiro_nome: String(guest.name || '').replace(/^(dr|dra)\.?\s+/i, '').split(/\s+/)[0] || guest.name,
-    dia: fmtPart(rec, { weekday: 'long' }), data: fmtPart(rec, { day: '2-digit', month: '2-digit' }), hora: hourLabel(rec), endereco: s.address,
+    dia: fmtPart(rec, { weekday: 'long' }), data: fmtPart(rec, { day: '2-digit', month: '2-digit' }), hora: hourLabel(rec), endereco: address,
   };
   let text = String(s.messages[kind] || '').replace(/\{(\w+)\}/g, (all, k) => (k in vars ? vars[k] : all));
-  if (withAddress && !s.messages[kind].includes('{endereco}')) text += `\n\nEndereço: ${s.address}`;
+  if (withAddress && !s.messages[kind].includes('{endereco}')) text += `\n\nEndereço: ${address}`;
   return text;
 }
 
@@ -131,7 +132,7 @@ async function forGuest(guest) {
 async function queue() {
   const s = await settings();
   const { rows: guests } = await db.query(
-    `SELECT g.id, g.name, g.phone, g.status, g.proposed_at, g.owner_id, u.name AS owner_name FROM guests g LEFT JOIN users u ON u.id = g.owner_id
+    `SELECT g.id, g.name, g.phone, g.status, g.proposed_at, g.recording_address, g.owner_id, u.name AS owner_name FROM guests g LEFT JOIN users u ON u.id = g.owner_id
       WHERE g.status = 'agendado' AND g.proposed_at > now() ORDER BY g.proposed_at LIMIT 100`);
   const { rows: all } = guests.length ? await db.query(
     'SELECT r.*, u.name AS sent_by_name FROM guest_reminders r LEFT JOIN users u ON u.id = r.sent_by WHERE r.guest_id = ANY($1)', [guests.map((g) => g.id)]) : { rows: [] };
