@@ -7,7 +7,7 @@
 <div class="toolbar"><a class="btn ghost sm" href="/blog"><%- icon('arrow-left', 14) %> Matérias</a></div>
 <div class="page-head blog-head"><div><span class="kicker">Matéria do blog</span><h1><%= post.title %></h1></div>
   <div class="row"><span class="badge <%= sit.cls %>"><%= sit.label %></span><% if (sit.at) { %><span class="mono small muted"><%= fmt.formatDateTime(sit.at) %></span><% } %><% if (edit && post.news_id && post.status === 'rascunho') { %><form method="post" action="/blog/<%= post.id %>/escrever" class="inline" data-busy="Pedindo…" data-confirm="Escrever de novo? O texto de agora é trocado pelo novo."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost sm" type="submit"><%- icon('sparkles', 14) %> Escrever de novo</button></form><% } %></div></div>
-<% if (post.news_id) { %><%- include('_tabs', { rid: post.request_id, postId: post.id, on: 'materia', review: post.review, newsId: post.news_id, canWork: canWork }) %><% } %>
+<% if (post.news_id) { %><%- include('_tabs', { rid: post.request_id, postId: post.id, on: 'materia', review: null, newsId: post.news_id, canWork: canWork }) %><% } %>
 <% if (writing && !typed) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Escrevendo a matéria. Leva cerca de 1 minuto; o texto aparece sozinho.</p><% } %>
 <% if (post.gen_status === 'erro') { %><p class="notice notice-bad" role="alert"><%= post.gen_error %></p><% } %>
 <% if (post.review) { %><p class="notice" role="note"><strong>Confira antes de ir para o blog.</strong> <%= post.review %> Leia o texto e toque em Salvar como conferida.</p><% } %>
@@ -56,7 +56,7 @@
 </div>
 <div class="sticky-actions row">
   <% if (edit) { %><button class="btn primary" type="submit" form="materia"><%= post.review ? 'Salvar como conferida' : 'Salvar' %></button><% } %>
-  <a class="btn" href="/blog/<%= post.id %>/previa" target="_blank"><%- icon('eye') %> Ver prévia</a>
+  <a class="btn" href="/blog/<%= post.id %>/previa" target="_blank">Prévia</a>
 </div>
 <% if (edit && storageOn) { %>
 <dialog class="modal" id="modal-foto" aria-labelledby="m-foto-h">
