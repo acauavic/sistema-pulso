@@ -9,8 +9,9 @@ const keys = require('./aiKeys');
 const SEARCH_PRICE = 0.01; // busca na web do Claude: US$ 10 por mil
 // Custo em dólares de uma chamada pelo preço de hoje. Gemini cobra o raciocínio como saída, à parte; no Claude ele já vem dentro da
 // saída, o que foi lido do cache sai mais barato e o que foi escrito nele (cache_write) custa 25% a mais.
-function cost({ provider = 'gemini', model = null, input_tokens: i = 0, output_tokens: o = 0, thinking_tokens: t = 0, cached_tokens: c = 0, cache_write: w = 0, searches: n = 0 }) {
+function cost({ provider = 'gemini', model = null, input_tokens: i = 0, output_tokens: o = 0, thinking_tokens: t = 0, cached_tokens: c = 0, cache_write: w = 0, searches: n = 0, images = 0 }) {
   let p = C.priceOf(model || (provider === 'anthropic' ? 'claude-opus-5-6' : config.gemini.model));
+  if (p.image) return Number(images) * p.image; // modelo que desenha: preço por imagem
   if (provider !== 'anthropic') return (Number(i) * p.input + (Number(o) + Number(t)) * p.output) / 1e6;
   if (p.long && Number(i) + Number(c) > 100_000) p = p.long;
   return ((Number(i) + Number(w) * 0.25) * p.input + Number(o) * p.output + Number(c) * p.cached) / 1e6 + Number(n) * SEARCH_PRICE;
@@ -20,14 +21,14 @@ function cost({ provider = 'gemini', model = null, input_tokens: i = 0, output_t
 // `usage` no formato do Gemini (promptTokenCount…) ou, com provider 'anthropic', no da Anthropic (input_tokens, output_tokens,
 // cache_read_input_tokens, server_tool_use.web_search_requests). A escrita no cache conta como entrada.
 // `backup`: quem atendeu foi a reserva da função.
-async function record({ feature = null, model = null, usage = null, ok = true, status = null, error = null, ms = null, provider = 'gemini', backup = false }) {
+async function record({ feature = null, model = null, usage = null, ok = true, status = null, error = null, ms = null, provider = 'gemini', backup = false, images = 0 }) {
   try {
     const u = usage || {};
     const claude = provider === 'anthropic';
     const row = claude
       ? { input_tokens: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0), output_tokens: u.output_tokens || 0, thinking_tokens: 0, cached_tokens: u.cache_read_input_tokens || 0, searches: u.server_tool_use?.web_search_requests || 0 }
       : { input_tokens: u.promptTokenCount || 0, output_tokens: u.candidatesTokenCount || 0, thinking_tokens: u.thoughtsTokenCount || 0, cached_tokens: u.cachedContentTokenCount || 0, searches: 0 };
-    const usd = cost({ provider, model, ...row, cache_write: u.cache_creation_input_tokens || 0 });
+    const usd = cost({ provider, model, ...row, cache_write: u.cache_creation_input_tokens || 0, images });
     await db.query(
       `INSERT INTO ai_usage (feature, model, input_tokens, output_tokens, thinking_tokens, cached_tokens, searches, provider, ok, status, error, ms, backup, cost_usd)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,

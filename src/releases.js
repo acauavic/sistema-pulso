@@ -4,6 +4,16 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.35.0', date: '2026-12-23', title: 'Foto com licença ou gerada por IA, e a prévia de cada modelo de notícia',
+    items: [
+      { kind: 'novo', text: 'Matéria ou capa sem foto: "Escolher foto" abre uma janela que já busca, em bancos livres, fotos sobre o assunto que podem ser usadas comercialmente. O autor e a licença entram sozinhos no crédito e, no blog, com link para a original.' },
+      { kind: 'novo', text: 'Na mesma janela, "Gerar com IA": o sistema propõe a cena a partir do texto, você ajusta e escolhe entre ilustração e cara de foto. A peça sai com o crédito "gerada por IA". Vale para o blog, a capa da notícia e qualquer capa ou post no editor.' },
+      { kind: 'novo', text: 'A foto escolhida no post pode ir junto para a matéria do blog, e o contrário também.' },
+      { kind: 'novo', text: 'Ao aprovar uma notícia, a janela mostra a própria notícia montada em cada modelo (Manchete, Boletim e Destaque), com o título e a foto dela.' },
+      { kind: 'ajuste', text: 'Refazer o carrossel mantém a foto que a equipe escolheu.' },
+    ],
+  },
+  {
     version: '2.34.0', date: '2026-12-23', title: 'Copy com a história do convidado e um revisor antes de ir ao ar',
     items: [
       { kind: 'novo', text: 'Dossiê do convidado: a IA lê a conversa uma vez e guarda quem é a pessoa, a história dela, o que ela defende e os números que disse. Todo título, capa, legenda, chamada e descrição do episódio e dos cortes passa a usar esse dossiê. Ele aparece na Finalização do episódio, onde dá para corrigir ou refazer.' },

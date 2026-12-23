@@ -795,6 +795,20 @@
     } catch (err) { msg.textContent = `Não deu para enviar. ${err.message}`; } finally { upload.value = ''; }
   });
 
+  // Foto da janela "Buscar com licença ou gerar com IA" (imagens.js): entra como as outras e o crédito vira uma camada de texto pequena,
+  // que acompanha a foto (trocou a foto por outra da janela, troca o texto; por uma da equipe, a pessoa apaga ou edita).
+  window.addEventListener('pulso:imagem', async (e) => {
+    const { frame, credit } = e.detail; const say = (t) => setStatus(t);
+    say('Colocando a foto…');
+    try { await applyFrame(frame); } catch { say('A foto não abriu no editor. Tente outra.'); return; }
+    const W = spec.width; const H = spec.height; const size = Math.max(16, Math.round(Math.min(W, H) * 0.02));
+    let l = spec.layers.find((x) => x.id === 'credito');
+    if (!l) { l = { id: 'credito', type: 'text', role: 'meta', css: true, x: SAFE.l, y: H - SAFE.b - Math.round(size * 1.6), w: W - SAFE.l - SAFE.r, size, font: { family: 'Inter', weight: 500, italic: false }, color: B.white, align: 'left', lineHeight: 1.2, tracking: 0, shadow: 0.6 }; spec.layers.push(l); }
+    l.text = credit; l.hidden = false; commit();
+    say('Foto aplicada, com o crédito embaixo. Confira a posição e salve.');
+    fetchFaces(frame, say);
+  });
+
   // ---------------------------------------------------------------- abas, zonas e salvar
   function refreshPanels() { renderLayerList(); refreshProps(); refreshBg(); }
   const showTab = (key) => {

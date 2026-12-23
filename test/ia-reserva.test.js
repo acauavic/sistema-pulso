@@ -51,7 +51,8 @@ describe('IA: principal, reserva e a tela da gestão', () => {
     for (const k of Object.keys(C.FEATURES)) {
       const r = C.recommended(k); const ids = C.modelsFor(k).map((m) => m.id);
       assert.ok(ids.includes(r.primary) && ids.includes(r.backup), k);
-      assert.notEqual(C.providerOf(r.primary), C.providerOf(r.backup), k);
+      if (C.FEATURES[k].needs === 'imagem') assert.notEqual(r.primary, r.backup); // só o Gemini desenha: a reserva é outro modelo da mesma conta
+      else assert.notEqual(C.providerOf(r.primary), C.providerOf(r.backup), k);
       assert.ok(C.GROUPS[C.FEATURES[k].group], k);
     }
   });

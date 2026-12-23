@@ -8,6 +8,7 @@
 .nb-fs { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; border: 0; min-width: 0; }
 .nb-fs > legend { padding: 0; margin-bottom: var(--s-2); }
 .nb-opt { align-items: flex-start; height: auto; }
+.nb-model { flex: none; width: 88px; height: auto; aspect-ratio: 4 / 5; border-radius: 6px; }
 .nb-opt .radio { margin-top: .2em; flex: none; }
 .nb-opt small { display: block; font-size: var(--fs-12); color: var(--text-2); line-height: var(--lh-ui); }
 .nb-self { align-self: flex-start; }
@@ -90,3 +91,10 @@
 .nb-dates-line { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); font-size: var(--fs-12); color: var(--text-2); }
 .nb-dates-line > span { display: inline-flex; align-items: center; gap: 4px; }
 .nb-dates-line b { color: var(--text); font-weight: var(--fw-medium); }
+/* janela Foto */
+.nb-img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(160px, 45%), 1fr)); gap: var(--s-2); grid-auto-rows: max-content; max-height: 34vh; overflow: auto; padding: 3px; }
+.nb-img-grid .img-opt { position: relative; border: 0; overflow: hidden; width: 100%; height: 0; padding: 0 0 75%; border-radius: var(--r-ctl); cursor: pointer; }
+.nb-img-grid .img-opt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.nb-img-grid .img-opt span { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; background: rgb(0 0 0 / .8); color: #fff; font-size: var(--fs-12); }
+.nb-img-grid .img-opt[aria-pressed="true"] { outline: 3px solid currentColor; }
+.nb-img-made { margin: 0; } .nb-img-made img { width: auto; max-width: 100%; height: auto; max-height: 46vh; }

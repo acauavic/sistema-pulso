@@ -3,7 +3,7 @@
   // Gestão > Sistema > IA: contas dos provedores e, por função, o modelo principal, a reserva, o custo e o interruptor.
   var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
   var usd = function (v) { v = Number(v) || 0; if (v > 0 && v < 0.01) return '< US$ 0,01'; return 'US$ ' + v.toFixed(2).replace('.', ','); };
-  var price = function (id) { var p = priceOf(id); return 'US$ ' + String(p.input).replace('.', ',') + ' / ' + String(p.output).replace('.', ','); };
+  var price = function (id) { var p = priceOf(id); if (p.image) return 'US$ ' + p.image.toFixed(3).replace('.', ',') + ' por imagem'; return 'US$ ' + String(p.input).replace('.', ',') + ' / ' + String(p.output).replace('.', ','); };
   var calls = function (n) { return n === 1 ? '1 CHAMADA' : Number(n || 0).toLocaleString('pt-BR') + ' CHAMADAS'; };
   var options = function (list, chosen, none) { %><% if (none) { %><option value="" <%= chosen ? '' : 'selected' %>>Sem reserva</option><% } %><% list.forEach(function (m) { %><option value="<%= m.id %>" <%= m.id === chosen ? 'selected' : '' %>><%= m.label %> · <%= price(m.id) %></option><% }) %><% };
   var sw = function (action, on, label, onText, offText, tip) { %>

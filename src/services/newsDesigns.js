@@ -31,7 +31,7 @@ const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const sourceLine = (n) => {
   let c = tidy(n.credit);
   if (c && n.source) c = c.replace(new RegExp(`\\s*/\\s*${tidy(n.source).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '');
-  return `Fonte: ${tidy(n.source)}${c ? ` · Foto: ${c}` : ''}`;
+  return `Fonte: ${tidy(n.source)}${c ? ` · ${/gerada por IA$/.test(c) ? '' : 'Foto: '}${c}` : ''}`;
 };
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -226,4 +226,7 @@ function buildCarousel(model, n) {
   ];
 }
 
-module.exports = { MODELS, THEMES, buildCarousel, ctaSlide, zoomOf, tooSmall };
+// Só a capa (prévia do modelo e troca da foto): a mesma que buildCarousel põe em primeiro.
+const coverOf = (model, n, total = 1) => COVERS[model](n, MODELS[model].single ? 1 : total);
+
+module.exports = { MODELS, THEMES, buildCarousel, coverOf, ctaSlide, zoomOf, tooSmall };

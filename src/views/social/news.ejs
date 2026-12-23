@@ -75,7 +75,7 @@
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <h2 id="m-n<%= n.id %>-h">Post desta notícia</h2>
         <p class="small muted m-0"><%= n.title %></p>
-        <%- include('_news-pick', { MODELS: MODELS, VERSIONS: VERSIONS, model: n.model || 'manchete', version: n.version, uid: 'n' + n.id }) %>
+        <%- include('_news-pick', { MODELS: MODELS, VERSIONS: VERSIONS, model: n.model || 'manchete', version: n.version, uid: 'n' + n.id, newsId: n.id }) %>
         <div class="row modal-actions"><button class="btn primary" type="submit">Gerar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
       </form>
     </dialog>

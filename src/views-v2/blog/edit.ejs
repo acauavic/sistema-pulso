@@ -42,7 +42,7 @@
   <section class="card" aria-labelledby="s-foto"><div class="card-header"><h2 class="card-title" id="s-foto">Foto</h2></div>
     <% if (post.image_key) { %><img class="nb-photo" src="/blog/<%= post.id %>/foto?v=<%= new Date(post.updated_at).getTime() %>" alt="<%= post.image_alt || '' %>" width="1200" height="800"><p class="text-sm text-2"><%= post.image_credit %></p>
     <% } else { %><p class="text-2">Sem foto, a matéria sai só com texto. A da fonte não entra: ela é do veículo.</p><% } %>
-    <% if (edit && storageOn) { %><div class="nb-acts"><button class="btn btn-secondary" type="button" data-modal-trigger="modal-foto"><%= post.image_key ? 'Trocar foto…' : 'Enviar foto…' %></button><% if (post.image_key) { %><form method="post" action="/blog/<%= post.id %>/foto/tirar" data-confirm="Tirar a foto da matéria? O arquivo é apagado, e não dá para desfazer." data-confirm-label="Tirar foto" data-confirm-tone="danger"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger-ghost" type="submit">Tirar foto</button></form><% } %></div><% } %>
+    <% if (edit && storageOn) { %><div class="nb-acts"><button class="btn btn-secondary" type="button" data-modal-trigger="modal-foto"><%= post.image_key ? 'Trocar foto…' : 'Escolher foto…' %></button><% if (post.image_key) { %><form method="post" action="/blog/<%= post.id %>/foto/tirar" data-confirm="Tirar a foto da matéria? <%= post.image_asset_id ? 'Ela continua guardada, com a licença.' : 'O arquivo é apagado, e não dá para desfazer.' %>" data-confirm-label="Tirar foto" data-confirm-tone="danger"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger-ghost" type="submit">Tirar foto</button></form><% } %></div><% } %>
   </section>
   <section class="card" aria-labelledby="s-fonte"><div class="card-header"><h2 class="card-title" id="s-fonte">Fonte</h2></div>
     <p><% if (post.source_url) { %><a href="<%= post.source_url %>" target="_blank" rel="noopener noreferrer"><%= post.source || 'Abrir a fonte' %></a><% } else { %><span class="text-2"><%= post.source || 'Sem fonte.' %></span><% } %></p>
@@ -53,15 +53,6 @@
 </div>
 <% if (edit) { %><div class="nb-save"><button class="btn btn-primary btn-lg" type="submit" form="materia"><%= post.review ? 'Salvar como conferida' : 'Salvar' %></button><span class="text-sm text-2" role="status" data-nb-dirty></span></div><% } %>
 <% if (edit && storageOn) { %>
-<dialog data-modal id="modal-foto" aria-labelledby="m-foto-h">
-  <div class="modal-header"><h2 class="modal-title" id="m-foto-h">Foto da matéria</h2><button class="btn btn-icon btn-ghost" type="button" data-dismiss aria-label="Fechar"><%- ic('x') %></button></div>
-  <form class="modal-body form" id="f-foto" data-blog-photo="/blog/<%= post.id %>/foto">
-    <div class="field"><label class="field-label" for="ft-a">Arquivo<span class="required" aria-hidden="true">*</span></label><input class="input nb-file" id="ft-a" type="file" name="arquivo" accept="image/jpeg,image/png,image/webp" required aria-describedby="ft-a-h"><p class="field-help" id="ft-a-h">Deitada, com 1200 px de largura ou mais. JPEG, PNG ou WebP, até 8 MB.</p></div>
-    <div class="field"><label class="field-label" for="ft-c">Crédito<span class="required" aria-hidden="true">*</span></label><input class="input" id="ft-c" name="credito" required maxlength="160" value="<%= post.image_credit || '' %>" placeholder="ex.: Foto: Ana Souza" aria-describedby="ft-c-h"><p class="field-help" id="ft-c-h">Use só foto da equipe ou com licença para publicar.</p></div>
-    <div class="field"><label class="field-label" for="ft-d">Descrição</label><input class="input" id="ft-d" name="descricao" maxlength="200" value="<%= post.image_alt || '' %>" placeholder="ex.: Enfermeira aplica vacina em criança" aria-describedby="ft-d-h"><p class="field-help" id="ft-d-h">Para quem usa leitor de tela.</p></div>
-    <p class="text-sm" role="status" data-photo-status></p>
-  </form>
-  <div class="modal-footer"><button class="btn btn-secondary" type="button" data-dismiss>Cancelar</button><button class="btn btn-primary" type="submit" form="f-foto">Enviar</button></div>
-</dialog>
+<%- include('../partials/image-picker', { alvo: 'blog:' + post.id, titulo: 'Foto da matéria', upload: { url: '/blog/' + post.id + '/foto', credit: post.image_asset_id ? '' : post.image_credit, alt: post.image_asset_id ? '' : post.image_alt }, tambem: post.request_id ? 'Usar também na capa do post das redes' : null, tambemOn: postNoPhoto }) %>
 <% } %>
-<%- include('../partials/foot', { js: ['noticias-blog'], legacyJs: ['materia'].concat(writing && !typed ? ['noticias'] : []) }) %>
+<%- include('../partials/foot', { js: ['noticias-blog'], legacyJs: ['materia', 'imagens'].concat(writing && !typed ? ['noticias'] : []) }) %>

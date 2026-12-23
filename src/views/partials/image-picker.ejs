@@ -1,0 +1,57 @@
+<%#
+  Janela "Foto" (public/imagens.js, routes/images.js). Jornada: a peça está sem foto; a pessoa abre, a busca já vem feita com o assunto
+  dela, toca numa foto (ou descreve a cena e gera) e usa. O crédito entra sozinho. locals:
+    alvo = 'blog:12' | 'noticia:34' | 'capa:56' · titulo · tambem = rótulo da caixa que leva a foto à outra peça (ou null; tambemOn já marca)
+    upload = { url, credit, alt } quando a peça aceita arquivo enviado (matéria do blog)
+%>
+<% var up = locals.upload || null; %>
+<dialog class="modal modal-xl" id="modal-foto" aria-labelledby="m-foto-h" data-images="<%= alvo %>">
+  <div class="stack">
+    <h2 id="m-foto-h"><%= titulo %></h2>
+    <div class="seg img-tabs" role="tablist" aria-label="De onde vem a foto">
+      <button type="button" class="on" role="tab" aria-selected="true" data-img-tab="busca"><%- icon('search', 14) %> Buscar</button>
+      <button type="button" role="tab" aria-selected="false" data-img-tab="ia"><%- icon('sparkles', 14) %> Gerar com IA</button>
+      <% if (up) { %><button type="button" role="tab" aria-selected="false" data-img-tab="envio"><%- icon('upload', 14) %> Enviar</button><% } %>
+    </div>
+
+    <div class="stack" data-img-pane="busca">
+      <form class="row img-search" data-img-search role="search"><input type="search" name="q" maxlength="100" aria-label="O que procurar" placeholder="ex.: vaccine vial"><button class="btn" type="submit">Buscar</button></form>
+      <div class="row img-chips" data-img-chips hidden></div>
+      <p class="small muted m-0" role="status" data-img-status>Lendo o assunto para sugerir a busca…</p>
+      <div class="img-grid" data-img-grid></div>
+    </div>
+
+    <div class="stack" data-img-pane="ia" hidden>
+      <p class="notice notice-bad small" data-img-off hidden></p>
+      <label>Cena<textarea name="cena" rows="3" maxlength="600" data-img-scene placeholder="ex.: medidor de pressão sobre a mesa de um consultório, visto de cima"></textarea><span class="field-help">Um objeto ou uma situação concreta. A IA não desenha texto, marca nem rosto reconhecível.</span></label>
+      <div class="seg-wrap"><span class="seg-label" id="img-st">Estilo</span>
+        <div class="seg-radio" role="radiogroup" aria-labelledby="img-st"><label><input type="radio" name="estilo" value="ilustracao" checked> Ilustração</label><label><input type="radio" name="estilo" value="foto"> Com cara de foto</label></div>
+      </div>
+      <p class="notice small" data-img-real hidden>O Instagram exige o rótulo de IA em imagem com cara de foto e reduz o alcance de quem não marca. Depois de publicar, marque o rótulo no aplicativo.</p>
+      <div class="row"><button class="btn" type="button" data-img-make><%- icon('sparkles', 14) %> <span>Gerar imagem</span></button><span class="small muted" role="status" data-img-make-status></span></div>
+      <figure class="img-made" data-img-made hidden><img alt="" width="1200" height="800"></figure>
+    </div>
+
+    <% if (up) { %>
+    <form class="stack" data-img-pane="envio" data-blog-photo="<%= up.url %>" hidden>
+      <label>Arquivo<input type="file" name="arquivo" accept="image/jpeg,image/png,image/webp" required><span class="field-help">Deitada, com 1200 px de largura ou mais. JPEG, PNG ou WebP, até 8 MB.</span></label>
+      <label>Crédito<input name="credito" required maxlength="160" value="<%= up.credit || '' %>" placeholder="ex.: Foto: Ana Souza"><span class="field-help">Use só foto da equipe ou com licença para publicar.</span></label>
+      <label>Descrição<input name="descricao" maxlength="200" value="<%= up.alt || '' %>" placeholder="ex.: Enfermeira aplica vacina em criança"><span class="field-help">Para quem usa leitor de tela.</span></label>
+      <p class="small m-0" role="status" data-photo-status></p>
+      <div class="row modal-actions"><button class="btn primary" type="submit">Enviar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+    </form>
+    <% } %>
+
+    <div class="stack img-use" data-img-use>
+      <div class="stack" data-img-picked hidden>
+        <p class="small m-0"><span class="mono muted">CRÉDITO</span> <span data-img-credit></span> <a class="small" data-img-page target="_blank" rel="noopener noreferrer" hidden>ver a original <%- icon('external-link', 12) %></a></p>
+        <% if (String(alvo).indexOf('capa:') !== 0) { %><label>Descrição<input name="descricao_foto" maxlength="200" data-img-alt placeholder="ex.: Medidor de pressão sobre a mesa"><span class="field-help">Para quem usa leitor de tela, na matéria.</span></label><% } %>
+        <% if (locals.tambem) { %><label class="check"><input type="checkbox" data-img-also <%= locals.tambemOn ? 'checked' : '' %>> <%= tambem %></label><% } %>
+        <% if (String(alvo).indexOf('noticia:') === 0) { %><p class="small muted m-0">A capa é refeita com esta foto e o título de agora. Outras mudanças feitas nela no editor se perdem.</p><% } %>
+      </div>
+      <p class="small bad-text m-0" role="alert" data-img-error hidden></p>
+      <div class="row modal-actions"><button class="btn primary" type="button" data-img-apply disabled>Usar esta foto</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+    </div>
+  </div>
+</dialog>
+<script src="/static/imagens.js?v=<%= assetV %>" defer></script>

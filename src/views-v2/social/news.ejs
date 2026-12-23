@@ -45,7 +45,7 @@
   <% if (canWork && configured && !off && n.gen_status !== 'gerando') { %>
   <dialog data-modal id="modal-n<%= n.id %>" aria-labelledby="m-n<%= n.id %>-h">
     <div class="modal-header"><h2 class="modal-title" id="m-n<%= n.id %>-h">Post desta notícia</h2><button class="btn btn-icon btn-ghost" type="button" data-dismiss aria-label="Fechar"><%- ic('x') %></button></div>
-    <form method="post" action="/social/noticias/<%= n.id %>/aprovar" class="modal-body form" id="f-n<%= n.id %>" data-busy="Pedindo…" data-nb-when><input type="hidden" name="_csrf" value="<%= csrf %>"><p class="text-2"><%= n.title %></p><%- include('_news-pick', { MODELS: MODELS, VERSIONS: VERSIONS, model: n.model || 'manchete', version: n.version }) %></form>
+    <form method="post" action="/social/noticias/<%= n.id %>/aprovar" class="modal-body form" id="f-n<%= n.id %>" data-busy="Pedindo…" data-nb-when><input type="hidden" name="_csrf" value="<%= csrf %>"><p class="text-2"><%= n.title %></p><%- include('_news-pick', { MODELS: MODELS, VERSIONS: VERSIONS, model: n.model || 'manchete', version: n.version, newsId: n.id }) %></form>
     <div class="modal-footer"><button class="btn btn-secondary" type="button" data-dismiss>Cancelar</button><button class="btn btn-primary" type="submit" form="f-n<%= n.id %>">Gerar</button></div>
   </dialog>
   <% } %>

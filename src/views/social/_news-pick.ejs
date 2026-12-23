@@ -1,11 +1,15 @@
-<%# Escolha do modelo e da versão (aprovar e refazer). A ajuda mostra só o que está escolhido; a versão só aparece nos carrosséis. %>
+<%#
+  Escolha do modelo e da versão (aprovar e refazer). Cada modelo mostra a própria notícia montada nele (/social/noticias/:id/modelo/:m,
+  só carrega com a janela aberta). A ajuda mostra só o que está escolhido; a versão só aparece nos carrosséis. locals: newsId.
+%>
 <% var multi = Object.keys(MODELS).filter(function (k) { return !MODELS[k].single; }).join(' '); %>
-<div class="seg-wrap news-pick">
+<div class="news-pick">
   <span class="seg-label" id="<%= uid %>-m">Modelo</span>
-  <div class="seg-radio" role="radiogroup" aria-labelledby="<%= uid %>-m">
-    <% Object.keys(MODELS).forEach(function (k) { %><label><input type="radio" name="modelo" value="<%= k %>" <%= model === k ? 'checked' : '' %>> <%= MODELS[k].label %></label><% }) %>
+  <div class="model-pick" role="radiogroup" aria-labelledby="<%= uid %>-m">
+    <% Object.keys(MODELS).forEach(function (k) { %><label class="model-opt"><input type="radio" name="modelo" value="<%= k %>" <%= model === k ? 'checked' : '' %>><img src="/social/noticias/<%= newsId %>/modelo/<%= k %>" alt="" width="480" height="600" loading="lazy" decoding="async"><span><%= MODELS[k].label %></span></label><% }) %>
   </div>
   <% Object.keys(MODELS).forEach(function (k) { %><p class="field-help m-0" data-when="modelo=<%= k %>"><%= MODELS[k].hint %></p><% }) %>
+  <p class="field-help m-0">Prévia da capa com o título da notícia. Ao gerar, a IA ajusta o texto.</p>
 </div>
 <div class="seg-wrap news-pick" data-when="modelo=<%= multi %>">
   <span class="seg-label" id="<%= uid %>-v">Versão</span>

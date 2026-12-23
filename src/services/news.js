@@ -418,6 +418,47 @@ async function photoOf(item, requestId, url = item.image_url) {
   } catch { return null; }
 }
 
+// Prévia de um modelo com a própria notícia (título, editoria e foto dela), para escolher vendo. Sem IA e sem gravar nada: a foto vem
+// do site da matéria (guardada por 10 min, porque os três modelos são pedidos juntos) e a imagem pronta fica no cache em disco.
+const previewPhotos = new Map();
+async function previewPhoto(item) {
+  if (item.image_asset_id) {
+    const images = require('./imageAssets'); const a = await images.get(item.image_asset_id).catch(() => null);
+    return a ? { ref: 'previa', w: a.width, h: a.height, buffer: await images.buffer(a) } : null;
+  }
+  if (!item.image_url) return null;
+  const hit = previewPhotos.get(item.image_url);
+  if (hit && hit.until > Date.now()) return hit.job;
+  const job = (async () => {
+    const res = await require('./linkPreview').fetchBytes(item.image_url, { accept: 'image/*', maxBytes: 12 * 1024 * 1024 });
+    if (!res || res.status >= 400 || !res.body?.length || await isGraphic(res.body)) return null;
+    const { width, height } = await require('@napi-rs/canvas').loadImage(res.body);
+    return { ref: 'previa', w: width, h: height, buffer: res.body };
+  })().catch(() => null);
+  for (const [k, v] of previewPhotos) if (v.until < Date.now() || previewPhotos.size > 12) previewPhotos.delete(k);
+  previewPhotos.set(item.image_url, { until: Date.now() + 10 * 60_000, job });
+  return job;
+}
+// Matéria sem foto que sirva: um espaço cinza com "FOTO" mostra onde ela entra (sem isso, os modelos parecem iguais).
+async function photoSlot(model) {
+  const { createCanvas } = require('@napi-rs/canvas'); const [w, h] = model === 'boletim' ? [912, 560] : [1080, model === 'destaque' ? 1350 : 900];
+  const c = createCanvas(w, h); const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#8A8D83'); g.addColorStop(1, '#5E6159'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#F4F4F0'; x.font = '600 56px "JetBrains Mono"'; x.textAlign = 'center'; x.fillText('FOTO', w / 2, model === 'destaque' ? 480 : h * 0.5);
+  return { ref: 'previa', w, h, buffer: await c.encode('jpeg', 90) };
+}
+async function previewFile(item, model) {
+  if (!MODELS[model]) return null;
+  const version = require('crypto').createHash('sha1').update(JSON.stringify([VERSION_PREVIEW, item.title, item.kicker, item.source, item.day, item.published_at, item.image_url, item.image_asset_id])).digest('hex').slice(0, 12);
+  return require('./webImage').cached(`noticia-previa/${item.id}/${model}`, { version, maxSide: 480, load: async () => {
+    const found = await previewPhoto(item);
+    const photo = found && !nd.tooSmall(model, found) ? found : await photoSlot(model);
+    const { spec } = nd.coverOf(model, { headline: item.title, kicker: item.kicker || 'Saúde', source: item.source, date: `Notícia de ${dateLabel(item.published_at ? dayBR(item.published_at) : item.day)}`, photo }, VERSIONS.completa.slides + 2);
+    return (await require('./coverStore').render(spec, { [photo.ref]: photo.buffer }, {})).buffer;
+  } });
+}
+const VERSION_PREVIEW = 1; // muda quando o desenho dos modelos muda
+
 // A chamada de uma notícia: a palavra, o último slide, a linha no fim da legenda e a mensagem do direct. Episódio que saiu do ar
 // (ou perdeu o link) vira a chamada do canal. missing = o link que falta em Social > Automações para o direct sair.
 async function ctaOf(item) {
@@ -485,6 +526,32 @@ function slidesFor(item, written, model, photo, credit = '', cta = null) {
   });
 }
 
+// A foto que a equipe escolheu no banco ou gerou por IA (image_assets), como quadro do pedido.
+async function assetPhoto(item, requestId) {
+  const images = require('./imageAssets'); const asset = await images.get(item.image_asset_id);
+  if (!asset) return null;
+  const frame = await require('./coverStore').addCustomImage(null, { buffer: await images.buffer(asset), requestId, analyze: true });
+  if (frame.error) return null;
+  return { ref: `f${frame.id}`, w: frame.width, h: frame.height, frame, faces: frame.analysis?.rostos || [], credit: images.creditOf(asset, { prefix: false }) };
+}
+const PHOTO_NOTES = /(A foto da matéria|A imagem da matéria|Não achei o crédito desta foto)[\s\S]*?(em Foto e fundo\.|antes de publicar\.)\s*/g;
+// Troca a foto da capa: refaz só o primeiro slide, com o título que está nele. O resto do carrossel e a legenda ficam como estão.
+async function setPhoto(item, asset, userId = null) {
+  const store = require('./coverStore');
+  if (!item.request_id || item.gen_status === 'gerando') throw Object.assign(new Error('O post ainda está sendo feito. Espere ficar pronto.'), { expose: true });
+  if (await inPost(item.request_id)) throw Object.assign(new Error('Este carrossel já está num post (em revisão, agendado ou publicado). Cancele o post antes de trocar a foto.'), { expose: true });
+  const { rows } = await db.query("SELECT * FROM episode_covers WHERE request_id = $1 AND kind = 'carousel' ORDER BY position", [item.request_id]);
+  if (!rows.length) throw Object.assign(new Error('Este post ainda não tem imagens.'), { expose: true });
+  const photo = await assetPhoto({ ...item, image_asset_id: asset.id }, item.request_id);
+  if (!photo) throw Object.assign(new Error('Esta foto não abriu. Escolha outra.'), { expose: true });
+  if (nd.tooSmall(item.model, photo)) throw Object.assign(new Error('Esta foto é pequena demais para a capa e ficaria borrada. Escolha uma maior.'), { expose: true });
+  const textOf = (id) => (rows[0].spec.layers || []).find((l) => l.id === id)?.text || '';
+  const { spec } = nd.coverOf(item.model, { headline: textOf('titulo') || item.title, kicker: textOf('editoria').replace(/^\[\s*|\s*\]$/g, '') || item.kicker || 'Saúde', source: item.source,
+    date: `Notícia de ${dateLabel(item.published_at ? dayBR(item.published_at) : item.day)}`, photo, credit: photo.credit }, rows.length);
+  await store.updateCover(rows[0], spec, {}, userId);
+  await db.query("UPDATE news_items SET image_asset_id = $2, image_url = NULL, gen_error = $3, updated_at = now() WHERE id = $1", [item.id, asset.id, String(item.gen_error || '').replace(PHOTO_NOTES, '').trim() || null]);
+}
+
 async function generate(itemId, { userId = null } = {}) {
   const item = await get(itemId);
   if (!item || item.status !== 'aprovada') return null;
@@ -513,9 +580,10 @@ async function generate(itemId, { userId = null } = {}) {
   } else if (await inPost(requestId)) throw new Error('Este carrossel já está num post: cancele o post antes de refazer.');
   const warnings = [];
   const blocked = page.blocked;
-  if (blocked) warnings.push(`A foto da matéria tem reprodução restrita (${blocked}): a capa saiu sem foto. Se quiser uma, ponha no editor, em Foto e fundo.`);
-  const found = blocked ? null : (page.image && await photoOf(item, requestId, page.image)) || await photoOf(item, requestId);
-  if (found?.graphic || blocked) {
+  if (blocked && !item.image_asset_id) warnings.push(`A foto da matéria tem reprodução restrita (${blocked}): a capa saiu sem foto. Se quiser uma, ponha no editor, em Foto e fundo.`);
+  const chosen = item.image_asset_id ? await assetPhoto(item, requestId) : null; // foto de banco ou de IA escolhida pela equipe: vale mais que a da matéria
+  const found = chosen || (blocked ? null : (page.image && await photoOf(item, requestId, page.image)) || await photoOf(item, requestId));
+  if (!chosen && (found?.graphic || blocked)) {
     if (found?.graphic) warnings.push('A imagem da matéria era um card com texto, não uma foto: a capa saiu sem foto. Se quiser uma, ponha no editor, em Foto e fundo.');
     await db.query('UPDATE news_items SET image_url = NULL WHERE id = $1', [item.id]);
   }
@@ -525,8 +593,9 @@ async function generate(itemId, { userId = null } = {}) {
     await db.query('UPDATE news_items SET image_url = NULL WHERE id = $1', [item.id]);
     photo = null;
   }
-  if (photo && !page.credit) warnings.push('Não achei o crédito desta foto na matéria. Confira de quem ela é antes de publicar.');
-  const slides = slidesFor(item, written, item.model, photo, page.credit, cta);
+  const credit = chosen ? chosen.credit : page.credit;
+  if (photo && !credit) warnings.push('Não achei o crédito desta foto na matéria. Confira de quem ela é antes de publicar.');
+  const slides = slidesFor(item, written, item.model, photo, credit, cta);
   const buffers = photo ? await store.imageBuffers([{ ref: photo.ref, storage_key: photo.frame.storage_key }], [photo.ref]) : {};
   // as imagens novas nascem antes de as antigas saírem: se algo falhar no meio, o post anterior continua inteiro
   const { rows: old } = await db.query("SELECT id FROM episode_covers WHERE request_id = $1 AND kind = 'carousel'", [requestId]);
@@ -597,4 +666,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { say, aiJson, WRITE_SYSTEM, dropRepeated, TRIES, oneNumber, aiOn, offText, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };
+module.exports = { previewFile, setPhoto, say, aiJson, WRITE_SYSTEM, dropRepeated, TRIES, oneNumber, aiOn, offText, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };

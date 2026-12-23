@@ -42,8 +42,8 @@
   <section class="card stack">
     <h2>Foto</h2>
     <% if (post.image_key) { %><img class="blog-photo" src="/blog/<%= post.id %>/foto?v=<%= new Date(post.updated_at).getTime() %>" alt="<%= post.image_alt || '' %>" width="1200" height="800"><p class="small muted m-0"><%= post.image_credit %></p>
-    <% } else { %><p class="small muted m-0">Sem foto, a matéria sai só com texto. A da fonte não entra: ela é do veículo.</p><% } %>
-    <% if (edit && storageOn) { %><div class="row"><button class="btn sm" type="button" data-modal-open="modal-foto"><%= post.image_key ? 'Trocar foto' : 'Enviar foto' %></button><% if (post.image_key) { %><form method="post" action="/blog/<%= post.id %>/foto/tirar" class="inline" data-confirm="Tirar a foto da matéria? O arquivo é apagado, e não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small" type="submit">tirar foto</button></form><% } %></div><% } %>
+    <% } else { %><p class="small muted m-0">Sem foto, a matéria sai só com texto. A da fonte não entra: ela é do veículo. Dá para buscar uma com licença ou gerar com IA.</p><% } %>
+    <% if (edit && storageOn) { %><div class="row"><button class="btn sm" type="button" data-modal-open="modal-foto"><%= post.image_key ? 'Trocar foto' : 'Escolher foto' %></button><% if (post.image_key) { %><form method="post" action="/blog/<%= post.id %>/foto/tirar" class="inline" data-confirm="Tirar a foto da matéria? <%= post.image_asset_id ? 'Ela continua guardada, com a licença.' : 'O arquivo é apagado, e não dá para desfazer.' %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small" type="submit">tirar foto</button></form><% } %></div><% } %>
   </section>
   <section class="card stack">
     <h2>Fonte</h2>
@@ -58,16 +58,7 @@
   <a class="btn" href="/blog/<%= post.id %>/previa" target="_blank">Prévia</a>
 </div>
 <% if (edit && storageOn) { %>
-<dialog class="modal" id="modal-foto" aria-labelledby="m-foto-h">
-  <form class="stack" data-blog-photo="/blog/<%= post.id %>/foto">
-    <h2 id="m-foto-h">Foto da matéria</h2>
-    <label>Arquivo<input type="file" name="arquivo" accept="image/jpeg,image/png,image/webp" required><span class="field-help">Deitada, com 1200 px de largura ou mais. JPEG, PNG ou WebP, até 8 MB.</span></label>
-    <label>Crédito<input name="credito" required maxlength="160" value="<%= post.image_credit || '' %>" placeholder="ex.: Foto: Ana Souza"><span class="field-help">Use só foto da equipe ou com licença para publicar.</span></label>
-    <label>Descrição<input name="descricao" maxlength="200" value="<%= post.image_alt || '' %>" placeholder="ex.: Enfermeira aplica vacina em criança"><span class="field-help">Para quem usa leitor de tela.</span></label>
-    <p class="small m-0" role="status" data-photo-status></p>
-    <div class="row modal-actions"><button class="btn primary" type="submit">Enviar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
-  </form>
-</dialog>
+<%- include('../partials/image-picker', { alvo: 'blog:' + post.id, titulo: 'Foto da matéria', upload: { url: '/blog/' + post.id + '/foto', credit: post.image_asset_id ? '' : post.image_credit, alt: post.image_asset_id ? '' : post.image_alt }, tambem: post.request_id ? 'Usar também na capa do post das redes' : null, tambemOn: postNoPhoto }) %>
 <% } %>
 <script src="/static/materia.js?v=<%= assetV %>" defer></script>
 <% if (writing && !typed) { %><script src="/static/noticias.js?v=<%= assetV %>" defer></script><% } %>

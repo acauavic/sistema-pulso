@@ -215,6 +215,9 @@ const useServerKey = async (provider) => {
   await keys.useServer(provider); await refresh(); return {};
 };
 
+// Imagem: { buffer, mime, model }. Só modelos da função "imagem" (hoje, todos do Gemini).
+const generateImage = ({ feature = 'imagem', attempts = 2, ...req }) => attempt({ feature, attempts, delay: 3000, repeatTimeout: false }, (r) => gemini.generateImage({ ...req, feature, model: r.model, backup: r.backup }));
+
 // Botão Testar: uma pergunta mínima ao modelo mais barato do provedor. Devolve { ok, model, ms } ou { ok: false, error }.
 async function test(provider) {
   const p = C.PROVIDERS[provider];
@@ -280,6 +283,6 @@ const setOn = async (feature, on) => (C.FEATURES[feature] ? change((v) => { v.fe
 const setProvider = async (provider, on) => (C.PROVIDERS[provider] ? change((v) => { v.providers[provider] = Boolean(on); }).then(() => ({})) : { error: 'Provedor desconhecido.' });
 
 module.exports = {
-  generateJson, chat, chatStream, search, imagePart: gemini.imagePart, ready, whyOff, friendlyError, kindOf, test,
+  generateJson, generateImage, chat, chatStream, search, imagePart: gemini.imagePart, ready, whyOff, friendlyError, kindOf, test,
   overview, setRoute, setAll, useRecommended, setOn, setProvider, setKey, removeKey, useServerKey, resetPauses: () => paused.clear(),
 };

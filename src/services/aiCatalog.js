@@ -17,6 +17,12 @@ const MODELS = {
   'claude-haiku-5-5': { provider: 'anthropic', label: 'Claude Haiku 5.5', hint: 'rápido e o mais barato', price: { input: 0.1, output: 0.5, cached: 0.01, long: { input: 0.5, output: 2.5, cached: 0.05 } } },
   'gemini-3.8-flash': { provider: 'gemini', label: 'Gemini 3.8 Flash', hint: 'rápido, bom com imagem', price: { input: 0.75, output: 3.75 }, from: [{ day: '2027-01-01', price: { input: 1.5, output: 7.5 } }] },
 };
+// Modelos que desenham: só servem à função "imagem". O preço é por imagem de 1K.
+const IMAGE_MODELS = {
+  'gemini-nano-banana-3': { provider: 'gemini', label: 'Gemini Nano Banana 3', hint: 'o mais novo', price: { image: 0.0336 } },
+  'gemini-3.1-flash-lite-image': { provider: 'gemini', label: 'Gemini 3.1 Flash Lite Image', hint: 'rápido', price: { image: 0.0336 } },
+  'gemini-3-pro-image': { provider: 'gemini', label: 'Gemini 3 Pro Image', hint: 'mais detalhe, quatro vezes o preço', price: { image: 0.134 } },
+};
 const EXTRA = { // só aparecem na lista se o servidor os usar (NEWS_MODEL, GEMINI_MODEL)
   'claude-opus-5-5': { provider: 'anthropic', label: 'Claude Opus 5.5', hint: 'o que as Notícias já usavam', price: { input: 4, output: 20, cached: 0.2 } },
   'claude-sonnet-5-5': { provider: 'anthropic', label: 'Claude Sonnet 5.5', hint: 'versão anterior do Sonnet', price: { input: 2, output: 10, cached: 0.1 } },
@@ -24,7 +30,7 @@ const EXTRA = { // só aparecem na lista se o servidor os usar (NEWS_MODEL, GEMI
 
 const providerOf = (id) => (/^claude/.test(String(id)) ? 'anthropic' : 'gemini');
 function model(id) {
-  const m = MODELS[id] || EXTRA[id];
+  const m = MODELS[id] || EXTRA[id] || IMAGE_MODELS[id];
   if (m) return { id, ...m };
   const provider = providerOf(id); // modelo do .env que o catálogo não conhece: vale o preço do mais caro da casa, para não subestimar
   return { id, provider, label: id, hint: 'definido no servidor', price: provider === 'anthropic' ? MODELS['claude-opus-5-6'].price : MODELS['gemini-3.8-flash'].price };
@@ -41,7 +47,7 @@ function priceOf(id, at = new Date()) {
   const m = model(id); const day = dayBR(at);
   let p = m.price;
   for (const f of m.from || []) if (day >= f.day) p = f.price;
-  if (m.provider === 'gemini') {
+  if (m.provider === 'gemini' && !p.image) {
     const env = (k) => { const v = process.env[k]; return v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null; };
     p = { ...p, input: env('GEMINI_PRICE_IN') ?? p.input, output: env('GEMINI_PRICE_OUT') ?? p.output };
   }
@@ -62,6 +68,8 @@ const FEATURES = {
   ideias: { group: 'textos', label: 'Ideias para as redes', what: 'Ideias de corte, story e carrossel a partir da conversa.', primary: SONNET, backup: GEMINI, why: 'Lê a conversa inteira e escolhe o que rende.' },
   dossie: { group: 'textos', label: 'Dossiê do convidado', what: 'Lê a conversa uma vez e resume quem é a pessoa, a história e o que ela defende. Todo texto usa esse resumo.', primary: SONNET, backup: GEMINI, why: 'Lê a conversa inteira; um resumo ruim piora todos os textos depois.' },
   copy_revisao: { group: 'textos', label: 'Revisor de copy', what: 'Confere título, capa, legenda e chamadas antes de salvar e reescreve o que ficou genérico.', primary: SONNET, backup: GEMINI, why: 'Julgar e reescrever pede o modelo que escreve melhor.' },
+  imagem_pedido: { group: 'capas', label: 'Ideia da imagem', what: 'Lê a matéria e propõe o que buscar no banco de fotos e a cena para a IA desenhar.', primary: HAIKU, backup: GEMINI, why: 'Tarefa simples: o mais barato dá conta.' },
+  imagem: { group: 'capas', label: 'Gerar imagem', what: 'Desenha a imagem da matéria ou do post quando não há foto.', primary: 'gemini-nano-banana-3', backup: 'gemini-3.1-flash-lite-image', needs: 'imagem', why: 'O Claude não gera imagem: as duas opções usam a conta do Gemini, e sem crédito nela a função para.' },
   comentarios: { group: 'redes', label: 'Respostas a comentários', what: 'Propõe a resposta, a reação ou o "precisa de você".', primary: HAIKU, backup: GEMINI, why: 'Muito volume e texto curto: o mais barato.' },
   comentarios_direct: { group: 'redes', label: 'Directs para quem comentou', what: 'Escreve o direct com o link da comunidade.', primary: HAIKU, backup: GEMINI, why: 'Muito volume e texto curto: o mais barato.' },
   noticias_busca: { group: 'noticias', label: 'Notícias da saúde: busca do dia', what: 'Busca na web as notícias da manhã.', primary: NEWS, backup: GEMINI, needs: 'busca', why: 'O modelo que já estava definido para as Notícias.' },
@@ -76,6 +84,6 @@ const label = (key) => FEATURES[key]?.label || OTHERS;
 const idOf = (v) => (typeof v === 'function' ? v() : v);
 const recommended = (key) => ({ primary: idOf(FEATURES[key].primary), backup: idOf(FEATURES[key].backup) });
 const SEARCH_OK = /^claude-(opus|sonnet)|^gemini-/; // busca na web: fora do Haiku, que não foi feito para pesquisa longa
-const modelsFor = (key) => models().filter((m) => FEATURES[key].needs !== 'busca' || SEARCH_OK.test(m.id));
+const modelsFor = (key) => (FEATURES[key].needs === 'imagem' ? Object.keys(IMAGE_MODELS).map(model) : models().filter((m) => FEATURES[key].needs !== 'busca' || SEARCH_OK.test(m.id)));
 
 module.exports = { PROVIDERS, MODELS, GROUPS, FEATURES, OTHERS, model, models, modelsFor, priceOf, recommended, label, providerOf };

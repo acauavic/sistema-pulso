@@ -68,6 +68,15 @@ router.post('/social/noticias/:id/aprovar', requirePerm('social.request'), wrap(
   res.redirect(`/social/noticias?dia=${item.day}#n${item.id}`);
 }));
 
+// A notícia em cada modelo, para escolher vendo (janela de aprovar e refazer).
+router.get('/social/noticias/:id/modelo/:modelo', requirePerm('social.read'), wrap(async (req, res) => {
+  const item = await itemOf(req, res);
+  if (!item) return undefined;
+  const file = news.MODELS[req.params.modelo] ? await news.previewFile(item, req.params.modelo) : null;
+  if (!file) return res.status(404).type('text').send('Sem prévia.');
+  return res.set({ 'Cache-Control': 'private, max-age=600' }).type('image/webp').sendFile(file);
+}));
+
 router.post('/social/noticias/:id/descartar', requirePerm('social.request'), wrap(async (req, res) => {
   const item = await itemOf(req, res);
   if (!item) return;
@@ -89,7 +98,7 @@ router.get('/social/noticias/carrossel/:rid', requirePerm('social.read'), wrap(a
   if (!c) return;
   const blogOn = projects.has(projects.get(c.item.project_id), 'blog');
   const [cta, episodes, blogPost, dates] = await Promise.all([news.ctaOf(c.item), news.ctaEpisodes(c.item.project_id), blogOn ? blog.byNews(c.item.id) : null, blog.datesByNews([c.item.id])]);
-  res.render('social/news-carousel', { title: 'Carrossel da notícia', tab: 'noticias', ...c, cta, episodes, dates: dates.get(c.item.id), blogOn, blogPost, LINES: news.LINES, canWork: can(req.user, 'social.request'), canEdit: can(req.user, 'covers.edit'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, day: c.item.day });
+  res.render('social/news-carousel', { title: 'Carrossel da notícia', tab: 'noticias', ...c, cta, episodes, dates: dates.get(c.item.id), blogOn, blogPost, storageOn: require('../config').storageConfigured, LINES: news.LINES, canWork: can(req.user, 'social.request'), canEdit: can(req.user, 'covers.edit'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, day: c.item.day });
 }));
 
 router.post('/social/noticias/carrossel/:rid/legenda', requirePerm('social.request'), wrap(async (req, res) => {

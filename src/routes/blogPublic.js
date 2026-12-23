@@ -94,7 +94,7 @@ router.get('/:year(\\d{4})/:slug([a-z0-9-]{1,100})', wrap(async (req, res) => {
   if (!post) return notFound(req, res);
   if (blog.pathOf(post) !== req.path) return res.redirect(301, blog.pathOf(post));
   const more = (await blog.published(req.blogProject.id, { size: 3, except: post.id })).rows;
-  return res.render('blog/public/post', postLocals(req.blogProject, post, more));
+  return res.render('blog/public/post', { ...postLocals(req.blogProject, post, more), photo: await blog.photoLinks(post) });
 }));
 
 router.get('/foto/:id(\\d{1,9})', wrap(async (req, res) => {

@@ -209,7 +209,14 @@ async function setWhen(post, mode, at = null) {
   const { rowCount } = await db.query("UPDATE blog_posts SET on_blog = $2, publish_at = $3, updated_at = now() WHERE id = $1 AND status = 'rascunho'", [post.id, mode !== 'nao' || !post.news_id, mode === 'data' ? at : null]);
   if (!rowCount) throw fail('Só dá para marcar a data de um rascunho.');
 }
-const setPhoto = (post, { key = null, credit = null, alt = null }) => db.query('UPDATE blog_posts SET image_key = $2, image_credit = $3, image_alt = $4, updated_at = now() WHERE id = $1', [post.id, key, clean(credit, 160) || null, clean(alt, 200) || null]);
+// asset: foto de banco ou de IA (image_assets). O arquivo dela é compartilhado (post e matéria) e guardado como prova de uso: não se apaga aqui.
+async function setPhoto(post, { key = null, credit = null, alt = null, assetId = null }) {
+  await db.query('UPDATE blog_posts SET image_key = $2, image_credit = $3, image_alt = $4, image_asset_id = $5, updated_at = now() WHERE id = $1', [post.id, key, clean(credit, 160) || null, clean(alt, 200) || null, assetId]);
+  if (post.image_key && post.image_key !== key && !post.image_asset_id) await require('./b2').deleteObject(post.image_key).catch(() => {});
+}
+const setAsset = (post, asset, alt = null) => setPhoto(post, { key: asset.storage_key, credit: require('./imageAssets').creditOf(asset), alt, assetId: asset.id });
+// Licença e página da foto, para o crédito virar link na matéria (a CC BY pede os dois).
+const photoLinks = async (post) => (post.image_asset_id ? (await db.query('SELECT source_url, license_url FROM image_assets WHERE id = $1', [post.image_asset_id])).rows[0] || null : null);
 
 async function publish(post, userId) {
   if (!host()) throw fail('O endereço do blog ainda não está ligado.');
@@ -295,4 +302,4 @@ async function published(projectId, { line = '', q = '', page = 1, size = PAGE, 
 }
 const publicPost = async (projectId, slug) => (await db.query("SELECT b.*, n.published_at AS news_at FROM blog_posts b LEFT JOIN news_items n ON n.id = b.news_id WHERE b.project_id = $1 AND b.slug = $2 AND b.status = 'no_ar'", [projectId, slug])).rows[0] || null;
 
-module.exports = { LINES, PAGE, host, base, pathOf, urlOf, project, httpUrl, slugify, bodyHtml, words, minutes, lines, checks, get, byNews, full, request, write, create, save, setWhen, setPhoto, publish, takeDown, tick, situation, dates, datesByNews, list, published, publicPost };
+module.exports = { LINES, PAGE, host, base, pathOf, urlOf, project, httpUrl, slugify, bodyHtml, words, minutes, lines, checks, get, byNews, full, request, write, create, save, setWhen, setPhoto, setAsset, photoLinks, publish, takeDown, tick, situation, dates, datesByNews, list, published, publicPost };

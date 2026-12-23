@@ -188,6 +188,24 @@ async function search({ system, prompt, feature = null, model = config.gemini.mo
   throw lastErr;
 }
 
+// Desenha uma imagem (uma tentativa: quem repete e troca de modelo é services/ai.js). Devolve { buffer, mime, model }.
+async function generateImage({ prompt, aspect = '3:2', size = '1K', feature = null, model, backup = false, timeoutMs = 120_000 }) {
+  if (!keys.has('gemini')) throw new Error('IA não configurada (GEMINI_KEY).');
+  const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: aspect, imageSize: size } } };
+  const t0 = Date.now(); let res; let json;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': keys.get('gemini') }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+    });
+    json = await res.json().catch(() => ({}));
+  } catch (err) { await record({ feature, model, backup, ok: false, error: err.message, ms: Date.now() - t0 }); throw err; }
+  const cand = json.candidates?.[0]; const part = (cand?.content?.parts || []).filter((p) => !p.thought).map((p) => p.inlineData || p.inline_data).find((d) => d?.data);
+  await record({ feature, model, backup, usage: json.usageMetadata, images: part ? 1 : 0, ok: res.ok && Boolean(part), status: res.status, error: !res.ok ? json.error?.message || `HTTP ${res.status}` : part ? null : 'sem imagem', ms: Date.now() - t0 });
+  if (!res.ok) throw Object.assign(new Error(`Gemini recusou (${res.status}): ${json.error?.message || 'erro desconhecido'}`), { status: res.status });
+  if (!part) throw Object.assign(new Error(`Gemini não desenhou (${cand?.finishReason || json.promptFeedback?.blockReason || 'sem motivo'}).`), { kind: 'recusa' });
+  return { buffer: Buffer.from(part.data, 'base64'), mime: part.mimeType || part.mime_type || 'image/png', model };
+}
+
 // Esquema JSON comum (o mesmo do Claude) no formato do Gemini: tipos em caixa alta, sem additionalProperties.
 function toGeminiSchema(s) {
   if (Array.isArray(s)) return s.map(toGeminiSchema);
@@ -206,4 +224,4 @@ function toGeminiSchema(s) {
   return out;
 }
 
-module.exports = { chatStream, generateJson, chat, search, toGeminiSchema, imagePart };
+module.exports = { generateImage, chatStream, generateJson, chat, search, toGeminiSchema, imagePart };

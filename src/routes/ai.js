@@ -70,7 +70,7 @@ router.post(`${PATH}/todas`, perm, change(async (req) => {
   const r = await ai.setAll({ primary, backup });
   if (r.error) return r;
   return { action: 'ia.todas', target: null, data: { principal: nameOf(primary), reserva: nameOf(backup) },
-    ok: `Todas as funções com ${nameOf(primary)}, ${backup ? `reserva ${nameOf(backup)}` : 'sem reserva'}.${r.skipped.length ? ` Ficou como estava, porque precisa de busca na web: ${r.skipped.join(', ')}.` : ''}` };
+    ok: `Todas as funções com ${nameOf(primary)}, ${backup ? `reserva ${nameOf(backup)}` : 'sem reserva'}.${r.skipped.length ? ` Ficou como estava, porque pede outro tipo de modelo: ${r.skipped.join(', ')}.` : ''}` };
 }));
 
 router.post(`${PATH}/recomendado`, perm, change(async () => {

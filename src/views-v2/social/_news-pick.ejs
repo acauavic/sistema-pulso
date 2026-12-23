@@ -1,7 +1,7 @@
 <%# Escolha do modelo e da versão (aprovar e refazer). A versão só aparece nos carrosséis. %>
 <% var multi = Object.keys(MODELS).filter(function (k) { return !MODELS[k].single; }).join(' '); %>
 <fieldset class="nb-fs"><legend class="field-label">Modelo</legend>
-  <% Object.keys(MODELS).forEach(function (k) { %><label class="radio-wrap nb-opt"><input class="radio" type="radio" name="modelo" value="<%= k %>" <%= model === k ? 'checked' : '' %>><span class="radio-label"><%= MODELS[k].label %><small><%= MODELS[k].hint %></small></span></label><% }) %>
+  <% Object.keys(MODELS).forEach(function (k) { %><label class="radio-wrap nb-opt"><input class="radio" type="radio" name="modelo" value="<%= k %>" <%= model === k ? 'checked' : '' %>><img class="nb-model" src="/social/noticias/<%= newsId %>/modelo/<%= k %>" alt="" width="480" height="600" loading="lazy" decoding="async"><span class="radio-label"><%= MODELS[k].label %><small><%= MODELS[k].hint %></small></span></label><% }) %>
 </fieldset>
 <fieldset class="nb-fs" data-show="modelo=<%= multi %>"><legend class="field-label">Versão</legend>
   <% Object.keys(VERSIONS).forEach(function (k) { %><label class="radio-wrap nb-opt"><input class="radio" type="radio" name="versao" value="<%= k %>" <%= (version || 'completa') === k ? 'checked' : '' %>><span class="radio-label"><%= VERSIONS[k].label %><small><%= VERSIONS[k].hint %>.</small></span></label><% }) %>
