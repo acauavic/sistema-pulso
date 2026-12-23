@@ -130,6 +130,18 @@ describe('Portal do convidado', () => {
     assert.equal(zip.readUInt32LE(14), require('zlib').crc32(Buffer.from(firstName === 'a.jpg' ? 'foto-a' : 'foto-bb')) >>> 0);
   });
 
+  it('fotos: a janela é uma galeria, com filtros e contagem; centenas de fotos marcadas de uma vez são salvas', async () => {
+    const rows = await q("INSERT INTO episode_files (episode_id, kind, filename, content_type, size_bytes, storage_key, status) SELECT $1, CASE WHEN n % 3 = 0 THEN 'bastidor' ELSE 'foto' END, 'g' || n || '.jpg', 'image/jpeg', 10, 'pp/g/' || n, 'pronto' FROM generate_series(1, 480) n RETURNING id", [ep]);
+    await act('gestao', `/convidados/${g}/portal/fotos`, { fotos: rows.map((r) => String(r.id)) });
+    const page = (await as.gestao.get(`/convidados/${g}`)).text; const dlg = page.split('id="modal-portal-fotos"')[1].split('</dialog>')[0];
+    assert.match(dlg, /480 de 482 marcadas/); assert.equal((dlg.match(/name="fotos"[^>]* checked/g) || []).length, 480);
+    for (const f of ['', 'foto', 'bastidor', 'marcadas']) assert.match(dlg, new RegExp(`data-pg-filter="${f}"`));
+    assert.match(dlg, /data-pg-cols/); assert.doesNotMatch(dlg, /style=/); assert.match(page, /galeria-escolha\.js/);
+    const css = require('fs').readFileSync(require('path').join(__dirname, '../src/public/app.css'), 'utf8');
+    assert.match(css, /ul\.portal-photo-pick \{[^}]*repeat\(var\(--pg-cols/, 'precisa do "ul": sem ele, ul.plain deixa uma foto por linha');
+    await q('DELETE FROM episode_files WHERE id = ANY($1::int[])', [rows.map((r) => r.id)]);
+  });
+
   it('collab no YouTube: o convidado pede, a equipe é avisada e marca como feita', async () => {
     let r = await anon.post(`${base}/youtube`, { canal: 'não é canal!' });
     assert.equal(r.status, 303); assert.match(r.location, /youtube=erro/);

@@ -639,17 +639,46 @@
       </form>
     </dialog>
     <% if (pc.photoChoices.length) { %>
-    <dialog class="modal modal-wide" id="modal-portal-fotos" aria-labelledby="mpf-h">
-      <form method="post" action="/convidados/<%= guest.id %>/portal/fotos" class="stack">
+    <%# Galeria de escolha (galeria-escolha.js): colunas, filtros, marcar em bloco e ampliar. Sem JavaScript, segue sendo a grade com caixas. %>
+    <% var gFotos = pc.photoChoices.filter(function (f) { return f.kind === 'foto'; }).length; var gBast = pc.photoChoices.length - gFotos; %>
+    <dialog class="modal modal-gallery" id="modal-portal-fotos" aria-labelledby="mpf-h" data-pick-gallery>
+      <form method="post" action="/convidados/<%= guest.id %>/portal/fotos">
         <%- csrfP %>
-        <h2 id="mpf-h">Fotos no portal</h2>
-        <p class="small muted">Marque as que <%= gFirst %> pode ver e baixar. Fotografias e bastidores do material do episódio.</p>
-        <ul class="plain portal-photo-pick">
+        <header class="pg-head">
+          <div>
+            <h2 id="mpf-h">Fotos no portal</h2>
+            <p class="small muted">Marque as que <%= gFirst %> pode ver e baixar.<span class="pg-tip"> Com Shift, marca tudo entre dois cliques.</span></p>
+          </div>
+          <button class="icon-btn" type="button" data-modal-close aria-label="Fechar"><%- icon('x') %></button>
+        </header>
+        <div class="pg-tools" data-pg-tools hidden>
+          <div class="seg" role="group" aria-label="Quais fotos mostrar">
+            <button type="button" class="on" data-pg-filter="" aria-pressed="true">Todas <span class="mono"><%= pc.photoChoices.length %></span></button>
+            <% if (gFotos && gBast) { %><button type="button" data-pg-filter="foto" aria-pressed="false">Fotografias <span class="mono"><%= gFotos %></span></button>
+            <button type="button" data-pg-filter="bastidor" aria-pressed="false">Bastidores <span class="mono"><%= gBast %></span></button><% } %>
+            <button type="button" data-pg-filter="marcadas" aria-pressed="false">Marcadas <span class="mono" data-pg-n><%= pc.photos.length %></span></button>
+          </div>
+          <label class="pg-size"><span class="small">Colunas</span><input type="range" min="2" max="10" step="1" value="6" data-pg-cols><output class="mono" data-pg-cols-n>6</output></label>
+        </div>
+        <ul class="plain portal-photo-pick" data-pg-grid>
           <% pc.photoChoices.forEach(function (f) { %>
-          <li><label><input type="checkbox" name="fotos" value="<%= f.id %>" <%= f.for_guest ? 'checked' : '' %>><img src="/episodios/<%= pg.episode_id %>/arquivos/<%= f.id %>/previa" alt="<%= f.filename %>" loading="lazy" width="160" height="120"></label></li>
+          <li data-kind="<%= f.kind %>"><label><input type="checkbox" name="fotos" value="<%= f.id %>" <%= f.for_guest ? 'checked' : '' %>><img src="/episodios/<%= pg.episode_id %>/arquivos/<%= f.id %>/previa" alt="<%= f.filename %>" loading="lazy" decoding="async" width="480" height="360"></label><button class="pg-open" type="button" data-pg-open aria-label="Ampliar <%= f.filename %>" title="Ampliar" hidden><%- icon('search') %></button></li>
           <% }) %>
         </ul>
-        <div class="row modal-actions"><button class="btn primary" type="submit">Salvar fotos</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+        <p class="pg-empty muted" data-pg-empty hidden>Nenhuma foto marcada ainda. Volte para Todas e toque nas que vão para o portal.</p>
+        <footer class="pg-foot">
+          <p class="mono small" aria-live="polite" data-pg-count><%= pc.photos.length %> de <%= pc.photoChoices.length %> marcadas</p>
+          <button class="link small" type="button" data-pg-all hidden>marcar todas</button>
+          <button class="btn ghost" type="button" data-modal-close>Cancelar</button>
+          <button class="btn primary" type="submit">Salvar fotos</button>
+        </footer>
+        <div class="pg-view" data-pg-view role="group" aria-label="Foto ampliada" tabindex="-1" hidden>
+          <div class="pg-view-top"><span class="mono small" data-pg-pos></span><button class="icon-btn" type="button" data-pg-close aria-label="Voltar para a galeria"><%- icon('x') %></button></div>
+          <button class="icon-btn pg-prev" type="button" data-pg-step="-1" aria-label="Foto anterior"><%- icon('chevron-left', 24) %></button>
+          <img data-pg-big alt="">
+          <button class="icon-btn pg-next" type="button" data-pg-step="1" aria-label="Próxima foto"><%- icon('chevron-right', 24) %></button>
+          <div class="pg-view-foot"><button class="btn" type="button" data-pg-mark aria-pressed="false">Marcar para o portal</button></div>
+        </div>
       </form>
     </dialog>
     <% } %>
@@ -810,5 +839,6 @@
 </dialog>
 
 <% } %>
-<% if (canW) { %><script src="/static/cropper.js?v=<%= assetV %>" defer></script><% } %>
+<% if (canW) { %><script src="/static/cropper.js?v=<%= assetV %>" defer></script>
+<script src="/static/galeria-escolha.js?v=<%= assetV %>" defer></script><% } %>
 <%- include('../partials/foot') %>

@@ -4,6 +4,15 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.36.0', date: '2026-12-23', title: 'Fotos do portal em galeria',
+    items: [
+      { kind: 'novo', text: 'Convidado > Portal > escolher fotos: a janela virou uma galeria em tela grande. Você escolhe quantas colunas quer (de 2 a 10 no computador, de 1 a 5 no celular) e o sistema lembra da escolha.' },
+      { kind: 'novo', text: 'Filtros Todas, Fotografias, Bastidores e Marcadas; "marcar todas" vale para o que está à vista, e Shift + clique marca tudo entre duas fotos.' },
+      { kind: 'novo', text: 'A lupa abre a foto grande: as setas passam para a próxima e dá para marcar ali mesmo.' },
+      { kind: 'correcao', text: 'As fotos dessa janela, as da página da plateia e as da Galeria do media kit apareciam uma por linha; voltaram a ser grade.' },
+    ],
+  },
+  {
     version: '2.35.0', date: '2026-12-23', title: 'Foto com licença ou gerada por IA, e a prévia de cada modelo de notícia',
     items: [
       { kind: 'novo', text: 'Matéria ou capa sem foto: "Escolher foto" abre uma janela que já busca, em bancos livres, fotos sobre o assunto que podem ser usadas comercialmente. O autor e a licença entram sozinhos no crédito e, no blog, com link para a original.' },
