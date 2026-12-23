@@ -7,7 +7,7 @@ const L = require('./platformLimits');
 const { normalizeBoxes } = require('./finalization');
 const fs = require('fs');
 const path = require('path');
-const config = require('../config');
+const ai = require('./ai');
 const media = require('./media');
 
 const MAX_THUMB_BYTES = 1.9 * 1024 * 1024; // YouTube aceita até 2 MB
@@ -140,7 +140,7 @@ async function addCustomImage(episodeId, { buffer, clipId = null, requestId = nu
   const jpeg = await big.encode('jpeg', 92);
   const base = { rostos: [], caixas_de_texto: [], custom: true, up: 2, ...(fromFile ? { from_file: Number(fromFile) } : {}) }; // up: 2 = em pé de verdade (2.17)
   let analysis = { ...base, unchecked: true };
-  if (analyze === true && config.geminiConfigured) {
+  if (analyze === true && await ai.ready('quadros')) {
     const a = await facesOfImage(await previews.resized(big, 768).encode('jpeg', 80), big);
     if (a) analysis = { ...a, ...base, rostos: a.rostos || [], caixas_de_texto: a.caixas_de_texto || [] };
   }
@@ -182,7 +182,7 @@ async function readFaces(frameId) {
     const cur = f.analysis || {};
     const out = (a) => ({ ...a, rostos: normalizeBoxes(a.rostos, f), caixas_de_texto: normalizeBoxes(a.caixas_de_texto, f) });
     if (!cur.custom || !cur.unchecked) return out(cur); // quadro do vídeo, ou já conferido
-    if (!config.geminiConfigured) return null;
+    if (!await ai.ready('quadros')) return null;
     const obj = await b2.getObject(f.storage_key);
     if (!obj) return null;
     const previews = require('./previews');

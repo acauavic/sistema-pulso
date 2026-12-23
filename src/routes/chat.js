@@ -30,7 +30,7 @@ const page = wrap(async (req, res) => {
   const taskOn = require('../permissions').can(req.user, 'tasks.write');
   const taskOpts = taskOn ? await require('../services/tasks').linkOptions(require('../services/scope').idsOf(req)) : null;
   return res.render('messages/index', {
-    title: 'Mensagens', conversations, openId: open, reactionEmojis: chat.EMOJIS, aiOn: require('../config').geminiConfigured,
+    title: 'Mensagens', conversations, openId: open, reactionEmojis: chat.EMOJIS, aiOn: await require('../services/ai').ready('resumo_chat'),
     taskOn, ...(taskOpts || {}), C: require('../constants'), prefill: {}, openNew: false, voiceReady: false, back: open ? `/mensagens/${open}` : '/mensagens',
   });
 });
@@ -93,7 +93,8 @@ router.post('/mensagens/m/:mid/tarefa', use, requirePerm('tasks.write'), wrap(as
   const scope = req.body.alcance === 'thread' ? 'thread' : 'mensagem';
   const src = await chat.taskSource(Number(req.params.mid), req.user.id, scope);
   if (src.error) return fail(src.status, src.error);
-  if (!require('../config').geminiConfigured) return fail(503, 'A IA (Gemini) não está configurada neste servidor. Preencha a tarefa na janela.');
+  const off = await require('../services/ai').whyOff('tarefa_voz');
+  if (off) return fail(503, `${off} Preencha a tarefa na janela.`);
   if (!await taskLimiter.hit(req.user.id)) return fail(429, 'Muitos pedidos seguidos. Espere alguns minutos.');
   let r;
   try { r = await require('../services/taskVoice').organize({ text: src.text, user: req.user, origin: 'mensagem' }); } catch (err) {

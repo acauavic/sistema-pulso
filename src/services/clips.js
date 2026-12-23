@@ -8,7 +8,7 @@ const config = require('../config');
 const b2 = require('./b2');
 const media = require('./media');
 const fin = require('./finalization');
-const gemini = require('./gemini');
+const ai = require('./ai');
 const groq = require('./groq');
 const jobs = require('./jobs');
 const L = require('./platformLimits');
@@ -208,14 +208,17 @@ function textsPrompt({ episode = null, guest = null, transcript, avoid = [], exa
 
 // Título, legenda, 3 textos de capa e a chamada de cada rede a partir do que a pessoa fala no corte. Sem IA ou sem fala, devolve
 // vazio (a equipe escreve). Legenda com frase genérica proibida ganha uma segunda tentativa.
+// Por que as capas não saíram, quando foi a IA (completa "As capas ainda não foram geradas: …").
+const WHY_AI = { credito: 'os créditos da IA acabaram', chave: 'a conta da IA recusou o acesso', cota: 'o limite de uso da IA foi atingido', tempo: 'a IA demorou demais', fora: 'a IA está fora do ar', desligada: 'a leitura dos quadros está desligada em Gestão > Sistema > IA' };
+
 async function writeTexts({ episode = null, guest = null, transcript, hashtags = [] }) {
   const empty = { post_title: null, caption: null, cover_texts: [], ctas: null, cover_sheet: null };
-  if (!config.geminiConfigured || !transcript || transcript.length < 20) return empty;
+  if (!transcript || transcript.length < 20 || !await ai.ready('corte_textos')) return empty;
   try {
     let data; let avoid = [];
     const examples = await require('./postMetrics').examples(); // os cortes mais vistos viram referência (quando há números)
     for (let round = 0; round < 2; round += 1) {
-      ({ data } = await gemini.generateJson({ feature: 'corte_textos', parts: [{ text: textsPrompt({ episode, guest, transcript, avoid, examples }) }], schema: TEXTS_SCHEMA, temperature: 0.7 }));
+      ({ data } = await ai.generateJson({ feature: 'corte_textos', parts: [{ text: textsPrompt({ episode, guest, transcript, avoid, examples }) }], schema: TEXTS_SCHEMA, temperature: 0.7 }));
       avoid = SC.bannedIn(`${data.titulo || ''} ${data.legenda || ''} ${(data.textos_capa || []).join(' ')}`);
       if (!avoid.length) break;
     }
@@ -487,7 +490,7 @@ async function runProcess(job, { update }) {
       }
       analyzed = true;
     } catch (err) {
-      const why = /429|quota|exceeded/i.test(err.message) ? 'o limite de uso da IA (Gemini) foi atingido' : String(err.message).slice(0, 140);
+      const why = WHY_AI[ai.kindOf(err)] || String(err.message).slice(0, 140).replace(/[.]+$/, '');
       notes.push(`As capas ainda não foram geradas: ${why}. Use "Ler de novo" mais tarde.`);
     }
 

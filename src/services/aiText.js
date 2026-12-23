@@ -3,7 +3,7 @@
 // episódio/corte (convidado, transcrição) e o tom de voz da marca. Não grava nada: quem escolhe a opção é a pessoa.
 const db = require('../db/pool');
 const config = require('../config');
-const gemini = require('./gemini');
+const ai = require('./ai');
 const fin = require('./finalization');
 const L = require('./platformLimits');
 const SC = require('./socialCopy');
@@ -82,7 +82,8 @@ function guestBrief(g) {
 }
 
 async function suggest({ field, coverKind = null, current = '', shortcut = null, prompt = '', episodeId = null, clipId = null, guestId = null, commentId = null }) {
-  if (!config.geminiConfigured) return { error: 'A IA não está configurada neste servidor.', status: 503 };
+  const off = await ai.whyOff('sugerir_texto');
+  if (off) return { error: off, status: 503 };
   const key = field === 'capa' && COVER_FIELD[coverKind] ? COVER_FIELD[coverKind] : field;
   if (!FIELDS[key]) return { error: 'Campo desconhecido.', status: 400 };
   const ask = shortcut && SHORTCUTS[shortcut] ? SHORTCUTS[shortcut].ask : (key === 'convite_motivo' ? 'Escreva o texto a partir dos dados do convidado.' : '');
@@ -111,9 +112,9 @@ async function suggest({ field, coverKind = null, current = '', shortcut = null,
     ctx.transcript && key !== 'resposta' ? `\nTranscrição (trecho): ${L.fitWords(ctx.transcript, ctx.clip ? 3000 : 5000)}` : '',
   ].filter((x) => x !== '').join('\n') }];
   let data;
-  try { ({ data } = await gemini.generateJson({ feature: 'sugerir_texto', parts, schema: SCHEMA, temperature: shortcut === 'variar' ? 0.95 : 0.8, timeoutMs: 45_000, attempts: 2 })); } catch (err) {
+  try { ({ data } = await ai.generateJson({ feature: 'sugerir_texto', parts, schema: SCHEMA, temperature: shortcut === 'variar' ? 0.95 : 0.8, timeoutMs: 45_000, attempts: 2 })); } catch (err) {
     console.error(`[ia-texto] ${key}:`, err.message);
-    return { error: gemini.friendlyError ? gemini.friendlyError(err) : 'A IA não respondeu agora. Tente de novo.', status: 502 };
+    return { error: ai.friendlyError(err), status: 502 };
   }
   const seen = new Set([now.toLowerCase()]);
   const opcoes = [];

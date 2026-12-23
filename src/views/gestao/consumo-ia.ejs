@@ -1,12 +1,18 @@
 <%- include('../partials/head') %>
 <div class="page-head">
-  <div><span class="kicker">Gestão</span><h1>Consumo da IA</h1></div>
+  <div><span class="kicker">Gestão · Sistema</span><h1>Consumo da IA</h1></div>
+  <div class="seg" role="group" aria-label="O que ver">
+    <a href="/gestao/ia">Modelos</a>
+    <a class="on" href="/gestao/consumo-ia" aria-current="page">Consumo</a>
+  </div>
+</div>
+<%- include('../partials/gestao-nav', { active: 'ia' }) %>
+<div class="row ia-period">
   <div class="seg" role="group" aria-label="Período">
     <a class="<%= r.days === 7 ? 'on' : '' %>" href="/gestao/consumo-ia?dias=7"<%- r.days === 7 ? ' aria-current="page"' : '' %>>7 dias</a>
     <a class="<%= r.days === 30 ? 'on' : '' %>" href="/gestao/consumo-ia?dias=30"<%- r.days === 30 ? ' aria-current="page"' : '' %>>30 dias</a>
   </div>
 </div>
-<%- include('../partials/gestao-nav', { active: 'consumo-ia' }) %>
 <%
   var tok = function (n) { n = Number(n) || 0; if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' mi'; if (n >= 1e4) return Math.round(n / 1e3) + ' mil'; return n.toLocaleString('pt-BR'); };
   var usd = function (v) { v = Number(v) || 0; if (v > 0 && v < 0.01) return '< US$ 0,01'; return 'US$ ' + v.toFixed(2).replace('.', ','); };
@@ -14,9 +20,9 @@
   var dayLabel = function (d) { var p = d.split('-'); return p[2] + '/' + p[1]; };
   var t = r.total;
 %>
-<p class="lead">Cada chamada ao Gemini, de que parte do sistema ela veio e quanto custou. Últimos <span class="mono"><%= r.days %></span> dias.</p>
+<p class="lead">Cada chamada à IA, de que parte do sistema ela veio e quanto custou. Últimos <span class="mono"><%= r.days %></span> dias.</p>
 
-<% if (r.stopped) { %><p class="notice notice-bad"><%= r.stopped.text %> <span class="mono small">Última tentativa às <%= fmt.formatDateTime(r.stopped.at) %>.</span></p><% } %>
+<% r.stopped.forEach(function (s) { %><p class="notice notice-bad"><%= s.text %> <span class="mono small">Última tentativa às <%= fmt.formatDateTime(s.at) %>.</span></p><% }) %>
 
 <% if (!t.calls) { %>
   <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma chamada à IA neste período</h3><p>Cada vez que o sistema pede algo à IA (responder um comentário, escrever os textos de um corte, o assistente) a chamada entra aqui, com os tokens e o custo estimado.</p></div>
@@ -51,6 +57,26 @@
   </section>
 
   <section class="card top-gap">
+    <h2>Por modelo</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Modelo</th><th class="num">Chamadas</th><th class="num">Como reserva</th><th class="num">Custo</th><th class="num">Parte</th></tr></thead>
+        <tbody>
+          <% r.models.forEach(function (m) { %>
+          <tr>
+            <td><%= m.label %><% if (m.failed) { %> <span class="mono small bad-text"><%= m.failed %> falharam</span><% } %></td>
+            <td class="num mono"><%= m.calls.toLocaleString('pt-BR') %></td>
+            <td class="num mono"><%= m.backups.toLocaleString('pt-BR') %></td>
+            <td class="num mono"><%= usd(m.cost) %></td>
+            <td class="num mono"><%= pct(m.share) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card top-gap">
     <h2>Por dia</h2>
     <div class="table-wrap">
       <table>
@@ -71,5 +97,5 @@
   </section>
 <% } %>
 
-<p class="small muted top-gap">Custo estimado pelo preço de tabela. Gemini: <span class="mono"><%= usd(r.prices.input) %></span> por milhão de tokens de entrada e <span class="mono"><%= usd(r.prices.output) %></span> por milhão de saída (a resposta e o raciocínio, que o Google cobra como saída). Claude (notícias da saúde): o preço de cada modelo, mais <span class="mono">US$ 10</span> a cada mil buscas na web. A conta de verdade fica no Google AI Studio e no Claude Console.</p>
+<p class="small muted top-gap">Custo estimado pelo preço de tabela do dia de cada chamada. A conta de verdade fica no Google AI Studio e no Claude Console.</p>
 <%- include('../partials/foot') %>

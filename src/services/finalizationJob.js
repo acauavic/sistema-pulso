@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../db/pool');
 const config = require('../config');
+const ai = require('./ai');
 const b2 = require('./b2');
 const media = require('./media');
 const fin = require('./finalization');
@@ -42,8 +43,12 @@ async function replaceFrames(episodeId, frames, analyses, ctxLabel) {
   return ids;
 }
 
+// A análise roda se puder escrever os textos ou ler os quadros; a parte que estiver desligada é pulada.
+const aiReady = async () => (await ai.ready('episodio_textos')) || (await ai.ready('quadros'));
+const NO_TEXTS = { suggestions: { youtube_titles: [], youtube_description: null, tags: [], spotify_title: null, spotify_description: null, thumbnail_texts: [], chapters: [] }, issues: [], model: null, attempts: 0 };
+
 async function run(job, { update }) {
-  if (!config.groqConfigured || !config.geminiConfigured || !config.storageConfigured) throw new Error('Faltam chaves: GROQ_APIKEY, GEMINI_KEY ou Backblaze.');
+  if (!config.groqConfigured || !config.storageConfigured || !await aiReady()) throw new Error('A análise precisa da transcrição, do armazenamento e de pelo menos uma IA ligada (Gestão > Sistema > IA).');
   if (!(await media.available())) throw new Error('FFmpeg não está instalado neste servidor.');
   const { episode, file, guest, sponsors } = await loadContext(job.episode_id);
   const dir = await media.tempDir('pulso-fin-');
@@ -70,12 +75,13 @@ async function run(job, { update }) {
     await update('Escolhendo quadros do vídeo…', 40);
     const frames = await fin.pickFrames(video, durationMs, dir);
     await update('Analisando os quadros (rostos, legendas, nitidez)…', 50);
-    const analyses = await fin.analyzeFrames(frames, { onProgress: (m) => update(m, 60) });
+    const analyses = await ai.ready('quadros') ? await fin.analyzeFrames(frames, { onProgress: (m) => update(m, 60) }) : frames.map(() => null);
     await update('Guardando os quadros…', 70);
     const frameIds = await replaceFrames(episode.id, frames, analyses, `episódio ${episode.id}`);
 
     await update('Escrevendo títulos, descrições e capítulos…', 78);
-    const result = await fin.suggestMetadata({ episode, guest, sponsors, transcript: { ...transcript, duration_ms: durationMs }, durationMs, onProgress: (m) => update(m, 88) });
+    const writes = await ai.ready('episodio_textos');
+    const result = !writes ? NO_TEXTS : await fin.suggestMetadata({ episode, guest, sponsors, transcript: { ...transcript, duration_ms: durationMs }, durationMs, onProgress: (m) => update(m, 88) });
     const s = result.suggestions;
     const best = frames.map((f, i) => ({ id: frameIds[i], score: fin.scoreFrame(analyses[i]) })).sort((a, b) => b.score - a.score)[0];
 
@@ -83,7 +89,7 @@ async function run(job, { update }) {
     await db.query(
       `INSERT INTO episode_metadata (episode_id, suggestions, yt_title, yt_description, yt_tags, sp_title, sp_description, thumb_text, thumb_frame_id, chapters, ai_model, ai_generated_at, ai_file_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12)
-       ON CONFLICT (episode_id) DO UPDATE SET suggestions = EXCLUDED.suggestions, ai_model = EXCLUDED.ai_model, ai_generated_at = now(), ai_file_id = EXCLUDED.ai_file_id, updated_at = now(),
+       ON CONFLICT (episode_id) DO UPDATE SET suggestions = coalesce(EXCLUDED.suggestions, episode_metadata.suggestions), ai_model = coalesce(EXCLUDED.ai_model, episode_metadata.ai_model), ai_generated_at = now(), ai_file_id = EXCLUDED.ai_file_id, updated_at = now(),
          yt_title = coalesce(nullif(episode_metadata.yt_title, ''), EXCLUDED.yt_title),
          yt_description = coalesce(nullif(episode_metadata.yt_description, ''), EXCLUDED.yt_description),
          yt_tags = coalesce(nullif(episode_metadata.yt_tags, ''), EXCLUDED.yt_tags),
@@ -92,7 +98,7 @@ async function run(job, { update }) {
          thumb_text = coalesce(nullif(episode_metadata.thumb_text, ''), EXCLUDED.thumb_text),
          thumb_frame_id = coalesce(episode_metadata.thumb_frame_id, EXCLUDED.thumb_frame_id),
          chapters = coalesce(nullif(episode_metadata.chapters, ''), EXCLUDED.chapters)`,
-      [episode.id, JSON.stringify({ ...s, issues: result.issues }), s.youtube_titles[0]?.texto || null, s.youtube_description, s.tags.join(', '), s.spotify_title,
+      [episode.id, writes ? JSON.stringify({ ...s, issues: result.issues }) : null, s.youtube_titles[0]?.texto || null, s.youtube_description, s.tags.join(', '), s.spotify_title,
         s.spotify_description, s.thumbnail_texts[0]?.texto || null, best?.id || null, L.formatChapters(s.chapters), result.model, file.id]);
     await update('Montando thumbnails, posts e carrossel…', 93);
     let coversMade = 0;
@@ -103,7 +109,7 @@ async function run(job, { update }) {
     }
     await db.query(
       "INSERT INTO episode_events (episode_id, user_id, type, message) VALUES ($1, NULL, 'ia', $2)",
-      [episode.id, `IA: transcrição, ${frames.length} quadros, sugestões de títulos e descrições e ${coversMade} capas/posts prontos (${Math.round((Date.now() - t0) / 1000)} s)`]);
+      [episode.id, `IA: transcrição, ${frames.length} quadros, ${writes ? 'sugestões de títulos e descrições' : 'sem os textos (função desligada na IA)'} e ${coversMade} capas/posts prontos (${Math.round((Date.now() - t0) / 1000)} s)`]);
     return { covers: coversMade, frames: frames.length, segments: transcript.segments.length, duration_ms: durationMs, model: result.model, attempts: result.attempts, issues: result.issues };
   } finally {
     await media.rmDir(dir);
@@ -123,4 +129,4 @@ jobs.register('finalizacao', async (job, ctx) => {
   await tellTeam(job.episode_id, 'Análise por IA pronta', `${result.frames} quadros, títulos, descrições e ${result.covers} capas para revisar.`).catch((err) => console.error('Aviso da análise:', err.message));
   return result;
 }, { onError: (job, err) => tellTeam(job.episode_id, 'A análise por IA falhou', String(err.message).slice(0, 300)) });
-module.exports = { run, loadContext };
+module.exports = { run, loadContext, aiReady };

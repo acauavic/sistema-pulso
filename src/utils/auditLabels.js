@@ -3,13 +3,14 @@
 const AREAS = {
   abordagem: 'Abordagem', automacao: 'Automação', blog: 'Blog', busca: 'Busca', cadencia: 'Cadência', calendario: 'Calendário', capas: 'Capas',
   checklist: 'Checklist', convidado: 'Convidado', convidados: 'Convidados', convite: 'Convite', corte: 'Corte', episodio: 'Episódio',
-  estoque: 'Estoque', estudio: 'Estúdio', metas: 'Metas', financeiro: 'Financeiro', integracao: 'Integração', kit: 'Media kit', lembretes: 'Lembretes', agenda: 'Agenda',
+  estoque: 'Estoque', estudio: 'Estúdio', ia: 'IA', metas: 'Metas', financeiro: 'Financeiro', integracao: 'Integração', kit: 'Media kit', lembretes: 'Lembretes', agenda: 'Agenda',
   lixeira: 'Lixeira', login: 'Acesso', notificacoes: 'Notificações', patrocinador: 'Patrocinador', patrocinio: 'Patrocínio', pedido: 'Pedido',
   pauta: 'Pauta', perfil: 'Perfil', projeto: 'Projeto', piloto_semana: 'Agenda da semana', plano: 'Plano', plateia: 'Plateia', portal: 'Portal do convidado', publicacao: 'Publicação',
   rotina: 'Rotina', senha: 'Senha', tarefa: 'Tarefa', trabalho: 'Trabalho em segundo plano', usuario: 'Usuário', whatsapp: 'WhatsApp',
 };
 const WHOLE = {
-  'login.ok': 'Entrou no sistema', 'blog.quando': 'Data da matéria no blog alterada', 'login.falhou': 'Tentativa de entrar que falhou', 'senha.alterada': 'Trocou a senha',
+  'login.ok': 'Entrou no sistema', 'ia.provedor': 'Conta de IA ativada ou desativada', 'ia.todas': 'Modelo de IA trocado em todas as funções', 'ia.recomendado': 'IA voltou aos modelos recomendados',
+  'ia.ligada': 'Função da IA ligada', 'ia.desligada': 'Função da IA desligada', 'ia.modelo': 'Modelo da função de IA alterado', 'blog.quando': 'Data da matéria no blog alterada', 'login.falhou': 'Tentativa de entrar que falhou', 'senha.alterada': 'Trocou a senha',
   'convidado.etapa': 'Convidado mudou de etapa', 'patrocinador.etapa': 'Patrocinador mudou de etapa', 'episodio.etapa': 'Episódio mudou de etapa',
   'convidado.tambem_em_projeto': 'Convidado também em outro projeto', 'patrocinador.tambem_em_projeto': 'Negociação aberta também em outro projeto',
   'convidados.edicao_em_massa': 'Convidados editados em massa', 'convidados.importados': 'Convidados importados (planilha)',

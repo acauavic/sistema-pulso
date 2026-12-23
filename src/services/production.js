@@ -148,7 +148,7 @@ const EFFECTS = {
   },
   async em_revisao(ep, user, client) { if (ep.status === 'em_edicao') await client.query('UPDATE episodes SET review_round = review_round + 1 WHERE id = $1', [ep.id]); },
   async em_finalizacao(ep, user) {
-    if (config.groqConfigured && config.geminiConfigured && config.storageConfigured) {
+    if (config.groqConfigured && config.storageConfigured && await require('./finalizationJob').aiReady()) {
       const { rows: [done] } = await db.query(
         `SELECT 1 FROM episode_metadata m WHERE m.episode_id = $1
             AND m.ai_file_id = (SELECT id FROM episode_files WHERE episode_id = $1 AND kind = 'editado' AND status = 'pronto' ORDER BY version DESC LIMIT 1)`, [ep.id]);

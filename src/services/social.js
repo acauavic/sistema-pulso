@@ -4,7 +4,7 @@
 const db = require('../db/pool');
 const config = require('../config');
 const up = require('./uploadPost');
-const gemini = require('./gemini');
+const ai = require('./ai');
 const fin = require('./finalization');
 const L = require('./platformLimits');
 const jobs = require('./jobs');
@@ -192,7 +192,8 @@ async function episodeSource(episodeId) {
 async function generateIdeas(episodeId, kinds, userId = null) {
   const want = kinds.filter((k) => IDEA_KINDS[k]);
   if (!want.length) return { created: 0, skipped: 0, error: 'Escolha o que sugerir.' };
-  if (!config.geminiConfigured) return { created: 0, skipped: 0, error: 'IA (Gemini) não configurada neste servidor.' };
+  const off = await ai.whyOff('ideias');
+  if (off) return { created: 0, skipped: 0, error: off };
   const src = await episodeSource(episodeId);
   if (!src) return { created: 0, skipped: 0, error: 'Episódio não encontrado.' };
   if (!src.text || src.text.length < 200) return { created: 0, skipped: 0, error: 'Ainda não há transcrição deste episódio (ela sai na finalização ou com os cortes enviados).' };
@@ -208,8 +209,8 @@ async function generateIdeas(episodeId, kinds, userId = null) {
     '', `Conversa:\n${L.fitWords(src.text, 24000)}`,
   ].filter(Boolean).join('\n') }];
   let data;
-  try { ({ data } = await gemini.generateJson({ feature: 'ideias', parts, schema: IDEAS_SCHEMA, temperature: 0.7, attempts: 2, timeoutMs: 90_000 })); } catch (err) {
-    return { created: 0, skipped: 0, error: /429|quota|RESOURCE_EXHAUSTED/i.test(err.message) ? 'A cota gratuita da IA acabou por hoje. Tente amanhã ou ative o faturamento do Gemini.' : `A IA não respondeu: ${err.message}` };
+  try { ({ data } = await ai.generateJson({ feature: 'ideias', parts, schema: IDEAS_SCHEMA, temperature: 0.7, attempts: 2, timeoutMs: 90_000 })); } catch (err) {
+    return { created: 0, skipped: 0, error: ai.friendlyError(err) };
   }
   let created = 0; let skipped = 0;
   const known = [...done];

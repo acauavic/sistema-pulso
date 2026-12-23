@@ -3,6 +3,7 @@
 const express = require('express');
 const db = require('../db/pool');
 const config = require('../config');
+const ai = require('../services/ai');
 const b2 = require('../services/b2');
 const jobs = require('../services/jobs');
 const clips = require('../services/clips');
@@ -176,7 +177,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
     requests: shownRequests, openRequests: shownRequests.filter((r) => R.OPEN.includes(r.status)), people: people.rows, episodeList: episodeList.rows, K: R.KINDS, S: R.STATUSES, F: R.FORMATS,
     pedir, today: new Date().toISOString().slice(0, 10), isLate: R.isLate, stageLabel: board.STAGE_LABEL,
     title: 'Conteúdo', clips: list, episodes: episodes.rows, postGroups, only, onlyEpisode: only ? byEpisode[only] || null : null,
-    moments, running, storageReady: config.storageConfigured, aiReady: config.groqConfigured && config.geminiConfigured && config.storageConfigured,
+    moments, running, storageReady: config.storageConfigured, aiReady: config.groqConfigured && config.storageConfigured && (await ai.ready('corte_textos') || await ai.ready('quadros')),
     perm: { cut: canCut(req.user.role), publish: canPublish(req.user) || can(req.user, 'social.request'), direct: canPublish(req.user), request: R.canRequest(req.user.role), review: R.canReview(req.user.role), approve: can(req.user, 'production.review') || can(req.user, 'production.manage'), cover: canCover(req.user.role) }, C,
   });
 }));

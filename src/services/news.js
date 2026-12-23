@@ -3,7 +3,7 @@
 //    que afeta quem trabalha na saúde, no Brasil e no mundo.
 //    Só entra notícia cujo link veio da própria busca (a IA não inventa endereço), e link já sugerido antes não volta.
 // 2. A equipe aprova as que saem e escolhe o modelo (Manchete, Boletim, Destaque) e a versão (curta: 3 slides; completa: 5).
-// 3. Para cada aprovada, o trabalho 'noticia_carrossel' lê a matéria, o Claude escreve os slides e a legenda, a foto da matéria
+// 3. Para cada aprovada, o trabalho 'noticia_carrossel' lê a matéria, a IA escreve os slides e a legenda, a foto da matéria
 //    vira o fundo da capa e os slides nascem como capas editáveis de um pedido de conteúdo (tipo carrossel, em revisão).
 // 4. Na tela do carrossel: revisar no editor, e "Agendar" aprova o pedido e abre o Novo post com os slides, a legenda e a
 //    automação da chamada (ctaOf): YOUTUBE manda o canal (o padrão); EP12, o episódio que trata do assunto; NEWS, a newsletter.
@@ -11,27 +11,24 @@
 const db = require('../db/pool');
 const config = require('../config');
 const jobs = require('./jobs');
-const claude = require('./claude');
-const gemini = require('./gemini');
+const ai = require('./ai');
 const newsPage = require('./newsPage');
 const { toText } = require('../utils/htmlScan');
 const { userMessage } = require('../utils/userMessage');
 
-// Qual IA busca e escreve: o Claude quando há ANTHROPIC_API_KEY; sem ela, o Gemini (com a busca do Google).
-const ai = () => (config.anthropicConfigured ? 'anthropic' : config.geminiConfigured ? 'gemini' : null);
-const aiOn = () => Boolean(ai());
+// Qual IA busca e escreve: a que a gestão escolheu em Gestão > Sistema > IA (services/ai.js), com a reserva.
+const aiOn = (feature = 'noticias_busca') => ai.ready(feature);
 const OFF = 'A busca de notícias está desligada: falta a chave da IA no servidor.';
+const offText = async (feature = 'noticias_busca') => { const why = await ai.whyOff(feature); return why && /não está configurada/.test(why) ? OFF : why; };
 // Falha em português para a tela; o texto do provedor fica só no log.
-const say = (err, fallback) => (/credits are depleted|prepayment/i.test(String(err?.message)) ? 'Os créditos da IA acabaram. Peça à gestão para colocar crédito e tente de novo.' : /\b429\b|quota|RESOURCE_EXHAUSTED/i.test(String(err?.message)) ? 'A cota da IA acabou por agora. Tente de novo mais tarde.' : userMessage(err, fallback, { log: 'notícias' }));
+const say = (err, fallback) => (['credito', 'chave', 'cota', 'desligada'].includes(ai.kindOf(err)) ? ai.friendlyError(err) : userMessage(err, fallback, { log: 'notícias' }));
 async function aiSearch({ system, prompt }) {
-  if (ai() === 'anthropic') return claude.search({ system, prompt, maxUses: 8 });
-  if (ai() === 'gemini') return { ...(await gemini.search({ system, prompt, feature: 'noticias_busca' })), results: [] };
-  throw new Error(OFF);
+  if (!await aiOn()) throw Object.assign(new Error(await offText()), { kind: 'desligada' });
+  return ai.search({ feature: 'noticias_busca', system, prompt, maxUses: 8 });
 }
 async function aiJson({ system, prompt, schema, feature = 'noticias_carrossel' }) {
-  if (ai() === 'anthropic') return claude.json({ system, prompt, schema, feature });
-  if (ai() === 'gemini') return (await gemini.generateJson({ system, parts: [{ text: prompt }], schema: gemini.toGeminiSchema(schema), feature, thinking: 'medium', temperature: 0.4 })).data;
-  throw new Error(OFF);
+  if (!await aiOn(feature)) throw Object.assign(new Error(await offText(feature)), { kind: 'desligada' });
+  return (await ai.generateJson({ system, parts: [{ text: prompt }], schema, feature, thinking: 'medium', temperature: 0.4 })).data;
 }
 const nd = require('./newsDesigns');
 const fmt = require('../utils/format');
@@ -213,7 +210,7 @@ async function fetchDay(projectId, { trigger = 'rotina', userId = null, day = da
 // à mão antes da hora não conta como a da manhã.
 const TRIES = 3;
 async function tick(now = new Date()) {
-  if (!aiOn() || hourBR(now) < config.anthropic.hour) return [];
+  if (hourBR(now) < config.anthropic.hour || !await aiOn()) return [];
   const day = dayBR(now);
   const { rows } = await db.query(
     `SELECT p.id FROM projects p LEFT JOIN news_runs r ON r.project_id = p.id AND r.day = $1
@@ -264,7 +261,7 @@ async function day(projectIds, d = dayBR()) {
   ]);
   const run = runs[0] || null; // busca parada há mais de 15 minutos: o processo caiu; a tela libera outra
   if (run?.status === 'buscando' && Date.now() - new Date(run.started_at).getTime() > 15 * 60_000) Object.assign(run, { status: 'erro', error: 'A busca parou no meio.' });
-  return { day: d, items, run, days, configured: aiOn() };
+  return { day: d, items, run, days, configured: await aiOn(), offText: await offText() };
 }
 
 const get = async (id) => (await db.query("SELECT *, to_char(day, 'YYYY-MM-DD') AS day FROM news_items WHERE id = $1", [id])).rows[0] || null;
@@ -280,7 +277,7 @@ async function approve(item, { model, version, userId }) {
   if (item.request_id && await inPost(item.request_id)) throw new Error('Este carrossel já está num post (em revisão, agendado ou publicado). Cancele o post antes de refazer.');
   if (MODELS[model].single) version = 'curta'; // post único: a versão não se aplica
   if (!VERSIONS[version]) throw new Error('Escolha a versão do carrossel.');
-  if (!aiOn()) throw new Error(OFF);
+  if (!await aiOn('noticias_carrossel')) throw new Error(await offText('noticias_carrossel'));
   await db.query(
     `UPDATE news_items SET status = 'aprovada', model = $2, version = $3, gen_status = 'gerando', gen_error = NULL, decided_by = $4, decided_at = now(), updated_at = now() WHERE id = $1`,
     [item.id, model, version, userId]);
@@ -415,7 +412,7 @@ async function photoOf(item, requestId, url = item.image_url) {
     const res = await require('./linkPreview').fetchBytes(url, { accept: 'image/*', maxBytes: 12 * 1024 * 1024 });
     if (!res || res.status >= 400 || !res.body?.length) return null;
     if (await isGraphic(res.body)) return { graphic: true };
-    const frame = await require('./coverStore').addCustomImage(null, { buffer: res.body, requestId, analyze: true }); // lê os rostos quando o Gemini está ligado
+    const frame = await require('./coverStore').addCustomImage(null, { buffer: res.body, requestId, analyze: true }); // lê os rostos quando a leitura dos quadros está ligada
     if (frame.error) return null;
     return { ref: `f${frame.id}`, w: frame.width, h: frame.height, frame, faces: frame.analysis?.rostos || [] };
   } catch { return null; }
@@ -600,4 +597,4 @@ async function manualToday(projectId) {
   return r.n;
 }
 
-module.exports = { say, aiJson, WRITE_SYSTEM, dropRepeated, TRIES, oneNumber, ai, aiOn, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };
+module.exports = { say, aiJson, WRITE_SYSTEM, dropRepeated, TRIES, oneNumber, aiOn, offText, checkPages, MANUAL_PER_DAY, manualToday, inPost, KEYWORD, LINES, ctaOf, ctaEpisodes, subjects, setCta, SYSTEMS, searchPrompt, VERSIONS, MODELS, dayBR, hourBR, normUrl, parseList, pickVerified, fetchDay, tick, fillImages, day, get, discard, approve, generate, slidesFor, carousel, readyToPost, postDraft, articlePage, isGraphic, SCHEMA };

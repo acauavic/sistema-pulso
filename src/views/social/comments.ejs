@@ -65,7 +65,7 @@
 <% } %>
 <% if (!outstandLive) { %><p class="test-mode small"><%- icon('info', 14) %> <span>A Outstand está em modo de teste: as respostas aprovadas são só simuladas, nada sai para as redes.</span></p><% } %>
 <% if (cfg.on && cfg.dm_on && !communityOk) { %><div class="notice"><%- icon('link', 16) %> O direct com a comunidade está esperando o link: cadastre "Comunidade no WhatsApp" em <a href="/social/automacoes">Social &gt; Automações</a>. Até lá, os directs ficam na fila.</div><% } %>
-<% if (cfg.on && !aiReady) { %><div class="notice"><%- icon('triangle-alert', 16) %> A IA não está configurada neste servidor: os comentários chegam, mas ficam sem resposta proposta.</div><% } %>
+<% if (cfg.on && !aiReady) { %><div class="notice"><%- icon('triangle-alert', 16) %> <%= aiOff %> Os comentários chegam, mas ficam sem resposta proposta.</div><% } %>
 
 <% if (cfg.on || rows.length || Object.keys(counts).some(function (k) { return counts[k]; })) { %>
 <div class="board-filter cmt-filters">

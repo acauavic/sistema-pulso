@@ -287,7 +287,7 @@ router.get('/conteudo/capas-em-lote', requirePerm('episodes.read'), wrap(async (
     const photoCover = chosen?.model ? chosen : (mine.find((v) => v.model) || null);
     return { ...c, covers: mine, chosen, photoCover, text: clips.coverTextOf(chosen) };
   });
-  res.render('content/bulk-covers', { title: 'Capas em lote', coverModels: require('../public/design/models').MODELS, rows, episodio: isIntId(req.query.episodio) ? req.query.episodio : '', aiOn: require('../config').geminiConfigured });
+  res.render('content/bulk-covers', { title: 'Capas em lote', coverModels: require('../public/design/models').MODELS, rows, episodio: isIntId(req.query.episodio) ? req.query.episodio : '', aiOn: res.locals.aiOn });
 }));
 
 // IA para todos de uma vez: 3 textos de capa por corte, 5 cortes em paralelo (um pedido só conta no limite de uso da IA).

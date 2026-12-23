@@ -13,7 +13,7 @@ process.env.BUCKET_NAME = 'test-bucket';
 process.env.BB_ENDPOINT = 'https://s3.test-region.backblazeb2.com';
 process.env.BB_PREFIX = 'pp';
 process.env.GROQ_APIKEY = 'test-groq-key';
-process.env.GEMINI_KEY = ''; // a suíte nunca fala com a IA de verdade (cada teste que precisa liga e simula)
+process.env.ANTHROPIC_API_KEY = ''; process.env.GEMINI_KEY = ''; // a suíte nunca fala com a IA de verdade (cada teste que precisa liga e simula)
 process.env.UPLOAD_POST_KEY = 'test-upload-post-key';
 process.env.UPLOAD_POST_LIVE = 'false';
 process.env.VIDEO_FORMAT_CHECK = 'false'; // os testes enviam bytes falsos; o teste de formato liga a conferência

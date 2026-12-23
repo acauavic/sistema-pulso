@@ -4,6 +4,15 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.33.0', date: '2026-12-23', title: 'IA com modelo principal e reserva',
+    items: [
+      { kind: 'novo', text: 'O sistema passa a usar também o Claude, além do Gemini. Cada função tem um modelo principal e uma reserva: se o principal falhar, demorar demais ou ficar sem crédito, a reserva atende na hora. Vale para textos das capas, títulos, legendas, ideias, comentários, notícias, blog, assistente, resumo das mensagens e tarefa por voz.' },
+      { kind: 'novo', text: 'Gestão > Sistema > IA: para cada função, dá para escolher o principal e a reserva, ver quanto custou em 30 dias e ligar ou desligar. Também dá para mudar todas de uma vez, voltar ao recomendado, testar cada conta e desativar uma delas.' },
+      { kind: 'novo', text: 'Quando a conta de uma IA fica sem crédito ou a chave é recusada, a gestão recebe um aviso no sino, uma vez por semana.' },
+      { kind: 'ajuste', text: 'Consumo da IA fica dentro de Gestão > Sistema > IA e mostra o custo por modelo e quantas vezes a reserva atendeu. O custo de cada chamada fica guardado com o preço do dia.' },
+    ],
+  },
+  {
     version: '2.32.0', date: '2026-12-22', title: 'Blog pulso.news: cada notícia aprovada vira também uma matéria',
     items: [
       { kind: 'novo', text: 'Ao aprovar uma notícia, a IA escreve também a matéria do blog, mais longa que o post e dividida em partes com subtítulo. Ela fica na aba "Matéria do blog", ao lado do post, para ler e ajustar. Depois que alguém confere e salva, ela entra no ar quando o post sai no Instagram.' },

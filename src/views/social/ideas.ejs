@@ -16,7 +16,7 @@
   </div>
   <% if (canIdeas) { %><button class="btn primary" type="button" data-modal-open="modal-ideias" <%= aiReady ? '' : 'disabled' %>><%- icon('sparkles') %> Pedir ideias</button><% } %>
 </div>
-<% if (!aiReady) { %><p class="flash flash-error">IA (Gemini) não configurada neste servidor.</p><% } %>
+<% if (!aiReady) { %><p class="flash flash-error"><%= aiOff %></p><% } %>
 <% if (running) { %><p class="notice small"><%- icon('clock', 14) %> Um pedido de ideias está na fila. Você recebe uma notificação quando terminar.</p><% } %>
 
 <% if (canIdeas) { var withText = episodes.filter(function (e) { return e.has_text; }); var noText = episodes.filter(function (e) { return !e.has_text; }); %>

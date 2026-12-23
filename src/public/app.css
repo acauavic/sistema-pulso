@@ -643,6 +643,7 @@ dialog.modal.modal-adjust { width: min(1080px, calc(100vw - 32px)); max-height: 
 .rules-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .auto-min input { max-width: 160px; }
 .cat-rules { display: block; }
+.ia-period { margin: 0 0 16px; } .ia-head { align-items: center; } .ia-list .cat-rules { flex-basis: 100%; }
 .channels { border: 1px solid var(--line); border-radius: var(--r-field); padding: 8px 12px; display: grid; gap: 4px; } .channels legend { font: 500 11px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0 6px; }
 label.check.off { color: var(--muted); }
 .pubs { display: grid; gap: 10px; margin-top: 12px; list-style: none; padding: 0; } .pubs li { padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); } .pubs p { margin: 4px 0; }

@@ -5,7 +5,7 @@
 //     quote: { text, at_ms, found }, spotify_hook, by: 'ia' | 'equipe', updated_at }
 const db = require('../db/pool');
 const config = require('../config');
-const gemini = require('./gemini');
+const ai = require('./ai');
 const L = require('./platformLimits');
 const M = require('../public/design/models');
 
@@ -168,14 +168,14 @@ async function generate(episodeId) {
   const ctx = await context(episodeId);
   if (!ctx.episode) throw new Error('Episódio não encontrado.');
   let raw = null;
-  if (config.geminiConfigured && ctx.transcript?.segments?.length) {
+  if (ctx.transcript?.segments?.length && await ai.ready('capas_ficha')) {
     const brief = [
       `Episódio ${ctx.episode.number ? String(ctx.episode.number).padStart(3, '0') : ''}: ${ctx.episode.title || ''}`,
       ctx.episode.guest_name ? `Convidado no cadastro: ${ctx.episode.guest_name}${ctx.episode.job_title ? ` (${ctx.episode.job_title})` : ''}${ctx.episode.positioning ? `. ${ctx.episode.positioning}` : ''}` : '',
       ctx.meta?.yt_title ? `Título do YouTube (a capa não repete o título): ${ctx.meta.yt_title}` : '',
       '', 'Transcrição com os tempos reais:', ctx.transcript.segments.map((s) => `[${L.toClock(s.start_ms)}] ${s.text}`).join('\n'),
     ].filter((x) => x !== null).join('\n');
-    const { data } = await gemini.generateJson({ feature: 'capas_ficha', system: SYSTEM, parts: [{ text: brief }], schema: SCHEMA, temperature: 0.6, timeoutMs: 150_000, attempts: 3 });
+    const { data } = await ai.generateJson({ feature: 'capas_ficha', system: SYSTEM, parts: [{ text: brief }], schema: SCHEMA, temperature: 0.6, timeoutMs: 150_000, attempts: 3 });
     raw = data;
   }
   const by = raw ? 'ia' : 'sugestoes';

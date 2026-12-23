@@ -3,6 +3,7 @@
 const express = require('express');
 const db = require('../db/pool');
 const config = require('../config');
+const ai = require('../services/ai');
 const social = require('../services/social');
 const publishing = require('../services/publishing');
 const up = require('../services/uploadPost');
@@ -315,7 +316,7 @@ router.get('/social/ideias', requirePerm('social.read'), wrap(async (req, res) =
   res.render('social/ideas', {
     title: 'Ideias', tab: 'ideias', episodes: episodes.rows, ideas: ideas.rows, status, kinds: social.IDEA_KINDS,
     counts: Object.fromEntries(counts.rows.map((r) => [r.status, r.n])), running: pending.rowCount > 0,
-    aiReady: config.geminiConfigured, canIdeas: can(req.user, 'social.ideas'),
+    aiReady: await ai.ready('ideias'), aiOff: await ai.whyOff('ideias'), canIdeas: can(req.user, 'social.ideas'),
   });
 }));
 
@@ -509,7 +510,7 @@ router.get('/social/comentarios', requirePerm('social.comments'), wrap(async (re
   res.render('social/comments', {
     title: 'Comentários', tab: 'comentarios', cfg, counts, rows, more, vista, pubId, posts, eta, VIEWS: replies.VIEWS, MODES: replies.MODES, NETWORK_LABEL: replies.NETWORK_LABEL,
     summary: replies.summary(cfg), lastSweep: parse(sweepState), canSetup: can(req.user, 'social.automate'), outstandLive: config.outstand.live,
-    aiReady: config.geminiConfigured, outstandReady: config.outstandConfigured, showAll, REPLY_MAX: replies.REPLY_MAX,
+    aiReady: await ai.ready('comentarios'), aiOff: await ai.whyOff('comentarios'), outstandReady: config.outstandConfigured, showAll, REPLY_MAX: replies.REPLY_MAX,
     failed: (await db.query(`SELECT count(*) FILTER (WHERE status = 'erro' AND coalesce(reply_text, '') <> '')::int AS replies, count(*) FILTER (WHERE dm_status = 'erro' AND coalesce(dm_text, '') <> '')::int AS dms FROM social_comments${pubId ? ' WHERE publication_id = $1' : ''}`, pubId ? [pubId] : [])).rows[0],
     dmToday: await replies.dmToday(), communityOk: Boolean((await require('../services/commentAutomation').links(require('../services/scope').target(req, {}))).whatsapp_community), DM_DAYS: replies.DM_PER_PERSON_DAYS,
   });

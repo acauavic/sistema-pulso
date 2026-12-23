@@ -39,8 +39,9 @@ describe('consumo da IA: raciocínio baixo, registro por chamada e a tela da ges
     assert.equal(rows[0].feature, 'corte_textos'); assert.equal(rows[0].input_tokens, 1200); assert.equal(rows[0].output_tokens, 300); assert.equal(rows[0].thinking_tokens, 500);
     assert.equal(rows[0].ok, true); assert.equal(rows[0].model, h.config.gemini.model);
     assert.equal(rows[1].feature, 'assistente'); assert.equal(rows[2].feature, 'outros', 'sem função, conta em Outros');
-    // 1200 de entrada a US$ 0,50/mi + (300 + 500) de saída a US$ 3/mi
-    assert.ok(Math.abs(usage.cost(rows[0]) - (1200 * 0.5 + 800 * 3) / 1e6) < 1e-12);
+    // 1200 de entrada pelo preço de tabela + (300 + 500) de saída, porque o Gemini cobra o raciocínio como saída
+    const p = require('../src/services/aiCatalog').priceOf(h.config.gemini.model);
+    assert.ok(Math.abs(Number(rows[0].cost_usd) - (1200 * p.input + 800 * p.output) / 1e6) < 1e-6, 'o custo fica gravado com a chamada');
   });
 
   it('chamada recusada também entra (sem tokens) e a tela diz que os créditos acabaram', async () => {
@@ -51,7 +52,7 @@ describe('consumo da IA: raciocínio baixo, registro por chamada e a tela da ges
     const [row] = await q('SELECT * FROM ai_usage');
     assert.equal(row.ok, false); assert.equal(row.status, 402); assert.equal(row.input_tokens, 0); assert.match(row.error, /credits are depleted/);
     const r = await usage.report(7);
-    assert.match(r.stopped.text, /créditos do Gemini acabaram/);
+    assert.match(r.stopped[0].text, /créditos do Gemini acabaram/);
     assert.equal(r.total.failed, 1);
   });
 

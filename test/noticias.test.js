@@ -253,7 +253,7 @@ describe('notícias da saúde', () => {
     const before = { a: config.anthropicConfigured, g: config.geminiConfigured, k: config.gemini.key };
     config.anthropicConfigured = false; config.geminiConfigured = true; config.gemini.key = 'g-test';
     try {
-      assert.equal(news.ai(), 'gemini');
+      assert.equal(await news.aiOn(), true);
       const r = await news.fetchDay(1, { day: '2026-12-24' });
       assert.equal(r.found, 1, 'link 404, link de outro assunto e matéria velha ficam de fora');
       const [n] = await q("SELECT * FROM news_items WHERE day = '2026-12-24'");

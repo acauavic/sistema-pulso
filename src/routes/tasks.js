@@ -1,6 +1,7 @@
 // Área Tarefas: minhas, hoje e todas; em lista, quadro (Kanban) ou calendário. Status: a fazer, fazendo, feito e bloqueada (com motivo).
 const express = require('express');
 const config = require('../config');
+const ai = require('../services/ai');
 const groq = require('../services/groq');
 const taskVoice = require('../services/taskVoice');
 const attachments = require('../services/attachments');
@@ -18,7 +19,7 @@ const { wrap, isIntId, isUuid } = require('../utils/wrap');
 const router = express.Router();
 const voiceLimiter = createLimiter({ name: 'tarefa-voz', max: 30, windowMs: 10 * 60_000 });
 const MAX_AUDIO = 8 * 1024 * 1024; // ~2 min de voz
-const voiceReady = () => config.groqConfigured && config.geminiConfigured;
+const voiceReady = async () => config.groqConfigured && ai.ready('tarefa_voz');
 const SCOPES = { minhas: 'Minhas tarefas', hoje: 'Hoje', todas: 'Todas' };
 const VIEWS = { lista: 'Lista', quadro: 'Quadro', calendario: 'Calendário' };
 const DONE_DAYS = 14; // no quadro, "Feito" mostra as duas últimas semanas; o que terminou antes fica atrás de um link
@@ -97,14 +98,14 @@ router.get('/tarefas', requirePerm('tasks.read'), wrap(async (req, res) => {
   const prefill = { episode_id: req.query.episodio || '', guest_id: req.query.convidado || '', sponsor_id: req.query.patrocinador || '' };
   res.render('tasks/index', {
     title: 'Tarefas', items, scope, view, q, cal, scopes: SCOPES, views: VIEWS, counts: counts.rows[0], ...opts, prefill, openNew: req.query.nova === '1', board: view === 'quadro' ? boardOf(items, req.query.feitas === 'todas') : null,
-    voiceReady: voiceReady(), today: tasks.todayISO(), lateOf: (t) => tasks.isLate(t), isoOf, C, canEdit: (t) => tasks.canEdit(req.user, t),
+    voiceReady: await voiceReady(), today: tasks.todayISO(), lateOf: (t) => tasks.isLate(t), isoOf, C, canEdit: (t) => tasks.canEdit(req.user, t),
   });
 }));
 
 // Tarefa por voz: o navegador manda o áudio, o servidor transcreve e organiza em um rascunho de tarefa (nada é criado aqui).
 router.post('/tarefas/voz', requirePerm('tasks.write'), express.raw({ type: () => true, limit: MAX_AUDIO }), wrap(async (req, res) => {
   const fail = (status, error) => res.status(status).json({ ok: false, error });
-  if (!voiceReady()) return fail(503, 'A tarefa por voz precisa da transcrição (Groq) e da IA (Gemini) configuradas neste servidor.');
+  if (!await voiceReady()) return fail(503, 'A tarefa por voz precisa da transcrição e da IA ligadas neste servidor.');
   const type = String(req.get('content-type') || '').split(';')[0].trim().toLowerCase();
   if (!type.startsWith('audio/') && type !== 'video/webm') return fail(400, 'Formato de áudio não aceito.');
   if (!Buffer.isBuffer(req.body) || req.body.length < 500) return fail(400, 'A gravação ficou vazia. Tente de novo.');

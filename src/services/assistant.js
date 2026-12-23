@@ -3,7 +3,7 @@
 // Ele também age (criar e atualizar tarefas, comentar, registrar abordagem, trocar responsável, mudar etapas, plateia), só quando a pessoa pede,
 // com as mesmas regras das telas e dupla checagem nas ações de maior efeito (assistantActions.js).
 const db = require('../db/pool');
-const gemini = require('./gemini');
+const ai = require('./ai');
 const search = require('./search');
 const tasksSvc = require('./tasks');
 const C = require('../constants');
@@ -357,13 +357,14 @@ async function ask({ user: quem, conversationId = null, text, page = null, audio
   const tools = toolsFor(user);
   const used = [];
   let reply = '';
+  const system = systemPrompt(user, page); // um só por pergunta: o que se repete a cada volta sai do cache da IA
   try {
     for (let round = 0; round < MAX_ROUNDS; round += 1) {
-      const req = { feature: 'assistente', system: systemPrompt(user, page), contents, tools: tools.map((t) => t.decl) };
-      const r = onEvent ? await gemini.chatStream({ ...req, onText: (t) => onEvent('delta', t) }) : await gemini.chat(req);
+      const req = { feature: 'assistente', system, contents, tools: tools.map((t) => t.decl) };
+      const r = onEvent ? await ai.chatStream({ ...req, onText: (t) => onEvent('delta', t), onReset: () => onEvent('reset') }) : await ai.chat(req);
       if (!r.calls.length) { reply = r.text; break; }
       if (onEvent) { if (r.text) onEvent('reset'); for (const c of r.calls) onEvent('tool', c.name); }
-      contents.push({ role: 'model', parts: r.parts });
+      contents.push(r.turn);
       const responses = [];
       for (const call of r.calls) {
         const tool = tools.find((t) => t.decl.name === call.name);
@@ -377,7 +378,7 @@ async function ask({ user: quem, conversationId = null, text, page = null, audio
     }
   } catch (err) {
     console.error('[assistente]', err.message);
-    reply = gemini.friendlyError(err);
+    reply = ai.friendlyError(err);
     await db.query('INSERT INTO assistant_messages (conversation_id, role, content, meta) VALUES ($1, $2, $3, $4)', [conv.id, 'assistant', reply, JSON.stringify({ error: true })]);
     await db.query('UPDATE assistant_conversations SET updated_at = now() WHERE id = $1', [conv.id]);
     return { conversation: { id: conv.id, title: conv.title }, reply, tools: used, error: true };

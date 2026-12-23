@@ -2,6 +2,7 @@
 const express = require('express');
 const config = require('../config');
 const assistant = require('../services/assistant');
+const ai = require('../services/ai');
 const groq = require('../services/groq');
 const { createLimiter } = require('../auth/rateLimit');
 const { wrap, isIntId } = require('../utils/wrap');
@@ -12,7 +13,7 @@ const MAX_AUDIO = 8 * 1024 * 1024; // ~2 min de voz em webm/ogg
 const page = (v) => (typeof v === 'string' && /^\/[\w\-/?=&#.%]*$/.test(v) ? v.slice(0, 200) : null);
 
 router.get('/assistente/conversas', wrap(async (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ ok: true, ai: config.geminiConfigured, voice: config.groqConfigured, conversations: await assistant.conversations(req.user.id) });
+  res.set('Cache-Control', 'no-store').json({ ok: true, ai: await ai.ready('assistente'), voice: config.groqConfigured, conversations: await assistant.conversations(req.user.id) });
 }));
 
 router.get('/assistente/conversas/:id', wrap(async (req, res) => {
@@ -28,7 +29,8 @@ router.post('/assistente/conversas/:id/excluir', wrap(async (req, res) => {
 
 async function answer(req, res, text, extra = {}) {
   if (!await limiter.hit(req.user.id)) return res.status(429).json({ ok: false, error: 'Muitas perguntas seguidas. Espere alguns minutos.' });
-  if (!config.geminiConfigured) return res.status(503).json({ ok: false, error: 'A IA não está configurada neste servidor.' });
+  const off = await ai.whyOff('assistente');
+  if (off) return res.status(503).json({ ok: false, error: off });
   const conversationId = isIntId(String(req.body?.conversation_id ?? req.query.conversa ?? '')) ? Number(req.body?.conversation_id ?? req.query.conversa) : null;
   const args = { user: req.user, conversationId, text, page: page(req.body?.page ?? req.query.pagina), audio: Boolean(extra.transcript), pids: require('../services/scope').idsOf(req) };
   // A tela pede em tempo real (Accept: text/event-stream): a resposta vai saindo pedaço por pedaço, como a IA escreve.

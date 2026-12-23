@@ -110,7 +110,7 @@ async function attachSession(req, res, next) {
     res.locals.releaseInfo = releases.current();
     res.locals.teamUsers = [];
     res.locals.pushKey = req.user ? config.push.publicKey || '' : '';
-    res.locals.aiOn = Boolean(req.user && config.geminiConfigured); // botão "Sugerir com IA" nos textos (partials/ai-assist.ejs) // alertas no celular (pwa.js / push.js)
+    res.locals.aiOn = Boolean(req.user && await require('./services/ai').ready('sugerir_texto')); // botão "Sugerir com IA" nos textos (partials/ai-assist.ejs) // alertas no celular (pwa.js / push.js)
 
     req.flash = async (type, message, extra = null) => { // extra: { undo: lote da lixeira } mostra o botão "Desfazer"
       if (req.session) await sessions.setFlash(req.session.tokenHash, type, message, extra);

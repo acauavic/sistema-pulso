@@ -1,0 +1,98 @@
+<%- include('../partials/head') %>
+<%
+  // Gestão > Sistema > IA: contas dos provedores e, por função, o modelo principal, a reserva, o custo e o interruptor.
+  var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
+  var usd = function (v) { v = Number(v) || 0; if (v > 0 && v < 0.01) return '< US$ 0,01'; return 'US$ ' + v.toFixed(2).replace('.', ','); };
+  var price = function (id) { var p = priceOf(id); return 'US$ ' + String(p.input).replace('.', ',') + ' / ' + String(p.output).replace('.', ','); };
+  var calls = function (n) { return n === 1 ? '1 CHAMADA' : Number(n || 0).toLocaleString('pt-BR') + ' CHAMADAS'; };
+  var options = function (list, chosen, none) { %><% if (none) { %><option value="" <%= chosen ? '' : 'selected' %>>Sem reserva</option><% } %><% list.forEach(function (m) { %><option value="<%= m.id %>" <%= m.id === chosen ? 'selected' : '' %>><%= m.label %> · <%= price(m.id) %></option><% }) %><% };
+  var sw = function (action, on, label, onText, offText, tip) { %>
+    <form method="post" action="<%= action %>" class="inline"><%- csrfField %><input type="hidden" name="ativo" value="<%= on ? '0' : '1' %>">
+      <label class="switch" title="<%= tip %>"><input type="checkbox" role="switch" <%= on ? 'checked' : '' %> data-autosubmit aria-label="<%= label %>"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= on ? onText : offText %></span></label>
+    </form><% };
+%>
+<div class="page-head">
+  <div><span class="kicker">Gestão · Sistema</span><h1>Inteligência artificial</h1></div>
+  <div class="seg" role="group" aria-label="O que ver">
+    <a class="on" href="/gestao/ia" aria-current="page">Modelos</a>
+    <a href="/gestao/consumo-ia">Consumo</a>
+  </div>
+</div>
+<%- include('../partials/gestao-nav', { active: 'ia' }) %>
+<p class="lead">Cada função tem um modelo principal e uma reserva. Se o principal falhar ou ficar sem crédito, a reserva atende na hora.</p>
+<% stopped.forEach(function (s) { %><p class="notice notice-bad"><%= s.text %> <span class="mono small">Última tentativa às <%= fmt.formatDateTime(s.at) %>.</span></p><% }) %>
+
+<section class="card">
+  <h2>Contas</h2>
+  <ul class="plain cat-list ia-list">
+    <% providers.forEach(function (p) { %>
+    <li class="cat-row <%= p.on ? '' : 'off' %>">
+      <span class="cat-name"><strong><%= p.label %></strong>
+        <% if (!p.ready) { %><span class="badge b-amber">sem chave</span><% } else if (p.stop) { %><span class="badge b-red"><%= p.stop.kind === 'credito' ? 'sem crédito' : 'chave recusada' %></span><% } else { %><span class="badge b-gray">com chave</span><% } %>
+        <span class="cat-rules small muted"><% if (!p.ready) { %>Crie a chave no <%= p.where %> e grave no servidor, na variável <span class="mono"><%= p.env %></span>.<% } else { %><span class="mono"><%= calls(p.calls) %> EM 30 DIAS</span><% } %></span></span>
+      <span class="mono small muted"><%= p.ready ? usd(p.cost) : '' %></span>
+      <span class="row cat-actions">
+        <% if (p.ready) { %><form method="post" action="/gestao/ia/provedor/<%= p.key %>/testar" class="inline" data-busy="Testando…"><%- csrfField %><button class="btn sm ghost" type="submit"><%- icon('refresh-cw', 14) %> Testar</button></form><% } %>
+        <% if (p.ready || !p.on) sw('/gestao/ia/provedor/' + p.key, p.on, p.label + ' ativo', 'ATIVO', 'DESATIVADO', p.on ? 'Desativar: as funções passam para a reserva' : 'Ativar de novo'); %>
+      </span>
+    </li>
+    <% }) %>
+  </ul>
+</section>
+
+<div class="row spread top-gap ia-head">
+  <h2 class="m-0">Funções</h2>
+  <span class="row">
+    <button class="btn sm" type="button" data-modal-open="ia-todas"><%- icon('sliders-horizontal', 14) %> Mudar todas</button>
+    <details class="row-menu"><summary class="icon-btn" aria-label="Mais ações das funções"><%- icon('ellipsis') %></summary>
+      <div class="row-menu-list"><form method="post" action="/gestao/ia/recomendado" data-confirm="Voltar todas as funções ao modelo recomendado? O que está desligado continua desligado."><%- csrfField %><button class="link small" type="submit">voltar tudo ao recomendado</button></form></div>
+    </details>
+  </span>
+</div>
+<% Object.keys(groups).forEach(function (g) { %>
+<section class="card top-gap">
+  <h3><%= groups[g] %></h3>
+  <ul class="plain cat-list ia-list">
+    <% features.filter(function (f) { return f.group === g; }).forEach(function (f) { var u = used[f.key]; %>
+    <li class="cat-row <%= f.on ? '' : 'off' %>" data-ia="<%= f.key %>">
+      <span class="cat-name"><strong><%= f.label %></strong>
+        <span class="cat-rules small"><%= f.primaryModel.label %><span class="muted"><% if (f.backupModel) { %> · reserva <%= f.backupModel.label %><% } else { %> · sem reserva<% } %></span></span>
+        <% if (f.on && !f.now) { %><span class="cat-rules small bad-text">Parada: <%= [f.primaryOut, f.backupOut].filter(Boolean).join(', ') %>.</span>
+        <% } else if (f.on && f.primaryOut) { %><span class="cat-rules small muted">Hoje: <%= f.now.label %>, porque <%= f.primaryOut %>.</span><% } %>
+        <% if (elsewhere[f.key]) { %><span class="cat-rules small muted"><%= elsewhere[f.key] %></span><% } %></span>
+      <span class="mono small muted" title="Últimos 30 dias"><%= u ? usd(u.cost) : '—' %></span>
+      <span class="row cat-actions">
+        <button class="btn sm ghost" type="button" data-modal-open="ia-<%= f.key %>" aria-label="Editar <%= f.label %>"><%- icon('pencil', 14) %> Editar</button>
+        <% sw('/gestao/ia/funcao/' + f.key, f.on, f.label + ' ligada', 'LIGADA', 'DESLIGADA', f.on ? 'Desligar: a tela segue sem a ajuda da IA' : 'Ligar de novo'); %>
+      </span>
+    </li>
+    <% }) %>
+  </ul>
+</section>
+<% }) %>
+
+<% features.forEach(function (f) { %>
+<dialog class="modal" id="ia-<%= f.key %>" aria-labelledby="ia-<%= f.key %>-h">
+  <form method="post" action="/gestao/ia/funcao/<%= f.key %>" class="stack"><%- csrfField %>
+    <h2 id="ia-<%= f.key %>-h"><%= f.label %></h2>
+    <p class="small muted m-0"><%= f.what %></p>
+    <label>Principal<select name="principal" data-native><% options(f.options, f.primary, false); %></select></label>
+    <label>Reserva<select name="reserva" data-native><% options(f.options, f.backup, true); %></select></label>
+    <p class="field-help">Preço por milhão de tokens: entrada / saída. Prefira a reserva em outra conta: se o crédito de uma acabar, a outra segue.</p>
+    <p class="field-help">Recomendado: <%= f.recommended.primary.label %>, reserva <%= f.recommended.backup.label %>. <%= f.why %></p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<% }) %>
+<dialog class="modal" id="ia-todas" aria-labelledby="ia-todas-h">
+  <form method="post" action="/gestao/ia/todas" class="stack"><%- csrfField %>
+    <h2 id="ia-todas-h">Mudar todas as funções</h2>
+    <label>Principal<select name="principal" data-native><% options(models, 'claude-sonnet-5-6', false); %></select></label>
+    <label>Reserva<select name="reserva" data-native><% options(models, (models.filter(function (m) { return m.provider === 'gemini'; })[0] || {}).id, true); %></select></label>
+    <p class="field-help">Preço por milhão de tokens: entrada / saída. Troca a escolha de cada função; o que está desligado continua desligado.</p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Mudar todas</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+
+<p class="small muted top-gap">As imagens das capas são desenhadas pelo próprio painel: a IA escreve as frases e acha os rostos. A transcrição de áudio e vídeo é feita pela Groq<%= groq ? '' : ' (sem chave neste servidor)' %> e não tem reserva.</p>
+<%- include('../partials/foot') %>

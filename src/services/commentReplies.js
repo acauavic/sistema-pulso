@@ -1,13 +1,13 @@
 // Respostas por IA nos comentários dos posts (Social > Comentários).
 // Entrada: o aviso comment.received da Outstand (na hora) e uma varredura por hora dos posts recentes (pega o que o aviso perdeu e
-// os Reels de teste). Cada comentário vira uma linha em social_comments; a IA (Gemini) propõe o que fazer: responder, reagir com
+// os Reels de teste). Cada comentário vira uma linha em social_comments; a IA propõe o que fazer: responder, reagir com
 // um emoji, ignorar ou chamar a equipe. No modo "aprovar antes" a resposta espera alguém aprovar; no "automático" já entra na fila.
 // Envio: uma por vez, com intervalo aleatório, até N por hora e só no horário escolhido (para a conta não parecer robô).
 const db = require('../db/pool');
 const config = require('../config');
 const settings = require('./settings');
 const jobs = require('./jobs');
-const gemini = require('./gemini');
+const ai = require('./ai');
 
 const KEY = 'respostas_ia';
 const SEND_KEY = 'respostas_ia_envio';
@@ -323,7 +323,7 @@ async function classifyPublication(pubId) {
       if (quick) { await db.query("UPDATE social_comments SET status = 'ignorada', action = 'ignorar', reason = $2, updated_at = now() WHERE id = $1", [row.id, quick]); classified += 1; } else forAi.push(row);
     }
     if (!forAi.length) continue;
-    if (!config.geminiConfigured) break; // fica "nova" até a IA voltar
+    if (!await ai.ready('comentarios')) break; // fica "nova" até a IA voltar
     tried.push(...forAi.map((r) => r.id)); // o que a IA pular fica "nova" para a próxima leitura (não repete nesta)
     const { rows: done } = await db.query(
       "SELECT reply_text FROM social_comments WHERE publication_id = $1 AND status IN ('proposta','aprovada','enviada','simulada') AND action = 'responder' ORDER BY id DESC LIMIT 12", [pubId]);
@@ -336,7 +336,7 @@ async function classifyPublication(pubId) {
       '', 'Comentários (JSON):',
       JSON.stringify(forAi.map((r) => ({ id: String(r.id), usuario: r.author_username, texto: r.text, curtidas: r.likes, conversa: r.thread, e_resposta_ao_pulso: Boolean(r.parent_comment_id) }))),
     ].filter(Boolean).join('\n');
-    const { data } = await gemini.generateJson({ feature: 'comentarios', system: SYSTEM(whoOf(post.project_id)), parts: [{ text: brief }], schema: SCHEMA, temperature: 0.7, timeoutMs: 90_000, attempts: 3 });
+    const { data } = await ai.generateJson({ feature: 'comentarios', system: SYSTEM(whoOf(post.project_id)), parts: [{ text: brief }], schema: SCHEMA, temperature: 0.7, timeoutMs: 90_000, attempts: 3 });
     const byId = new Map((data?.itens || []).map((i) => [String(i.id), i]));
     for (const row of forAi) {
       const it = byId.get(String(row.id));
@@ -565,7 +565,7 @@ const DM_SCHEMA = { type: 'OBJECT', properties: { itens: { type: 'ARRAY', items:
 async function catchUpDms({ postDays = 60, projectId = null } = {}) {
   const c = await getConfig(projectId);
   if (!c.dm_on) return { proposed: 0, skipped: 'direct desligado' };
-  if (!config.geminiConfigured) return { proposed: 0, skipped: 'sem IA' };
+  if (!await ai.ready('comentarios_direct')) return { proposed: 0, skipped: 'sem IA' };
   if (config.outstandConfigured) {
     const mine = await ourHandles();
     for (const post of (await watchedPosts({ days: postDays })).filter((p) => p.network === 'instagram')) {
@@ -592,7 +592,7 @@ async function catchUpDms({ postDays = 60, projectId = null } = {}) {
   for (let i = 0; i < pick.length; i += BATCH) {
     const part = pick.slice(i, i + BATCH);
     const brief = `Comentários (JSON):\n${JSON.stringify(part.map((r) => ({ id: String(r.id), usuario: r.author_username, texto: r.text, conversa: r.thread, resposta_dada: r.reply_text || undefined })))}`;
-    const { data } = await gemini.generateJson({ feature: 'comentarios_direct', system: DM_SYSTEM(whoOf(projectId)), parts: [{ text: brief }], schema: DM_SCHEMA, temperature: 0.7, timeoutMs: 90_000, attempts: 3 });
+    const { data } = await ai.generateJson({ feature: 'comentarios_direct', system: DM_SYSTEM(whoOf(projectId)), parts: [{ text: brief }], schema: DM_SCHEMA, temperature: 0.7, timeoutMs: 90_000, attempts: 3 });
     const byId = new Map((data?.itens || []).map((it) => [String(it.id), it]));
     for (const r of part) {
       const dm = cleanDm(byId.get(String(r.id))?.direct);

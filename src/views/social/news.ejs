@@ -19,7 +19,7 @@
   <% } %>
 </div>
 
-<% if (!configured) { %><p class="notice notice-bad">A busca de notícias está desligada: falta a chave da IA no servidor. Avise a gestão.</p><% } %>
+<% if (!configured) { %><p class="notice notice-bad"><%= offText %> Avise a gestão.</p><% } %>
 <% if (run && run.status === 'erro') { %><p class="notice notice-bad">A busca de <%= day === today ? 'hoje' : dl(day) %> não terminou: <%= run.error %></p><% } %>
 <% if (run && run.status === 'pronta' && run.error) { %><p class="notice">Faltou uma parte: <%= run.error %>. Use Buscar de novo.</p><% } %>
 <% if (running) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Buscando as notícias. Leva até cinco minutos; a lista aparece sozinha.</p><% } else if (generating) { %><span hidden data-news-wait></span><% } %>

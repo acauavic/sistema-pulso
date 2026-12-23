@@ -45,7 +45,7 @@ router.post('/social/noticias/buscar', requirePerm('social.request'), wrap(async
   const ids = newsIds(req);
   const pid = ids.includes(scope.target(req, req.body)) ? scope.target(req, req.body) : ids[0];
   if (!pid) return notFound(res);
-  if (!news.aiOn()) { await req.flash('error', 'A busca está desligada: falta a chave da IA no servidor.'); return res.redirect('/social/noticias'); }
+  if (!await news.aiOn()) { await req.flash('error', await news.offText()); return res.redirect('/social/noticias'); }
   if (await news.manualToday(pid) >= news.MANUAL_PER_DAY) { await req.flash('error', `Hoje já foram ${news.MANUAL_PER_DAY} buscas manuais. A próxima busca sai amanhã de manhã, sozinha.`); return res.redirect('/social/noticias'); }
   await require('../services/jobs').enqueue('noticia_busca', { refId: pid, payload: { userId: req.user.id }, createdBy: req.user.id, maxAttempts: 2 });
   await db.query(

@@ -427,7 +427,7 @@ router.get('/episodios/:id', requirePerm('episodes.read'), wrap(async (req, res)
     // capas pelo guia: os modelos (nome de cada um) e o que falta para cada ângulo que ainda não saiu
     coverModels: require('../public/design/models'), coverMissing: require('../services/coverPieces').missing(meta.rows[0]?.cover_sheet, ep, coverRows.rows),
     capasTab: ['spotify', 'videos'].includes(req.query.capas) ? req.query.capas : 'youtube', guestVideos: await require('../services/guestVideos').overview(ep.id), capasOpen: req.query.capas !== undefined, openModal: typeof req.query.abrir === 'string' ? req.query.abrir : '',
-    aiReady: config.groqConfigured && config.geminiConfigured && config.storageConfigured,
+    aiReady: config.groqConfigured && config.storageConfigured && await require('../services/finalizationJob').aiReady(),
     finData, fin: finSvc, money: fmt.formatBRL, today: finSvc.todayISO(), here: req.originalUrl,
     stageIndex, allSponsors: allSponsors.rows,
     partSizeMb: Math.round(prod.partSizeFor(0) / prod.MB), storageReady: config.storageConfigured,
@@ -846,8 +846,8 @@ router.post('/episodios/:id/ia/gerar', requirePerm('episodes.read'), wrap(async 
   if (!can(req.user, 'production.manage') && !can(req.user, 'production.review')) return res.status(403).render('error', { title: 'Sem permissão', message: 'Sua função não pede análise por IA.' });
   const ep = await findEpisode(req, req.params.id);
   if (!ep) return notFound(res);
-  if (!(config.groqConfigured && config.geminiConfigured && config.storageConfigured)) {
-    await req.flash('error', 'A IA não está configurada neste servidor (GROQ_APIKEY, GEMINI_KEY e Backblaze).');
+  if (!(config.groqConfigured && config.storageConfigured && await require('../services/finalizationJob').aiReady())) {
+    await req.flash('error', 'A análise por IA está desligada ou não está configurada. A gestão confere em Gestão > Sistema > IA.');
     return res.redirect(back(ep.id, '#finalizacao'));
   }
   const { rowCount } = await db.query("SELECT 1 FROM episode_files WHERE episode_id = $1 AND kind = 'editado' AND status = 'pronto'", [ep.id]);

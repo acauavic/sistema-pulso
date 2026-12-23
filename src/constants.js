@@ -105,7 +105,7 @@ const NOTIFICATION_TYPES = {
   cadencia: { label: 'Follow-ups', hint: 'Resumo do dia: convidados e patrocinadores com follow-up para hoje ou atrasado, e os que parecem perdidos por falta de resposta.' },
   alteracao: { label: 'Cadastro alterado', hint: 'Quem é responsável por um convidado, patrocinador, episódio, corte ou tarefa recebe um aviso quando outra pessoa altera o cadastro, com o que mudou.' },
   exclusao: { label: 'Cadastro excluído', hint: 'Quem era responsável por um convidado, patrocinador, episódio, corte ou tarefa recebe um aviso quando outra pessoa o exclui.' },
-  integracao: { label: 'Contas das redes', hint: 'Uma conta do Instagram, TikTok, YouTube, X ou outra rede foi desconectada ou precisa ser reconectada no provedor (Upload-Post, Zernio ou Outstand). Enquanto isso, as publicações nessa rede falham.' },
+  integracao: { label: 'Contas das redes e da IA', hint: 'A conta de uma IA ficou sem crédito ou teve a chave recusada. Ou uma conta do Instagram, TikTok, YouTube, X ou outra rede foi desconectada ou precisa ser reconectada no provedor (Upload-Post, Zernio ou Outstand). Enquanto isso, as publicações nessa rede falham.' },
   redes: { label: 'Comentários nas redes', hint: 'Comentário num post que a IA preferiu deixar para a equipe (pesado, delicado ou sem segurança) e respostas da IA esperando aprovação.' },
   site: { label: 'Pedidos pelo site', hint: 'Alguém pediu para ser convidado ou para patrocinar pelo site podcastpulso.com.' },
   aprovacao: { label: 'Respostas pelo link de aprovação', hint: 'Quem recebeu o link aprovou ou pediu ajustes na pauta, no roteiro, no vídeo ou nas capas. Vai para quem gerou o link, quem escreve a pauta e o editor do vídeo.' },
