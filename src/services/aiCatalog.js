@@ -2,10 +2,11 @@
 // Modelo novo = uma linha em MODELS. Função nova = uma linha em FEATURES. Quem escolhe na hora da chamada é services/ai.js; o que a
 // gestão muda (Gestão > Sistema > IA) fica em app_settings e só guarda a diferença do que está aqui.
 const config = require('../config');
+const keys = require('./aiKeys');
 
 const PROVIDERS = {
-  anthropic: { label: 'Claude', company: 'Anthropic', env: 'ANTHROPIC_API_KEY', where: 'Claude Console', ready: () => Boolean(config.anthropicConfigured) },
-  gemini: { label: 'Gemini', company: 'Google', env: 'GEMINI_KEY', where: 'Google AI Studio', ready: () => Boolean(config.geminiConfigured) },
+  anthropic: { label: 'Claude', company: 'Anthropic', env: 'ANTHROPIC_API_KEY', where: 'Claude Console', ready: () => keys.has('anthropic') },
+  gemini: { label: 'Gemini', company: 'Google', env: 'GEMINI_KEY', where: 'Google AI Studio', ready: () => keys.has('gemini') },
 };
 
 // Preço em US$ por milhão de tokens. `long`: acima de 100 mil tokens de entrada. `from`: preço que passa a valer num dia (AAAA-MM-DD).

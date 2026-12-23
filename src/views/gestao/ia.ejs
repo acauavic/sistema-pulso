@@ -29,10 +29,19 @@
     <li class="cat-row <%= p.on ? '' : 'off' %>">
       <span class="cat-name"><strong><%= p.label %></strong>
         <% if (!p.ready) { %><span class="badge b-amber">sem chave</span><% } else if (p.stop) { %><span class="badge b-red"><%= p.stop.kind === 'credito' ? 'sem crédito' : 'chave recusada' %></span><% } else { %><span class="badge b-gray">com chave</span><% } %>
-        <span class="cat-rules small muted"><% if (!p.ready) { %>Crie a chave no <%= p.where %> e grave no servidor, na variável <span class="mono"><%= p.env %></span>.<% } else { %><span class="mono"><%= calls(p.calls) %> EM 30 DIAS</span><% } %></span></span>
+        <span class="cat-rules small muted"><% if (!p.ready) { %><%= p.chave.removed ? 'Chave removida pelo painel.' : 'Crie a chave no ' + p.where + ' e cadastre aqui.' %><% } else { %><span class="mono"><%= calls(p.calls) %> EM 30 DIAS</span><% } %></span>
+        <% if (p.ready) { %><span class="cat-rules small muted">Chave <%= p.chave.source === 'painel' ? 'cadastrada aqui' : 'do servidor' %><% if (p.chave.end) { %>, final <span class="mono raw"><%= p.chave.end %></span><% } %><% if (p.chave.source === 'painel') { %> · <%= fmt.formatDateTime(p.chave.at) %><%= p.chave.by ? ' por ' + p.chave.by : '' %><% } %></span><% } %>
+        <% if (p.chave.broken) { %><span class="cat-rules small bad-text">A chave salva aqui não pôde ser lida, porque o segredo do servidor mudou. Cadastre de novo.</span><% } %></span>
       <span class="mono small muted"><%= p.ready ? usd(p.cost) : '' %></span>
       <span class="row cat-actions">
         <% if (p.ready) { %><form method="post" action="/gestao/ia/provedor/<%= p.key %>/testar" class="inline" data-busy="Testando…"><%- csrfField %><button class="btn sm ghost" type="submit"><%- icon('refresh-cw', 14) %> Testar</button></form><% } %>
+        <button class="btn sm <%= p.ready ? 'ghost' : '' %>" type="button" data-modal-open="ia-chave-<%= p.key %>"><%- icon('key-round', 14) %> <%= p.ready ? 'Trocar chave' : 'Cadastrar chave' %></button>
+        <% if (p.ready || (p.chave.own && p.chave.envReady)) { %><details class="row-menu"><summary class="icon-btn" aria-label="Mais ações do <%= p.label %>"><%- icon('ellipsis') %></summary>
+          <div class="row-menu-list">
+            <% if (p.chave.own && p.chave.envReady) { %><form method="post" action="/gestao/ia/provedor/<%= p.key %>/chave/servidor" data-confirm="Usar a chave do servidor no lugar da que foi cadastrada aqui? A daqui é apagada."><%- csrfField %><button class="link small" type="submit">usar a chave do servidor</button></form><% } %>
+            <% if (p.ready) { %><form method="post" action="/gestao/ia/provedor/<%= p.key %>/chave/remover" data-confirm="Remover a chave do <%= p.label %>? O sistema deixa de usar essa conta. <%= p.chave.envReady ? 'A do servidor também deixa de valer, mas dá para voltar a ela neste menu.' : 'Para voltar, é preciso cadastrar de novo.' %>"><%- csrfField %><button class="link small danger-link" type="submit">remover a chave</button></form><% } %>
+          </div>
+        </details><% } %>
         <% if (p.ready || !p.on) sw('/gestao/ia/provedor/' + p.key, p.on, p.label + ' ativo', 'ATIVO', 'DESATIVADO', p.on ? 'Desativar: as funções passam para a reserva' : 'Ativar de novo'); %>
       </span>
     </li>
@@ -71,6 +80,16 @@
 </section>
 <% }) %>
 
+<% providers.forEach(function (p) { %>
+<dialog class="modal" id="ia-chave-<%= p.key %>" aria-labelledby="ia-chave-<%= p.key %>-h">
+  <form method="post" action="/gestao/ia/provedor/<%= p.key %>/chave" class="stack" autocomplete="off" data-busy="Testando…"><%- csrfField %>
+    <h2 id="ia-chave-<%= p.key %>-h"><%= p.ready ? 'Trocar a chave do ' : 'Cadastrar a chave do ' %><%= p.label %></h2>
+    <label>Chave<input type="password" name="chave" required maxlength="300" autocomplete="new-password" spellcheck="false"></label>
+    <p class="field-help">Crie no <%= p.where %>. O sistema testa a chave antes de salvar: se ela for recusada, nada muda. Depois de salva, só os quatro últimos caracteres aparecem.</p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Testar e salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<% }) %>
 <% features.forEach(function (f) { %>
 <dialog class="modal" id="ia-<%= f.key %>" aria-labelledby="ia-<%= f.key %>-h">
   <form method="post" action="/gestao/ia/funcao/<%= f.key %>" class="stack"><%- csrfField %>

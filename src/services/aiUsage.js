@@ -4,6 +4,7 @@
 const db = require('../db/pool');
 const config = require('../config');
 const C = require('./aiCatalog');
+const keys = require('./aiKeys');
 
 const SEARCH_PRICE = 0.01; // busca na web do Claude: US$ 10 por mil
 // Custo em dólares de uma chamada pelo preço de hoje. Gemini cobra o raciocínio como saída, à parte; no Claude ele já vem dentro da
@@ -76,14 +77,17 @@ async function report(days = 7) {
 // Devolve [{ provider, at, text }]; vazio = tudo de pé.
 async function stops() {
   const { rows } = await db.query("SELECT DISTINCT ON (provider) provider, created_at, ok, status, error FROM ai_usage WHERE created_at > now() - interval '1 day' ORDER BY provider, id DESC");
-  const { kindOf } = require('./ai');
-  return rows.filter((r) => !r.ok).map((r) => {
+  const ai = require('./ai'); const { kindOf } = ai;
+  await ai.ready('assistente'); // garante as chaves lidas
+  // Falha de antes da troca da chave, ou de conta que ficou sem chave, já não diz nada.
+  const stale = (r) => { const p = C.PROVIDERS[r.provider]; const at = p && keys.info(r.provider).at; return !p || !p.ready() || (at && new Date(at) > new Date(r.created_at)); };
+  return rows.filter((r) => !r.ok && !stale(r)).map((r) => {
     const p = C.PROVIDERS[r.provider]; const kind = p && kindOf({ message: r.error, status: r.status });
     if (kind === 'credito') {
       const text = /spending cap|spend(ing)? limit/i.test(r.error) ? `O limite de gasto do ${p.label} foi atingido: as chamadas a ele estão sendo recusadas até subir o limite no ${p.where}.` : `Os créditos do ${p.label} acabaram: as chamadas a ele estão sendo recusadas. Ponha crédito no ${p.where}.`;
       return { provider: r.provider, kind, at: r.created_at, text };
     }
-    if (kind === 'chave') return { provider: r.provider, kind, at: r.created_at, text: `A chave do ${p.label} foi recusada. Confira a chave no ${p.where} e no servidor (${p.env}).` };
+    if (kind === 'chave') return { provider: r.provider, kind, at: r.created_at, text: `A chave do ${p.label} foi recusada. Crie outra no ${p.where} e troque em Gestão > Sistema > IA.` };
     return null;
   }).filter(Boolean);
 }

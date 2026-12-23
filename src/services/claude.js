@@ -4,6 +4,7 @@
 // Toda chamada (e cada volta de uma busca longa) vira uma linha em ai_usage com provider 'anthropic', os tokens e as buscas.
 const Anthropic = require('@anthropic-ai/sdk');
 const config = require('../config');
+const keys = require('./aiKeys');
 
 const record = (args) => require('./aiUsage').record({ ...args, provider: 'anthropic' });
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
@@ -11,10 +12,10 @@ const MAX_PAUSES = 4; // busca longa: a API devolve pause_turn e a conversa cont
 const MAX_TOKENS = 16_000; // teto da resposta (o raciocínio conta); só se paga o que sair
 
 // Cliente novo a cada chamada: barato, e o fetch é lido na hora (os testes trocam o global.fetch).
-const client = () => new Anthropic({ apiKey: config.anthropic.key, maxRetries: 0, timeout: 10 * 60_000, fetch: (...a) => globalThis.fetch(...a) });
+const client = (apiKey) => new Anthropic({ apiKey: apiKey || keys.get('anthropic'), maxRetries: 0, timeout: 10 * 60_000, fetch: (...a) => globalThis.fetch(...a) });
 
 function ensure() {
-  if (!config.anthropicConfigured) throw Object.assign(new Error('Falta a chave do Claude no servidor.'), { kind: 'desligada' });
+  if (!keys.has('anthropic')) throw Object.assign(new Error('Falta a chave do Claude.'), { kind: 'desligada' });
 }
 const fail = (message, kind) => Object.assign(new Error(message), { kind });
 
@@ -87,27 +88,28 @@ function wrap(err) {
 }
 
 // Uma chamada com registro. `send` recebe o cliente e devolve a mensagem pronta.
-async function run({ feature, model, backup = false }, send) {
-  ensure();
+async function run({ feature, model, backup = false, apiKey = null }, send) {
+  if (!apiKey) ensure();
+  const log = apiKey ? async () => {} : record; // chave em teste, ainda não salva: fora do consumo
   const t0 = Date.now(); let res;
-  try { res = await send(client()); } catch (err) {
-    await record({ feature, model, backup, ok: false, status: err.status || null, error: err.error?.error?.message || err.message, ms: Date.now() - t0 });
+  try { res = await send(client(apiKey)); } catch (err) {
+    await log({ feature, model, backup, ok: false, status: err.status || null, error: err.error?.error?.message || err.message, ms: Date.now() - t0 });
     throw wrap(err);
   }
   const refused = res.stop_reason === 'refusal';
-  await record({ feature, model: res.model && res.model !== model && /^claude/.test(res.model) ? res.model : model, backup, usage: res.usage, ok: !refused, status: 200, error: refused ? 'recusa' : null, ms: Date.now() - t0 });
+  await log({ feature, model: res.model && res.model !== model && /^claude/.test(res.model) ? res.model : model, backup, usage: res.usage, ok: !refused, status: 200, error: refused ? 'recusa' : null, ms: Date.now() - t0 });
   if (refused) throw fail('O Claude recusou o pedido desta vez. Tente de novo mais tarde.', 'recusa');
   return res;
 }
 
 // ---------------------------------------------------------------- chamadas
 // Texto estruturado: JSON que obedece ao `schema`. Mesmos argumentos do gemini.generateJson.
-async function generateJson({ system, parts, schema, thinking = 'low', feature = null, model, backup, timeoutMs = 180_000 }) {
+async function generateJson({ system, parts, schema, thinking = 'low', feature = null, model, backup, timeoutMs = 180_000, apiKey = null }) {
   const body = {
     model, max_tokens: MAX_TOKENS, ...(system ? { system } : {}), messages: [{ role: 'user', content: toContent(parts) }],
     output_config: { effort: effortOf(thinking), ...(schema ? { format: { type: 'json_schema', schema: toJsonSchema(schema) } } : {}) },
   };
-  const res = await run({ feature, model, backup }, (c) => c.messages.create(body, { timeout: timeoutMs }));
+  const res = await run({ feature, model, backup, apiKey }, (c) => c.messages.create(body, { timeout: timeoutMs }));
   if (res.stop_reason === 'max_tokens') throw fail('O Claude devolveu uma resposta cortada.', 'formato');
   const text = textOf(res.content).trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
   try { return { data: JSON.parse(text), usage: res.usage, model }; } catch { throw fail('O Claude devolveu um texto fora do formato. Tente de novo.', 'formato'); }

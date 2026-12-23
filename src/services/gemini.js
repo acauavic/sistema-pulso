@@ -4,6 +4,7 @@
 // como saída). Quem precisar de mais passa `thinking: 'high'`; `thinking: null` manda sem a configuração.
 // Consumo: cada chamada (e cada nova tentativa) vira uma linha em ai_usage com a função (`feature`) e os tokens (services/aiUsage).
 const config = require('../config');
+const keys = require('./aiKeys');
 
 const THINKING = 'low';
 const record = (args) => require('./aiUsage').record(args);
@@ -12,8 +13,9 @@ const thinkingOf = (level) => (level ? { thinkingConfig: { thinkingLevel: level 
 const imagePart = (buffer, mime = 'image/jpeg') => ({ inline_data: { mime_type: mime, data: Buffer.from(buffer).toString('base64') } });
 
 // Chama o modelo pedindo JSON que obedece ao `schema` (formato OpenAPI do Gemini). Tenta de novo em 429/5xx.
-async function generateJson({ system, parts, schema, temperature = 0.7, thinking = THINKING, feature = null, model = config.gemini.model, backup = false, timeoutMs = 180_000, attempts = 5, retryDelayMs = 3000 }) {
-  if (!config.geminiConfigured) throw new Error('IA não configurada (GEMINI_KEY).');
+async function generateJson({ system, parts, schema, temperature = 0.7, thinking = THINKING, feature = null, model = config.gemini.model, backup = false, timeoutMs = 180_000, attempts = 5, retryDelayMs = 3000, apiKey = null }) {
+  const log = apiKey ? async () => {} : record; // chave em teste, ainda não salva: fora do consumo
+  if (!apiKey && !keys.has('gemini')) throw new Error('IA não configurada (GEMINI_KEY).');
   const body = {
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     contents: [{ role: 'user', parts }],
@@ -27,16 +29,16 @@ async function generateJson({ system, parts, schema, temperature = 0.7, thinking
     let res; const t0 = Date.now();
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': config.gemini.key }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey || keys.get('gemini') }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) { // passou do tempo ou a rede caiu: tenta de novo (antes, derrubava o trabalho inteiro na primeira vez)
       lastErr = err;
-      await record({ feature, model, backup, ok: false, error: err.message, ms: Date.now() - t0 });
+      await log({ feature, model, backup, ok: false, error: err.message, ms: Date.now() - t0 });
       if (attempt < attempts) await new Promise((r) => setTimeout(r, retryDelayMs * attempt));
       continue;
     }
     const json = await res.json().catch(() => ({}));
-    await record({ feature, model, backup, usage: json.usageMetadata, ok: res.ok, status: res.status, error: res.ok ? null : json.error?.message || `HTTP ${res.status}`, ms: Date.now() - t0 });
+    await log({ feature, model, backup, usage: json.usageMetadata, ok: res.ok, status: res.status, error: res.ok ? null : json.error?.message || `HTTP ${res.status}`, ms: Date.now() - t0 });
     if (res.ok) {
       const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
       if (!text) { lastErr = new Error(`Gemini não devolveu texto (${json.candidates?.[0]?.finishReason || json.promptFeedback?.blockReason || 'sem motivo'}).`); } else {
@@ -54,7 +56,7 @@ async function generateJson({ system, parts, schema, temperature = 0.7, thinking
 // Conversa com ferramentas (function calling). contents: [{ role: 'user'|'model', parts }]. Devolve a resposta do modelo:
 // { text, calls: [{ name, args }], parts } — quem chama executa as ferramentas e chama de novo com os resultados.
 async function chat({ system, contents, tools = [], temperature = 0.5, thinking = THINKING, feature = null, model = config.gemini.model, backup = false, timeoutMs = 60_000, attempts = 2 }) {
-  if (!config.geminiConfigured) throw new Error('IA não configurada (GEMINI_KEY).');
+  if (!keys.has('gemini')) throw new Error('IA não configurada (GEMINI_KEY).');
   const body = {
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     contents,
@@ -67,7 +69,7 @@ async function chat({ system, contents, tools = [], temperature = 0.5, thinking 
     let res;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': config.gemini.key }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': keys.get('gemini') }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) { await record({ feature, model, backup, ok: false, error: err.message, ms: Date.now() - t0 }); throw err; }
     const json = await res.json().catch(() => ({}));
@@ -91,7 +93,7 @@ async function chat({ system, contents, tools = [], temperature = 0.5, thinking 
 // texto, para a tela ir escrevendo enquanto o modelo gera. Devolve { text, calls, parts } como o chat.
 // Sem novas tentativas no meio do texto (já foi mostrado): só tenta de novo se falhar antes do primeiro pedaço.
 async function chatStream({ system, contents, tools = [], temperature = 0.5, thinking = THINKING, feature = null, model = config.gemini.model, backup = false, timeoutMs = 60_000, attempts = 2, onText = () => {} }) {
-  if (!config.geminiConfigured) throw new Error('IA não configurada (GEMINI_KEY).');
+  if (!keys.has('gemini')) throw new Error('IA não configurada (GEMINI_KEY).');
   const body = {
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     contents,
@@ -104,7 +106,7 @@ async function chatStream({ system, contents, tools = [], temperature = 0.5, thi
     const log = async (fields) => { if (recorded) return; recorded = true; await record({ feature, model, backup, usage, ms: Date.now() - t0, ...fields }); };
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': config.gemini.key }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': keys.get('gemini') }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
@@ -151,7 +153,7 @@ async function chatStream({ system, contents, tools = [], temperature = 0.5, thi
 // Pesquisa com a busca do Google (grounding): o modelo busca e responde em texto. Quem chama confere os links que vierem
 // (o Google nem sempre informa as fontes, e quando informa são endereços de redirecionamento).
 async function search({ system, prompt, feature = null, model = config.gemini.model, backup = false, thinking = 'medium', temperature = 0.3, timeoutMs = 240_000, attempts = 3 }) {
-  if (!config.geminiConfigured) throw new Error('IA não configurada (GEMINI_KEY).');
+  if (!keys.has('gemini')) throw new Error('IA não configurada (GEMINI_KEY).');
   const body = {
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -163,7 +165,7 @@ async function search({ system, prompt, feature = null, model = config.gemini.mo
     const t0 = Date.now(); let res;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': config.gemini.key }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': keys.get('gemini') }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
       lastErr = err; await record({ feature, model, backup, ok: false, error: err.message, ms: Date.now() - t0 });

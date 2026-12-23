@@ -18,7 +18,7 @@ const { userMessage } = require('../utils/userMessage');
 
 // Qual IA busca e escreve: a que a gestão escolheu em Gestão > Sistema > IA (services/ai.js), com a reserva.
 const aiOn = (feature = 'noticias_busca') => ai.ready(feature);
-const OFF = 'A busca de notícias está desligada: falta a chave da IA no servidor.';
+const OFF = 'A busca de notícias está desligada: falta a chave da IA. A gestão cadastra em Gestão > Sistema > IA.';
 const offText = async (feature = 'noticias_busca') => { const why = await ai.whyOff(feature); return why && /não está configurada/.test(why) ? OFF : why; };
 // Falha em português para a tela; o texto do provedor fica só no log.
 const say = (err, fallback) => (['credito', 'chave', 'cota', 'desligada'].includes(ai.kindOf(err)) ? ai.friendlyError(err) : userMessage(err, fallback, { log: 'notícias' }));

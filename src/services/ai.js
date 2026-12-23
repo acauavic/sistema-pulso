@@ -7,6 +7,7 @@
 const config = require('../config');
 const db = require('../db/pool');
 const C = require('./aiCatalog');
+const keys = require('./aiKeys');
 const gemini = require('./gemini');
 const claude = require('./claude');
 
@@ -19,6 +20,7 @@ let cache = { at: 0, value: {} };
 async function load() {
   if (cache.at && Date.now() - cache.at < TTL) return cache.value;
   try {
+    for (const p of await keys.load()) unpause(p); // chave nova: a conta volta para a vez
     const { rows: [r] } = await db.query('SELECT value FROM app_settings WHERE key = $1', [KEY]);
     cache = { at: Date.now(), value: r ? JSON.parse(r.value) || {} : {} };
   } catch (err) { console.warn('IA: não consegui ler as rotas, seguem as últimas:', err.message); }
@@ -93,6 +95,7 @@ function hold(r, kind) {
   else if (kind === 'cota' || kind === 'fora') paused.set(holdKey(r, kind), Date.now() + 60_000);
 }
 const isPaused = (r) => [r.provider, r.model].some((k) => (paused.get(k) || 0) > Date.now());
+const unpause = (p) => { for (const k of [...paused.keys()]) if (k === p || C.providerOf(k) === p) paused.delete(k); };
 const resume = (r) => { paused.delete(r.provider); paused.delete(r.model); };
 
 // A conta parou: o sino da gestão recebe um aviso por semana (o problema continua escrito na tela da IA).
@@ -185,17 +188,42 @@ const search = ({ feature, attempts = 3, maxUses = 8, system, prompt }) => attem
   ? { ...(await gemini.search({ system, prompt, feature, model: r.model, backup: r.backup, attempts: 1 })), results: [] }
   : claude.search({ system, prompt, maxUses, feature, model: r.model, backup: r.backup })));
 
+const cheapest = (provider) => C.models().filter((x) => x.provider === provider).sort((a, b) => C.priceOf(a.id).output - C.priceOf(b.id).output)[0];
+const PING = { parts: [{ text: 'Responda com ok verdadeiro.' }], schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] }, timeoutMs: 30_000 };
+
+// Chave nova pelo painel: pergunta ao provedor antes de salvar. Recusada, nada muda e a chave atual continua valendo; qualquer outra
+// falha (sem crédito, fora do ar) salva e diz o que faltou. Devolve { error } ou { model, problem }.
+async function setKey(provider, value, by) {
+  if (!C.PROVIDERS[provider]) return { error: 'Provedor desconhecido.' };
+  const c = keys.check(provider, value);
+  if (c.error) return c;
+  const m = cheapest(provider); let problem = null;
+  try { await ask({ provider, model: m.id, backup: false }, null, { ...PING, apiKey: c.value }); } catch (err) {
+    const kind = kindOf(err);
+    console.warn(`[ia] chave nova do ${C.PROVIDERS[provider].label}: ${kind}`);
+    if (kind === 'chave') return { error: `O ${C.PROVIDERS[provider].label} recusou esta chave. Confira no ${C.PROVIDERS[provider].where}. Nada mudou.` };
+    problem = kind;
+  }
+  await keys.save(provider, c.value, by); await refresh();
+  return { model: m, problem };
+}
+const refresh = () => { cache = { at: 0, value: cache.value }; return load(); };
+const removeKey = async (provider, by) => { if (!C.PROVIDERS[provider]) return { error: 'Provedor desconhecido.' }; await keys.remove(provider, by); await refresh(); return {}; };
+const useServerKey = async (provider) => {
+  if (!C.PROVIDERS[provider]) return { error: 'Provedor desconhecido.' };
+  if (!keys.info(provider).envReady) return { error: `Não há chave do ${C.PROVIDERS[provider].label} no servidor.` };
+  await keys.useServer(provider); await refresh(); return {};
+};
+
 // Botão Testar: uma pergunta mínima ao modelo mais barato do provedor. Devolve { ok, model, ms } ou { ok: false, error }.
 async function test(provider) {
   const p = C.PROVIDERS[provider];
   if (!p) return { ok: false, error: 'Provedor desconhecido.' };
-  if (!p.ready()) return { ok: false, error: `Falta a chave do ${p.label} no servidor (${p.env}).` };
-  const m = C.models().filter((x) => x.provider === provider).sort((a, b) => C.priceOf(a.id).output - C.priceOf(b.id).output)[0];
+  if (!p.ready()) return { ok: false, error: `Falta a chave do ${p.label}. Cadastre em Contas.` };
+  const m = cheapest(provider);
   const t0 = Date.now();
   try {
-    await attempt({ feature: null, attempts: 1, delay: 0, only: { provider, model: m.id, backup: false } }, (r) => ask(r, null, {
-      parts: [{ text: 'Responda com ok verdadeiro.' }], schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] }, timeoutMs: 30_000,
-    }));
+    await attempt({ feature: null, attempts: 1, delay: 0, only: { provider, model: m.id, backup: false } }, (r) => ask(r, null, PING));
     return { ok: true, model: m, ms: Date.now() - t0 };
   } catch (err) { console.warn(`[ia] teste do ${p.label}:`, err.message); return { ok: false, error: friendlyError(err) }; }
 }
@@ -223,7 +251,7 @@ async function overview() {
       now: routes[0] ? C.model(routes[0].model) : null, primaryOut: why(set.primary), backupOut: set.backup ? why(set.backup) : null,
       recommended: { primary: C.model(rec.primary), backup: C.model(rec.backup) }, isRecommended: set.primary === rec.primary && set.backup === rec.backup, options: C.modelsFor(key) };
   });
-  const providers = Object.entries(C.PROVIDERS).map(([key, p]) => ({ key, label: p.label, company: p.company, env: p.env, where: p.where, ready: p.ready(), on: s.providers?.[key] !== false }));
+  const providers = Object.entries(C.PROVIDERS).map(([key, p]) => ({ key, label: p.label, company: p.company, env: p.env, where: p.where, ready: p.ready(), on: s.providers?.[key] !== false, chave: keys.info(key) }));
   return { features, providers };
 }
 // Cada mudança devolve { error } ou {}.
@@ -253,5 +281,5 @@ const setProvider = async (provider, on) => (C.PROVIDERS[provider] ? change((v) 
 
 module.exports = {
   generateJson, chat, chatStream, search, imagePart: gemini.imagePart, ready, whyOff, friendlyError, kindOf, test,
-  overview, setRoute, setAll, useRecommended, setOn, setProvider, resetPauses: () => paused.clear(),
+  overview, setRoute, setAll, useRecommended, setOn, setProvider, setKey, removeKey, useServerKey, resetPauses: () => paused.clear(),
 };

@@ -211,12 +211,76 @@ describe('IA: principal, reserva e a tela da gestão', () => {
     const cons = await as.gestao.get('/gestao/consumo-ia'); assert.equal(cons.status, 200); assert.match(cons.text, /Por modelo/);
   });
 
+  it('chave pelo painel: testa antes de salvar, fica cifrada, ganha da do servidor, sai e volta; nunca aparece em lugar nenhum', async () => {
+    const keys = require('../src/services/aiKeys');
+    const post = (path, data, who = as.gestao) => who.act(`/gestao/ia/provedor/${path}`, data, { from: who === as.gestao ? '/gestao/ia' : '/' });
+    const page = async () => (await as.gestao.get('/gestao/ia')).text;
+    const used = []; const inner = global.fetch;
+    global.fetch = (url, opts = {}) => { const hd = new Headers(opts.headers); if ([CLAUDE, GEMINI].some((x) => String(url).startsWith(x))) used.push(hd.get('x-goog-api-key') || hd.get('x-api-key') || String(hd.get('authorization')).replace('Bearer ', '')); return inner(url, opts); };
+    const logs = []; const real = { warn: console.warn, error: console.error, log: console.log };
+    for (const k of Object.keys(real)) console[k] = (...a) => { logs.push(a.map(String).join(' ')); };
+    const A = 'sk-ant-api03-PRIMEIRA-chave-de-teste-AAaa'; const B = 'sk-ant-api03-SEGUNDA-chave-de-teste-BBbb';
+    try {
+      both(false); // o servidor só tem a do Gemini
+      assert.equal((await post('anthropic/chave', { chave: A }, as.prod)).status, 403);
+      assert.equal((await post('anthropic/chave/remover', {}, as.prod)).status, 403);
+      assert.equal((await q('SELECT 1 FROM ai_keys')).length, 0);
+
+      for (const bad of ['', 'sk-ant-curta', 'AIzaSyQualquerCoisaDoGoogle1234567', `${A} com espaço`, `${A}é`]) await post('anthropic/chave', { chave: bad });
+      await post('gemini/chave', { chave: A });
+      assert.equal(used.length, 0, 'chave errada nem sai daqui: a do Claude não vai para o Google'); assert.equal((await q('SELECT 1 FROM ai_keys')).length, 0);
+
+      onClaude = () => cErr(401, 'authentication_error', 'invalid x-api-key');
+      await post('anthropic/chave', { chave: A });
+      assert.match(await page(), /O Claude recusou esta chave/); assert.equal((await q('SELECT 1 FROM ai_keys')).length, 0);
+      assert.equal((await q('SELECT 1 FROM ai_usage')).length, 0, 'chave em teste não entra no consumo nem acusa a conta');
+
+      onClaude = () => cText('{"ok":true}'); used.length = 0;
+      await post('anthropic/chave', { chave: `  ${A}\n` });
+      let t = await page(); assert.match(t, /Chave do Claude salva/); assert.match(t, /cadastrada aqui, final <span class="mono raw">AAaa/);
+      const [row] = await q('SELECT * FROM ai_keys'); assert.ok(row.cipher.startsWith('v1.') && !row.cipher.includes('PRIMEIRA')); assert.ok(row.changed_by);
+      await json(); assert.deepEqual([...new Set(used)], [A]); assert.equal(sent.gemini.length, 0, 'sem reiniciar, o Claude já é o principal');
+
+      // conta parada: a chave nova tira a pausa e o aviso antigo some
+      onClaude = () => cErr(402, 'billing_error', 'low'); await json(); assert.equal((await usage.stops()).length, 1);
+      const n = sent.claude.length; await json(); assert.equal(sent.claude.length, n, 'em pausa');
+      onClaude = () => cText('{"ok":true}'); used.length = 0;
+      await post('anthropic/chave', { chave: B }); assert.equal((await usage.stops()).length, 0);
+      await json(); assert.deepEqual([...new Set(used)], [B]);
+
+      // sem crédito, salva e avisa
+      onClaude = () => cErr(402, 'billing_error', 'low'); await post('anthropic/chave', { chave: A }); assert.match(await page(), /salva\. Mas a conta está sem crédito/);
+      onClaude = () => cText('{"ok":true}');
+
+      // a do painel ganha da do servidor; remover tira as duas; dá para voltar à do servidor
+      both(true); assert.equal(await ai.ready('ideias'), true); assert.equal(keys.get('anthropic'), A);
+      await post('anthropic/chave/remover', {});
+      assert.equal(keys.has('anthropic'), false); t = await page(); assert.match(t, /Chave removida pelo painel/); assert.match(t, /usar a chave do servidor/);
+      sent.claude.length = 0; await json(); assert.equal(sent.claude.length, 0); assert.equal((await q('SELECT cipher FROM ai_keys'))[0].cipher, null, 'nada fica guardado');
+      await post('anthropic/chave/servidor', {}); assert.equal(keys.get('anthropic'), 'sk-t'); assert.equal((await q('SELECT 1 FROM ai_keys')).length, 0);
+      await post('gemini/chave/remover', {}); await post('anthropic/chave/remover', {});
+      assert.match(await ai.whyOff('ideias'), /não está configurada/);
+      await q('DELETE FROM ai_keys');
+
+      // trocaram o segredo do servidor: a salva não abre, vale a do servidor e a tela pede de novo
+      await post('anthropic/chave', { chave: A }); const old = h.config.sessionSecret;
+      h.config.sessionSecret = 'outro-segredo'; await q('UPDATE ai_keys SET cipher = cipher'); await q("INSERT INTO ai_keys (provider, cipher) VALUES ('gemini', 'v1.x.y.z')");
+      await ai.ready('ideias'); assert.equal(keys.get('gemini'), 'g-t', 'cifra inválida: vale a do servidor'); assert.match(await page(), /não pôde ser lida/);
+      h.config.sessionSecret = old;
+
+      const audits = await q("SELECT * FROM audit_log WHERE action LIKE 'ia.chave%'");
+      for (const a of ['ia.chave', 'ia.chave_removida', 'ia.chave_servidor']) assert.ok(audits.some((x) => x.action === a), a);
+      const everywhere = JSON.stringify([audits, logs, await q('SELECT * FROM ai_usage'), await q('SELECT * FROM notifications'), await page(), (await as.gestao.get('/auditoria')).text]);
+      for (const secret of ['PRIMEIRA', 'SEGUNDA', 'sk-ant-api03']) assert.ok(!everywhere.includes(secret), secret);
+    } finally { Object.assign(console, real); global.fetch = inner; await q('DELETE FROM ai_keys'); await ai.ready('ideias'); }
+  });
+
   it('nenhuma tela ou serviço fala direto com um modelo: tudo passa por services/ai.js', () => {
     const fs = require('fs'); const path = require('path'); const root = path.join(__dirname, '../src'); const bad = [];
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((f) => {
       const p = path.join(d, f.name);
       if (f.isDirectory()) { if (!['public', 'migrations'].includes(f.name)) walk(p); return; }
-      if (!/\.js$/.test(f.name) || f.name.startsWith('._') || ['ai.js', 'aiCatalog.js', 'gemini.js', 'claude.js', 'config.js'].includes(f.name)) return;
+      if (!/\.js$/.test(f.name) || f.name.startsWith('._') || ['ai.js', 'aiCatalog.js', 'aiKeys.js', 'gemini.js', 'claude.js', 'config.js'].includes(f.name)) return;
       if (/geminiConfigured|anthropicConfigured|require\('[./\w]*\/(gemini|claude)'\)/.test(fs.readFileSync(p, 'utf8'))) bad.push(path.relative(root, p));
     });
     walk(root);

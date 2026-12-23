@@ -42,6 +42,24 @@ router.post(`${PATH}/provedor/:key`, perm, change(async (req) => {
   return { action: 'ia.provedor', target: key, data: { ativo: on }, ok: on ? `${label} ativado.` : `${label} desativado. As funções dele passam para a reserva; as que não têm reserva param.` };
 }));
 
+// A chave da conta. Nunca volta para a tela nem para a auditoria: só o provedor e quem mudou.
+router.post(`${PATH}/provedor/:key/chave`, perm, change(async (req) => {
+  const { key } = req.params;
+  const r = await ai.setKey(key, typeof req.body.chave === 'string' ? req.body.chave : '', req.user.id);
+  if (r.error) return r;
+  const { label, where } = C.PROVIDERS[key];
+  const tail = !r.problem ? `${r.model.label} respondeu ao teste.` : r.problem === 'credito' ? `Mas a conta está sem crédito: ponha crédito no ${where}.` : 'Mas não consegui confirmar se ela funciona agora: use Testar em alguns minutos.';
+  return { action: 'ia.chave', target: key, data: {}, ok: `Chave do ${label} salva. ${tail}` };
+}));
+router.post(`${PATH}/provedor/:key/chave/remover`, perm, change(async (req) => {
+  const { key } = req.params; const r = await ai.removeKey(key, req.user.id);
+  return r.error ? r : { action: 'ia.chave_removida', target: key, data: {}, ok: `Chave do ${C.PROVIDERS[key].label} removida. As funções dele passam para a outra conta; as que não têm reserva param.` };
+}));
+router.post(`${PATH}/provedor/:key/chave/servidor`, perm, change(async (req) => {
+  const { key } = req.params; const r = await ai.useServerKey(key);
+  return r.error ? r : { action: 'ia.chave_servidor', target: key, data: {}, ok: `O ${C.PROVIDERS[key].label} voltou a usar a chave do servidor.` };
+}));
+
 router.post(`${PATH}/provedor/:key/testar`, perm, change(async (req) => {
   const r = await ai.test(req.params.key);
   return r.ok ? { ok: `${r.model.label} respondeu em ${(r.ms / 1000).toFixed(1).replace('.', ',')} s.` } : { error: `O teste não passou. ${r.error}` };
