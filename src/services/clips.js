@@ -168,12 +168,15 @@ async function announceNewVersion(clip) {
 
 // ---------------------------------------------------------------- textos (IA)
 const SC = require('./socialCopy');
+const gate = require('./copyGate');
+const dossier = require('./guestDossier');
 const TEXTS_SCHEMA = {
   type: 'OBJECT',
   properties: {
     titulo: { type: 'STRING' }, legenda: { type: 'STRING' }, textos_capa: { type: 'ARRAY', items: { type: 'STRING' } },
     // ficha da capa do corte (guia de peças): gancho com a palavra de destaque, apoio e uma frase literal
     gancho_capa: { type: 'STRING' }, destaque_capa: { type: 'STRING' }, apoio_capa: { type: 'STRING' }, frase_literal: { type: 'STRING' },
+    hashtags: { type: 'ARRAY', items: { type: 'STRING' } }, motivo_direct: { type: 'STRING' },
     chamadas: { type: 'OBJECT', properties: Object.fromEntries(SC.NETWORKS.map((n) => [n, { type: 'STRING' }])), required: SC.NETWORKS },
   },
   required: ['titulo', 'legenda', 'textos_capa', 'chamadas'],
@@ -184,14 +187,11 @@ const cleanCoverText = (t) => {
   return L.fitWords(s, L.LIMITS.thumbnailText.maxChars);
 };
 const goodCover = (t) => t && t.split(/\s+/).length >= 2;
-const hashtagLine = (tags, n = 4) => [...new Set((tags || []).map((h) => `#${String(h).replace(/^#/, '').replace(/[^\p{L}\p{N}_]/gu, '')}`).filter((h) => h.length > 2))].slice(0, n).join(' ');
+const hashtagLine = (tags, n = SC.HASHTAGS_MAX) => SC.cleanTags(tags, n).map((h) => `#${h}`).join(' ');
 
-// O pedido de textos do corte (exportado para o teste conferir as regras de copy).
-function textsPrompt({ episode = null, guest = null, transcript, avoid = [], examples = '' }) {
-  const context = episode ? fin.buildContext({ episode, guest, sponsors: [] }) : 'Podcast: Pulso (corte ainda sem episódio definido).';
+// O formato e o limite de cada campo: vale para quem escreve e para o revisor, que reescreve dentro das mesmas regras.
+function fieldRules() {
   return [
-    fin.MARCA, '', context, '',
-    'Abaixo está a fala de UM corte vertical de até 2 minutos para Reels, TikTok e Shorts. Escreva como um bom copywriter de redes sociais: o objetivo é a pessoa parar de rolar, assistir até o fim e querer mais do Pulso, sem prometer o que o trecho não diz.',
     `- titulo: de 4 a 9 palavras, até 60 caracteres, sem ponto final. ${SC.COPY.titulo}`,
     `- textos_capa: EXATAMENTE 3 textos para a capa do vídeo, de 2 a 5 palavras e no máximo ${L.LIMITS.thumbnailText.maxChars - 4} caracteres, cada um por um caminho diferente. ${SC.COPY.capa}`,
     '- gancho_capa: o gancho deste trecho para a capa, de 4 a 9 palavras, para quem não conhece o convidado nem o Pulso. Fale com quem assiste; nunca "Q&A", "Corte" ou só o nome do convidado.',
@@ -199,34 +199,66 @@ function textsPrompt({ episode = null, guest = null, transcript, avoid = [], exa
     '- apoio_capa: uma frase de apoio de até 12 palavras que completa o gancho, ou vazio.',
     '- frase_literal: uma frase LITERAL da fala, de 4 a 10 palavras, copiada sem mudar nenhuma palavra; vazio se não houver uma frase forte.',
     `- legenda: de 2 a 4 frases curtas (até 320 caracteres), sem hashtags e sem exclamações. ${SC.COPY.legenda}`,
-    `- chamadas: uma chamada por rede, em 1 frase de até ${SC.CTA_MAX} caracteres, que diz o que fazer e dá um motivo ligado ao tema deste corte (não um motivo genérico). ${SC.NETWORKS.map((n) => SC.CTA_RULE[n]).join('; ')}. Sem "link na bio", sem exclamações em sequência.`,
+    `- hashtags: ${SC.COPY.hashtags}`,
+    `- chamadas: uma chamada por rede, em 1 frase de até ${SC.CTA_MAX} caracteres. Cada rede premia uma coisa diferente, então cada chamada pede uma coisa diferente, sempre com um motivo que só vale para este corte ou para este episódio (use o dossiê; "para mais conversas sobre saúde" está reprovado). ${SC.NETWORKS.map((n) => SC.CTA_RULE[n]).join('; ')}. Sem "link na bio", sem exclamações em sequência.`,
+    `- motivo_direct: ${SC.COPY.direct}`,
+  ].join('\n');
+}
+
+// O pedido de textos do corte (exportado para o teste conferir as regras de copy). `brief`: o dossiê do convidado.
+function textsPrompt({ episode = null, guest = null, transcript, avoid = [], examples = '', brief = null }) {
+  const context = episode ? fin.buildContext({ episode, guest, sponsors: [] }) : 'Podcast: Pulso (corte ainda sem episódio definido).';
+  return [
+    fin.MARCA, '', context, dossier.forPrompt(brief), '',
+    'Abaixo está a fala de UM corte vertical de até 2 minutos para Reels, TikTok e Shorts. Escreva como um bom copywriter de redes sociais: o objetivo é a pessoa parar de rolar, assistir até o fim, mandar para alguém e querer mais do Pulso, sem prometer o que o trecho não diz.',
+    'Antes de escrever, ache na fala a ÂNCORA deste corte: o objeto, a cena, o número, o nome ou a frase que só existe aqui. Todo texto parte dela. Se o texto servir para outro vídeo sem mudar uma palavra, está errado.',
+    '', gate.RUBRIC, '', 'ENTREGUE (JSON):', fieldRules(),
     examples ? `\n${examples}` : '',
-    avoid.length ? `\nA versão anterior usou frases genéricas proibidas (${avoid.join(', ')}). Reescreva sem elas.` : '',
-    '', `Fala: ${L.fitWords(transcript, 3000)}`,
+    avoid.length ? `\nA versão anterior foi reprovada na conferência. Reescreva corrigindo:\n${avoid.map((a) => `- ${a}`).join('\n')}` : '',
+    '', `Fala: ${L.fitWords(transcript, 6000)}`,
   ].filter((x) => x !== '').join('\n');
 }
 
-// Título, legenda, 3 textos de capa e a chamada de cada rede a partir do que a pessoa fala no corte. Sem IA ou sem fala, devolve
-// vazio (a equipe escreve). Legenda com frase genérica proibida ganha uma segunda tentativa.
+// O que a conferência olha num pacote de textos do corte.
+const lintOf = (d, ctx) => gate.lint({ titulo: d.titulo, capas: d.textos_capa, gancho_capa: d.gancho_capa, apoio_capa: d.apoio_capa, legenda: d.legenda,
+  chamadas: Object.fromEntries(SC.NETWORKS.filter((n) => d.chamadas?.[n]).map((n) => [n, d.chamadas[n]])) }, ctx);
+const sayIssue = (i) => `${gate.fieldLabel(i.campo, SC.LABEL)}: ${i.motivo}`;
+
+// Título, legenda, 3 textos de capa, hashtags e a chamada de cada rede a partir do que a pessoa fala no corte, com o dossiê do
+// convidado. Sem IA ou sem fala, devolve vazio (a equipe escreve). O texto passa pelo portão de copy: a conferência fixa e, com o
+// revisor ligado, uma segunda leitura que reescreve o que ficou genérico; sem o revisor, texto reprovado volta ao redator uma vez.
+// `copy_review` conta o que aconteceu: { nota, problemas[], mudou[], pendencias[], modelo, at }.
 // Por que as capas não saíram, quando foi a IA (completa "As capas ainda não foram geradas: …").
 const WHY_AI = { credito: 'os créditos da IA acabaram', chave: 'a conta da IA recusou o acesso', cota: 'o limite de uso da IA foi atingido', tempo: 'a IA demorou demais', fora: 'a IA está fora do ar', desligada: 'a leitura dos quadros está desligada em Gestão > Sistema > IA' };
 
-async function writeTexts({ episode = null, guest = null, transcript, hashtags = [] }) {
-  const empty = { post_title: null, caption: null, cover_texts: [], ctas: null, cover_sheet: null };
+async function writeTexts({ episode = null, guest = null, transcript, hashtags = [], brief = undefined }) {
+  const empty = { post_title: null, caption: null, cover_texts: [], ctas: null, cover_sheet: null, copy_review: null };
   if (!transcript || transcript.length < 20 || !await ai.ready('corte_textos')) return empty;
   try {
-    let data; let avoid = [];
-    const examples = await require('./postMetrics').examples(); // os cortes mais vistos viram referência (quando há números)
-    for (let round = 0; round < 2; round += 1) {
-      ({ data } = await ai.generateJson({ feature: 'corte_textos', parts: [{ text: textsPrompt({ episode, guest, transcript, avoid, examples }) }], schema: TEXTS_SCHEMA, temperature: 0.7 }));
-      avoid = SC.bannedIn(`${data.titulo || ''} ${data.legenda || ''} ${(data.textos_capa || []).join(' ')}`);
-      if (!avoid.length) break;
+    if (brief === undefined) brief = episode?.id ? await dossier.ensure(episode.id) : null;
+    const ctx = { transcript, brief, guestName: guest?.name || '' };
+    const examples = await require('./postMetrics').examples(); // os cortes que mais foram vistos e enviados viram referência
+    const ask = async (avoid = []) => (await ai.generateJson({ feature: 'corte_textos', parts: [{ text: textsPrompt({ episode, guest, transcript, avoid, examples, brief }) }], schema: TEXTS_SCHEMA, temperature: 0.7 })).data;
+    let data = await ask(); let issues = lintOf(data, ctx);
+    let review = null;
+    const reviewed = await gate.reviewClip({ data, rules: fieldRules(), transcript, context: episode ? fin.buildContext({ episode, guest, sponsors: [] }) : '', brief: dossier.forPrompt(brief), issues, networks: SC.NETWORKS });
+    if (reviewed) {
+      const next = { ...data, ...reviewed.data, frase_literal: data.frase_literal, hashtags: data.hashtags, motivo_direct: data.motivo_direct };
+      review = { ...reviewed.review, mudou: gate.changed(data, next) };
+      data = next; issues = lintOf(data, ctx);
+    } else if (issues.length) { // sem revisor: o redator tenta de novo, sabendo o que reprovou
+      const again = await ask(issues.map(sayIssue)); const left = lintOf(again, ctx);
+      if (left.length <= issues.length) { data = again; issues = left; }
     }
     const title = L.fitWords(L.balanceQuotes(fin.stripEmoji(data.titulo || '')).replace(/[.]+$/, ''), 60);
     const cover = [...new Set((data.textos_capa || []).map(cleanCoverText).filter(goodCover))].slice(0, 3);
     const body = L.fitWords(L.balanceQuotes(L.stripAngles(fin.stripEmoji(data.legenda || ''))), 360);
     const ctas = Object.fromEntries(SC.NETWORKS.map((n) => [n, SC.tidyCta(fin.stripEmoji(data.chamadas?.[n] || ''))]).filter(([, t]) => t));
-    return { post_title: title || null, caption: L.tidy([body, hashtagLine(hashtags)].filter(Boolean).join('\n\n')) || null, cover_texts: cover, ctas: Object.keys(ctas).length ? ctas : null, cover_sheet: coverSheetOf(data, transcript) };
+    const direct = SC.tidyCta(fin.stripEmoji(data.motivo_direct || '')).replace(/[.!]+$/, '');
+    if (direct && !gate.lint({ titulo: direct }, ctx).some((i) => i.codigo !== 'curto')) ctas.direct = direct;
+    const tags = SC.cleanTags(data.hashtags).length >= 2 ? data.hashtags : hashtags; // as do corte; sem elas, as do episódio
+    const copy = { nota: review?.nota ?? null, problemas: review?.problemas || [], mudou: review?.mudou || [], pendencias: issues.map(sayIssue).slice(0, 8), modelo: review?.modelo || null, revisor: Boolean(review), dossie: Boolean(brief && !dossier.empty(brief)), at: new Date().toISOString() };
+    return { post_title: title || null, caption: L.tidy([body, hashtagLine(tags)].filter(Boolean).join('\n\n')) || null, cover_texts: cover, ctas: Object.keys(ctas).length ? ctas : null, cover_sheet: coverSheetOf(data, transcript), copy_review: copy };
   } catch (err) {
     console.error('Falha ao escrever textos do corte:', err.message);
     return empty;
@@ -500,14 +532,15 @@ async function runProcess(job, { update }) {
       await db.query('UPDATE episode_clips SET transcript = $2, updated_at = now() WHERE id = $1', [clip.id, transcript]);
     } else {
       await update('Escrevendo título e legenda…', 70);
+      await db.query('UPDATE episode_clips SET transcript = $2 WHERE id = $1', [clip.id, transcript]); // a fala deste corte já conta para o dossiê do convidado
       const { episode, guest } = await episodeContext(clip.episode_id);
       const { rows: [meta] } = clip.episode_id ? await db.query('SELECT suggestions FROM episode_metadata WHERE episode_id = $1', [clip.episode_id]) : { rows: [] };
       const texts = await writeTexts({ episode, guest, transcript, hashtags: meta?.suggestions?.hashtags || [] });
       await db.query(
         `UPDATE episode_clips SET transcript = $2, post_title = coalesce($3, post_title), caption = coalesce(nullif(caption, ''), $4),
            cover_texts = CASE WHEN $5::jsonb = '[]'::jsonb THEN cover_texts ELSE $5::jsonb END, ctas = coalesce($6::jsonb, ctas),
-           cover_sheet = coalesce($7::jsonb, cover_sheet), updated_at = now() WHERE id = $1`,
-        [clip.id, transcript, texts.post_title, texts.caption, JSON.stringify(texts.cover_texts), texts.ctas ? JSON.stringify(texts.ctas) : null, texts.cover_sheet ? JSON.stringify(texts.cover_sheet) : null]);
+           cover_sheet = coalesce($7::jsonb, cover_sheet), copy_review = coalesce($8::jsonb, copy_review), updated_at = now() WHERE id = $1`,
+        [clip.id, transcript, texts.post_title, texts.caption, JSON.stringify(texts.cover_texts), texts.ctas ? JSON.stringify(texts.ctas) : null, texts.cover_sheet ? JSON.stringify(texts.cover_sheet) : null, texts.copy_review ? JSON.stringify(texts.copy_review) : null]);
     }
 
     let covers = 0;
@@ -607,6 +640,30 @@ async function announceToReview(clip, covers) {
   });
 }
 
+// Reescreve só os textos (título, legenda, capas, hashtags e chamadas) com a fala já transcrita: não baixa nem lê o vídeo de novo.
+// É o que a pessoa pede em "Reescrever os textos"; o que estava escrito é trocado, e as capas são refeitas com os textos novos.
+async function rewriteCopy(job) {
+  const { rows: [clip] } = await db.query('SELECT * FROM episode_clips WHERE id = $1', [job.ref_id]);
+  if (!clip) throw new Error('Corte não encontrado.');
+  if (!clip.transcript || clip.transcript.length < 20) throw new Error('Este corte não tem fala transcrita. Use Refazer a leitura.');
+  const { episode, guest } = await episodeContext(clip.episode_id);
+  const { rows: [meta] } = clip.episode_id ? await db.query('SELECT suggestions FROM episode_metadata WHERE episode_id = $1', [clip.episode_id]) : { rows: [] };
+  const t = await writeTexts({ episode, guest, transcript: clip.transcript, hashtags: meta?.suggestions?.hashtags || [] });
+  const user = job.payload?.userId || clip.created_by;
+  if (!t.post_title) {
+    await require('./notify').toast([user], { title: 'Os textos não foram reescritos', body: (await ai.whyOff('corte_textos')) || 'A IA não respondeu agora. Tente de novo em alguns minutos.', url: `/cortes/${clip.id}`, tone: 'bad' });
+    return { clip_id: clip.id, rewritten: false };
+  }
+  await db.query(
+    `UPDATE episode_clips SET post_title = $2, caption = coalesce($3, caption), cover_texts = CASE WHEN $4::jsonb = '[]'::jsonb THEN cover_texts ELSE $4::jsonb END,
+       ctas = coalesce($5::jsonb, ctas), cover_sheet = coalesce($6::jsonb, cover_sheet), copy_review = $7::jsonb, updated_at = now() WHERE id = $1`,
+    [clip.id, t.post_title, t.caption, JSON.stringify(t.cover_texts), t.ctas ? JSON.stringify(t.ctas) : null, t.cover_sheet ? JSON.stringify(t.cover_sheet) : null, JSON.stringify(t.copy_review)]);
+  if (clip.status === 'pronto') await jobs.enqueue('capas_corte', { refId: clip.id, payload: { userId: user } });
+  await require('./notify').toast([user], { title: `Textos novos: ${t.post_title}`, body: t.copy_review?.pendencias?.length ? `Ainda precisa de você: ${t.copy_review.pendencias[0]}` : 'Título, legenda, capas e chamadas reescritos.', url: `/cortes/${clip.id}`, group: 'textos-novos', groupTitle: '{n} cortes com textos novos', groupUrl: '/conteudo?vista=cortes' });
+  return { clip_id: clip.id, rewritten: true, nota: t.copy_review?.nota ?? null };
+}
+
 jobs.register('corte', runProcess);
+jobs.register('corte_textos', rewriteCopy);
 jobs.register('capas_corte', async (job) => ({ covers: (await buildCovers(job.ref_id, job.payload?.userId || null)).length }));
 module.exports = { VIDEO_EXT, MAX_BYTES, ELIGIBLE_STATUSES, setCategory, startUpload, receivePart, registerPart, finishUpload, cancelUpload, replaceState, pendingReplacement, cancelReplacement, startReplacement, finishReplacement, versionsOf, writeTexts, textsPrompt, buildCovers, chooseSlots, chooseCover, coverTextOf, coverWithText, assign, runProcess, removeClip, momentsFor, cleanCoverText };

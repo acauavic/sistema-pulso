@@ -16,8 +16,10 @@ const STATUS_KEY = 'outstand_inbox';
 const DAYS = [7, 30, 90];
 const KEYWORD_MAX = 30;
 const MESSAGE_MAX = 1000;
-const PLACEHOLDERS = ['convidado', 'episodio', 'canal', 'comunidade', 'spotify', 'newsletter'];
-const DEFAULT_MESSAGE = 'Oi! Que bom que você quer ver a conversa completa com {convidado}. Aqui está o episódio: {episodio}\n\nE vem para a nossa comunidade no WhatsApp: {comunidade}';
+const PLACEHOLDERS = ['convidado', 'episodio', 'canal', 'comunidade', 'spotify', 'newsletter', 'promessa'];
+// A primeira frase entrega o que foi prometido (o Instagram só deixa UMA mensagem por comentário); {promessa} é o que o episódio
+// inteiro entrega, tirado do dossiê do convidado: sem dossiê, a linha não vai.
+const DEFAULT_MESSAGE = 'Oi! Aqui está a conversa completa com {convidado}: {episodio}\nNo episódio: {promessa}.\n\nE vem para a nossa comunidade no WhatsApp: {comunidade}';
 const TITLES = /^(dra?\.?|prof\.?|profa\.?|sr\.?|sra\.?)$/i;
 
 // Projeto de uma publicação (corte, senão episódio, senão a própria publicação: o carrossel de notícia).
@@ -46,10 +48,13 @@ function keywordFor(name) {
   const words = String(name || '').trim().split(/\s+/).filter((w) => w && !TITLES.test(w));
   return cleanKeyword(words[0] || '') || 'EPISODIO';
 }
-const ctaFor = (keyword) => `Comente ${keyword} e receba no direct o link do episódio completo.`;
+// `reason`: o que a pessoa recebe, dito com o assunto do corte ("o episódio em que ele conta como saiu dos plantões").
+const DIRECT_DEFAULT = 'o link do episódio completo';
+const cleanReason = (r) => String(r || '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '').slice(0, 110);
+const ctaFor = (keyword, reason = '') => `Comente ${keyword} e receba no direct ${cleanReason(reason) || DIRECT_DEFAULT}.`;
 const fold = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // A chamada do Instagram precisa pedir a palavra certa: se não pede, vira a chamada da automação.
-const withKeyword = (cta, keyword) => (cta && fold(cta).includes(fold(keyword)) ? cta : ctaFor(keyword));
+const withKeyword = (cta, keyword, reason = '') => (cta && fold(cta).includes(fold(keyword)) ? cta : ctaFor(keyword, reason));
 
 // Lê o bloco "Automação no Instagram" do formulário de publicar. keyword vazia = nome do convidado de cada corte (em massa).
 function readForm(body) {
@@ -63,19 +68,19 @@ function readForm(body) {
 
 // Troca {convidado}, {episodio}, {canal}, {comunidade} e {spotify}. Linha com link que não existe some (ex.: sem comunidade
 // cadastrada). Antes da estreia, {episodio} vai como o link do canal.
-function render(template, { episode = null, guest = null, linkSet = {} } = {}) {
+function render(template, { episode = null, guest = null, linkSet = {}, brief = null } = {}) {
   const values = {
     convidado: guest?.name || 'o convidado', episodio: episode?.youtube_url || linkSet.youtube_channel || '',
-    canal: linkSet.youtube_channel || '', comunidade: linkSet.whatsapp_community || '', spotify: episode?.spotify_url || linkSet.spotify_show || '', newsletter: linkSet.newsletter || '',
+    canal: linkSet.youtube_channel || '', comunidade: linkSet.whatsapp_community || '', spotify: episode?.spotify_url || linkSet.spotify_show || '', newsletter: linkSet.newsletter || '', promessa: String(brief?.promessa || '').trim().replace(/[.!]+$/, ''),
   };
   const lines = String(template || '').split('\n').filter((line) => !PLACEHOLDERS.some((k) => line.includes(`{${k}}`) && !values[k]));
-  return lines.join('\n').replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m)).replace(/\n{3,}/g, '\n\n').trim().slice(0, MESSAGE_MAX);
+  return lines.join('\n').replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m)).replace(/\.{2,}(\s|$)/g, '.$1').replace(/\n{3,}/g, '\n\n').trim().slice(0, MESSAGE_MAX);
 }
 
 // Valores iniciais do bloco no formulário de um corte (palavra = nome do convidado) e o que falta configurar.
-async function formDefaults({ guest = null } = {}) {
+async function formDefaults({ guest = null, reason = '' } = {}) {
   const [linkSet, status] = await Promise.all([links(), state()]);
-  return { keyword: guest ? keywordFor(guest.name) : '', message: DEFAULT_MESSAGE, days: 30, linkSet, ready: Boolean(status.secret), heard: Boolean(status.last_event_at) };
+  return { keyword: guest ? keywordFor(guest.name) : '', message: DEFAULT_MESSAGE, days: 30, linkSet, reason: cleanReason(reason) || DIRECT_DEFAULT, ready: Boolean(status.secret), heard: Boolean(status.last_event_at) };
 }
 
 // Palavra padrão do que vai ser publicado: o primeiro nome do convidado do episódio do corte (ou das imagens).
@@ -87,10 +92,11 @@ async function keywordForTarget({ clipId = null, coverIds = [] } = {}) {
 }
 
 // Prepara a publicação com automação: a palavra (a escolhida ou a do convidado) e a chamada do Instagram pedindo essa palavra.
-async function prepare(auto, { platforms, ctas = null, clipId = null, coverIds = [], guestName = null } = {}) {
+async function prepare(auto, { platforms, ctas = null, clipId = null, coverIds = [], guestName = null, reason = null } = {}) {
   if (!auto || !platforms.includes('instagram')) return { keyword: null, ctas };
+  if (reason === null && clipId) reason = (await db.query("SELECT ctas->>'direct' AS r FROM episode_clips WHERE id = $1", [clipId])).rows[0]?.r || '';
   const keyword = auto.keyword || (guestName ? keywordFor(guestName) : await keywordForTarget({ clipId, coverIds }));
-  return { keyword, ctas: { ...(ctas || {}), instagram: withKeyword(ctas?.instagram, keyword) } };
+  return { keyword, ctas: { ...(ctas || {}), instagram: withKeyword(ctas?.instagram, keyword, reason || '') } };
 }
 
 // Cria a regra da publicação (só quando o Instagram está entre as redes). Publicação repetida (clique duplo) não ganha outra.
@@ -182,7 +188,8 @@ async function contextOf(rule, m) {
       [m.network, m.post_ref, m.platform_post_id]);
   const { rows: [episode] } = pub?.episode_id ? await db.query('SELECT id, title, youtube_url, spotify_url, guest_id FROM episodes WHERE id = $1', [pub.episode_id]) : { rows: [] };
   const { rows: [guest] } = episode?.guest_id ? await db.query('SELECT id, name FROM guests WHERE id = $1', [episode.guest_id]) : { rows: [] };
-  return { episode: episode || null, guest: guest || null, linkSet: await links(pub?.project_id || null) }; // os links do projeto do post
+  const brief = episode ? await require('./guestDossier').get(episode.id) : null; // {promessa}: o que o episódio inteiro entrega
+  return { episode: episode || null, guest: guest || null, brief, linkSet: await links(pub?.project_id || null) }; // os links do projeto do post
 }
 
 // Trabalho: um comentário recebido. Responde no máximo uma vez (o Instagram só aceita uma resposta no direct por comentário).

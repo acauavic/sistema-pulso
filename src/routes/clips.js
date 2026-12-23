@@ -382,7 +382,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   const light = Boolean(await require('../services/videoViews').viewKeyFor(c.storage_key));
   const automation = require('../services/commentAutomation');
   const [autoDefaults, autoOf, nums] = await Promise.all([
-    automation.formDefaults({ guest: ep.rows[0]?.guest_name ? { name: ep.rows[0].guest_name } : null }),
+    automation.formDefaults({ guest: ep.rows[0]?.guest_name ? { name: ep.rows[0].guest_name } : null, reason: c.ctas?.direct || '' }),
     Promise.all(pubs.rows.map(async (p) => [p.id, await automation.ofPublication(p.id)])).then((l) => Object.fromEntries(l.filter(([, r]) => r))),
     pubs.rows.length ? require('../services/postMetrics').forClips([c.id]).then((m) => m[c.id] || null) : null,
   ]);
@@ -456,6 +456,18 @@ router.post('/cortes/:id/por-fora', requirePerm('social.publish'), wrap(async (r
   await audit(req, 'corte.postado_por_fora', 'clip', c.id, { redes: parsed.links.map((l) => l.platform) });
   await req.flash('ok', `Registrado: postado por fora em ${parsed.links.map((l) => up.PLATFORMS[l.platform].label).join(', ')}.`);
   res.redirect(`/social/publicacoes/${r.pub.id}`);
+}));
+
+// Reescrever só os textos, com a fala que já está transcrita (não lê o vídeo de novo).
+router.post('/cortes/:id/reescrever', requirePerm('episodes.read'), wrap(async (req, res) => {
+  if (!canCut(req.user.role)) return deny(req, res);
+  const c = await findClip(req); if (!c) return notFound(res);
+  const off = !c.transcript ? 'Este corte não tem fala transcrita. Use Refazer a leitura.' : await ai.whyOff('corte_textos');
+  if (off) { await req.flash('error', off); return res.redirect(`/cortes/${c.id}`); }
+  await jobs.enqueue('corte_textos', { refId: c.id, payload: { userId: req.user.id } });
+  await audit(req, 'corte.textos_reescritos', 'clip', c.id, {});
+  await req.flash('ok', 'A IA está reescrevendo os textos deste corte. Eles aparecem aqui em cerca de um minuto, com um aviso na tela.');
+  res.redirect(`/cortes/${c.id}`);
 }));
 
 router.post('/cortes/:id/reprocessar', requirePerm('episodes.read'), wrap(async (req, res) => {

@@ -200,10 +200,12 @@ async function generateIdeas(episodeId, kinds, userId = null) {
   const done = await doneFor(episodeId);
   const per = { corte: 5, story: 3, carrossel: 2 };
   const parts = [{ text: [
-    fin.MARCA, '', fin.buildContext({ episode: src.episode, guest: src.guest, sponsors: [] }), '',
+    fin.MARCA, '', fin.buildContext({ episode: src.episode, guest: src.guest, sponsors: [] }), require('./guestDossier').forPrompt(await require('./guestDossier').ensure(episodeId)), '',
     'Sugira conteúdo para as redes do Pulso a partir da conversa abaixo. Peça:',
     ...want.map((k) => `- ${per[k]} ideia(s) de ${k === 'corte' ? 'CORTE vertical (30 a 90 s): diga inicio_seg e fim_seg' + (src.timed ? ' usando as marcas [Ns] da transcrição' : ' (aproximado)') + ' e a frase mais forte dita no trecho' : k === 'story' ? 'STORY (1 a 3 telas): uma pergunta, enquete ou bastidor que puxe conversa' : 'CARROSSEL (5 a 8 slides): ensinamentos ou bastidores; slides = texto curto de cada slide'}.`),
     '- titulo: até 60 caracteres, sem clickbait; gancho: a primeira frase que prende; legenda: até 280 caracteres, sem hashtags e sem exclamações.',
+    '- Cada ideia parte de uma âncora que só existe nesta conversa (uma cena, um número dito, uma frase, uma virada da história do convidado). Se o título servir para outro episódio sem mudar uma palavra, troque a ideia. Prefira o que alguém mandaria para um colega: é o envio que leva o vídeo a quem não segue.',
+    '- Não relate ("Fulano fala sobre"): diga a ideia. Sem "dicas", "reflexão", "insights", "a importância de".',
     '- Use só o que foi dito na conversa. Não invente números, nomes ou promessas.',
     done.length ? `- NÃO repita nem reformule o que já foi feito ou sugerido para este episódio:\n${done.slice(0, 60).map((d) => `  · [${d.kind}] ${d.title}`).join('\n')}` : '',
     '', `Conversa:\n${L.fitWords(src.text, 24000)}`,

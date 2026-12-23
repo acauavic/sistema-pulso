@@ -108,7 +108,7 @@ async function schedule(items, { platforms, trialMode = 'auto', userId, review =
     const nets = c.nets || platforms; // só as redes que a categoria do corte marca
     const trial = it.trial && nets.includes('instagram');
     try {
-      const prep = await automation.prepare(nets.includes('instagram') ? auto : null, { platforms: nets, ctas: SC.forClip(c, nets), guestName: c.guest_name || 'Episódio' });
+      const prep = await automation.prepare(nets.includes('instagram') ? auto : null, { platforms: nets, ctas: SC.forClip(c, nets), guestName: c.guest_name || 'Episódio', reason: c.ctas?.direct || '' });
       const pub = await publishing.create({
         episodeId: c.episode_id, clipId: c.id, platforms: nets, title: c.post_title || c.title, description: c.caption || '', scheduledAt: it.at, userId, review,
         instagram: trial ? { collaborators: [], tags: [], trial: trialMode } : null, ctas: prep.ctas,

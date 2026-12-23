@@ -64,7 +64,7 @@ describe('Números dos posts, piloto da semana e palavra no direct', () => {
   it('a IA de copy recebe os mais vistos como referência (só com 3 ou mais com números)', async () => {
     M.resetExamples();
     const ex = await M.examples();
-    assert.match(ex, /MAIS foram vistos/); assert.match(ex, /15 mil views · título: "Telas roubam a infância" · capa: "Capa 3\.1"/);
+    assert.match(ex, /MAIS foram vistos e enviados/); assert.match(ex, /um por episódio/); assert.match(ex, /15 mil views · 0,2% enviaram · título: "Telas roubam a infância" · capa: "Capa 3\.1"/);
     assert.match(ex, /legenda começa: "Primeira linha da legenda\."/);
     const prompt = require('../src/services/clips').textsPrompt({ transcript: 'fala de teste '.repeat(4), examples: ex });
     assert.match(prompt, /Telas roubam a infância/);

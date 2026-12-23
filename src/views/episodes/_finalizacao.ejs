@@ -24,6 +24,8 @@
     <div><h2>Finalização</h2><p class="small muted"><%= isPublished ? 'Episódio publicado.' : 'Quatro passos até publicar. Abra só o que precisa.' %></p></div>
   </div>
   <%- include('_ia_status') %>
+  <%- include('../partials/copy-review', { review: meta && meta.copy_review }) %>
+  <%- include('_dossie') %>
 
   <ol class="final-steps top-gap">
     <li class="final-step <%= lacks.length ? '' : 'is-done' %>">

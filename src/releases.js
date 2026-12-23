@@ -4,6 +4,18 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.34.0', date: '2026-12-23', title: 'Copy com a história do convidado e um revisor antes de ir ao ar',
+    items: [
+      { kind: 'novo', text: 'Dossiê do convidado: a IA lê a conversa uma vez e guarda quem é a pessoa, a história dela, o que ela defende e os números que disse. Todo título, capa, legenda, chamada e descrição do episódio e dos cortes passa a usar esse dossiê. Ele aparece na Finalização do episódio, onde dá para corrigir ou refazer.' },
+      { kind: 'novo', text: 'Revisor de copy: antes de guardar, um segundo leitor confere cada texto com uma régua (serviria para outro vídeo? promete o que a fala entrega? relata em vez de mostrar?) e reescreve só o que reprovou. No corte e no episódio aparece o que ele mudou e por quê, e o que ainda precisa de você. Liga e desliga em Gestão > Sistema > IA.' },
+      { kind: 'novo', text: 'Corte: botão "Reescrever os textos", que refaz título, legenda, capas e chamadas com a fala já transcrita, sem ler o vídeo de novo.' },
+      { kind: 'ajuste', text: 'Chamada diferente em cada rede, pelo que cada uma premia: no Instagram, mandar para uma pessoa concreta ou salvar; no YouTube, o que o episódio completo entrega; no LinkedIn e no Threads, uma pergunta (pedir "siga" reduz o alcance lá). O motivo é sempre do corte, não "para mais conversas sobre saúde".' },
+      { kind: 'ajuste', text: 'Títulos do YouTube por três caminhos (busca, história do convidado e tese), no formato "promessa | com Nome"; descrição que abre com o que a pessoa leva; capítulos com nome pesquisável.' },
+      { kind: 'ajuste', text: 'Hashtags do assunto de cada corte (até 5, sem as genéricas), e a primeira frase da legenda com o termo que as pessoas buscam.' },
+      { kind: 'ajuste', text: 'Automação: a chamada "Comente a palavra" diz o que a pessoa recebe com o assunto do corte, e a mensagem do direct ganha {promessa}, o que o episódio inteiro entrega.' },
+    ],
+  },
+  {
     version: '2.33.0', date: '2026-12-23', title: 'IA com modelo principal e reserva',
     items: [
       { kind: 'novo', text: 'O sistema passa a usar também o Claude, além do Gemini. Cada função tem um modelo principal e uma reserva: se o principal falhar, demorar demais ou ficar sem crédito, a reserva atende na hora. Vale para textos das capas, títulos, legendas, ideias, comentários, notícias, blog, assistente, resumo das mensagens e tarefa por voz.' },

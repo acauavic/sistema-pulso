@@ -16,7 +16,7 @@ const CHANNEL = 'pulso_jobs';
 // - pesada: episódio inteiro (finalização, transcrição), um por vez. - video: versão leve dos vídeos, uma por vez.
 // - noticias: busca do dia e geração dos posts (1 a 2 min de espera da IA e dos sites), duas por vez.
 // - leve: o resto (e-mails, ideias), que nunca espera as outras.
-const CUTS = ['corte', 'capas_corte'];
+const CUTS = ['corte', 'capas_corte', 'corte_textos'];
 const HEAVY = ['finalizacao', 'transcricao'];
 const VIDEO = ['video_leve'];
 const NEWS = ['noticia_busca', 'noticia_imagens', 'noticia_carrossel', 'blog_materia'];

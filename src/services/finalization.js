@@ -155,18 +155,20 @@ function instructions(durationMs) {
     `Duração do vídeo: ${L.toClock(durationMs)}. Os tempos [mm:ss] da transcrição são reais: use-os para capítulos, citações e momentos.`,
     '',
     'ENTREGUE (JSON):',
-    `1. titulos_youtube: EXATAMENTE 3 títulos, cada um com ângulo diferente (1: tema ou benefício direto; 2: afirmação forte do convidado, fiel ao que ele disse; 3: pergunta ou curiosidade honesta). Cada um com no máximo ${L2.youtube.title.ideal} caracteres (limite duro do YouTube: ${L2.youtube.title.max}). Palavras mais importantes no começo. Inclua o nome do convidado em pelo menos um. Seja concreto, não genérico: evite "na prática", "tudo o que você precisa saber", "os segredos de", "o poder de". Nada de CAIXA ALTA, nada de clickbait que a conversa não cumpra, sem os sinais < >.`,
-    `2. textos_thumbnail: EXATAMENTE 3 textos para a thumbnail: de 2 a 4 palavras, no máximo ${L2.thumbnailText.maxChars - 4} caracteres, que gerem curiosidade e se leiam no celular em 1 segundo. Não repita o título; complemente-o. Ângulos diferentes entre si. PREFIRA um trecho curto que o convidado realmente disse (ex.: "Sem ego, sem vaidade"), uma tensão ("Prazo pra sair do cargo") ou uma pergunta; NUNCA um rótulo genérico como "Liderança" ou "Governança" sozinho. O texto precisa fazer sentido sozinho, sem o título ao lado.`,
-    `3. titulo_spotify: 1 título (até ${L2.spotify.title.ideal} caracteres), claro e pesquisável, com o tema e o nome do convidado.`,
-    `4. Descrição do YouTube, em PARTES (a montagem final é nossa): abertura_youtube = 1 a 2 frases, até ${L2.youtube.hook} caracteres no total, que façam sentido sozinhas (só elas aparecem antes de "mostrar mais") e usem palavras que as pessoas buscariam; topicos = de 3 a 5 tópicos curtos do que é abordado, sem "- " no começo, sem ponto final; sobre_convidado = 1 parágrafo sobre quem é o convidado, usando apenas os dados fornecidos. NÃO cite patrocinadores nem escreva "Patrocínio" ou "Apoio" (há um bloco próprio). Sem os sinais < >.`,
+    `1. titulos_youtube: EXATAMENTE 3 títulos, por três caminhos REALMENTE diferentes (o teste A/B do YouTube escolhe pelo tempo assistido e não decide entre opções parecidas): (1) BUSCA: o termo que as pessoas digitam para achar este assunto (veja "O que as pessoas buscam" no dossiê) + o que o episódio revela sobre ele; (2) HISTÓRIA: a virada mais forte da trajetória do convidado, com o detalhe concreto que ele contou (valor, número, lugar, o que deu errado), como em "Como ela ganhou R$ 20 mil vendendo frigideira"; (3) TESE: a afirmação do convidado que contraria o senso comum, fiel ao que ele disse. Formato: a promessa primeiro, com as palavras mais importantes no começo e de preferência em até 50 caracteres, e no fim " | com Nome" (com Dr. ou Dra. se ele se apresenta assim). O título inteiro com no máximo ${L2.youtube.title.ideal} caracteres (limite duro do YouTube: ${L2.youtube.title.max}). O nome só vai na frente se o convidado for conhecido do grande público. Sem número do episódio e sem "Pulso" no título. Reprovado: "Como [coisa abstrata] com Nome" ("Como construir autoridade no digital", "Inovação na saúde e novos modelos"), "na prática", "tudo o que você precisa saber", "os segredos de", "o poder de", pergunta que qualquer vídeo faria. Sem CAIXA ALTA gritada, sem clickbait: o título promete só o que a conversa entrega, de preferência nos primeiros minutos. Sem os sinais < >.`,
+    `2. textos_thumbnail: EXATAMENTE 3 textos para a thumbnail: de 2 a 5 palavras, no máximo ${L2.thumbnailText.maxChars - 4} caracteres, que gerem curiosidade e se leiam no celular em 1 segundo. O texto e o título trabalham juntos: NÃO repita o título; complete-o. Ângulos diferentes entre si. PREFIRA um trecho curto que o convidado realmente disse (ex.: "Sem ego, sem vaidade"), uma tensão ("Prazo pra sair do cargo") ou um número dito; NUNCA um rótulo genérico como "Liderança" ou "Governança" sozinho. O texto precisa fazer sentido sozinho, sem o título ao lado.`,
+    `3. titulo_spotify: 1 título (até ${L2.spotify.title.ideal} caracteres), claro e pesquisável: a promessa específica do episódio e o nome do convidado.`,
+    `4. Descrição do YouTube, em PARTES (a montagem final é nossa): abertura_youtube = 1 a 2 frases, até ${L2.youtube.hook} caracteres no total, que façam sentido sozinhas (só elas aparecem antes de "mostrar mais"): digam o que a pessoa leva deste episódio, com 1 ou 2 termos que ela buscaria, e NÃO relatem o vídeo ("Fulano explica", "debate", "analisa" estão reprovados; comece pelo assunto ou pela história); topicos = de 3 a 5 tópicos curtos, cada um escrito como a pergunta ou a conclusão que alguém buscaria ("Por que reposição hormonal não é para toda mulher"), e não como rótulo ("Transição de carreira"); sem "- " no começo, sem ponto final; sobre_convidado = 1 parágrafo sobre quem é o convidado, com as credenciais concretas do dossiê e dos dados fornecidos (em tema de saúde, a formação e o conselho profissional, quando ditos, dão autoridade ao vídeo). NÃO cite patrocinadores nem escreva "Patrocínio" ou "Apoio" (há um bloco próprio). Sem os sinais < >.`,
     `5. abertura_spotify: 2 a 4 frases em texto simples para o aplicativo de áudio, sem HTML, no máximo 900 caracteres. Os primeiros ${L2.spotify.hook} caracteres precisam funcionar como gancho.`,
-    `6. tags: de 8 a 14 palavras-chave para o YouTube (sem #), da mais importante para a menos.`,
-    `7. hashtags: exatamente 3 (com #), curtas, sem acento nem espaço, relevantes.`,
-    `8. capitulos: ${long ? 'de 6 a 14' : 'de 3 a 5'} capítulos com tempo real da conversa. O primeiro começa em 0:00. Cada um com pelo menos 10 segundos de distância do anterior, em ordem. Título com no máximo ${L2.spotify.chapters.titleMax - 5} caracteres, descritivo (não "Parte 2").`,
+    `6. tags: de 8 a 14 palavras-chave para o YouTube (sem #), da mais importante para a menos. Tag hoje só serve para grafia alternativa: inclua o nome do convidado como as pessoas costumam errar e os termos técnicos do jeito popular de escrever.`,
+    `7. hashtags: exatamente 3 (com #), do assunto do episódio como as pessoas buscam, curtas, sem acento nem espaço. Nunca genéricas ("#podcast", "#saude" sozinha).`,
+    `8. capitulos: ${long ? 'de 6 a 14' : 'de 3 a 5'} capítulos com tempo real da conversa. O primeiro começa em 0:00. Cada um com pelo menos 10 segundos de distância do anterior, em ordem. Título com no máximo ${L2.spotify.chapters.titleMax - 5} caracteres, descritivo e pesquisável: o YouTube e o Google indexam os capítulos ("Reposição hormonal engorda?", não "Parte 2" nem "A questão hormonal").`,
     '9. citacoes: de 4 a 8 frases FORTES ditas por pessoas na conversa, copiadas da transcrição SEM mudar o sentido nem inventar palavras (pode tirar muletas de fala como "então", "né", "aí", "tá" e corrigir pontuação), com 6 a 22 palavras cada, que funcionem sozinhas fora de contexto e soem bem escritas. Descarte frases que dependam de "isso", "aqui" ou "lá" sem referência. "inicio" é o tempo em que a frase começa. "quem" é o nome de quem falou, se der para saber, senão "".',
     '10. momentos: de 3 a 8 trechos que dariam bons cortes verticais de 20 a 90 segundos: começam com um gancho e terminam numa ideia completa (sem cortar frase no meio). Informe inicio e fim reais, um título curto e o motivo.',
     '11. resumo: 3 a 4 frases do que a conversa trata, para uso interno.',
     '12. temas: 3 a 6 temas centrais, em poucas palavras.',
+    '',
+    'SAÚDE: se o convidado defende algo que contraria o consenso médico (vacina, tratamento de câncer, remédio sem comprovação), o título, a thumbnail e a abertura não afirmam isso como fato: apresentam como a posição dele. Sem promessa de cura nem de resultado.',
   ].join('\n');
 }
 
@@ -290,23 +292,37 @@ function truncateAtSentence(text, max) {
   return (end > max * 0.4 ? cut.slice(0, end + 1) : L.fitWords(cut, max)).trim();
 }
 
-// Gera as sugestões a partir da transcrição. Se algo sair das regras, pede UMA correção ao modelo com o que errou.
-async function suggestMetadata({ episode, guest, sponsors, transcript, durationMs, onProgress }) {
+// O que a conferência de copy olha nos textos do episódio.
+const copyLint = (raw, ctx) => require('./copyGate').lint({ titulos: (raw.titulos_youtube || []).map((t) => t.texto), capas: (raw.textos_thumbnail || []).map((t) => t.texto), abertura: raw.abertura_youtube }, ctx);
+
+// Gera as sugestões a partir da transcrição, com o dossiê do convidado (`brief`). Os textos passam pelo portão de copy: o revisor
+// lê títulos, thumbnails e aberturas e reescreve o que ficou genérico. Se algo ainda sair das regras, pede UMA correção ao modelo.
+// Devolve também `copy`: o que o portão fez ({ nota, problemas, mudou, pendencias, revisor, at }).
+async function suggestMetadata({ episode, guest, sponsors, transcript, durationMs, onProgress, brief = null }) {
+  const gate = require('./copyGate'); const dossier = require('./guestDossier');
   const system = `${MARCA}`;
-  const prompt = `${buildContext({ episode, guest, sponsors })}\n\n${instructions(durationMs)}\n\nTRANSCRIÇÃO:\n${transcriptForPrompt(transcript.segments)}`;
+  const prompt = `${buildContext({ episode, guest, sponsors })}\n${dossier.forPrompt(brief)}\n\n${gate.RUBRIC}\n\n${instructions(durationMs)}\n\nTRANSCRIÇÃO:\n${transcriptForPrompt(transcript.segments)}`;
+  const ctx = { transcript: transcript.text || transcript.segments.map((x) => x.text).join(' '), brief, guestName: guest?.name || '' };
   onProgress?.('Escrevendo títulos, descrições e capítulos…');
   const first = await ai.generateJson({ feature: 'episodio_textos', system, parts: [{ text: prompt }], schema: SUGGEST_SCHEMA, temperature: 0.8 });
-  let result = normalizeSuggestions(first.data, { durationMs, episode, guest, sponsors });
+  let raw = first.data; let review = null;
+  onProgress?.('Revisando a copy dos títulos e das aberturas…');
+  const reviewed = await gate.reviewEpisode({ data: raw, context: buildContext({ episode, guest, sponsors }), brief: dossier.forPrompt(brief), issues: copyLint(raw, ctx), rules: instructions(durationMs).split('\n').filter((l) => /^[1-5]\. /.test(l)).join('\n') });
+  if (reviewed) { review = { ...reviewed.review, mudou: reviewed.changed }; raw = { ...raw, ...reviewed.data }; }
+  let result = normalizeSuggestions(raw, { durationMs, episode, guest, sponsors });
   let attempts = 1;
-  if (result.issues.length) {
+  const lintNow = copyLint(raw, ctx);
+  if (result.issues.length || (!review && lintNow.length)) {
     onProgress?.('Ajustando o que passou dos limites…');
-    const fix = `${prompt}\n\nSUA RESPOSTA ANTERIOR TEVE PROBLEMAS. Corrija e devolva o JSON completo de novo:\n- ${result.issues.join('\n- ')}`;
+    const all = [...result.issues, ...(review ? [] : lintNow.map((i) => `${gate.fieldLabel(i.campo)}: ${i.motivo}`))];
+    const fix = `${prompt}\n\nSUA RESPOSTA ANTERIOR TEVE PROBLEMAS. Corrija e devolva o JSON completo de novo:\n- ${all.join('\n- ')}`;
     const second = await ai.generateJson({ feature: 'episodio_textos', system, parts: [{ text: fix }], schema: SUGGEST_SCHEMA, temperature: 0.5 });
     const again = normalizeSuggestions(second.data, { durationMs, episode, guest, sponsors });
     attempts = 2;
-    if (again.issues.length <= result.issues.length) result = again;
+    if (again.issues.length <= result.issues.length && copyLint(second.data, ctx).length <= lintNow.length) { result = again; raw = second.data; }
   }
-  return { ...result, model: first.model, attempts, usage: first.usage };
+  const copy = { nota: review?.nota ?? null, problemas: review?.problemas || [], mudou: review?.mudou || [], pendencias: copyLint(raw, ctx).map((i) => `${gate.fieldLabel(i.campo)}: ${i.motivo}`).slice(0, 8), revisor: Boolean(review), dossie: Boolean(brief && !dossier.empty(brief)), at: new Date().toISOString() };
+  return { ...result, model: first.model, attempts, usage: first.usage, copy };
 }
 
 // ---------------------------------------------------------------- escolha do quadro para a thumbnail

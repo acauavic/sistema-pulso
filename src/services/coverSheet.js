@@ -38,7 +38,8 @@ Campos:
 Regras de copy:
 - O nome do convidado nunca é o gancho. Use tema, credencial ou resultado.
 - Fale com o espectador ("você", "sua clínica") sempre que possível.
-- Concreto: objeto, consequência ou número do episódio. Nada genérico que sirva para qualquer convidado ("a história que poucos conhecem").
+- Concreto: objeto, consequência ou número do episódio. Nada genérico que sirva para qualquer convidado ("a história que poucos conhecem"). Teste: se a capa servir para outro episódio sem mudar uma palavra, refaça.
+- Use o dossiê do convidado, quando vier, para achar a credencial rara, a virada da história e a tese que incomoda.
 - Abra uma pergunta e não responda na capa.
 - Nada que dependa de conhecer o convidado (apelidos, bordões, siglas).
 - Nunca invente números ou frases. Use só o que está na transcrição.
@@ -173,6 +174,7 @@ async function generate(episodeId) {
       `Episódio ${ctx.episode.number ? String(ctx.episode.number).padStart(3, '0') : ''}: ${ctx.episode.title || ''}`,
       ctx.episode.guest_name ? `Convidado no cadastro: ${ctx.episode.guest_name}${ctx.episode.job_title ? ` (${ctx.episode.job_title})` : ''}${ctx.episode.positioning ? `. ${ctx.episode.positioning}` : ''}` : '',
       ctx.meta?.yt_title ? `Título do YouTube (a capa não repete o título): ${ctx.meta.yt_title}` : '',
+      require('./guestDossier').forPrompt(await require('./guestDossier').ensure(episodeId)),
       '', 'Transcrição com os tempos reais:', ctx.transcript.segments.map((s) => `[${L.toClock(s.start_ms)}] ${s.text}`).join('\n'),
     ].filter((x) => x !== null).join('\n');
     const { data } = await ai.generateJson({ feature: 'capas_ficha', system: SYSTEM, parts: [{ text: brief }], schema: SCHEMA, temperature: 0.6, timeoutMs: 150_000, attempts: 3 });

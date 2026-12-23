@@ -122,6 +122,7 @@
         <dt>Título nas redes</dt><dd><%= clip.post_title || '—' %></dd>
         <dt>Legenda</dt><dd class="pre"><%= clip.caption || '—' %></dd>
       </dl>
+      <%- include('../partials/copy-review', { review: clip.copy_review }) %>
       <% if (clip.transcript) { %><details class="top-gap"><summary>Transcrição</summary><p class="pre small"><%= clip.transcript %></p></details><% } %>
     </section>
     <% } else { %>
@@ -233,8 +234,9 @@
       <h2>Ações</h2>
       <div class="row">
         <form method="post" action="/cortes/<%= clip.id %>/reprocessar" class="inline" data-confirm="Refazer a leitura? A IA lê o vídeo de novo e sugere título, legenda e capas novos."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%- icon('refresh-cw', 14) %> Refazer a leitura</button></form>
+        <% if (clip.transcript && clip.status === 'pronto') { %><form method="post" action="/cortes/<%= clip.id %>/reescrever" class="inline" data-busy="Pedindo…" data-confirm="Reescrever os textos? O título, a legenda, os textos de capa e as chamadas deste corte são trocados pelos novos. O vídeo não é lido de novo."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%- icon('sparkles', 14) %> Reescrever os textos</button></form><% } %>
       </div>
-      <p class="small muted">Refazer a leitura: a IA ouve a fala, olha os quadros e sugere título, legenda e capas de novo.</p>
+      <p class="small muted">Refazer a leitura: a IA ouve a fala, olha os quadros e sugere título, legenda e capas de novo. Reescrever os textos: só a copy, com a fala que já está transcrita e o dossiê do convidado.</p>
     </section>
     <% } %>
   </div>

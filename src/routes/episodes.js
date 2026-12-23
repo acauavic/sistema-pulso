@@ -857,6 +857,30 @@ router.post('/episodios/:id/ia/gerar', requirePerm('episodes.read'), wrap(async 
   res.redirect(back(ep.id, '#finalizacao'));
 }));
 
+// Dossiê do convidado: a equipe corrige o que a IA entendeu da pessoa, ou pede para a IA ler a conversa de novo.
+const canTexts = (req) => can(req.user, 'production.review') || can(req.user, 'production.manage');
+router.post('/episodios/:id/dossie', requirePerm('episodes.read'), wrap(async (req, res) => {
+  if (!canTexts(req)) return res.status(403).render('error', { title: 'Sem permissão', message: 'Sua função não edita os textos de publicação.' });
+  const ep = await findEpisode(req, req.params.id);
+  if (!ep) return notFound(res);
+  const b = req.body; const rows = (v) => String(v || '').replace(/\r/g, '').split('\n');
+  await require('../services/guestDossier').update(ep.id, { quem: b.quem, historia: rows(b.historia), teses: rows(b.teses), credenciais: rows(b.credenciais), buscas: rows(b.buscas), publico: b.publico, promessa: b.promessa, cuidado: b.cuidado });
+  await audit(req, 'episodio.dossie', 'episode', ep.id, {});
+  await req.flash('ok', 'Dossiê salvo. Os próximos textos deste episódio e dos cortes dele já saem com ele.');
+  res.redirect(`/episodios/${ep.id}#finalizacao`);
+}));
+router.post('/episodios/:id/dossie/refazer', requirePerm('episodes.read'), wrap(async (req, res) => {
+  if (!canTexts(req)) return res.status(403).render('error', { title: 'Sem permissão', message: 'Sua função não edita os textos de publicação.' });
+  const ep = await findEpisode(req, req.params.id);
+  if (!ep) return notFound(res);
+  const off = await require('../services/ai').whyOff('dossie');
+  if (off) { await req.flash('error', off); return res.redirect(`/episodios/${ep.id}#finalizacao`); }
+  await require('../services/jobs').enqueue('dossie', { refId: ep.id, payload: { userId: req.user.id } });
+  await audit(req, 'episodio.dossie_refeito', 'episode', ep.id, {});
+  await req.flash('ok', 'A IA está lendo a conversa de novo. O dossiê novo aparece aqui em um ou dois minutos, com um aviso na tela.');
+  res.redirect(`/episodios/${ep.id}#finalizacao`);
+}));
+
 router.post('/episodios/:id/metadados', requirePerm('episodes.read'), wrap(async (req, res) => {
   if (!can(req.user, 'production.review') && !can(req.user, 'production.manage')) return res.status(403).render('error', { title: 'Sem permissão', message: 'Sua função não edita os textos de publicação.' });
   const ep = await findEpisode(req, req.params.id);

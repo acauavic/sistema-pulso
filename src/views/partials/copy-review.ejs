@@ -1,0 +1,23 @@
+<%
+  // O que o portão de copy fez com os textos (services/copyGate.js). review: { nota, problemas[], mudou[], pendencias[], revisor, dossie, at }.
+  var rv = locals.review || null;
+  if (rv && (rv.revisor || (rv.pendencias || []).length)) {
+    var nota = rv.nota == null ? null : String(rv.nota).replace('.', ',');
+    var pend = rv.pendencias || []; var probs = rv.problemas || []; var mud = rv.mudou || [];
+%>
+<div class="copy-review top-gap">
+  <% if (pend.length) { %>
+  <div class="notice small"><%- icon('triangle-alert', 14) %> <strong>A copy ainda precisa de você.</strong>
+    <ul class="plain copy-review-list"><% pend.forEach(function (p) { %><li><%= p %></li><% }) %></ul>
+  </div>
+  <% } %>
+  <% if (rv.revisor) { %>
+  <details>
+    <summary class="small"><span class="mono muted">REVISOR DE COPY</span> <%= mud.length ? 'reescreveu ' + mud.join(', ') : 'aprovou sem mudar nada' %><% if (nota !== null) { %> <span class="mono muted">· CHEGOU COM NOTA <%= nota %></span><% } %></summary>
+    <% if (probs.length) { %><ul class="plain copy-review-list small"><% probs.forEach(function (p) { %><li><span class="mono muted"><%= p.campo %></span> <%= p.motivo %></li><% }) %></ul>
+    <% } else { %><p class="small muted">Nenhuma peça foi reprovada.</p><% } %>
+    <% if (!rv.dossie) { %><p class="small muted">Este corte foi escrito sem o dossiê do convidado: ele sai com a transcrição do episódio ou com mais cortes enviados.</p><% } %>
+  </details>
+  <% } %>
+</div>
+<% } %>

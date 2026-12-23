@@ -135,11 +135,14 @@ async function examples() {
   if (Date.now() - examplesCache.at < 3600_000) return examplesCache.text;
   let text = '';
   try {
-    const list = await top({ limit: 5 });
+    // um corte por episódio (um assunto que estourou não vira a única referência), olhando também os envios por visualização
+    const seen = new Set(); const list = [];
+    for (const c of await top({ limit: 30 })) { const k = c.ep_number ?? `c${c.id}`; if (!seen.has(k)) { seen.add(k); list.push(c); } if (list.length === 6) break; }
     if (list.length >= 3) {
       const fmtN = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10_000 ? 0 : 1).replace('.', ',')} mil` : String(v));
-      text = ['Referência: os cortes do Pulso que MAIS foram vistos nos últimos 90 dias (use como pista do que funciona com este público; não copie):',
-        ...list.map((c, i) => `${i + 1}) ${fmtN(c.views)} views · título: "${c.pub_title || c.post_title || c.title}"${c.cover_texts?.[0] ? ` · capa: "${c.cover_texts[0]}"` : ''}${c.pub_caption ? ` · legenda começa: "${String(c.pub_caption).split('\n')[0].slice(0, 120)}"` : ''}`)].join('\n');
+      const sends = (c) => (c.views > 500 && c.shares ? ` · ${(100 * c.shares / c.views).toFixed(1).replace('.', ',')}% enviaram` : '');
+      text = ['Referência: cortes do Pulso que MAIS foram vistos e enviados nos últimos 90 dias, um por episódio (pista do que funciona com este público: repare como são concretos; não copie nem repita o assunto):',
+        ...list.map((c, i) => `${i + 1}) ${fmtN(c.views)} views${sends(c)} · título: "${c.pub_title || c.post_title || c.title}"${c.cover_texts?.[0] ? ` · capa: "${c.cover_texts[0]}"` : ''}${c.pub_caption ? ` · legenda começa: "${String(c.pub_caption).split('\n')[0].slice(0, 120)}"` : ''}`)].join('\n');
     }
   } catch (err) { console.error('[metricas] exemplos:', err.message); }
   examplesCache = { at: Date.now(), text };

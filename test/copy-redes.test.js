@@ -20,10 +20,12 @@ describe('Copy das redes: capa, título e legenda com critério e a chamada cert
   });
   after(async () => { global.fetch = realFetch; await app.close(); await h.db.close(); });
 
-  it('chamadas: a do corte quando há, senão a padrão da rede (seguir no Instagram, inscrever-se no YouTube)', () => {
+  it('chamadas: a do corte quando há, senão a padrão da rede (mandar no Instagram, inscrever-se no YouTube, pergunta no LinkedIn)', () => {
     const c = SC.forClip(clip, ['instagram', 'youtube', 'tiktok', 'linkedin']);
     assert.match(c.instagram, /carreira médica/); assert.match(c.youtube, /^Inscreva-se/);
-    assert.match(c.tiktok, /^Segue o Pulso/); assert.match(c.linkedin, /^Siga o Pulso/);
+    assert.match(c.tiktok, /^Segue o Pulso/); assert.doesNotMatch(c.linkedin, /siga|curta|comente/i, 'o LinkedIn reduz o alcance de quem pede');
+    assert.match(SC.forClip(null, ['instagram']).instagram, /^(Manda|Salva)/, 'o Instagram distribui pelo envio');
+    assert.equal(SC.forClip({ id: 1, ctas: { direct: 'o episódio inteiro' } }, SC.NETWORKS).direct, undefined, 'o motivo do direct não é chamada de rede');
     for (const n of SC.NETWORKS) assert.ok(SC.DEFAULT_CTAS[n].length >= 3, `${n} tem variações`);
     assert.match(SC.forClip(null, ['youtube']).youtube, /Inscreva-se/);
     assert.equal(SC.compose('Legenda.', 'Siga o Pulso.'), 'Legenda.\n\nSiga o Pulso.');
@@ -31,17 +33,20 @@ describe('Copy das redes: capa, título e legenda com critério e a chamada cert
     assert.equal(SC.readForm({ cta_instagram: 'x' }, ['instagram']), null, 'sem cta_on: sem chamada');
     assert.deepEqual(SC.readForm({ cta_on: '1', cta_instagram: ' Siga o Pulso!!! ', cta_youtube: '' }, ['instagram', 'youtube']), { instagram: 'Siga o Pulso!' });
     assert.deepEqual(SC.bannedIn('Confira esse momento de reflexão. Assista ao trecho.'), ['momento de reflexão', 'assista ao trecho', 'confira esse']);
+    assert.deepEqual(SC.cleanTags(['#DIU', 'Reposição Hormonal', 'reels', 'viral', 'saúde da mulher', 'gestão', 'x', 'clinica', 'ia']), ['diu', 'reposicaohormonal', 'saudedamulher', 'gestao', 'clinica'], 'sem genéricas, no máximo 5');
   });
 
   it('o pedido à IA traz o critério de copy e a regra de cada rede, e a legenda não pede para seguir', () => {
     const p = clips.textsPrompt({ transcript: 'fala de teste '.repeat(5) });
     assert.match(p, /parar de rolar/); assert.match(p, /tensão ou contradição/); assert.match(p, /Proibido: rótulo de tema/);
-    assert.match(p, /YouTube: peça para SE INSCREVER/); assert.match(p, /Instagram: peça para SEGUIR o perfil/);
-    assert.match(p, /NÃO peça para seguir, se inscrever nem curtir/); assert.match(p, /"momento de reflexão"/);
+    assert.match(p, /peça para SE INSCREVER/); assert.match(p, /Instagram \(leva o vídeo a quem não segue pelo número de ENVIOS/); assert.match(p, /LinkedIn[^;]*NÃO peça/);
+    assert.match(p, /TESTE DA TROCA/); assert.match(p, /ÂNCORA deste corte/); assert.match(p, /hashtags: de 3 a 5/); assert.match(p, /motivo_direct/);
+    assert.match(p, /NÃO peça para seguir, se inscrever nem curtir/); assert.match(p, /primeira frase funciona como título de busca/); assert.match(p, /"momento de reflexão"/);
     assert.match(require('../src/services/aiText').FIELDS.descricao.rule, /pergunta específica/);
   });
 
-  it('legenda genérica volta para a IA uma vez; a chamada de cada rede fica no corte', async () => {
+  it('sem o revisor, texto reprovado na conferência volta para a IA uma vez; a chamada de cada rede fica no corte', async () => {
+    await require('../src/services/ai').setOn('copy_revisao', false);
     h.config.gemini.key = 'test-gemini'; h.config.geminiConfigured = true;
     const answers = [
       { titulo: 'Reflexão sobre carreira', legenda: 'Confira esse momento de reflexão com o convidado.', textos_capa: ['Carreira', 'Momento de reflexão', 'Dicas'], chamadas: {} },
@@ -56,10 +61,12 @@ describe('Copy das redes: capa, título e legenda com critério e a chamada cert
       return realFetch(url, opts);
     };
     const t = await clips.writeTexts({ transcript: 'Ninguém escolhe médico pelo diploma na parede. '.repeat(3) });
-    assert.equal(asked.length, 2); assert.match(asked[1], /frases genéricas proibidas \(momento de reflexão, confira esse\)/);
+    assert.equal(asked.length, 2); assert.match(asked[1], /foi reprovada na conferência/); assert.match(asked[1], /legenda: usa frase que serve para qualquer vídeo/);
     assert.equal(t.post_title, 'Currículo não traz paciente');
     assert.match(t.caption, /O que você faz para ser lembrado\?$/);
     assert.equal(t.ctas.youtube, 'Inscreva-se no canal e veja a conversa completa.'); assert.equal(t.ctas.facebook, undefined);
+    assert.equal(t.copy_review.revisor, false); assert.ok(t.copy_review.pendencias.some((x) => /chamada do Instagram: o motivo serve para qualquer corte/.test(x)), 'o que sobrou fica à vista da equipe');
+    await require('../src/services/ai').setOn('copy_revisao', true);
   });
 
   it('publicar: cada rede recebe a sua chamada no fim da legenda e a publicação mostra qual foi', async () => {

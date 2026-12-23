@@ -81,7 +81,9 @@ async function run(job, { update }) {
 
     await update('Escrevendo títulos, descrições e capítulos…', 78);
     const writes = await ai.ready('episodio_textos');
-    const result = !writes ? NO_TEXTS : await fin.suggestMetadata({ episode, guest, sponsors, transcript: { ...transcript, duration_ms: durationMs }, durationMs, onProgress: (m) => update(m, 88) });
+    // o dossiê do convidado sai da conversa inteira (uma vez) e entra em todos os textos, daqui e dos cortes
+    const brief = writes ? await require('./guestDossier').ensure(episode.id) : null;
+    const result = !writes ? NO_TEXTS : await fin.suggestMetadata({ episode, guest, sponsors, transcript: { ...transcript, duration_ms: durationMs }, durationMs, brief, onProgress: (m) => update(m, 88) });
     const s = result.suggestions;
     const best = frames.map((f, i) => ({ id: frameIds[i], score: fin.scoreFrame(analyses[i]) })).sort((a, b) => b.score - a.score)[0];
 
@@ -100,6 +102,7 @@ async function run(job, { update }) {
          chapters = coalesce(nullif(episode_metadata.chapters, ''), EXCLUDED.chapters)`,
       [episode.id, writes ? JSON.stringify({ ...s, issues: result.issues }) : null, s.youtube_titles[0]?.texto || null, s.youtube_description, s.tags.join(', '), s.spotify_title,
         s.spotify_description, s.thumbnail_texts[0]?.texto || null, best?.id || null, L.formatChapters(s.chapters), result.model, file.id]);
+    if (result.copy) await db.query('UPDATE episode_metadata SET copy_review = $2 WHERE episode_id = $1', [episode.id, JSON.stringify(result.copy)]);
     await update('Montando thumbnails, posts e carrossel…', 93);
     let coversMade = 0;
     try {

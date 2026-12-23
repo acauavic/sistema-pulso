@@ -7,11 +7,12 @@
     const on = box.querySelector('[data-auto-on]'); const word = box.querySelector('[data-auto-word]'); const echo = box.querySelector('[data-auto-echo]');
     const cta = form.querySelector('[data-fill-cta="instagram"]');
     let before = cta ? cta.value : null;
+    const reason = box.getAttribute('data-auto-reason') || 'o link do episódio completo'; // o que a pessoa recebe, com o assunto do corte
     const sync = () => {
       const w = clean(word.value);
       if (echo) echo.textContent = w || 'PALAVRA';
       if (!cta) return;
-      if (on.checked && w) { if (before === null) before = cta.value; cta.value = `Comente ${w} e receba no direct o link do episódio completo.`; }
+      if (on.checked && w) { if (before === null) before = cta.value; cta.value = `Comente ${w} e receba no direct ${reason}.`; }
       else if (!on.checked && before !== null) { cta.value = before; }
     };
     word.addEventListener('input', () => { word.value = word.value.toUpperCase(); sync(); });
