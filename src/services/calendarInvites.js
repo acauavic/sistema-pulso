@@ -8,6 +8,7 @@ const db = require('../db/pool');
 const config = require('../config');
 const settingsSvc = require('./settings');
 const mailer = require('./mailer');
+const { general, placeOf } = require('./recordingPlace');
 const { isEmail, firstName, formatDateTime } = require('../utils/format');
 
 const KEY = 'gcal_invite';
@@ -41,19 +42,13 @@ function ics({ guestId, name, email, start, minutes, sequence, method, address, 
 
 const hashOf = (g, minutes, address) => crypto.createHash('sha1').update([new Date(g.proposed_at).toISOString(), g.email.toLowerCase(), minutes, address].join('|')).digest('hex');
 
-async function context() {
-  const s = await settingsSvc.getMany(['lembrete_endereco', 'plateia_location']);
-  const minutes = (await require('./googleCalendar').settings()).gravacao.minutes;
-  return { address: s.lembrete_endereco || s.plateia_location, minutes };
-}
-
 const wanted = async () => (await db.query(
-  `SELECT id, name, email, proposed_at FROM guests WHERE status = 'agendado' AND proposed_at > now() AND email IS NOT NULL AND btrim(email) <> '' ORDER BY proposed_at`)).rows
+  `SELECT id, name, email, proposed_at, recording_address, recording_minutes FROM guests WHERE status = 'agendado' AND proposed_at > now() AND email IS NOT NULL AND btrim(email) <> '' ORDER BY proposed_at`)).rows
   .filter((g) => isEmail(g.email.trim())).map((g) => ({ ...g, email: g.email.trim() }));
 
-async function deliver({ g, minutes, address, sequence, method }) {
+async function deliver({ g, minutes, address, sequence, method, moved = true }) {
   const body = ics({ guestId: g.id, name: g.name, email: g.email, start: g.proposed_at, minutes, sequence, method, address });
-  await mailer.sendCalendarInvite({ to: g.email, guestName: g.name, whenLabel: formatDateTime(g.proposed_at), address, method, ics: body, update: sequence > 0, projectId: g.project_id });
+  await mailer.sendCalendarInvite({ to: g.email, guestName: g.name, whenLabel: formatDateTime(g.proposed_at), address, method, ics: body, update: sequence > 0, moved, projectId: g.project_id });
 }
 
 async function save(g, { minutes, sequence, hash, sent }) {
@@ -68,16 +63,20 @@ async function save(g, { minutes, sequence, hash, sent }) {
 async function tick() {
   const out = { sent: 0, updated: 0, cancelled: 0, errors: [] };
   if (!await enabled()) return out;
-  const { address, minutes } = await context();
+  const base = await general();
   const list = await wanted();
   const { rows: have } = await db.query('SELECT * FROM guest_cal_invites');
   const haveBy = new Map(have.map((r) => [r.guest_id, r]));
   for (const g of list) {
+    const { address, minutes } = placeOf(g, base);
     const cur = haveBy.get(g.id); const h = hashOf(g, minutes, address);
     if (cur && cur.hash === h) continue;
+    const moved = !cur || new Date(cur.start_at).getTime() !== new Date(g.proposed_at).getTime();
     try {
+      // Já estava agendado quando o convite foi ligado e nunca recebeu e-mail: mudar só o local ou a duração não manda nada.
+      if (cur && !cur.sent_at && !moved && cur.email === g.email) { await save(g, { minutes, sequence: cur.sequence, hash: h, sent: false }); continue; }
       const sequence = cur ? cur.sequence + 1 : 0;
-      await deliver({ g, minutes, address, sequence, method: 'REQUEST' });
+      await deliver({ g, minutes, address, sequence, method: 'REQUEST', moved });
       await save(g, { minutes, sequence, hash: h, sent: true });
       out[cur && cur.sent_at ? 'updated' : 'sent'] += 1;
     } catch (err) { out.errors.push(`${g.name}: ${err.message}`); }
@@ -91,7 +90,7 @@ async function tick() {
       const st = statusBy.get(r.guest_id);
       const upcoming = new Date(r.start_at) > new Date();
       if (r.sent_at && upcoming && (!st || CANCEL_STATUSES.has(st))) {
-        await deliver({ g: { id: r.guest_id, name: r.name, email: r.email, proposed_at: r.start_at }, minutes: r.minutes, address, sequence: r.sequence + 1, method: 'CANCEL' });
+        await deliver({ g: { id: r.guest_id, name: r.name, email: r.email, proposed_at: r.start_at }, minutes: r.minutes, address: base.address, sequence: r.sequence + 1, method: 'CANCEL' });
         out.cancelled += 1;
       }
       if (!upcoming || !st || st !== 'agendado') await db.query('DELETE FROM guest_cal_invites WHERE guest_id = $1', [r.guest_id]);
@@ -103,8 +102,8 @@ async function tick() {
 
 // Ao ligar: registra quem já está agendado sem mandar e-mail.
 async function seed() {
-  const { address, minutes } = await context();
-  for (const g of await wanted()) await save(g, { minutes, sequence: 0, hash: hashOf(g, minutes, address), sent: false });
+  const base = await general();
+  for (const g of await wanted()) { const { address, minutes } = placeOf(g, base); await save(g, { minutes, sequence: 0, hash: hashOf(g, minutes, address), sent: false }); }
 }
 
 async function setEnabled(on) {

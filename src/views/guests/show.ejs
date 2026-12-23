@@ -110,6 +110,7 @@
     <% } else { %>
       <p class="muted"><%= fmt.firstName(guest.name) %> aceitou. Combine a data e confirme com o estúdio, os hosts e <%= guest.gender === 'f' ? 'a convidada' : 'o convidado' %>.</p>
     <% } %>
+    <%- include('../partials/agenda-invite', { inv: agendaPlace, canWrite: canW }) %>
     <% if (canW) { %>
     <div class="next-actions">
       <button class="btn primary" type="button" data-modal-open="modal-agenda"><%- icon('calendar') %> <%= guest.proposed_at ? 'Confirmar a data' : 'Definir data da gravação' %></button>
@@ -120,6 +121,7 @@
   <% } else if (guest.status === 'agendado') { %>
     <h2>Gravação marcada</h2>
     <p class="big-date mono"><%= whenUpper(guest.proposed_at) %> <span class="rel"><%= fmt.relativeDays(guest.proposed_at) %></span></p>
+    <%- include('../partials/agenda-invite', { inv: agendaPlace, canWrite: canW }) %>
     <p class="small muted">Confirmada com estúdio, hosts e <%= guest.gender === 'f' ? 'convidada' : 'convidado' %>. Já aparece na agenda (media kit e portal dos patrocinadores). O episódio nasce quando a conversa for gravada.</p>
     <% if (bookings.length) { %><p class="small muted">Reservada por: <% bookings.forEach(function (b, i) { %><%= i ? ', ' : '' %><a href="/patrocinadores/<%= b.id %>"><%= b.company %></a> (<%= b.role === 'exclusivo' ? 'exclusivo' : 'inserção' %>)<% }) %></p><% } %>
     <% if (canW) { %>
@@ -773,6 +775,22 @@
     <div class="row modal-actions"><button class="btn primary" type="submit">Salvar e seguir</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
   </form>
 </dialog>
+
+<% if (agendaInvite) { %>
+<dialog class="modal" id="modal-convite-agenda" aria-labelledby="m-conv-h" <%= openOnLoad('convite-agenda') %>>
+  <form method="post" action="/convidados/<%= guest.id %>/convite-agenda" class="stack">
+    <%- csrfField %>
+    <h2 id="m-conv-h">Convite da agenda</h2>
+    <p class="small muted">Endereço e duração gerais das gravações.<% if (agendaPlace.address !== agendaInvite.address || agendaPlace.minutes !== agendaInvite.minutes) { %> Esta já estava marcada na última mudança e ficou com os dados de antes.<% } %></p>
+    <label>Endereço do estúdio<input type="text" name="endereco" value="<%= agendaInvite.address %>" maxlength="300" required></label>
+    <p class="field-help">Rua, número, bairro e cidade. Vai também no lembrete do dia da gravação.</p>
+    <label>Duração da gravação, em minutos<input type="number" name="minutos" value="<%= agendaInvite.minutes %>" min="15" max="720" step="5" required></label>
+    <p class="field-help">Nome, data, Instagram e responsável vêm do cadastro do convidado.</p>
+    <%- include('../partials/recording-scope', { inviteEmailOn: inviteEmailOn }) %>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<% } %>
 
 <dialog class="modal" id="modal-agenda" aria-labelledby="m-agenda-h" <%= openOnLoad('agenda') %>>
   <% var resched = guest.status === 'agendado'; %>

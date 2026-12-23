@@ -4,7 +4,7 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
-    version: '2.31.0', date: '2026-12-22', title: 'Blog pulso.news: cada notícia aprovada vira também uma matéria',
+    version: '2.32.0', date: '2026-12-22', title: 'Blog pulso.news: cada notícia aprovada vira também uma matéria',
     items: [
       { kind: 'novo', text: 'Ao aprovar uma notícia, a IA escreve também a matéria do blog, mais longa que o post e dividida em partes com subtítulo. Ela fica na aba "Matéria do blog", ao lado do post, para ler e ajustar. Depois que alguém confere e salva, ela entra no ar quando o post sai no Instagram.' },
       { kind: 'novo', text: 'A matéria pode ter data própria. Em "Quando entra no ar", a gestão marca o dia e a hora no blog, antes ou depois do post; sem isso, ela acompanha o post.' },
@@ -12,12 +12,14 @@ module.exports = [
       { kind: 'novo', text: 'Menu Blog: todas as matérias com a situação de cada uma, busca e "Nova matéria" para escrever sem notícia de origem. A gestão pode publicar sem esperar o post e tirar do ar.' },
       { kind: 'novo', text: 'Se a matéria traz um número que não está na fonte ou um trecho igual ao dela, o Studio mostra o aviso na hora de conferir.' },
       { kind: 'ajuste', text: 'Quando os créditos da IA acabam, Notícias e Blog avisam na hora, em vez de ficar tentando.' },
+      { kind: 'correcao', text: 'Social > Notícias: a mesma notícia, publicada por sites diferentes com títulos diferentes, aparecia em Saúde e em Profissionais da saúde. Agora a IA compara o fato, pelo título e pelo resumo, antes de pôr na segunda lista.' },
     ],
   },
   {
-    version: '2.30.1', date: '2026-12-22', title: 'Notícias: menos repetição entre as duas listas',
+    version: '2.31.0', date: '2026-12-22', title: 'Convite da agenda na página do convidado',
     items: [
-      { kind: 'correcao', text: 'Social > Notícias: a mesma notícia, publicada por sites diferentes com títulos diferentes, aparecia em Saúde e em Profissionais da saúde. Agora a IA compara o fato, pelo título e pelo resumo, antes de pôr na segunda lista.' },
+      { kind: 'novo', text: 'Convidado em agendamento ou agendado mostra o endereço e a duração que vão no convite da agenda. Quem agenda, inclusive a produtora, muda ali mesmo em Editar e escolhe: só daqui para frente (as já marcadas ficam como estão) ou também as já marcadas. A mesma escolha vale em Gestão > Lembretes da gravação.' },
+      { kind: 'correcao', text: 'Quando só o endereço ou a duração muda, o convite por e-mail ao convidado diz "Convite atualizado", e não mais que a data mudou.' },
     ],
   },
   {

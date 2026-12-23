@@ -52,10 +52,10 @@ const REMINDER_FIELDS = { endereco: 'lembrete_endereco', hora: 'lembrete_hora', 
 router.get('/gestao/lembretes', requirePerm('reminders.manage'), wrap(async (req, res) => {
   const s = await reminders.settings();
   // exemplo com a próxima gravação agendada (ou uma de mentira), para a gestão ver como a mensagem fica
-  const { rows: [next] } = await db.query("SELECT id, name, phone, proposed_at FROM guests WHERE status = 'agendado' AND proposed_at > now() ORDER BY proposed_at LIMIT 1");
+  const { rows: [next] } = await db.query("SELECT id, name, phone, proposed_at, recording_address FROM guests WHERE status = 'agendado' AND proposed_at > now() ORDER BY proposed_at LIMIT 1");
   const sample = next || { name: 'Dra. Maria Souza', proposed_at: new Date(Date.now() + 5 * 86400_000) };
   const examples = Object.fromEntries(reminders.ORDER.map((k) => [k, reminders.message(k, sample, s)]));
-  res.render('gestao/reminders', { title: 'Lembretes da gravação', s, kinds: reminders.KINDS, order: reminders.ORDER, examples, sampleName: sample.name, openField: REMINDER_FIELDS[req.query.editar] ? req.query.editar : null });
+  res.render('gestao/reminders', { title: 'Lembretes da gravação', s, kinds: reminders.KINDS, order: reminders.ORDER, examples, inviteEmailOn: await require('../services/calendarInvites').enabled(), sampleName: sample.name, openField: REMINDER_FIELDS[req.query.editar] ? req.query.editar : null });
 }));
 
 router.post('/gestao/lembretes', requirePerm('reminders.manage'), wrap(async (req, res) => {
@@ -71,6 +71,7 @@ router.post('/gestao/lembretes', requirePerm('reminders.manage'), wrap(async (re
     return res.redirect(`/gestao/lembretes?editar=${field}`);
   }
   value = value.slice(0, field === 'endereco' ? 300 : 1500);
+  if (field === 'endereco') await require('../services/recordingPlace').beforeChange(req.body.alcance === 'todas'); // sem escolha, quem já está marcado não muda
   await settingsSvc.set(REMINDER_FIELDS[field], value);
   if (field === 'hora') await reminders.resyncAll(); // novo horário: refaz a agenda de quem está agendado
   await audit(req, 'lembretes.configurados', 'settings', null, { campo: field });

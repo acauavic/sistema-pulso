@@ -45,6 +45,15 @@ async function saveSettings(body) {
   return next;
 }
 
+// Só a duração da gravação (janela "Convite da agenda" do convidado); o que está ligado não muda. false = fora do limite.
+async function setRecordingMinutes(value) {
+  const minutes = clampMinutes(value, null);
+  if (minutes === null) return false;
+  const cur = await settings();
+  await settingsSvc.set('gcal_types', JSON.stringify({ ...cur, gravacao: { ...cur.gravacao, minutes } }));
+  return true;
+}
+
 // ---------------------------------------------------------------- acesso à API
 function credentials() {
   const raw = String(config.google.serviceAccount || '').trim();
@@ -158,16 +167,19 @@ async function sync() {
   const haveBy = new Map(have.map((r) => [r.key, r]));
 
   const guestIds = list.filter((e) => /^gravacao-\d+$/.test(e.id)).map((e) => Number(e.id.slice(9)));
-  const { rows: gs } = guestIds.length ? await db.query('SELECT id, topic, instagram, scheduled_studio, scheduled_hosts, scheduled_guest FROM guests WHERE id = ANY($1)', [guestIds]) : { rows: [] };
+  const { rows: gs } = guestIds.length ? await db.query('SELECT id, topic, instagram, recording_address, recording_minutes, scheduled_studio, scheduled_hosts, scheduled_guest FROM guests WHERE id = ANY($1)', [guestIds]) : { rows: [] };
   const extraBy = new Map(gs.map((g) => [`gravacao-${g.id}`, g]));
-  const settingsRows = await settingsSvc.getMany(['lembrete_endereco', 'plateia_location']);
-  const address = settingsRows.lembrete_endereco || settingsRows.plateia_location;
+  const sessionIds = list.filter((e) => /^gravacao-sessao-\d+$/.test(e.id)).map((e) => Number(e.id.slice(16)));
+  const { rows: ss } = sessionIds.length ? await db.query('SELECT id, recording_address, recording_minutes FROM recording_sessions WHERE id = ANY($1)', [sessionIds]) : { rows: [] };
+  const placeBy = new Map([...extraBy, ...ss.map((x) => [`gravacao-sessao-${x.id}`, x])]);
+  const { general, placeOf } = require('./recordingPlace');
+  const base = await general();
 
   for (const e of list) {
     if (e.done) continue; // o que já foi feito fica como está no Google (histórico)
     if (e.type === 'gravacao' && e.tentative) continue; // "a confirmar com o convidado" ainda não vai para a agenda
     try {
-      const p = payload(e, { extra: extraBy.get(e.id), address, minutes: (cfg[e.type] || {}).minutes || 120 });
+      const p = payload(e, { extra: extraBy.get(e.id), minutes: (cfg[e.type] || {}).minutes || 120, ...(e.type === 'gravacao' ? placeOf(placeBy.get(e.id) || {}, base) : {}) });
       const h = hashOf(p); const cur = haveBy.get(e.id);
       if (cur && cur.hash === h) { out.unchanged += 1; continue; }
       const ev = await upsert(e.id, p);
@@ -228,7 +240,7 @@ async function status() {
 }
 
 module.exports = {
-  api, sync, tick, ping, status, payload, eventId, credentials, settings, saveSettings, kick, kickOnWrite, kickDelay, TIMED, DEFAULT_MINUTES,
+  api, sync, tick, ping, status, payload, eventId, credentials, settings, saveSettings, setRecordingMinutes, kick, kickOnWrite, kickDelay, TIMED, DEFAULT_MINUTES,
   MIRROR_TYPES, accessToken,
   _reset: () => { cache = new Map(); },
   _cancelKick: () => { if (kickTimer) clearTimeout(kickTimer); kickTimer = null; },

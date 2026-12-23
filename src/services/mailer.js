@@ -168,19 +168,19 @@ async function sendRsvpNotice({ to, guestName, accepted, message, url }) {
 }
 
 // Convite de calendário da gravação (REQUEST) ou cancelamento (CANCEL), com o .ics no corpo para o e-mail mostrar "Adicionar ao calendário".
-async function sendCalendarInvite({ to, guestName, whenLabel, address, method, ics, update, projectId = null }) {
+async function sendCalendarInvite({ to, guestName, whenLabel, address, method, ics, update, moved = true, projectId = null }) {
   const p = sender(projectId);
   const cancel = method === 'CANCEL';
   const first = String(guestName || '').split(/\s+/)[0] || 'tudo bem';
   const body = cancel
     ? `<p>Olá, ${esc(first)}. A gravação do dia <strong>${esc(whenLabel)}</strong> no ${esc(p.podcast)} foi cancelada. O evento sai do seu calendário. Se quiser combinar outra data, é só responder esta mensagem.</p>`
-    : `<p>Olá, ${esc(first)}. ${update ? 'A data da sua gravação mudou.' : 'Sua gravação no ' + esc(p.podcast) + ' está marcada.'}</p>
+    : `<p>Olá, ${esc(first)}. ${update ? (moved ? 'A data da sua gravação mudou.' : 'Atualizamos o local ou a duração da sua gravação. A data continua a mesma.') : 'Sua gravação no ' + esc(p.podcast) + ' está marcada.'}</p>
 <p style="font-family:${MONO};font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 4px">${esc(whenLabel)}</p>
 ${address ? `<p style="margin:0 0 16px">${esc(address)}</p>` : ''}
 <p>O convite está neste e-mail: use "Sim" ou "Adicionar ao calendário" para guardar a data${update ? ' (ele atualiza o evento anterior)' : ''}. Qualquer dúvida, é só responder esta mensagem. Obrigado por sentar à mesa.</p>`;
   return sendMail({
-    to, ...p.from, subject: cancel ? `Gravação cancelada: ${whenLabel}` : `${update ? 'Nova data' : 'Convite'}: gravação no ${p.podcast}, ${whenLabel}`,
-    html: layout({ title: cancel ? 'Gravação cancelada' : (update ? 'A data da gravação mudou' : 'Sua gravação está marcada'), bodyHtml: body }),
+    to, ...p.from, subject: cancel ? `Gravação cancelada: ${whenLabel}` : `${update ? (moved ? 'Nova data' : 'Convite atualizado') : 'Convite'}: gravação no ${p.podcast}, ${whenLabel}`,
+    html: layout({ title: cancel ? 'Gravação cancelada' : (update ? (moved ? 'A data da gravação mudou' : 'Convite atualizado') : 'Sua gravação está marcada'), bodyHtml: body }),
     icalEvent: { method, content: ics, filename: 'convite-pulso.ics' },
   });
 }

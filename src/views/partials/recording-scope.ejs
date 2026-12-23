@@ -1,0 +1,9 @@
+<%# Para quem vale a mudança do endereço (e da duração) da gravação. Variável: inviteEmailOn. %>
+<div class="project-field">
+  <span class="label-text">Vale para</span>
+  <div class="seg-radio" role="radiogroup" aria-label="Vale para">
+    <label><input type="radio" name="alcance" value="novas" checked> Só daqui para frente</label>
+    <label><input type="radio" name="alcance" value="todas"> Todas</label>
+  </div>
+  <p class="field-help">Só daqui para frente: as gravações já marcadas ficam como estão. Todas: as já marcadas também mudam, no Google Agenda<%= inviteEmailOn ? ' e no convite por e-mail de quem já recebeu' : '' %>.</p>
+</div>

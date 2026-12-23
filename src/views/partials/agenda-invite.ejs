@@ -1,0 +1,6 @@
+<%# O que vai no convite da agenda (endereço e duração), com a edição ao lado. Variáveis: inv ({ address, minutes }), canWrite. %>
+<div class="agenda-invite">
+  <%- icon('map-pin', 16) %>
+  <div><span class="mono-line muted"><span>CONVITE DA AGENDA · <%= inv.minutes %> MIN</span></span><p class="small"><%= inv.address %></p></div>
+  <% if (canWrite) { %><button class="btn sm" type="button" data-modal-open="modal-convite-agenda"><%- icon('pencil', 14) %> Editar</button><% } %>
+</div>

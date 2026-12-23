@@ -66,6 +66,19 @@ describe('convite de calendário por e-mail ao convidado', () => {
     assert.equal((await invites.tick()).cancelled, 0);
   });
 
+  it('mudar o endereço: quem recebeu ganha o convite atualizado, sem dizer que a data mudou; quem nunca recebeu continua sem e-mail', async () => {
+    const id = await guest('Muda Local', 'local@ex.com'); await invites.tick();
+    const r = await admin.act(`/convidados/${id}/convite-agenda`, { endereco: 'Rua Nova, 10, São Paulo', minutos: '90', alcance: 'todas' }, { from: `/convidados/${id}` });
+    assert.equal(r.status, 302);
+    await invites.tick();
+    const upd = sent('local@ex.com')[1];
+    assert.match(upd.subject, /Convite atualizado/); assert.doesNotMatch(upd.html, /A data da (sua )?gravação mudou/);
+    assert.match(upd.icalEvent.content, /LOCATION:Rua Nova/); assert.match(upd.icalEvent.content, /SEQUENCE:1/);
+    assert.equal(sent('antiga@ex.com').length, 0);
+    const out = await invites.tick(); assert.deepEqual([out.sent, out.updated], [0, 0], 'não repete');
+    await q("UPDATE guests SET status = 'gravado' WHERE id = $1", [id]);
+  });
+
   it('gravado antes da hora não manda cancelamento; desligar para de enviar', async () => {
     const id = await guest('Gravou Cedo', 'cedo@ex.com'); await invites.tick();
     assert.equal(sent('cedo@ex.com').length, 1);
