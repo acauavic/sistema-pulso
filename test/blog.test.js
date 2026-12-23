@@ -21,7 +21,7 @@ describe('blog pulso.news', () => {
   const item = async (fields = {}) => {
     seq += 1;
     const r = await one("INSERT INTO content_requests (kind, title, status, project_id) VALUES ('carrossel','Notícia','aprovado',1) RETURNING id");
-    const c = await one("INSERT INTO episode_covers (request_id, kind, storage_key, label, position) VALUES ($1,'carousel','x','Capa',0) RETURNING id", [r.id]);
+    const c = await one("INSERT INTO episode_covers (request_id, kind, storage_key, label, position, spec, mime, width, height, size_bytes) VALUES ($1,'carousel','x','Capa',0,'{}','image/jpeg',1080,1350,1) RETURNING id", [r.id]);
     const n = await one("INSERT INTO news_items (project_id, day, title, source, url, summary, kicker, line, status, gen_status, request_id) VALUES (1,'2026-12-22',$1,'Agência Brasil',$2,'Chega em março.','Saúde pública',$3,'aprovada','pronto',$4) RETURNING *",
       [fields.title || `Teste de HPV ${seq}`, `https://exemplo.com.br/n${seq}`, fields.line || 'saude', r.id]);
     return { ...n, cover: c.id };
@@ -91,7 +91,7 @@ describe('blog pulso.news', () => {
   });
 
   it('data própria: sai na hora marcada, sem esperar o post e só depois de conferida', async () => {
-    const hour = 3600e3; const past = (id) => db.query("UPDATE blog_posts SET publish_at = now() - interval '1 minute' WHERE id = $1", [id]);
+    const hour = 3600e3; const past = (id) => h.db.query("UPDATE blog_posts SET publish_at = now() - interval '1 minute' WHERE id = $1", [id]);
     const { n, p } = await raw();
     await assert.rejects(() => blog.setWhen(p, 'data', new Date(Date.now() - hour)), /já passou/); await assert.rejects(() => blog.setWhen(p, 'data', null), /dia e a hora/);
     await blog.setWhen(p, 'data', new Date(Date.now() + hour)); assert.equal(blog.situation(await blog.full(p.id)).key, 'conferir');
@@ -109,10 +109,10 @@ describe('blog pulso.news', () => {
   });
 
   it('datas: notícia, post e matéria, cada uma com o nome do que é', async () => {
-    const { n, p } = await written(); await db.query("UPDATE news_items SET published_at = '2026-12-16T12:00:00-03:00' WHERE id = $1", [n.id]);
+    const { n, p } = await written(); await h.db.query("UPDATE news_items SET published_at = '2026-12-16T12:00:00-03:00' WHERE id = $1", [n.id]);
     const read = async () => Object.fromEntries((await blog.datesByNews([n.id])).get(n.id).map((d) => [d.key, d]));
     let d = await read(); assert.deepEqual(Object.keys(d), ['noticia', 'post', 'materia']); assert.match(d.noticia.day, /^qua, 16 dez/); assert.equal(d.noticia.time, ''); assert.equal(d.post.state, 'A agendar'); assert.equal(d.materia.day, undefined);
-    await post(n, 'agendado'); await db.query("UPDATE episode_publications SET scheduled_at = '2099-01-02T09:00:00-03:00' WHERE id = (SELECT max(id) FROM episode_publications)");
+    await post(n, 'agendado'); await h.db.query("UPDATE episode_publications SET scheduled_at = '2099-01-02T09:00:00-03:00' WHERE id = (SELECT max(id) FROM episode_publications)");
     d = await read(); assert.match(d.post.day, /2 jan 2099$/); assert.equal(d.post.time, '09:00'); assert.equal(d.materia.day, d.post.day, 'sem data própria, vai com o post'); assert.match(d.materia.where, /junto com o post/);
     const other = await written(); assert.equal((await blog.datesByNews([other.n.id])).get(other.n.id)[1].state, 'A agendar', 'o post de outra notícia não vaza');
     await blog.setWhen(await blog.get(p.id), 'data', new Date('2099-01-05T07:00:00-03:00')); d = await read(); assert.match(d.materia.day, /5 jan 2099$/); assert.match(d.post.day, /2 jan 2099$/);
