@@ -10,6 +10,7 @@ const richText = require('../services/richText');
 const attachmentsSvc = require('../services/attachments');
 const b2 = require('../services/b2');
 const prod = require('../services/production');
+const earlyAudio = require('../services/earlyAudio');
 const sponsorsSvc = require('../services/sponsors');
 const { audit } = require('../services/audit');
 const recordChanges = require('../services/recordChanges');
@@ -370,7 +371,7 @@ router.get('/episodios/:id', requirePerm('episodes.read'), wrap(async (req, res)
     can(req.user, 'finance.read') ? finSvc.episodeFinance(ep.id) : null,
     can(req.user, 'finance.read') ? finSvc.settings() : null,
     commentsSvc.list('episode', ep.id),
-    jobs.latest(ep.id, 'transcricao'),
+    db.query("SELECT * FROM jobs WHERE episode_id = $1 AND kind = 'transcricao' ORDER BY id DESC LIMIT 1", [ep.id]).then((r) => r.rows[0] || null), // o ref é o arquivo: a tela confere se é o da última versão
     db.query("SELECT id, company FROM sponsors WHERE stage NOT IN ('perdido') AND project_id = $1 ORDER BY lower(company)", [ep.project_id]), // patrocinador do episódio é do mesmo projeto
     withReviewFiles(comments.rows),
   ]);
@@ -730,6 +731,23 @@ router.post('/episodios/:id/arquivos/:fid/parte/:n/ok', uploadAccess, wrap(async
   const c = require('../services/directUpload').confirm({ size: file.size_bytes, partSize: file.part_size, number: req.params.n, body: req.body });
   if (c.error) return uploadError(res, c.status, c.error);
   await prod.registerPart(file, Number(req.params.n), c.etag, c.size);
+  res.json({ ok: true });
+}));
+
+// A trilha de som do vídeo editado, tirada no navegador (public/trilha.js), chega antes do vídeo: a transcrição anda durante o envio.
+router.put('/episodios/:id/arquivos/:fid/trilha/:n', uploadAccess, express.raw({ type: () => true, limit: earlyAudio.PART_LIMIT }), wrap(async (req, res) => {
+  const file = await loadOwnFile(req); const n = Number(req.params.n);
+  if (!file || file.kind !== 'editado' || file.status !== 'enviando') return uploadError(res, 404, 'Envio não encontrado ou já concluído.');
+  if (!earlyAudio.validPart(n) || !Buffer.isBuffer(req.body) || !req.body.length) return uploadError(res, 400, 'Pedaço de áudio inválido.');
+  await earlyAudio.savePart(file.id, n, req.body);
+  res.json({ ok: true });
+}));
+router.post('/episodios/:id/arquivos/:fid/trilha', uploadAccess, wrap(async (req, res) => {
+  const file = await loadOwnFile(req); const parts = Number(req.body.partes); const durationMs = Math.round(Number(req.body.duracao_ms));
+  if (!file || file.kind !== 'editado' || file.status !== 'enviando') return uploadError(res, 404, 'Envio não encontrado ou já concluído.');
+  if (!(durationMs > 0) || !earlyAudio.input(file.id, parts)) return uploadError(res, 400, 'O áudio não chegou inteiro.');
+  if (!await require('../services/transcriber').ready()) { await earlyAudio.remove(file.id); return res.json({ ok: true }); }
+  await require('../services/transcriptionJob').enqueueEarly(file, { parts, durationMs }, req.user.id);
   res.json({ ok: true });
 }));
 

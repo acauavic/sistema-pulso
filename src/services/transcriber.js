@@ -1,5 +1,5 @@
 // Transcrição do vídeo editado do episódio. O FFmpeg tira só o áudio e ele vai para a IA própria (o servidor de transcrição da
-// casa: POST /v1/transcricoes responde na hora com um id, e o texto fica pronto depois, uns 8 s por minuto de áudio). Sem a conta dela, ou
+// casa: POST /v1/transcricoes responde na hora com um id, e o texto fica pronto depois, uns 30 s por minuto de áudio). Sem a conta dela, ou
 // se ela falhar, a Groq é a reserva. Cortes, notas de voz e a legenda palavra a palavra são curtos e continuam direto na Groq (services/groq.js).
 const fs = require('fs');
 const path = require('path');
@@ -11,7 +11,10 @@ const keys = require('./aiKeys');
 
 const TEST = process.env.NODE_ENV === 'test';
 const wait = (ms) => new Promise((r) => { setTimeout(r, TEST ? 0 : ms); });
-const MAX_WAIT = 2 * 3600_000; // o servidor pode ter outros áudios na frente
+// O padrão do servidor (Parakeet) é 4 vezes mais rápido, mas não aceita idioma fixo: em conversa longa escapa para o inglês, traduz errado e
+// pula fala (visto em 3 episódios, 23/12/2026). O Whisper com o português fixo acerta os mesmos trechos.
+const ENGINE = 'whisper';
+const MAX_WAIT = 4 * 3600_000; // uns 30 s por minuto de áudio, e o servidor pode ter outros na frente
 const fail = (message, extra) => Object.assign(new Error(message), extra);
 
 const own = () => require('./ai').accountOn('propria');
@@ -42,7 +45,7 @@ function parse(t) {
 async function finish(t, onProgress) {
   const until = Date.now() + MAX_WAIT;
   while (!['pronta', 'falhou'].includes(t.estado)) {
-    if (Date.now() > until) throw fail('A transcrição passou de 2 horas na fila da IA própria.', { retryable: true });
+    if (Date.now() > until) throw fail('A transcrição passou de 4 horas na fila da IA própria.', { retryable: true });
     await onProgress?.(t.estado === 'processando' ? `Transcrevendo o áudio (${Number(t.progresso) || 0}%)…` : 'Áudio na fila da transcrição…');
     t = await call('GET', `/${encodeURIComponent(t.id)}?esperar=50`);
     if (!['pronta', 'falhou'].includes(t.estado)) await wait(1000);
@@ -62,7 +65,7 @@ async function viaOwn(video, dir, { ref, onProgress }) {
   }
   const file = await media.extractAudio(video, path.join(dir, 'transcricao.ogg'));
   const buf = fs.readFileSync(file);
-  const qs = new URLSearchParams({ idioma: 'pt', ...(ref ? { referencia: ref } : {}) });
+  const qs = new URLSearchParams({ idioma: 'pt', motor: ENGINE, ...(ref ? { referencia: ref } : {}) });
   const t = await call('POST', `?${qs}`, { body: buf, headers: { 'Content-Type': 'application/octet-stream', 'Idempotency-Key': crypto.createHash('sha256').update(ref || '').update(buf).digest('hex') } });
   return finish(t, onProgress);
 }

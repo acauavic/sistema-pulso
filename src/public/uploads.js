@@ -167,6 +167,29 @@
     }
   }
 
+  // Vídeo editado do episódio: a trilha de som vai na frente (trilha.js) e a transcrição anda enquanto o vídeo sobe. Qualquer
+  // problema aqui é silencioso: sem ela, o servidor tira o áudio do vídeo quando o envio termina.
+  async function sendTrack(it) {
+    if (it.kind !== 'editado' || it.track || !window.PulsoTrilha || !EPISODE_BASE.test(it.ctx.base)) return;
+    it.track = true;
+    const url = `${it.ctx.base}${it.serverId}/trilha`; const live = () => ['sending', 'starting'].includes(it.status) && !it.aborted;
+    try {
+      const { seconds, parts } = await window.PulsoTrilha.open(it.file);
+      let n = 0;
+      const next = async () => {
+        for (let r = await parts.next(); !r.done; r = await parts.next()) {
+          n += 1; const part = n;
+          for (let attempt = 1; ; attempt += 1) {
+            if (!live()) return;
+            try { await put(it, `${url}/${part}`, r.value, () => {}); break; } catch (err) { if (attempt >= 4 || (err.status >= 400 && err.status < 500)) throw err; await online(); await sleep(1500 * attempt); }
+          }
+        }
+      };
+      await Promise.all([next(), next()]); // dois pedaços por vez
+      if (live()) await json(it, url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ partes: n, duracao_ms: Math.round(seconds * 1000) }) });
+    } catch (err) { console.info('A transcrição sai depois do envio:', err.message); }
+  }
+
   async function start(it) {
     it.status = 'starting'; it.error = ''; it.note = ''; changed();
     let have = new Set();
@@ -193,6 +216,7 @@
     const pending = [];
     for (let n = 1; n <= it.totalParts; n += 1) { if (have.has(n)) it.doneBytes += partBytes(it, n); else pending.push(n); }
     it.status = 'sending'; changed();
+    sendTrack(it); // em paralelo: não segura nem derruba o envio do vídeo
     const workers = Array.from({ length: Math.min(PART_LIMIT, pending.length) }, async () => {
       while (pending.length && !it.failed) {
         try { await sendPart(it, pending.shift()); } catch (err) { it.failed = true; throw err; }

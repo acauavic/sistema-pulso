@@ -388,6 +388,7 @@ async function checkEditedVideo(file) {
 async function cancelUpload(file) {
   if (file.upload_id) await b2.abortMultipart(file.storage_key, file.upload_id).catch((err) => console.error('Falha ao cancelar envio:', err.message));
   await db.query('DELETE FROM episode_files WHERE id = $1', [file.id]);
+  await require('./earlyAudio').remove(file.id); // a trilha de som que veio na frente
 }
 
 async function deleteFile(file) {

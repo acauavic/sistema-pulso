@@ -54,7 +54,7 @@ describe('transcrição dos vídeos na IA própria', () => {
     assert.deepEqual(t.segments, [{ start_ms: 80, end_ms: 1920, text: 'Bom dia, pessoal.' }, { start_ms: 2000, end_ms: 5500, text: 'Hoje a aula é outra.' }]);
     const post = calls.find((c) => c.method === 'POST');
     assert.equal(post.body.subarray(0, 4).toString(), 'OggS', 'áudio em Ogg, não o vídeo'); assert.ok(post.body.length < fs.statSync(video).size);
-    assert.match(post.path, /idioma=pt/); assert.match(post.path, /referencia=episodio-1-arquivo-2/); assert.match(post.idem, /^[0-9a-f]{64}$/); assert.equal(post.auth, `Bearer ${KEY}`);
+    assert.match(post.path, /idioma=pt/); assert.match(post.path, /motor=whisper/, 'o motor padrão do servidor mistura inglês'); assert.match(post.path, /referencia=episodio-1-arquivo-2/); assert.match(post.idem, /^[0-9a-f]{64}$/); assert.equal(post.auth, `Bearer ${KEY}`);
     assert.equal(h.groqCalls.length, 0);
   });
 

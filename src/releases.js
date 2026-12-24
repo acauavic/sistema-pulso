@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.38.0', date: '2026-12-23', title: 'Transcrição pronta enquanto o vídeo sobe',
+    items: [
+      { kind: 'novo', text: 'Ao enviar o vídeo editado do episódio, o áudio vai na frente e a transcrição anda durante o envio. Nada muda para quem envia. Se o áudio não puder ir antes, o sistema transcreve depois do envio, como sempre.' },
+      { kind: 'ajuste', text: 'A IA própria transcreve com o Whisper, fixo em português: o outro motor misturava inglês e perdia trechos da conversa.' },
+      { kind: 'correcao', text: 'Episódio > Vídeo editado: a linha da transcrição volta a mostrar "em andamento" e "falhou".' },
+    ],
+  },
+  {
     version: '2.37.0', date: '2026-12-23', title: 'Transcrição dos episódios na IA própria',
     items: [
       { kind: 'novo', text: 'O vídeo editado do episódio passa a ser transcrito pela IA da casa, logo depois do envio e a cada versão nova. Só o áudio sai do sistema. Se ela falhar, a Groq assume sozinha.' },

@@ -52,6 +52,7 @@ function registerRoutines() {
     await require('./services/attachments').purge();
     await require('./services/linkPreview').purge();
     await require('./services/webImage').purge();
+    await require('./services/earlyAudio').purge(); // trilha de som de envio abandonado (2 dias)
     await require('./services/aiUsage').purge(); // consumo da IA (400 dias)
     await require('./services/perf').purge(); // requisições lentas (30 dias) e velocidade real (60 dias) // WebP de visualização sem uso há 90 dias (refeito se alguém pedir)
     await require('./services/trash').purge(); // lixeira: o que passou de 15 dias sai de vez (com os arquivos)
