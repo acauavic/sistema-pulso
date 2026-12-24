@@ -1,0 +1,101 @@
+<%- include('../partials/head') %>
+<%- include('../partials/social-nav') %>
+<%#
+  O carrossel de uma notícia aprovada. Jornada: a Yasmin confere os slides (abre o editor no que precisar), ajusta a legenda e
+  usa "Agendar no Novo post", que leva para o Novo post com tudo preenchido (slides, legenda e a automação da chamada).
+%>
+<% var dl = function (d) { var p = String(d).split('-'); return p[2] + '/' + p[1]; }; %>
+<div class="toolbar">
+  <a class="btn ghost sm" href="/social/noticias?dia=<%= day %>"><%- icon('arrow-left', 14) %> Notícias de <%= dl(day) %></a>
+</div>
+<% if (blogOn) { %><%- include('../blog/_tabs', { rid: item.request_id, postId: blogPost ? blogPost.id : null, on: 'carrossel', review: blogPost && blogPost.review, newsId: item.id, canWork: canWork }) %><% } %>
+
+<%- include('../blog/_dates', { dates: dates, compact: false }) %>
+<div class="stack">
+<section class="card">
+  <% var single = (MODELS[item.model] || {}).single; %>
+  <div class="news-main news-top">
+  <p class="mono small muted m-0"><%= LINES[item.line].label %> · <%= (MODELS[item.model] || {}).label %> · <% if (single) { %>POST ÚNICO<% } else { %><%= (VERSIONS[item.version] || {}).label %> · <span class="mono"><%= slides.length %></span> SLIDES<% } %> · <%= item.source %></p>
+  <h2 class="news-title news-title-lg"><%= item.title %></h2>
+  <div class="row news-links"><a class="small" href="<%= item.url %>" target="_blank" rel="noopener noreferrer">abrir a matéria <%- icon('external-link', 12) %></a><% if (canWork) { %><button class="link small" type="button" data-modal-open="modal-refazer"><%= single ? 'refazer o post' : 'refazer o carrossel' %></button><% } %></div>
+  </div>
+  <% if (item.gen_error) { %><p class="notice small"><%= item.gen_error %> Ajuste no editor.</p><% } %>
+  <% if (slides.length) { var noPhoto = !item.image_url && !item.image_asset_id; %>
+  <div class="row news-photo">
+    <p class="small muted m-0"><% if (item.image_asset_id) { %>A capa usa uma foto escolhida pela equipe, com o crédito na linha da fonte.<% } else if (item.image_url) { %>A foto da capa é a da matéria (<%= item.source %>). Confira se pode usar.<% } else { %>A capa está sem foto.<% } %></p>
+    <% if (canWork && storageOn) { %><button class="btn sm" type="button" data-modal-open="modal-foto"><%- icon('image', 14) %> <%= noPhoto ? 'Buscar ou gerar foto' : 'Trocar foto' %></button><% } %>
+  </div><% } %>
+
+  <div class="news-slides">
+    <% slides.forEach(function (s) { %>
+      <figure class="news-slide">
+        <img src="/capas/<%= s.id %>/imagem?w=640&v=<%= new Date(s.updated_at).getTime() %>" alt="<%= s.label %>" loading="lazy" decoding="async">
+        <figcaption><span class="mono small muted news-slide-label" title="<%= s.label %>"><%= String(s.position + 1).padStart(2, '0') %> · <%= s.label %></span><% if (canEdit) { %><a class="btn ghost sm" href="/capas/<%= s.id %>/editar"><%- icon('pencil', 14) %> Editar</a><% } %></figcaption>
+      </figure>
+    <% }) %>
+  </div>
+</section>
+
+<section class="card">
+  <div class="row spread"><h2>Legenda</h2><% if (canWork) { %><button class="btn sm" type="button" data-modal-open="modal-legenda"><%- icon('pencil', 14) %> Editar</button><% } %></div>
+  <p class="news-caption"><%= item.caption || 'Sem legenda.' %></p>
+</section>
+
+<section class="card">
+  <div class="row spread"><h2>Chamada</h2><% if (canWork) { %><button class="btn sm" type="button" data-modal-open="modal-chamada"><%- icon('pencil', 14) %> Trocar</button><% } %></div>
+  <p class="news-caption"><%= cta.line %></p>
+  <% if (cta.episode) { %><p class="small muted m-0"><span class="mono"><%= videoNo(cta.episode.number, item.project_id) %></span> · <%= cta.episode.title %> · <a href="<%= cta.episode.youtube_url %>" target="_blank" rel="noopener noreferrer">abrir no YouTube</a></p><% } %>
+  <p class="small muted m-0"><%= single ? '' : 'Vai no último slide. ' %>No Instagram, entra no fim da legenda, e quem comentar recebe o link no direct.</p>
+  <% if (cta.missing) { %><p class="notice notice-bad small">Falta o link <%= cta.missing %> em Social &gt; Automações. Sem ele, o direct não sai.</p><% } %>
+</section>
+</div>
+
+<% if (canWork) { %>
+<div class="sticky-actions">
+  <% if (item.request_status === 'aprovado') { %><a class="btn primary" href="/social/novo?noticia=<%= item.request_id %>"><%- icon('calendar') %> Abrir no Novo post</a>
+  <% } else { %>
+  <form method="post" action="/social/noticias/carrossel/<%= item.request_id %>/agendar" class="inline">
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn primary" type="submit"><%- icon('calendar') %> Agendar no Novo post</button>
+  </form>
+  <% } %>
+</div>
+
+<% if (slides.length && storageOn) { %><%- include('../partials/image-picker', { alvo: 'noticia:' + item.request_id, titulo: 'Foto da capa', tambem: blogPost ? 'Usar também na matéria do blog' : null, tambemOn: Boolean(blogPost && !blogPost.image_key) }) %><% } %>
+
+<dialog class="modal" id="modal-legenda" aria-labelledby="m-leg-h">
+  <form method="post" action="/social/noticias/carrossel/<%= item.request_id %>/legenda" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="m-leg-h">Legenda</h2>
+    <label>Legenda<textarea name="legenda" rows="10" maxlength="2200"><%= item.caption || '' %></textarea><span class="field-help">Sem a chamada: ela entra sozinha no fim, no Instagram.</span></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+
+<dialog class="modal news-modal" id="modal-chamada" aria-labelledby="m-cha-h">
+  <form method="post" action="/social/noticias/carrossel/<%= item.request_id %>/chamada" class="stack" data-busy="Trocando…" data-when-form>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="m-cha-h">Chamada do post</h2>
+    <div class="seg-wrap news-pick">
+      <span class="seg-label" id="cha-k">O que a pessoa recebe</span>
+      <div class="seg-radio" role="radiogroup" aria-labelledby="cha-k">
+        <% [['newsletter', 'Newsletter'], ['episodio', 'Um episódio'], ['youtube', 'Canal no YouTube']].forEach(function (k) { if (k[0] === 'episodio' && !episodes.length) return; %><label><input type="radio" name="chamada" value="<%= k[0] %>" <%= cta.kind === k[0] ? 'checked' : '' %>> <%= k[1] %></label><% }) %>
+      </div>
+    </div>
+    <% if (episodes.length) { %><label data-when="chamada=episodio">Episódio
+      <select name="episodio" data-search><% episodes.forEach(function (e) { %><option value="<%= e.id %>" <%= cta.episode && cta.episode.id === e.id ? 'selected' : '' %>><%= videoNo(e.number, item.project_id) %> · <%= e.title %><%= e.guest ? ' · ' + e.guest : '' %></option><% }) %></select>
+    </label><% } %>
+    <p class="small muted m-0"><%= single ? 'Troca a chamada da legenda e a resposta no direct.' : 'Troca o último slide, a chamada da legenda e a resposta no direct. O que foi mexido no último slide se perde.' %></p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Trocar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+
+<dialog class="modal news-modal" id="modal-refazer" aria-labelledby="m-ref-h">
+  <form method="post" action="/social/noticias/<%= item.id %>/aprovar" class="stack" data-busy="Pedindo…" data-confirm="Refazer? As imagens e a legenda de agora são trocadas pelas novas, e o que foi mexido no editor se perde." data-when-form>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="m-ref-h">Refazer</h2>
+    <%- include('_news-pick', { MODELS: MODELS, VERSIONS: VERSIONS, model: item.model, version: item.version, uid: 'r', newsId: item.id }) %>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Refazer</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<% } %>
+<%- include('../partials/foot') %>

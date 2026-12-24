@@ -1,0 +1,101 @@
+<%# Os passos dos fluxos como páginas (sem JavaScript, ou quem abre o link direto). passo: cartinha | pix | pagar | obrigado | perdido %>
+<%- include('_head', { title: 'Natal que Pulsa · Faça um Natal pulsar', noindex: true }) %>
+<%
+  const ERROS = {
+    nome: 'Escreva seu nome, como quer que apareça na linha.', whatsapp: 'WhatsApp inválido. Use o DDD e o número, como (11) 91234-5678.',
+    email: 'E-mail inválido. Confira e tente de novo.', valor: 'Escolha um valor em reais, sem centavos, entre R$ 10 e R$ 50.000. Os R$ 0,33 que identificam a campanha entram sozinhos.',
+    lgpd: 'Para seguir, aceite o uso dos seus dados para a confirmação da doação.', robo: 'Não conseguimos confirmar que você não é um robô. Tente de novo.',
+    cartinha: 'Sua cartinha não está mais reservada. Pegue uma cartinha de novo.', limite: 'Muitos envios seguidos. Espere alguns minutos e tente de novo.',
+  };
+  const erroMsg = typeof erro !== 'undefined' && erro ? (ERROS[erro] || ERROS.limite) : '';
+  const etapa = { cartinha: typeof cartinha !== 'undefined' && cartinha ? 2 : 1, pix: 1, pagar: 3, obrigado: 3, perdido: 0, naoexiste: 0 }[passo];
+%>
+<body class="np np-step-page">
+<div class="np-flow-in np-flow-page">
+  <div class="np-flow-top">
+    <a class="np-flow-back" href="<%= base %>">← Voltar ao site</a>
+    <% if (etapa) { %><ol class="np-mono np-flow-steps">
+      <li class="<%= etapa >= 1 ? 'is-on' : '' %>"><%= passo === 'pix' || (typeof doacao !== 'undefined' && doacao && doacao.tipo === 'pix') ? '01 VALOR' : '01 CARTINHA' %></li>
+      <li class="<%= etapa >= 2 ? 'is-on' : '' %>">02 SEUS DADOS</li>
+      <li class="<%= etapa >= 3 ? 'is-on' : '' %>">03 PIX</li>
+    </ol><% } %>
+    <%- include('_wordmark') %>
+  </div>
+
+  <% if (!s.aberta && (passo === 'cartinha' || passo === 'pix')) { %>
+  <section class="np-screen"><div class="np-screen-text">
+    <h1 class="np-display np-flow-h">A campanha está <em>encerrada.</em></h1>
+    <p class="np-lede">Obrigado a todo mundo que fez um Natal pulsar.</p>
+    <a class="np-btn np-btn-ghost" href="<%= base %>">Voltar ao site</a>
+  </div></section>
+
+  <% } else if (passo === 'cartinha' && !cartinha) { %>
+  <section class="np-screen np-screen-split">
+    <div class="np-screen-text">
+      <span class="np-mono np-accent">ADOTE UMA CARTINHA</span>
+      <h1 class="np-display np-flow-h">Tem uma criança <em>esperando a sua.</em></h1>
+      <p class="np-lede">Cada cartinha é o pedido de presente de uma criança do CEPAC Barueri. Sua missão é doar o valor desse presente. Ele chega até a mão dela.</p>
+      <% if (erroMsg) { %><p class="np-error" role="alert"><%= erroMsg %></p><% } %>
+      <form method="post" action="<%= base %>/cartinha/pegar"><button class="np-btn np-btn-main np-btn-lg" type="submit">Pegar uma cartinha</button></form>
+    </div>
+    <div class="np-screen-art"><%- include('_envelope') %></div>
+  </section>
+
+  <% } else if (passo === 'cartinha') { %>
+  <section class="np-screen np-screen-split">
+    <div class="np-carta-wrap"><%- include('_carta', { cartinha }) %></div>
+    <div class="np-screen-text">
+      <span class="np-mono np-accent">CARTINHA•<%= cartinha.numero %> · R$ <%= cartinha.valor %></span>
+      <h1 class="np-display np-flow-h">Antes do PIX, <em>quem é você?</em></h1>
+      <p class="np-help">A cartinha fica guardada para você por 30 minutos.</p>
+      <%- include('_form', { tipo: 'cartinha', erroMsg }) %>
+      <form method="post" action="<%= base %>/cartinha/outra"><button class="np-btn-text" type="submit">Pegar outra cartinha</button></form>
+    </div>
+  </section>
+
+  <% } else if (passo === 'pix') { %>
+  <section class="np-screen np-screen-split">
+    <div class="np-screen-text">
+      <span class="np-mono np-accent">DOE VIA PIX</span>
+      <h1 class="np-display np-flow-h">Qualquer valor <em>faz pulsar.</em></h1>
+      <% if (esgotou) { %><p class="np-notice"><%= totalCartinhas > 0 ? 'Todas as cartinhas foram adotadas.' : 'As cartinhas chegam em breve.' %> Ainda dá para doar qualquer valor via PIX.</p><% } %>
+      <p class="np-lede">Direto na conta do CEPAC Barueri, sem intermediário. O Pulso Podcast não recebe nada.</p>
+    </div>
+    <div class="np-panel"><%- include('_form', { tipo: 'pix', comValor: true, erroMsg }) %></div>
+  </section>
+
+  <% } else if (passo === 'pagar') { %>
+  <section class="np-screen np-pay">
+    <div class="np-pay-text">
+      <span class="np-mono np-accent"><%= cartinha ? `CARTINHA•${cartinha.numero}` : 'ÚLTIMO PASSO' %></span>
+      <h1 class="np-display np-flow-h">Faça o PIX de <em>R$ <%= valor %></em></h1>
+      <p class="np-lede">Direto na conta do CEPAC Barueri · CNPJ 65.698.052/0001-29. Copie o código e cole no app do seu banco, na opção PIX Copia e Cola. De outro aparelho, dá para escanear o QR Code.</p>
+      <p class="np-cents"><b>Por que R$ 0,33 a mais?</b> Os centavos mostram ao CEPAC que o PIX veio da campanha Natal que Pulsa. Eles também viram doação.</p>
+    </div>
+    <div class="np-panel np-panel-bone np-pay-box"><%- include('_pix', { pix, doacao }) %></div>
+    <div class="np-pay-done">
+      <form method="post" action="<%= base %>/doacao/<%= doacao.token %>/feito"><button class="np-btn np-btn-main np-btn-lg" type="submit">Já fiz o PIX</button></form>
+      <p class="np-help">Clique depois de pagar. A confirmação chega por e-mail quando o CEPAC confirmar o PIX.</p>
+    </div>
+  </section>
+
+  <% } else if (passo === 'obrigado') { %>
+  <section class="np-screen"><%- include('_obrigado', { tipo: doacao.tipo, nome: doacao.aparecer_na_linha ? doacao.nome : '' }) %></section>
+
+  <% } else if (passo === 'naoexiste') { %>
+  <section class="np-screen"><div class="np-screen-text">
+    <h1 class="np-display np-flow-h">Esta página <em>não existe.</em></h1>
+    <p class="np-lede">O endereço pode ter mudado. A campanha continua no site, com a cartinha e o PIX.</p>
+    <a class="np-btn np-btn-main" href="<%= base %>">Voltar ao site</a>
+  </div></section>
+
+  <% } else { %>
+  <section class="np-screen"><div class="np-screen-text">
+    <h1 class="np-display np-flow-h">Não encontramos <em>esta doação.</em></h1>
+    <p class="np-lede">O link vale só no navegador em que a doação foi feita. Se você já fez o PIX, está tudo certo: a confirmação chega por e-mail.</p>
+    <a class="np-btn np-btn-ghost" href="<%= base %>">Voltar ao site</a>
+  </div></section>
+  <% } %>
+</div>
+</body>
+</html>

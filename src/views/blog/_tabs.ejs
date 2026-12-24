@@ -1,0 +1,6 @@
+<%# As duas partes de uma notícia aprovada. Variáveis: rid (pedido do carrossel), postId (matéria; vazio = ainda não pedida), on ('carrossel' | 'materia'), newsId, canWork, review (motivo para conferir). %>
+<nav class="subnav" aria-label="Partes da notícia">
+  <% if (rid) { %><a href="/social/noticias/carrossel/<%= rid %>" class="<%= on === 'carrossel' ? 'on' : '' %>"<%- on === 'carrossel' ? ' aria-current="page"' : '' %>>Post</a><% } %>
+  <% if (postId) { %><a href="/blog/<%= postId %>" class="<%= on === 'materia' ? 'on' : '' %>"<%- on === 'materia' ? ' aria-current="page"' : '' %>>Matéria do blog<% if (review) { %> <span class="badge b-amber">Conferir</span><% } %></a>
+  <% } else if (canWork) { %><form method="post" action="/blog/noticia/<%= newsId %>" class="inline" data-busy="Pedindo…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost sm" type="submit"><%- icon('sparkles', 14) %> Escrever a matéria do blog</button></form><% } %>
+</nav>

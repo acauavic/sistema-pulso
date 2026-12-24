@@ -1,0 +1,14 @@
+<%- include('_top') %>
+<article class="art">
+  <h1>Sobre o pulso.news</h1>
+  <p class="deck">O pulso.news é a parte de notícias do Podcast Pulso. Publica o que mudou na saúde no Brasil, para quem trabalha na área e para quem acompanha.</p>
+  <div class="body">
+    <h2>Como as matérias são feitas</h2>
+    <p>Todo dia, uma busca com inteligência artificial reúne notícias de veículos, órgãos públicos e conselhos. A equipe do Pulso escolhe quais publicar. A matéria é escrita com apoio de inteligência artificial, a partir da fonte, e revisada pela equipe antes de ir ao ar. O link da fonte fica no fim do texto.</p>
+    <h2>Correções</h2>
+    <p>Quando uma matéria muda depois de publicada, a data da atualização aparece no fim do texto.<% if (contact) { %> Achou um erro? Escreva para <a href="mailto:<%= contact %>?subject=Corre%C3%A7%C3%A3o%20no%20pulso.news"><%= contact %></a>.<% } %></p>
+    <h2>O que você não encontra aqui</h2>
+    <p>As notícias informam e não substituem consulta. Para decidir sobre um tratamento, fale com um profissional de saúde.</p>
+  </div>
+</article>
+<%- include('_foot') %>

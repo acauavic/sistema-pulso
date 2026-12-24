@@ -1,0 +1,35 @@
+<%# A janela "Foto" na interface nova. Mesmos ganchos (data-img-*) e mesmo script (public/imagens.js) de views/partials/image-picker.ejs: regra nova vai nas duas. %>
+<% var up = locals.upload || null; %>
+<dialog data-modal id="modal-foto" class="nb-img" aria-labelledby="m-foto-h" data-images="<%= alvo %>">
+  <div class="modal-header"><h2 class="modal-title" id="m-foto-h"><%= titulo %></h2><button class="btn btn-icon btn-ghost" type="button" data-dismiss aria-label="Fechar"><%- ic('x') %></button></div>
+  <div class="modal-body form">
+    <div class="segmented" role="tablist" aria-label="De onde vem a foto"><button type="button" class="segmented-option on" role="tab" aria-selected="true" data-img-tab="busca">Buscar</button><button type="button" class="segmented-option" role="tab" aria-selected="false" data-img-tab="ia">Gerar com IA</button><% if (up) { %><button type="button" class="segmented-option" role="tab" aria-selected="false" data-img-tab="envio">Enviar</button><% } %></div>
+    <div class="form" data-img-pane="busca">
+      <form class="nb-acts" data-img-search role="search"><input class="input" type="search" name="q" maxlength="100" aria-label="O que procurar" placeholder="ex.: vaccine vial"><button class="btn btn-secondary" type="submit">Buscar</button></form>
+      <div class="nb-acts" data-img-chips hidden></div>
+      <p class="text-sm text-2" role="status" data-img-status>Lendo o assunto para sugerir a busca…</p>
+      <div class="nb-img-grid" data-img-grid></div>
+    </div>
+    <div class="form" data-img-pane="ia" hidden>
+      <p class="text-2" data-img-off hidden></p>
+      <div class="field"><label class="field-label" for="im-c">Cena</label><textarea class="input" id="im-c" name="cena" rows="3" maxlength="600" data-img-scene placeholder="ex.: medidor de pressão sobre a mesa de um consultório, visto de cima"></textarea><p class="field-help">Um objeto ou uma situação concreta. A IA não desenha texto, marca nem rosto reconhecível.</p></div>
+      <fieldset class="nb-fs"><legend class="field-label">Estilo</legend><label class="radio-wrap nb-opt"><input class="radio" type="radio" name="estilo" value="ilustracao" checked><span class="radio-label">Ilustração</span></label><label class="radio-wrap nb-opt"><input class="radio" type="radio" name="estilo" value="foto"><span class="radio-label">Com cara de foto</span></label></fieldset>
+      <p class="text-sm text-2" data-img-real hidden>O Instagram exige o rótulo de IA em imagem com cara de foto e reduz o alcance de quem não marca. Depois de publicar, marque o rótulo no aplicativo.</p>
+      <div class="nb-acts"><button class="btn btn-secondary" type="button" data-img-make><span>Gerar imagem</span></button><span class="text-sm text-2" role="status" data-img-make-status></span></div>
+      <figure class="nb-img-made" data-img-made hidden><img alt="" width="1200" height="800"></figure>
+    </div>
+    <% if (up) { %><form class="form" data-img-pane="envio" data-blog-photo="<%= up.url %>" hidden>
+      <div class="field"><label class="field-label" for="ft-a">Arquivo<span class="required" aria-hidden="true">*</span></label><input class="input nb-file" id="ft-a" type="file" name="arquivo" accept="image/jpeg,image/png,image/webp" required><p class="field-help">Deitada, com 1200 px de largura ou mais. JPEG, PNG ou WebP, até 8 MB.</p></div>
+      <div class="field"><label class="field-label" for="ft-c">Crédito<span class="required" aria-hidden="true">*</span></label><input class="input" id="ft-c" name="credito" required maxlength="160" value="<%= up.credit || '' %>" placeholder="ex.: Foto: Ana Souza"><p class="field-help">Use só foto da equipe ou com licença para publicar.</p></div>
+      <div class="field"><label class="field-label" for="ft-d">Descrição</label><input class="input" id="ft-d" name="descricao" maxlength="200" value="<%= up.alt || '' %>" placeholder="ex.: Enfermeira aplica vacina em criança"><p class="field-help">Para quem usa leitor de tela.</p></div>
+      <p class="text-sm" role="status" data-photo-status></p><button class="btn btn-primary" type="submit">Enviar</button>
+    </form><% } %>
+    <div class="form" data-img-use>
+      <div class="form" data-img-picked hidden><p class="text-sm">Crédito: <span data-img-credit></span> <a data-img-page target="_blank" rel="noopener noreferrer" hidden>ver a original</a></p>
+        <div class="field"><label class="field-label" for="im-d">Descrição</label><input class="input" id="im-d" name="descricao_foto" maxlength="200" data-img-alt placeholder="ex.: Medidor de pressão sobre a mesa"><p class="field-help">Para quem usa leitor de tela, na matéria.</p></div>
+        <% if (locals.tambem) { %><label class="checkbox-wrap"><input class="checkbox" type="checkbox" data-img-also <%= locals.tambemOn ? 'checked' : '' %>><span><%= tambem %></span></label><% } %></div>
+      <p class="text-sm" role="alert" data-img-error hidden></p>
+      <button class="btn btn-primary" type="button" data-img-apply disabled>Usar esta foto</button>
+    </div>
+  </div>
+</dialog>

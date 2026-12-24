@@ -1,0 +1,32 @@
+<%- include('../partials/head') %>
+<%#
+  Blog > Matérias. Jornada: a Produtora ou a gestão procura uma matéria para conferir, corrigir ou tirar do ar. As das notícias
+  nascem sozinhas quando o carrossel fica pronto; "Nova matéria" é a escrita à mão.
+%>
+<div class="page-head"><div><span class="kicker">Blog</span><h1>Matérias</h1></div>
+  <div class="row"><% if (blogUrl) { %><a class="btn" href="<%= blogUrl %>/" target="_blank" rel="noopener"><%- icon('external-link') %> Ver o blog</a><% } %><% if (canWork) { %><button class="btn primary" type="button" data-modal-open="modal-nova"><%- icon('plus') %> Nova matéria</button><% } %></div></div>
+<% if (!blogUrl) { %><p class="notice notice-info small">O endereço público do blog ainda não está ligado. As matérias ficam guardadas aqui, e a prévia mostra como cada uma vai sair.</p><% } %>
+<form class="filters" method="get" action="/blog" role="search"><input type="search" name="q" value="<%= q %>" maxlength="80" placeholder="Buscar pelo título" aria-label="Buscar matéria"><% if (q) { %><a class="link small" href="/blog">Limpar busca</a><% } %></form>
+<% if (posts.length) { %>
+<div class="blog-list">
+  <% posts.forEach(function (p) { %><a class="req-row blog-row" href="/blog/<%= p.id %>">
+    <span class="blog-row-main"><strong><%= p.title %></strong><span class="mono small muted"><%= LINES[p.line].toUpperCase() %><%= p.kicker ? ' · ' + p.kicker : '' %><%= p.source ? ' · ' + p.source : '' %></span><%- include('_dates', { dates: p.dates, compact: true }) %></span>
+    <span class="blog-row-side"><span class="badge <%= p.sit.cls %>"><%= p.sit.label %></span></span>
+  </a><% }) %>
+</div>
+<%- include('../partials/pager', { pager: pager }) %>
+<% } else { %>
+<div class="card empty"><%- include('../partials/signal') %><strong><%= q ? 'Nenhuma matéria com esse título' : 'Nenhuma matéria ainda' %></strong><p><%= q ? 'Tente outra palavra.' : 'Ao aprovar uma notícia em Social > Notícias, a matéria dela aparece aqui.' %></p></div>
+<% } %>
+<% if (canWork) { %>
+<dialog class="modal" id="modal-nova" aria-labelledby="m-nova-h">
+  <form method="post" action="/blog" class="stack" data-busy="Criando…">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="m-nova-h">Nova matéria</h2>
+    <label>Título<input name="titulo" required maxlength="140" placeholder="ex.: SUS amplia o teste de HPV"></label>
+    <div class="seg-wrap"><span class="seg-label" id="nova-l">Lista</span><div class="seg-radio" role="radiogroup" aria-labelledby="nova-l"><% Object.keys(LINES).forEach(function (k, i) { %><label><input type="radio" name="lista" value="<%= k %>" <%= i ? '' : 'checked' %>> <%= LINES[k] %></label><% }) %></div></div>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Criar rascunho</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<% } %>
+<%- include('../partials/foot') %>

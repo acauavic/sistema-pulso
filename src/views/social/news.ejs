@@ -1,0 +1,87 @@
+<%- include('../partials/head') %>
+<%- include('../partials/social-nav') %>
+<%#
+  Notícias da saúde do dia (pulso.news). Jornada: a Yasmin chega de manhã pelo aviso, lê os cartões, aprova as que viram
+  carrossel (modelo e versão numa janela curta), descarta o resto e abre o carrossel pronto para revisar e agendar.
+%>
+<% var dl = function (d) { var p = String(d).split('-'); return p[2] + '/' + p[1]; }; %>
+<% var running = run && run.status === 'buscando'; var generating = items.some(function (n) { return n.gen_status === 'gerando'; }); %>
+<div class="toolbar news-head">
+  <div class="row">
+    <a class="btn sm" href="/social/noticias?dia=<%= prev %>" aria-label="Dia anterior"><%- icon('chevron-left', 14) %></a>
+    <span class="mono"><%= day === today ? 'HOJE' : dl(day) %></span>
+    <% if (next) { %><a class="btn sm" href="/social/noticias?dia=<%= next %>" aria-label="Dia seguinte"><%- icon('chevron-right', 14) %></a><a class="btn ghost sm" href="/social/noticias">Hoje</a><% } %>
+  </div>
+  <% if (canWork && configured && day === today && items.length && !running) { %>
+    <form method="post" action="/social/noticias/buscar" class="inline" data-busy="Buscando…" data-confirm="Buscar de novo as notícias de hoje? As que já estão aqui continuam; só entram as novas.">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost sm" type="submit"><%- icon('refresh-cw', 14) %> Buscar de novo</button>
+    </form>
+  <% } %>
+</div>
+
+<% if (!configured) { %><p class="notice notice-bad"><%= offText %> Avise a gestão.</p><% } %>
+<% if (run && run.status === 'erro') { %><p class="notice notice-bad">A busca de <%= day === today ? 'hoje' : dl(day) %> não terminou: <%= run.error %></p><% } %>
+<% if (run && run.status === 'pronta' && run.error) { %><p class="notice">Faltou uma parte: <%= run.error %>. Use Buscar de novo.</p><% } %>
+<% if (running) { %><p class="notice notice-info" role="status" data-news-wait><%- icon('clock', 14) %> Buscando as notícias. Leva até cinco minutos; a lista aparece sozinha.</p><% } else if (generating) { %><span hidden data-news-wait></span><% } %>
+
+<% if (!items.length && !running) { %>
+  <div class="empty">
+    <%- include('../partials/signal') %>
+    <h3><%= day === today ? 'Nenhuma notícia ainda hoje' : 'Nenhuma notícia neste dia' %></h3>
+    <p>Toda manhã, às <%= hour %>h, o sistema busca até <%= LINES.saude.max %> notícias da saúde das últimas 24 horas e até <%= LINES.profissional.max %> da semana que afetam quem trabalha na saúde. Você aprova as que viram carrossel no pulso.news.</p>
+    <% if (canWork && configured && day === today) { %>
+      <form method="post" action="/social/noticias/buscar" data-busy="Buscando…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn primary" type="submit"><%- icon('search') %> Buscar agora</button></form>
+    <% } %>
+  </div>
+<% } else if (items.length) { %>
+  <p class="small muted"><span class="mono"><%= items.filter(function (n) { return n.status === 'sugerida'; }).length %></span> para decidir · <span class="mono"><%= items.filter(function (n) { return n.status === 'aprovada'; }).length %></span> aprovadas · <span class="mono"><%= items.filter(function (n) { return n.status === 'descartada'; }).length %></span> descartadas</p>
+  <% var perLine = function (k) { return items.filter(function (n) { return n.line === k; }).length; }; %>
+  <% if (perLine('saude') && perLine('profissional')) { %>
+  <div class="seg news-lines" role="group" aria-label="Filtrar por linha" data-row-filter="news-list">
+    <button type="button" class="on" aria-pressed="true" data-value="">Todas <span class="mono"><%= items.length %></span></button>
+    <% Object.keys(LINES).forEach(function (k) { %><button type="button" aria-pressed="false" data-value="<%= k %>"><%= LINES[k].label %> <span class="mono"><%= perLine(k) %></span></button><% }) %>
+  </div>
+  <% } %>
+  <div class="news-list" id="news-list">
+  <% var firstPending = (items.find(function (x) { return x.status === 'sugerida'; }) || {}).id; %>
+  <% items.forEach(function (n) { var off = n.status === 'descartada'; %>
+    <article class="news-row<%= off ? ' is-off' : '' %>" id="n<%= n.id %>" data-filter-value="<%= n.line %>">
+      <div class="news-main">
+        <p class="mono small muted m-0"><%= n.line === 'profissional' ? 'PROFISSIONAIS · ' : '' %><%= n.kicker ? '[ ' + n.kicker.toUpperCase() + ' ] · ' : '' %><%= n.source %><%= n.image_url ? ' · COM FOTO' : '' %></p>
+        <h3 class="news-title"><%= n.title %></h3>
+        <% if (n.summary && !off) { %><p class="news-summary"><%= n.summary %></p><% } %>
+        <% if (n.why && !off) { %><p class="small muted m-0"><%= n.why %></p><% } %>
+        <% if (dates.has(n.id)) { %><%- include('../blog/_dates', { dates: dates.get(n.id), compact: true }) %><% } else if (n.published_at) { %><span class="dates-line"><span><span class="muted">Notícia</span> <b><%= fmt.formatDate(n.published_at).slice(0, 5) %></b></span></span><% } %>
+        <a class="small" href="<%= n.url %>" target="_blank" rel="noopener noreferrer">abrir a matéria <%- icon('external-link', 12) %></a>
+      </div>
+      <div class="news-side">
+        <% if (n.status === 'aprovada') { %>
+          <% if (n.gen_status === 'gerando') { %><span class="badge b-amber">gerando</span><span class="small muted">Montando o carrossel. Leva cerca de 1 minuto.</span>
+          <% } else if (n.gen_status === 'erro') { %><span class="badge b-red">não saiu</span><span class="small bad-text"><%= n.gen_error %></span><% if (canWork) { %><button class="btn sm" type="button" data-modal-open="modal-n<%= n.id %>">Tentar de novo</button><% } %>
+          <% } else if (n.request_id) { %><% var single = (MODELS[n.model] || {}).single; %><span class="badge b-green"><%= n.request_status === 'aprovado' ? 'no novo post' : (single ? 'post pronto' : 'carrossel pronto') %></span><span class="mono small muted"><%= (MODELS[n.model] || {}).label %> · <%= single ? 'Post único' : (VERSIONS[n.version] || {}).label %></span><a class="btn sm" href="/social/noticias/carrossel/<%= n.request_id %>"><%= single ? 'Revisar post' : 'Revisar carrossel' %></a>
+          <% } else if (canWork) { %><span class="badge b-gray">sem imagens</span><button class="btn sm" type="button" data-modal-open="modal-n<%= n.id %>">Gerar de novo</button><% } %>
+        <% } else if (off) { %>
+          <span class="badge b-gray">descartada</span>
+          <% if (canWork) { %><form method="post" action="/social/noticias/<%= n.id %>/descartar" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="desfazer" value="1"><button class="link small" type="submit">desfazer</button></form><% } %>
+        <% } else if (canWork) { %>
+          <button class="btn <%= n.id === firstPending ? 'primary ' : '' %>sm" type="button" data-modal-open="modal-n<%= n.id %>" <%= configured ? '' : 'disabled' %>><%- icon('check', 14) %> Aprovar</button>
+          <form method="post" action="/social/noticias/<%= n.id %>/descartar" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small" type="submit">descartar</button></form>
+        <% } %>
+      </div>
+    </article>
+    <% if (canWork && configured && n.status !== 'descartada' && n.gen_status !== 'gerando') { %>
+    <dialog class="modal news-modal" id="modal-n<%= n.id %>" aria-labelledby="m-n<%= n.id %>-h">
+      <form method="post" action="/social/noticias/<%= n.id %>/aprovar" class="stack" data-busy="Pedindo…" data-when-form>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <h2 id="m-n<%= n.id %>-h">Post desta notícia</h2>
+        <p class="small muted m-0"><%= n.title %></p>
+        <%- include('_news-pick', { MODELS: MODELS, VERSIONS: VERSIONS, model: n.model || 'manchete', version: n.version, uid: 'n' + n.id, newsId: n.id }) %>
+        <div class="row modal-actions"><button class="btn primary" type="submit">Gerar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+      </form>
+    </dialog>
+    <% } %>
+  <% }) %>
+  </div>
+<% } %>
+<script src="/static/noticias.js?v=<%= assetV %>" defer></script>
+<%- include('../partials/foot') %>
