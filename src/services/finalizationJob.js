@@ -8,6 +8,7 @@ const b2 = require('./b2');
 const media = require('./media');
 const fin = require('./finalization');
 const jobs = require('./jobs');
+const transcriber = require('./transcriber');
 const L = require('./platformLimits');
 
 async function loadContext(episodeId) {
@@ -48,7 +49,7 @@ const aiReady = async () => (await ai.ready('episodio_textos')) || (await ai.rea
 const NO_TEXTS = { suggestions: { youtube_titles: [], youtube_description: null, tags: [], spotify_title: null, spotify_description: null, thumbnail_texts: [], chapters: [] }, issues: [], model: null, attempts: 0 };
 
 async function run(job, { update }) {
-  if (!config.groqConfigured || !config.storageConfigured || !await aiReady()) throw new Error('A análise precisa da transcrição, do armazenamento e de pelo menos uma IA ligada (Gestão > Sistema > IA).');
+  if (!config.storageConfigured || !await transcriber.ready() || !await aiReady()) throw new Error('A análise precisa da transcrição, do armazenamento e de pelo menos uma IA ligada (Gestão > Sistema > IA).');
   if (!(await media.available())) throw new Error('FFmpeg não está instalado neste servidor.');
   const { episode, file, guest, sponsors } = await loadContext(job.episode_id);
   const dir = await media.tempDir('pulso-fin-');
@@ -67,7 +68,7 @@ async function run(job, { update }) {
       transcript = { text: saved.text, segments: saved.segments, duration_ms: saved.duration_ms };
     } else {
       await update('Transcrevendo o áudio…', 15);
-      transcript = await fin.transcribeVideo(video, dir, { onProgress: (m) => update(m, 25) });
+      transcript = await transcriber.transcribeVideo(video, dir, { ref: tr.refOf(episode.id, file.id), onProgress: (m) => update(m, 25) });
     }
     const durationMs = transcript.duration_ms || probe.duration_ms;
     if (!saved) await tr.save(episode.id, file.id, transcript, durationMs);

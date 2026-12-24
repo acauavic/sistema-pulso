@@ -58,6 +58,8 @@ function routesOf(feature, s) {
   return [set.primary, set.backup].filter(Boolean).map((id, i) => ({ model: id, provider: C.providerOf(id), backup: i > 0 })).filter((r) => providerOn(r.provider, s));
 }
 
+// Uma conta de Contas está de pé? (com chave e sem o interruptor desligado)
+const accountOn = async (p) => { const s = await load(); return s.providers?.[p] !== false && C.ACCOUNTS[p].ready(); };
 // A função pode ser usada agora? (ligada e com pelo menos um provedor de pé)
 const ready = async (feature) => routesOf(feature, await load()).length > 0;
 const OFF = 'Esta função da IA está desligada em Gestão > Sistema > IA.';
@@ -191,27 +193,29 @@ const search = ({ feature, attempts = 3, maxUses = 8, system, prompt }) => attem
 const cheapest = (provider) => C.models().filter((x) => x.provider === provider).sort((a, b) => C.priceOf(a.id).output - C.priceOf(b.id).output)[0];
 const PING = { parts: [{ text: 'Responda com ok verdadeiro.' }], schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] }, timeoutMs: 30_000 };
 
+const OWN = { id: 'transcricao', label: 'A IA própria' };
 // Chave nova pelo painel: pergunta ao provedor antes de salvar. Recusada, nada muda e a chave atual continua valendo; qualquer outra
 // falha (sem crédito, fora do ar) salva e diz o que faltou. Devolve { error } ou { model, problem }.
 async function setKey(provider, value, by) {
-  if (!C.PROVIDERS[provider]) return { error: 'Provedor desconhecido.' };
+  if (!C.ACCOUNTS[provider]) return { error: 'Provedor desconhecido.' };
   const c = keys.check(provider, value);
   if (c.error) return c;
-  const m = cheapest(provider); let problem = null;
-  try { await ask({ provider, model: m.id, backup: false }, null, { ...PING, apiKey: c.value }); } catch (err) {
+  if (provider === 'propria' && !config.ownAi.url) return { error: 'Falta o endereço da IA própria no servidor (IA_PROPRIA_URL). Nada mudou.' };
+  const m = provider === 'propria' ? OWN : cheapest(provider); let problem = null;
+  try { await (provider === 'propria' ? require('./transcriber').ping(c.value) : ask({ provider, model: m.id, backup: false }, null, { ...PING, apiKey: c.value })); } catch (err) {
     const kind = kindOf(err);
-    console.warn(`[ia] chave nova do ${C.PROVIDERS[provider].label}: ${kind}`);
-    if (kind === 'chave') return { error: `O ${C.PROVIDERS[provider].label} recusou esta chave. Confira no ${C.PROVIDERS[provider].where}. Nada mudou.` };
+    console.warn(`[ia] chave nova do ${C.ACCOUNTS[provider].label}: ${kind}`);
+    if (kind === 'chave') return { error: `${C.the(provider)} recusou esta chave. Confira no ${C.ACCOUNTS[provider].where}. Nada mudou.` };
     problem = kind;
   }
   await keys.save(provider, c.value, by); await refresh();
   return { model: m, problem };
 }
 const refresh = () => { cache = { at: 0, value: cache.value }; return load(); };
-const removeKey = async (provider, by) => { if (!C.PROVIDERS[provider]) return { error: 'Provedor desconhecido.' }; await keys.remove(provider, by); await refresh(); return {}; };
+const removeKey = async (provider, by) => { if (!C.ACCOUNTS[provider]) return { error: 'Provedor desconhecido.' }; await keys.remove(provider, by); await refresh(); return {}; };
 const useServerKey = async (provider) => {
-  if (!C.PROVIDERS[provider]) return { error: 'Provedor desconhecido.' };
-  if (!keys.info(provider).envReady) return { error: `Não há chave do ${C.PROVIDERS[provider].label} no servidor.` };
+  if (!C.ACCOUNTS[provider]) return { error: 'Provedor desconhecido.' };
+  if (!keys.info(provider).envReady) return { error: `Não há chave ${C.ofThe(provider)} no servidor.` };
   await keys.useServer(provider); await refresh(); return {};
 };
 
@@ -220,15 +224,16 @@ const generateImage = ({ feature = 'imagem', attempts = 2, ...req }) => attempt(
 
 // Botão Testar: uma pergunta mínima ao modelo mais barato do provedor. Devolve { ok, model, ms } ou { ok: false, error }.
 async function test(provider) {
-  const p = C.PROVIDERS[provider];
+  const p = C.ACCOUNTS[provider];
   if (!p) return { ok: false, error: 'Provedor desconhecido.' };
-  if (!p.ready()) return { ok: false, error: `Falta a chave do ${p.label}. Cadastre em Contas.` };
-  const m = cheapest(provider);
+  if (!p.ready()) return { ok: false, error: `Falta a chave ${C.ofThe(provider)}. Cadastre em Contas.` };
+  const m = provider === 'propria' ? OWN : cheapest(provider);
   const t0 = Date.now();
   try {
-    await attempt({ feature: null, attempts: 1, delay: 0, only: { provider, model: m.id, backup: false } }, (r) => ask(r, null, PING));
+    if (provider === 'propria') await require('./transcriber').ping();
+    else await attempt({ feature: null, attempts: 1, delay: 0, only: { provider, model: m.id, backup: false } }, (r) => ask(r, null, PING));
     return { ok: true, model: m, ms: Date.now() - t0 };
-  } catch (err) { console.warn(`[ia] teste do ${p.label}:`, err.message); return { ok: false, error: friendlyError(err) }; }
+  } catch (err) { console.warn(`[ia] teste ${C.ofThe(provider)}:`, err.message); return { ok: false, error: friendlyError(err) }; }
 }
 
 // Mensagem para a equipe quando a IA falha (sem jargão).
@@ -254,7 +259,7 @@ async function overview() {
       now: routes[0] ? C.model(routes[0].model) : null, primaryOut: why(set.primary), backupOut: set.backup ? why(set.backup) : null,
       recommended: { primary: C.model(rec.primary), backup: C.model(rec.backup) }, isRecommended: set.primary === rec.primary && set.backup === rec.backup, options: C.modelsFor(key) };
   });
-  const providers = Object.entries(C.PROVIDERS).map(([key, p]) => ({ key, label: p.label, company: p.company, env: p.env, where: p.where, ready: p.ready(), on: s.providers?.[key] !== false, chave: keys.info(key) }));
+  const providers = Object.entries(C.ACCOUNTS).map(([key, p]) => ({ key, label: p.label, company: p.company, env: p.env, where: p.where, only: p.only || null, of: C.ofThe(key), ready: p.ready(), on: s.providers?.[key] !== false, chave: keys.info(key) }));
   return { features, providers };
 }
 // Cada mudança devolve { error } ou {}.
@@ -280,9 +285,9 @@ const useRecommended = (feature = null) => change((v) => {
   for (const k of feature ? [feature] : Object.keys(v.features)) { const on = v.features[k]?.on; if (on === false) v.features[k] = { on }; else delete v.features[k]; }
 });
 const setOn = async (feature, on) => (C.FEATURES[feature] ? change((v) => { v.features[feature] = { ...v.features[feature], on: Boolean(on) }; }).then(() => ({})) : { error: 'Função desconhecida.' });
-const setProvider = async (provider, on) => (C.PROVIDERS[provider] ? change((v) => { v.providers[provider] = Boolean(on); }).then(() => ({})) : { error: 'Provedor desconhecido.' });
+const setProvider = async (provider, on) => (C.ACCOUNTS[provider] ? change((v) => { v.providers[provider] = Boolean(on); }).then(() => ({})) : { error: 'Provedor desconhecido.' });
 
 module.exports = {
-  generateJson, generateImage, chat, chatStream, search, imagePart: gemini.imagePart, ready, whyOff, friendlyError, kindOf, test,
+  accountOn, generateJson, generateImage, chat, chatStream, search, imagePart: gemini.imagePart, ready, whyOff, friendlyError, kindOf, test,
   overview, setRoute, setAll, useRecommended, setOn, setProvider, setKey, removeKey, useServerKey, resetPauses: () => paused.clear(),
 };

@@ -35,13 +35,19 @@ async function probe(file) {
   };
 }
 
+const RECONNECT = (video) => (/^https?:\/\//.test(String(video)) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '30'] : []);
 // Áudio mono 16 kHz em Opus 24 kbps, em pedaços de `chunkSeconds` (cabe folgado no limite de envio da Groq). Devolve [{ file, offset_ms }].
 // `video` pode ser um arquivo ou um link (assinado): pelo link, o FFmpeg só puxa o que precisa e retoma se a conexão cair.
 async function extractAudioChunks(video, dir, chunkSeconds = 1200) {
   const pattern = path.join(dir, 'audio_%03d.ogg');
-  const net = /^https?:\/\//.test(String(video)) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '30'] : [];
-  await run('ffmpeg', ['-v', 'error', '-y', ...net, '-i', video, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libopus', '-b:a', '24k', '-f', 'segment', '-segment_time', String(chunkSeconds), '-reset_timestamps', '1', pattern]);
+  await run('ffmpeg', ['-v', 'error', '-y', ...RECONNECT(video), '-i', video, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libopus', '-b:a', '24k', '-f', 'segment', '-segment_time', String(chunkSeconds), '-reset_timestamps', '1', pattern]);
   return fs.readdirSync(dir).filter((f) => /^audio_\d+\.ogg$/.test(f)).sort().map((f, i) => ({ file: path.join(dir, f), offset_ms: i * chunkSeconds * 1000 }));
+}
+
+// O áudio inteiro num arquivo só, no mesmo formato (1 hora cabe em uns 11 MB).
+async function extractAudio(video, outFile) {
+  await run('ffmpeg', ['-v', 'error', '-y', ...RECONNECT(video), '-i', video, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libopus', '-b:a', '24k', outFile]);
+  return outFile;
 }
 
 // Um quadro em `atMs`, em JPEG com no máximo `maxSide` no lado maior (não aumenta). Devolve o caminho.
@@ -73,4 +79,4 @@ async function tempDir(prefix = 'pulso-') {
 }
 const rmDir = (dir) => fs.promises.rm(dir, { recursive: true, force: true });
 
-module.exports = { run, available, probe, extractAudioChunks, extractFrame, download, tempDir, rmDir };
+module.exports = { run, available, probe, extractAudio, extractAudioChunks, extractFrame, download, tempDir, rmDir };

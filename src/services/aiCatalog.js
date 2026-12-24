@@ -9,6 +9,15 @@ const PROVIDERS = {
   gemini: { label: 'Gemini', company: 'Google', env: 'GEMINI_KEY', where: 'Google AI Studio', ready: () => keys.has('gemini') },
 };
 
+// Contas que não são modelo de texto: aparecem em Contas, com chave e interruptor, e não entram nas funções.
+const ACCOUNTS = {
+  ...PROVIDERS,
+  propria: { label: 'IA própria', company: 'Health Scale', env: 'IA_PROPRIA_KEY', where: 'servidor da IA própria', only: 'transcrição dos episódios', fem: true, ready: () => Boolean(config.ownAi.url) && keys.has('propria') },
+};
+
+const the = (p) => `${ACCOUNTS[p].fem ? 'A' : 'O'} ${ACCOUNTS[p].label}`; // "O Claude", "A IA própria"
+const ofThe = (p) => `${ACCOUNTS[p].fem ? 'da' : 'do'} ${ACCOUNTS[p].label}`;
+
 // Preço em US$ por milhão de tokens. `long`: acima de 100 mil tokens de entrada. `from`: preço que passa a valer num dia (AAAA-MM-DD).
 // Escrever no cache do Claude custa 25% a mais que a entrada.
 const MODELS = {
@@ -86,4 +95,4 @@ const recommended = (key) => ({ primary: idOf(FEATURES[key].primary), backup: id
 const SEARCH_OK = /^claude-(opus|sonnet)|^gemini-/; // busca na web: fora do Haiku, que não foi feito para pesquisa longa
 const modelsFor = (key) => (FEATURES[key].needs === 'imagem' ? Object.keys(IMAGE_MODELS).map(model) : models().filter((m) => FEATURES[key].needs !== 'busca' || SEARCH_OK.test(m.id)));
 
-module.exports = { PROVIDERS, MODELS, GROUPS, FEATURES, OTHERS, model, models, modelsFor, priceOf, recommended, label, providerOf };
+module.exports = { PROVIDERS, ACCOUNTS, the, ofThe, MODELS, GROUPS, FEATURES, OTHERS, model, models, modelsFor, priceOf, recommended, label, providerOf };

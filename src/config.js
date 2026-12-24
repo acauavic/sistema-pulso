@@ -63,6 +63,8 @@ const config = {
   anthropic: { key: env.ANTHROPIC_API_KEY, model: env.NEWS_MODEL || 'claude-opus-5-5', writeModel: env.NEWS_WRITE_MODEL || env.NEWS_MODEL || 'claude-opus-5-5', hour: Number(env.NEWS_HOUR) || 6 },
   // Groq: transcrição de voz (Whisper large-v3).
   groq: { key: env.GROQ_APIKEY, model: env.GROQ_WHISPER_MODEL || 'whisper-large-v3' },
+  // IA própria (o servidor da casa): transcrição dos episódios. A chave também pode ser cadastrada em Gestão > Sistema > IA.
+  ownAi: { url: (env.IA_PROPRIA_URL || '').trim().replace(/\/+$/, '').replace(/\/v1$/, ''), key: env.IA_PROPRIA_KEY },
   // Meta Pixel das páginas públicas (plateia, patrocinador, convidado). O ID é público (vai no HTML); "off" desliga.
   // A plateia pode usar outro em Plateia > Ajustes.
   metaPixelId: env.META_PIXEL_ID === 'off' ? '' : (/^\d{5,20}$/.test(env.META_PIXEL_ID || '') ? env.META_PIXEL_ID : '1442878457199798'),
@@ -131,6 +133,7 @@ config.storageConfigured = Boolean(config.b2.keyId && config.b2.appKey && config
 config.geminiConfigured = Boolean(config.gemini.key);
 config.anthropicConfigured = Boolean(config.anthropic.key);
 config.groqConfigured = Boolean(config.groq.key);
+config.ownAiConfigured = Boolean(config.ownAi.url && config.ownAi.key);
 config.rabbit = { url: env.RABBITMQ_URL || '' }; // mensagens do chat; sem ele, tudo segue pelo Postgres
 config.uploadPostConfigured = Boolean(config.uploadPost.key);
 config.zernioConfigured = Boolean(config.zernio.key);

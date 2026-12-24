@@ -3,7 +3,6 @@
 const fs = require('fs');
 const path = require('path');
 const media = require('./media');
-const groq = require('./groq');
 const ai = require('./ai');
 const L = require('./platformLimits');
 
@@ -16,21 +15,6 @@ const MARCA = [
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 // ---------------------------------------------------------------- transcrição
-async function transcribeVideo(videoPath, dir, { onProgress } = {}) {
-  const chunks = await media.extractAudioChunks(videoPath, dir, 1200);
-  if (!chunks.length) throw new Error('O vídeo não tem áudio para transcrever.');
-  const segments = [];
-  let durationMs = 0;
-  for (let i = 0; i < chunks.length; i += 1) {
-    const c = chunks[i];
-    onProgress?.(`Transcrevendo o áudio (${i + 1}/${chunks.length})…`);
-    const t = await groq.transcribe(fs.readFileSync(c.file), { filename: path.basename(c.file), contentType: 'audio/ogg', verbose: true });
-    for (const s of t.segments) segments.push({ start_ms: s.start_ms + c.offset_ms, end_ms: s.end_ms + c.offset_ms, text: s.text });
-    durationMs = Math.max(durationMs, c.offset_ms + t.duration_ms);
-  }
-  return { text: segments.map((s) => s.text).join(' ').replace(/\s+/g, ' ').trim(), segments, duration_ms: durationMs };
-}
-
 // "[12:34] frase" por trecho: dá ao modelo os tempos para montar capítulos e achar momentos.
 function transcriptForPrompt(segments) {
   return segments.map((s) => `[${L.toClock(s.start_ms)}] ${s.text}`).join('\n');
@@ -341,5 +325,5 @@ function scoreFrame(a) {
 }
 
 module.exports = {
-  MARCA, normalizeBoxes, transcribeVideo, transcriptForPrompt, pickFrames, analyzeFrames, suggestMetadata, normalizeSuggestions, scoreFrame, parseTime, stripEmoji, buildContext,
+  MARCA, normalizeBoxes, transcriptForPrompt, pickFrames, analyzeFrames, suggestMetadata, normalizeSuggestions, scoreFrame, parseTime, stripEmoji, buildContext,
 };

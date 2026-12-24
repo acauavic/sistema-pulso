@@ -13,6 +13,7 @@ process.env.BUCKET_NAME = 'test-bucket';
 process.env.BB_ENDPOINT = 'https://s3.test-region.backblazeb2.com';
 process.env.BB_PREFIX = 'pp';
 process.env.GROQ_APIKEY = 'test-groq-key';
+process.env.IA_PROPRIA_URL = ''; process.env.IA_PROPRIA_KEY = ''; // a transcrição própria só entra no teste dela
 process.env.ANTHROPIC_API_KEY = ''; process.env.GEMINI_KEY = ''; // a suíte nunca fala com a IA de verdade (cada teste que precisa liga e simula)
 process.env.UPLOAD_POST_KEY = 'test-upload-post-key';
 process.env.UPLOAD_POST_LIVE = 'false';
@@ -49,7 +50,7 @@ const md5 = (buf) => require('crypto').createHash('md5').update(buf).digest('hex
 // ---- Groq simulado ----
 const groqCalls = [];
 let groqFail = false;
-const BLOCKED = /(backblazeb2\.com|groq\.com|upload-post\.com|outstand\.so|zernio\.com|generativelanguage\.googleapis\.com|api\.anthropic\.com)/;
+const BLOCKED = /(backblazeb2\.com|groq\.com|sslip\.io|upload-post\.com|outstand\.so|zernio\.com|generativelanguage\.googleapis\.com|api\.anthropic\.com)/;
 // ---- Upload-Post simulado: guarda os pedidos e responde conforme o teste configurar ----
 const uploadPostCalls = [];
 const uploadPostState = {

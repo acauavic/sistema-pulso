@@ -7,6 +7,7 @@ const db = require('../db/pool');
 
 const ENV = {
   anthropic: { on: () => Boolean(config.anthropicConfigured), key: () => config.anthropic.key },
+  propria: { on: () => Boolean(config.ownAiConfigured), key: () => config.ownAi.key },
   gemini: { on: () => Boolean(config.geminiConfigured), key: () => config.gemini.key },
 };
 
@@ -55,7 +56,8 @@ function check(p, value) {
   const v = String(value || '').trim();
   if (!v) return { error: 'Cole a chave.' };
   if (p === 'anthropic' && !v.startsWith('sk-ant-')) return { error: 'Esta não parece uma chave do Claude: ela começa com "sk-ant-". Nada mudou.' };
-  if (p === 'gemini' && v.startsWith('sk-')) return { error: 'Esta não parece uma chave do Gemini. Nada mudou.' };
+  if (p === 'propria' && !v.startsWith('ia_')) return { error: 'Esta não parece uma chave da IA própria: ela começa com "ia_". Nada mudou.' };
+  if (p === 'gemini' && /^(sk-|ia_)/.test(v)) return { error: 'Esta não parece uma chave do Gemini. Nada mudou.' };
   if (!/^[A-Za-z0-9._-]{20,300}$/.test(v)) return { error: 'A chave está incompleta ou tem um caractere a mais. Copie de novo e cole. Nada mudou.' };
   return { value: v };
 }

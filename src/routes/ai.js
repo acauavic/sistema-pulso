@@ -32,13 +32,16 @@ const change = (run) => wrap(async (req, res) => {
   else { if (action) await audit(req, action, 'ai', target, data); await req.flash('ok', ok); }
   res.redirect(PATH);
 });
+// Sem a conta que só faz uma coisa: quem fica no lugar.
+const without = (only) => (require('../config').groqConfigured ? `a ${only} passa para a Groq.` : `a ${only} para.`);
 const nameOf = (id) => (id ? C.model(id).label : 'sem reserva');
 
 router.post(`${PATH}/provedor/:key`, perm, change(async (req) => {
   const { key } = req.params; const on = req.body.ativo === '1';
   const r = await ai.setProvider(key, on);
   if (r.error) return r;
-  const { label } = C.PROVIDERS[key];
+  const { label, only } = C.ACCOUNTS[key];
+  if (only) return { action: 'ia.provedor', target: key, data: { ativo: on }, ok: on ? `${label} ativada: ela faz a ${only}.` : `${label} desativada: ${without(only)}` };
   return { action: 'ia.provedor', target: key, data: { ativo: on }, ok: on ? `${label} ativado.` : `${label} desativado. As funções dele passam para a reserva; as que não têm reserva param.` };
 }));
 
@@ -47,17 +50,17 @@ router.post(`${PATH}/provedor/:key/chave`, perm, change(async (req) => {
   const { key } = req.params;
   const r = await ai.setKey(key, typeof req.body.chave === 'string' ? req.body.chave : '', req.user.id);
   if (r.error) return r;
-  const { label, where } = C.PROVIDERS[key];
+  const { where } = C.ACCOUNTS[key];
   const tail = !r.problem ? `${r.model.label} respondeu ao teste.` : r.problem === 'credito' ? `Mas a conta está sem crédito: ponha crédito no ${where}.` : 'Mas não consegui confirmar se ela funciona agora: use Testar em alguns minutos.';
-  return { action: 'ia.chave', target: key, data: {}, ok: `Chave do ${label} salva. ${tail}` };
+  return { action: 'ia.chave', target: key, data: {}, ok: `Chave ${C.ofThe(key)} salva. ${tail}` };
 }));
 router.post(`${PATH}/provedor/:key/chave/remover`, perm, change(async (req) => {
   const { key } = req.params; const r = await ai.removeKey(key, req.user.id);
-  return r.error ? r : { action: 'ia.chave_removida', target: key, data: {}, ok: `Chave do ${C.PROVIDERS[key].label} removida. As funções dele passam para a outra conta; as que não têm reserva param.` };
+  return r.error ? r : { action: 'ia.chave_removida', target: key, data: {}, ok: `Chave ${C.ofThe(key)} removida. ${C.ACCOUNTS[key].only ? `Sem ela, ${without(C.ACCOUNTS[key].only)}` : 'As funções dele passam para a outra conta; as que não têm reserva param.'}` };
 }));
 router.post(`${PATH}/provedor/:key/chave/servidor`, perm, change(async (req) => {
   const { key } = req.params; const r = await ai.useServerKey(key);
-  return r.error ? r : { action: 'ia.chave_servidor', target: key, data: {}, ok: `O ${C.PROVIDERS[key].label} voltou a usar a chave do servidor.` };
+  return r.error ? r : { action: 'ia.chave_servidor', target: key, data: {}, ok: `${C.the(key)} voltou a usar a chave do servidor.` };
 }));
 
 router.post(`${PATH}/provedor/:key/testar`, perm, change(async (req) => {

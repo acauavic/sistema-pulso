@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.37.0', date: '2026-12-23', title: 'Transcrição dos episódios na IA própria',
+    items: [
+      { kind: 'novo', text: 'O vídeo editado do episódio passa a ser transcrito pela IA da casa, logo depois do envio e a cada versão nova. Só o áudio sai do sistema. Se ela falhar, a Groq assume sozinha.' },
+      { kind: 'novo', text: 'Gestão > Sistema > IA: a IA própria aparece em Contas, com Testar, trocar a chave e o interruptor de ativar.' },
+      { kind: 'correcao', text: 'Episódios que ficavam sem transcrição porque a Groq recusava por limite de uso.' },
+    ],
+  },
+  {
     version: '2.36.0', date: '2026-12-23', title: 'Fotos do portal em galeria',
     items: [
       { kind: 'novo', text: 'Convidado > Portal > escolher fotos: a janela virou uma galeria em tela grande. Você escolhe quantas colunas quer (de 2 a 10 no computador, de 1 a 5 no celular) e o sistema lembra da escolha.' },
