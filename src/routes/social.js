@@ -565,10 +565,11 @@ router.post('/social/comentarios/aprovar-todas', requirePerm('social.comments'),
 
 router.post('/social/comentarios/tentar-todas', requirePerm('social.comments'), wrap(async (req, res) => {
   const pubId = isIntId(String(req.body.pub || '')) ? Number(req.body.pub) : null;
-  const { replies: n, dms } = await replies.retryAll({ userId: req.user.id, pubId, pids: require('../services/scope').idsOf(req) });
-  await audit(req, 'respostas_ia.tentar_todas', 'publication', pubId, { n, dms });
+  const { replies: n, dms, rewritten } = await replies.retryAll({ userId: req.user.id, pubId, pids: require('../services/scope').idsOf(req) });
+  await audit(req, 'respostas_ia.tentar_todas', 'publication', pubId, { n, dms, rewritten });
   const parts = [n ? fmt.plural(n, 'resposta voltou', 'respostas voltaram') : '', dms ? fmt.plural(dms, 'direct voltou', 'directs voltaram') : ''].filter(Boolean);
-  await req.flash('ok', parts.length ? `${parts.join(' e ')} para a fila. Saem aos poucos, no ritmo configurado.` : 'Nada com erro para tentar de novo.');
+  const again = rewritten ? `A IA vai escrever de novo ${fmt.plural(rewritten, 'resposta que tinha', 'respostas que tinham')} defeito no texto.` : '';
+  await req.flash('ok', [parts.length ? `${parts.join(' e ')} para a fila. Saem aos poucos, no ritmo configurado.` : '', again].filter(Boolean).join(' ') || 'Nada com erro para tentar de novo.');
   res.redirect(backTo(req));
 }));
 

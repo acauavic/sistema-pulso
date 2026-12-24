@@ -4,6 +4,13 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.38.1', date: '2026-12-24', title: 'Respostas da IA sem rascunho no texto',
+    items: [
+      { kind: 'correcao', text: 'Social > Comentários: resposta da IA com rascunho, com a marca {comunidade}, com frases coladas ou cortada no meio não sai mais. Texto novo com defeito vai para "Precisam de você".' },
+      { kind: 'correcao', text: '"Tentar de novo todas" não devolve mais texto com defeito para a fila: a IA escreve outro.' },
+    ],
+  },
+  {
     version: '2.38.0', date: '2026-12-23', title: 'Transcrição pronta enquanto o vídeo sobe',
     items: [
       { kind: 'novo', text: 'Ao enviar o vídeo editado do episódio, o áudio vai na frente e a transcrição anda durante o envio. Nada muda para quem envia. Se o áudio não puder ir antes, o sistema transcreve depois do envio, como sempre.' },

@@ -8,6 +8,7 @@ const config = require('../config');
 const settings = require('./settings');
 const jobs = require('./jobs');
 const ai = require('./ai');
+const { flawOf, flawOfDm } = require('./replyCheck');
 
 const KEY = 'respostas_ia';
 const SEND_KEY = 'respostas_ia_envio';
@@ -225,6 +226,7 @@ Regras de tom (são da marca e valem sempre):
 - Varie as respostas: duas respostas no mesmo post não podem começar igual nem repetir a mesma ideia.
 Convite para seguir ("convite", opcional, só com "responder"): quando couber de forma natural — pessoa engajada, principalmente em Reel de teste (quem vê ainda não segue) —, uma frase curta e calorosa que convide a acompanhar o ${quem}, sem "segue aí", sem pedir like, sem urgência (ex.: "E se ainda não acompanha, toda semana tem conversa nova por aqui."). Não repita o convite dentro da "resposta": ele vai separado.
 Direct ("direct", opcional, só Instagram e só com "responder"): para quem comentou com conteúdo (opinião, relato, pergunta, quem respondeu), uma mensagem privada curta (até 350 caracteres), em tom de conversa, citando o que a pessoa disse, chamando para a comunidade no WhatsApp, onde a conversa continua, e terminando com o marcador {comunidade} (vira o link). Sem "olá, tudo bem?" genérico, sem vender nada. Para reação com emoji, ignorar e equipe, deixe vazio.
+Cada campo leva só o texto final, pronto para publicar: sem rascunho, sem comentar estas regras, sem nome de campo e sem {comunidade} na "resposta" ou no "convite".
 Devolva um item por comentário recebido, com o mesmo id, o motivo em poucas palavras e a confiança (0 a 1).`;
 
 const SCHEMA = {
@@ -267,7 +269,7 @@ function cleanReply(action, s) {
 
 // Direct: limpa o texto e garante o marcador do link (se a IA esqueceu, o link vai no fim).
 function cleanDm(s) {
-  if (looksLikeCode(s)) return null;
+  if (looksLikeCode(s) || flawOfDm(s)) return null;
   let t = String(s || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/!{2,}/g, '!').trim().slice(0, DM_MAX);
   if (!t) return null;
   if (!t.includes('{comunidade}')) t = `${t}\n\n{comunidade}`;
@@ -344,20 +346,21 @@ async function classifyPublication(pubId) {
       const conf = Math.max(0, Math.min(1, Number(it.confianca) || 0));
       let action = ['responder', 'reagir', 'ignorar', 'equipe'].includes(it.acao) ? it.acao : 'equipe';
       const text = action === 'responder' || action === 'reagir' ? cleanReply(action, it.resposta) : null;
-      const odd = (action === 'responder' || action === 'reagir') && !text; // vazia ou com código: alguém confere
+      const flaw = action === 'responder' && text ? flawOf(String(it.resposta).trim(), { max: REPLY_MAX }) : null; // rascunho, marca de link, texto que se perdeu
+      const odd = (action === 'responder' || action === 'reagir') && (!text || flaw); // vazia, com código ou com defeito: alguém confere
       if (odd || (conf < MIN_CONFIDENCE && action !== 'ignorar')) action = 'equipe';
       const status = action === 'ignorar' ? 'ignorada' : action === 'equipe' ? 'equipe' : c.mode === 'automatico' ? 'aprovada' : 'proposta';
-      let reply = text; let invited = false; let dm = null;
+      let reply = flaw ? null : text; let invited = false; let dm = null;
       if (action === 'responder' && c.invite_on && String(it.convite || '').trim() && await inviteAllowed(row.author_username)) {
         const extra = cleanReply('responder', it.convite); // com código, volta vazio e o convite fica de fora
-        if (extra && [...`${reply} ${extra}`].length <= REPLY_MAX) { reply = `${reply} ${extra}`; invited = true; }
+        if (extra && !flawOf(extra) && [...`${reply} ${extra}`].length <= REPLY_MAX) { reply = `${reply} ${extra}`; invited = true; }
       }
       if (action === 'responder' && c.dm_on && row.network === 'instagram' && !(await dmRecently(row.network, row.author_username, row.id))) dm = cleanDm(it.direct);
       await db.query(
         `UPDATE social_comments SET status = $2, action = $3, reason = $4, ai_text = $5, reply_text = $5, confidence = $6, invited = $7,
             dm_text = $8, dm_status = CASE WHEN $8::text IS NULL THEN NULL WHEN $2 = 'aprovada' THEN 'aprovada' ELSE 'proposta' END,
             decided_at = CASE WHEN $2 = 'aprovada' THEN now() ELSE decided_at END, updated_at = now() WHERE id = $1 AND status = 'nova'`,
-        [row.id, status, action, looksLikeCode(it.resposta) ? 'A resposta da IA veio com código no texto e não saiu. Escreva a resposta.' : String(it.motivo || '').slice(0, 200) || null, reply, conf, invited, dm]);
+        [row.id, status, action, looksLikeCode(it.resposta) ? 'A resposta da IA veio com código no texto e não saiu. Escreva a resposta.' : flaw ? `A resposta da IA veio com defeito (${flaw}) e não saiu. Escreva a resposta.` : String(it.motivo || '').slice(0, 200) || null, reply, conf, invited, dm]);
       classified += 1;
       if (status === 'equipe') needTeam.push(row);
       if (status === 'proposta') proposed += 1;
@@ -431,6 +434,24 @@ async function eachProject(fn) {
 const sendTickAll = (opts = {}) => eachProject((projectId) => sendTick({ ...opts, projectId }));
 const dmTickAll = (opts = {}) => eachProject((projectId) => dmTick({ ...opts, projectId }));
 
+// Última conferência antes de sair: texto da IA com defeito (de uma versão antiga ou que alguém pôs de volta na fila) não vai para a
+// rede. A resposta volta para "nova" e a IA escreve outra; o direct com defeito fica de fora. O que a equipe escreveu não passa por aqui.
+async function recheckQueue({ projectId = null, pubId = null } = {}) {
+  const q = scoped(pubId, projectId ? [].concat(projectId) : null);
+  const { rows } = await db.query(
+    `SELECT c.id, c.publication_id, c.status, c.reply_text, c.dm_text, c.dm_status, (c.reply_text IS NOT DISTINCT FROM c.ai_text) AS by_ai
+       FROM ${q.from} WHERE (c.status = 'aprovada' OR c.dm_status = 'aprovada')${q.where}`, q.args);
+  const again = rows.filter((r) => r.status === 'aprovada' && r.by_ai && flawOf(r.reply_text));
+  const dms = rows.filter((r) => r.dm_status === 'aprovada' && !again.includes(r) && flawOfDm(r.dm_text));
+  if (again.length) {
+    await db.query(`UPDATE social_comments SET status = 'nova', action = NULL, reason = NULL, ai_text = NULL, reply_text = NULL, confidence = NULL, invited = false, dm_text = NULL,
+        dm_status = NULL, decided_by = NULL, decided_at = NULL, updated_at = now() WHERE id = ANY($1::bigint[]) AND status = 'aprovada'`, [again.map((r) => r.id)]);
+    for (const id of new Set(again.map((r) => r.publication_id).filter(Boolean))) await jobs.enqueue('comentarios_ia', { refId: id, maxAttempts: 4 });
+  }
+  if (dms.length) await db.query("UPDATE social_comments SET dm_status = 'pulada', dm_error = 'O texto da IA veio com defeito.' WHERE id = ANY($1::bigint[]) AND dm_status = 'aprovada'", [dms.map((r) => r.id)]);
+  return { rewritten: again.length, dms: dms.length };
+}
+
 async function sendTick({ now = new Date(), projectId = null } = {}) {
   const pids = projectId ? [Number(projectId)] : null;
   const c = await getConfig(projectId);
@@ -443,6 +464,7 @@ async function sendTick({ now = new Date(), projectId = null } = {}) {
        LEFT JOIN episodes e ON e.id = coalesce(p.episode_id, cl.episode_id)
       WHERE c.status IN ('enviada','simulada') AND c.sent_at > $1::timestamptz - interval '1 hour'${inProject(pids)}`, [now]);
   if (n >= c.per_hour) return { sent: 0, reason: 'limite por hora' };
+  await recheckQueue({ projectId });
   const client = await db.getPool().connect();
   let row;
   try {
@@ -514,6 +536,7 @@ async function dmTick({ now = new Date(), projectId = null } = {}) {
   if (state.next_at && new Date(state.next_at) > now) return { sent: 0, reason: 'intervalo' };
   const { rows: [{ n }] } = await db.query("SELECT count(*)::int AS n FROM social_comments WHERE dm_status IN ('enviada','simulada') AND dm_sent_at > $1::timestamptz - interval '1 day'", [now]);
   if (n >= c.dm_per_day) return { sent: 0, reason: 'limite do dia' };
+  await recheckQueue({ projectId });
   // passou do prazo do Instagram: não tenta
   await db.query(`UPDATE social_comments SET dm_status = 'pulada', dm_error = 'Passou de 7 dias do comentário.' WHERE dm_status = 'aprovada'
                    AND coalesce(commented_at, created_at) < $1::timestamptz - ($2 || ' hours')::interval`, [now, String(DM_MAX_AGE_DAYS * 24)]);
@@ -652,7 +675,7 @@ async function approveAll({ userId, pubId = null, pids = null }) {
   return approve(rows.map((r) => r.id), userId);
 }
 // "Tentar de novo" em massa: toda resposta que deu erro (com o texto pronto) volta para a fila, e o direct que deu erro também
-// (o envio da resposta e o do direct são separados). Devolve { replies, dms }.
+// (o envio da resposta e o do direct são separados). Texto com defeito não volta: a IA escreve outro. Devolve { replies, dms, rewritten }.
 async function retryAll({ userId, pubId = null, pids = null }) {
   const q = scoped(pubId, pids);
   const { rows } = await db.query(`SELECT c.id FROM ${q.from} WHERE c.status = 'erro' AND coalesce(c.reply_text, '') <> ''${q.where}`, q.args);
@@ -661,13 +684,15 @@ async function retryAll({ userId, pubId = null, pids = null }) {
   const { rowCount: dms } = dmRows.length
     ? await db.query("UPDATE social_comments SET dm_status = 'aprovada', dm_error = NULL WHERE id = ANY($1::bigint[]) AND dm_status = 'erro'", [dmRows.map((r) => r.id)])
     : { rowCount: 0 };
-  return { replies, dms };
+  const re = await recheckQueue({ projectId: pids, pubId });
+  return { replies: replies - re.rewritten, dms: dms - re.dms, rewritten: re.rewritten };
 }
 // Texto escrito (ou editado) por alguém: vai para a fila. Só emoji = reação.
 // dm: undefined = não mexe no direct; '' = sem direct; texto = o direct (só Instagram, e só se a pessoa não recebeu um há pouco).
 async function setReply(id, text, userId, { dm } = {}) {
   const t = String(text || '').replace(/\r/g, '').trim().slice(0, REPLY_MAX);
   if (!t) return { error: 'Escreva a resposta.' };
+  if (/\{[^{}]*\}/.test(t)) return { error: 'A resposta pública não leva marca como {comunidade}: ela sairia escrita assim. O link vai no direct.' };
   const action = /[\p{L}\p{N}]/u.test(t) ? 'responder' : 'reagir';
   const { rows: [row] } = await db.query('SELECT * FROM social_comments WHERE id = $1', [id]);
   if (!row) return { error: 'Comentário não encontrado.' };
@@ -762,7 +787,7 @@ async function ofPublication(pubId) {
 }
 
 module.exports = {
-  retryAll, KEY, SEND_KEY, NETWORKS, NETWORK_LABEL, MODES, DEFAULTS, VIEWS, EMOJIS, REPLY_MAX, SYSTEM,
+  retryAll, recheckQueue, KEY, SEND_KEY, NETWORKS, NETWORK_LABEL, MODES, DEFAULTS, VIEWS, EMOJIS, REPLY_MAX, SYSTEM,
   getConfig, setConfig, summary, watchedPosts, postContext, ingest, sweep, fromWebhook, classifyPublication, cleanReply,
   hourBR, inWindow, sendTick, estimate, friendly, approve, approveAll, setReply, skip, unqueue, undo,
   DM_KEY, DM_PER_PERSON_DAYS, sendTickAll, dmTickAll, eachProject, cleanDm, looksLikeCode, dmRecently, inviteAllowed, communityLink, catchUpDms, renderDm, dmTick, dmToday, skipDm, counts, pendingCount, list, postsWithComments, ofPublication,
