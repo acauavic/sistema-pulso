@@ -429,6 +429,7 @@ router.get('/episodios/:id', requirePerm('episodes.read'), wrap(async (req, res)
     coverModels: require('../public/design/models'), coverMissing: require('../services/coverPieces').missing(meta.rows[0]?.cover_sheet, ep, coverRows.rows),
     capasTab: ['spotify', 'videos'].includes(req.query.capas) ? req.query.capas : 'youtube', guestVideos: await require('../services/guestVideos').overview(ep.id), capasOpen: req.query.capas !== undefined, openModal: typeof req.query.abrir === 'string' ? req.query.abrir : '',
     aiReady: config.storageConfigured && await require('../services/transcriber').ready() && await require('../services/finalizationJob').aiReady(),
+    textsOff: await require('../services/ai').whyOff('episodio_textos'), // títulos e descrições desligados: a análise roda sem eles
     finData, fin: finSvc, money: fmt.formatBRL, today: finSvc.todayISO(), here: req.originalUrl,
     stageIndex, allSponsors: allSponsors.rows,
     partSizeMb: Math.round(prod.partSizeFor(0) / prod.MB), storageReady: config.storageConfigured,
@@ -609,6 +610,25 @@ router.post('/episodios/:id/links', requirePerm('production.review'), wrap(async
   await db.query('UPDATE episodes SET youtube_url = $2, spotify_url = $3, updated_at = now() WHERE id = $1', [ep.id, yt.value || null, sp.value || null]);
   await prod.addEvent(ep.id, req.user.id, 'links', 'Links de publicação atualizados');
   res.redirect(back(ep.id, '#publicacao'));
+}));
+
+// "Já foi ao ar por fora": guarda os links e marca como publicado, sem pedir os textos e a capa que a equipe fez fora do sistema.
+router.post('/episodios/:id/por-fora', requirePerm('production.review'), wrap(async (req, res) => {
+  const ep = await findEpisode(req, req.params.id);
+  if (!ep) return notFound(res);
+  const yt = guestRules.normalizeUrl(req.body.youtube_url, guestRules.YOUTUBE_HOSTS);
+  const sp = ep.format === 'video' ? { value: ep.spotify_url } : guestRules.normalizeUrl(req.body.spotify_url, guestRules.SPOTIFY_HOSTS);
+  let error = yt.error ? 'O link do YouTube precisa ser youtube.com ou youtu.be.' : sp.error ? 'O link do Spotify precisa ser spotify.com.' : null;
+  if (!error) {
+    const now = { ...ep, youtube_url: yt.value || null, spotify_url: sp.value || null };
+    const result = await prod.move(now, 'publicado', req.user, { outside: true });
+    error = result.error || null;
+    if (!error) await db.query('UPDATE episodes SET youtube_url = $2, spotify_url = $3 WHERE id = $1', [ep.id, now.youtube_url, now.spotify_url]);
+  }
+  if (error) { await req.flash('error', error); return res.redirect(back(ep.id)); }
+  await audit(req, 'episodio.etapa', 'episode', ep.id, { de: ep.status, para: 'publicado', por_fora: true });
+  await req.flash('ok', 'Episódio marcado como publicado. Textos e capa ficaram como feitos por fora.');
+  return res.redirect(back(ep.id));
 }));
 
 // ---- arquivos: envio em partes pelo servidor, leitura por link assinado ----

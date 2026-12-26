@@ -63,6 +63,12 @@
       <% if (m.missing.length) { %><span class="small blocked"><%- icon('info', 14) %> Antes: <%= m.missing.join(' · ') %></span><% } %>
     </div>
     <% }) %>
+    <% if (perm.review && ep.status === 'em_finalizacao') { %>
+    <div class="move">
+      <button class="btn" type="button" data-modal-open="modal-por-fora">Já foi ao ar por fora</button>
+      <span class="small muted">Textos e capa feitos fora do sistema? Marque como publicado só com os links.</span>
+    </div>
+    <% } %>
     <% var others = moves.filter(function (m) { return !m.allowed; }); if (others.length) { var anyMine = moves.some(function (m) { return m.allowed; }); %>
     <p class="small muted wait-line"><%- icon('clock', 14) %> <%= anyMine ? 'Outros passos desta etapa ficam com ' : 'Esta etapa está com ' %><%= Array.from(new Set(others.map(function (m) { return m.who; }))).join(' / ') %>: <%= others.map(function (m) { return m.label.toLowerCase(); }).join(' · ') %>.</p>
     <% } %>
@@ -79,6 +85,19 @@
     <label>Data de veiculação<input type="date" name="aired_on"></label>
     <p class="small muted">Sem data, o episódio entra no fim da ordem de edição. Dá para pôr a data depois, em Editar.</p>
     <div class="row modal-actions"><button class="btn primary" type="submit">Liberar para edição</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<% } %>
+
+<% if (perm.review && ep.status === 'em_finalizacao') { %>
+<dialog class="modal" id="modal-por-fora" aria-labelledby="porfora-h">
+  <form method="post" action="/episodios/<%= ep.id %>/por-fora" class="stack" data-busy="Marcando…">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="porfora-h">Já foi ao ar por fora</h2>
+    <p class="muted">O episódio passa para Publicado sem pedir os textos, a capa e o checklist daqui. O histórico registra que foi feito por fora. Não dá para voltar de Publicado.</p>
+    <label>Vídeo no YouTube<input type="url" name="youtube_url" value="<%= ep.youtube_url || '' %>" maxlength="500" placeholder="https://youtu.be/…" required></label>
+    <% if (isPodcast) { %><label>Episódio no Spotify<input type="url" name="spotify_url" value="<%= ep.spotify_url || '' %>" maxlength="500" placeholder="https://open.spotify.com/…" required></label><% } %>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Marcar como publicado</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
   </form>
 </dialog>
 <% } %>

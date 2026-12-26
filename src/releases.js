@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.40.0', date: '2026-12-26', title: 'Episódio feito por fora',
+    items: [
+      { kind: 'novo', text: 'Episódio em finalização: "Já foi ao ar por fora" marca como publicado só com os links do YouTube e do Spotify, sem pedir textos, capa e checklist. O histórico registra que foi feito por fora.' },
+      { kind: 'correcao', text: 'Finalização: quando a análise roda com os textos desligados na IA, a tela diz isso e mostra onde ligar. Antes aparecia "pronta", sem título nem descrição.' },
+      { kind: 'correcao', text: 'Vídeos sem Spotify não ficam mais presos pedindo título, descrição e link do Spotify.' },
+    ],
+  },
+  {
     version: '2.39.0', date: '2026-12-26', title: 'TikTok Business',
     items: [
       { kind: 'novo', text: 'Integrações > Opções da Outstand: "Reconectar pelo TikTok Business" passa a conta para a ligação nova do TikTok, com o mesmo perfil e o mesmo histórico. Até reconectar, tudo sai como hoje.' },

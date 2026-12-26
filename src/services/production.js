@@ -91,8 +91,10 @@ const gates = {
     const missing = [];
     const t = L.checkYoutubeTitle(m?.yt_title); if (!t.ok) missing.push('título do YouTube válido');
     const d = L.checkYoutubeDescription(m?.yt_description); if (!d.ok) missing.push('descrição do YouTube válida');
-    const st = L.checkSpotifyTitle(m?.sp_title); if (!st.ok) missing.push('título do Spotify válido');
-    const sd = L.checkSpotifyDescription(m?.sp_description); if (!sd.ok) missing.push('descrição do Spotify válida');
+    if (ep.format !== 'video') { // vídeo não vai ao Spotify (a tela nem mostra esses campos)
+      const st = L.checkSpotifyTitle(m?.sp_title); if (!st.ok) missing.push('título do Spotify válido');
+      const sd = L.checkSpotifyDescription(m?.sp_description); if (!sd.ok) missing.push('descrição do Spotify válida');
+    }
     if (!String(m?.thumb_text || '').trim()) missing.push('texto da thumbnail');
     const { rows: [th] } = await db.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE approved)::int AS ok FROM episode_covers WHERE episode_id = $1 AND clip_id IS NULL AND kind = 'youtube_thumb'", [ep.id]);
     if (th.n > 0 && th.ok === 0) missing.push('thumbnail aprovada (aba Finalização)');
@@ -100,7 +102,7 @@ const gates = {
   },
   async finishAll(ep) { return [...await gates.finishChecklist(ep), ...await gates.metadata(ep)]; },
   async links(ep) {
-    return [!ep.youtube_url && 'link do vídeo no YouTube', !ep.spotify_url && 'link do episódio no Spotify'].filter(Boolean);
+    return [!ep.youtube_url && 'link do vídeo no YouTube', ep.format !== 'video' && !ep.spotify_url && 'link do episódio no Spotify'].filter(Boolean);
   },
 };
 
@@ -118,6 +120,10 @@ const TRANSITIONS = [
   { from: 'pronto_publicar', to: 'publicado', perm: 'production.review', label: 'Marcar como publicado', gate: gates.links, tone: 'primary' },
   { from: 'pronto_publicar', to: 'em_finalizacao', perm: 'production.review', label: 'Voltar para finalização' },
 ];
+
+// "Já foi ao ar por fora": textos e capa feitos fora do sistema e o episódio já publicado. Pula textos, capa e checklist; só os links
+// valem como prova. Fica fora de TRANSITIONS de propósito: não vira botão comum, nem arrasto do quadro, nem ação do assistente.
+const OUTSIDE = { from: 'em_finalizacao', to: 'publicado', perm: 'production.review', label: 'Marcar como publicado por fora', gate: gates.links };
 
 // Quem faz o passo, para dizer a quem não pode ("Produtora ou Gestão"). O superadmin faz tudo e não entra na frase.
 const whoDoes = (perm) => (PERMISSIONS[perm] || []).filter((r) => r !== 'superadmin').map((r) => ROLES[r].label).join(' ou ');
@@ -190,8 +196,8 @@ async function notifyStage(ep, to, user) {
 
 // Faz a mudança de etapa. Devolve { ok } ou { error, missing }.
 // `trusted`: a decisão veio de quem a equipe mandou o link de aprovação (não tem conta nem perfil); as pendências da etapa valem igual.
-async function move(ep, to, user, { trusted = false } = {}) {
-  const t = TRANSITIONS.find((x) => x.from === ep.status && x.to === to);
+async function move(ep, to, user, { trusted = false, outside = false } = {}) {
+  const t = (outside ? [OUTSIDE] : TRANSITIONS).find((x) => x.from === ep.status && x.to === to);
   if (!t) return { error: 'Essa mudança de etapa não é permitida a partir da etapa atual.' };
   if (!trusted && !can(user, t.perm, ep.project_id)) return { error: 'Sua função neste projeto não pode fazer essa mudança de etapa.' };
   const missing = t.gate ? await t.gate(ep) : [];
@@ -200,8 +206,10 @@ async function move(ep, to, user, { trusted = false } = {}) {
   try {
     await client.query('BEGIN');
     await client.query('UPDATE episodes SET status = $2, updated_at = now() WHERE id = $1', [ep.id, to]);
+    // foi ao ar antes de alguém registrar aqui: vale a data de veiculação, não a de hoje
+    if (outside) await client.query("UPDATE episodes SET published_at = coalesce(published_at, CASE WHEN aired_on < (now() AT TIME ZONE 'America/Sao_Paulo')::date THEN (aired_on + time '12:00') AT TIME ZONE 'America/Sao_Paulo' END) WHERE id = $1", [ep.id]);
     if (EFFECTS[to]) await EFFECTS[to](ep, user, client);
-    await addEvent(ep.id, user.id, 'etapa', `Etapa: ${C.EPISODE_STATUSES[ep.status]} → ${C.EPISODE_STATUSES[to]}`, client);
+    await addEvent(ep.id, user.id, 'etapa', `Etapa: ${C.EPISODE_STATUSES[ep.status]} → ${C.EPISODE_STATUSES[to]}${outside ? ' (feito por fora do sistema: textos, capa e checklist não foram conferidos aqui)' : ''}`, client);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

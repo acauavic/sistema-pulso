@@ -752,5 +752,47 @@ describe('produção de episódios', () => {
       assert.match(html, new RegExp(`href="/conteudo\\?episodio=${id}"`));
       assert.doesNotMatch(html, /Capas verticais|Tela dividida|Carrossel/);
     });
+
+    it('feito por fora: em finalização, os dois links bastam para marcar como publicado; quem não revisa não vê nem consegue', async () => {
+      const id = await mk('em_finalizacao');
+      await h.db.query("UPDATE episodes SET aired_on = '2026-01-09', format = 'podcast' WHERE id = $1", [id]);
+      assert.equal((await move(as.gestao, id, 'pronto_publicar')).status, 422, 'o caminho normal continua exigindo textos e capa');
+      assert.equal((await move(as.gestao, id, 'publicado')).status, 422, 'arrastar no quadro não pula a finalização');
+      const html = await page(as.gestao, id);
+      assert.match(html, /Já foi ao ar por fora/); assert.match(html, /id="modal-por-fora"/);
+      assert.doesNotMatch(await page(as.editor, id), /Já foi ao ar por fora/);
+      const go = (who, body) => as[who].act(`/episodios/${id}/por-fora`, body, { from: '/episodios' });
+      const links = { youtube_url: 'https://youtu.be/abc123', spotify_url: 'https://open.spotify.com/episode/xyz' };
+      assert.equal((await go('editor', links)).status, 403);
+      await go('gestao', { youtube_url: links.youtube_url, spotify_url: '' });
+      assert.match(await page(as.gestao, id), /falta: link do episódio no Spotify/);
+      await go('gestao', { ...links, youtube_url: 'https://exemplo.com/v' });
+      const still = (await h.db.query('SELECT status, youtube_url FROM episodes WHERE id = $1', [id])).rows[0];
+      assert.equal(still.status, 'em_finalizacao'); assert.equal(still.youtube_url, null, 'recusado não guarda link pela metade');
+      await go('gestao', links);
+      const { rows: [ep2] } = await h.db.query("SELECT status, youtube_url, spotify_url, to_char(published_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS dia FROM episodes WHERE id = $1", [id]);
+      assert.deepEqual(ep2, { status: 'publicado', ...links, dia: '2026-01-09' }, 'a data é a da veiculação');
+      const done = await page(as.gestao, id);
+      assert.match(done, /feito por fora do sistema/); assert.match(done, /textos escritos direto no YouTube e no Spotify/); assert.doesNotMatch(done, /obrigatório para finalizar/);
+    });
+
+    it('vídeo (sem Spotify) não fica preso por campos que a tela não mostra', async () => {
+      const id = await mk('em_finalizacao');
+      await h.db.query("UPDATE episodes SET format = 'video' WHERE id = $1", [id]);
+      assert.doesNotMatch((await move(as.gestao, id, 'pronto_publicar')).json.error, /Spotify/);
+      await as.gestao.act(`/episodios/${id}/por-fora`, { youtube_url: 'https://youtu.be/v1' }, { from: '/episodios' });
+      assert.equal((await h.db.query('SELECT status FROM episodes WHERE id = $1', [id])).rows[0].status, 'publicado');
+    });
+
+    it('análise que rodou com os textos desligados diz isso, em vez de "pronta"', async () => {
+      const ejs = require('ejs'); const file = require('node:path').join(__dirname, '../src/views/episodes/_ia_status.ejs');
+      const draw = (over) => ejs.renderFile(file, { ep: { id: 1, status: 'em_finalizacao' }, meta: { ai_generated_at: new Date(), suggestions: null }, job: { status: 'done' }, transcript: null, aiReady: true, textsOff: null, perm: { review: true }, csrf: 'x', can: () => true, fmt: require('../src/utils/format'), ...over });
+      const off = await draw({ textsOff: 'desligada' });
+      assert.match(off, /sem os textos/); assert.match(off, /href="\/gestao\/ia"/); assert.match(off, /Analisar de novo/); assert.doesNotMatch(off, />pronta</);
+      const on = await draw({});
+      assert.match(on, /Gerar os textos/); assert.match(on, /Agora estão ligados/);
+      const ok = await draw({ meta: { ai_generated_at: new Date(), yt_title: 'T', suggestions: { youtube_titles: [{ texto: 'T' }] } } });
+      assert.match(ok, />pronta</); assert.doesNotMatch(ok, /class="notice/);
+    });
   });
 });

@@ -114,7 +114,7 @@ async function run(job, { update }) {
     await db.query(
       "INSERT INTO episode_events (episode_id, user_id, type, message) VALUES ($1, NULL, 'ia', $2)",
       [episode.id, `IA: transcrição, ${frames.length} quadros, ${writes ? 'sugestões de títulos e descrições' : 'sem os textos (função desligada na IA)'} e ${coversMade} capas/posts prontos (${Math.round((Date.now() - t0) / 1000)} s)`]);
-    return { covers: coversMade, frames: frames.length, segments: transcript.segments.length, duration_ms: durationMs, model: result.model, attempts: result.attempts, issues: result.issues };
+    return { texts: writes, covers: coversMade, frames: frames.length, segments: transcript.segments.length, duration_ms: durationMs, model: result.model, attempts: result.attempts, issues: result.issues };
   } finally {
     await media.rmDir(dir);
   }
@@ -130,7 +130,7 @@ async function tellTeam(episodeId, title, body) {
 
 jobs.register('finalizacao', async (job, ctx) => {
   const result = await run(job, ctx);
-  await tellTeam(job.episode_id, 'Análise por IA pronta', `${result.frames} quadros, títulos, descrições e ${result.covers} capas para revisar.`).catch((err) => console.error('Aviso da análise:', err.message));
+  await tellTeam(job.episode_id, result.texts ? 'Análise por IA pronta' : 'Análise por IA pronta, sem os textos', result.texts ? `${result.frames} quadros, títulos, descrições e ${result.covers} capas para revisar.` : `${result.frames} quadros e ${result.covers} capas para revisar. Títulos e descrições não saíram: a função "Textos do episódio" está desligada em Gestão > Sistema > IA.`).catch((err) => console.error('Aviso da análise:', err.message));
   return result;
 }, { onError: (job, err) => tellTeam(job.episode_id, 'A análise por IA falhou', String(err.message).slice(0, 300)) });
 module.exports = { run, loadContext, aiReady };
