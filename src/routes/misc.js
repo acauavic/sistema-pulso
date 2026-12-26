@@ -143,7 +143,7 @@ router.get('/integracoes', requirePerm('integrations.manage'), wrap(async (req, 
     infinitepay: { ok: config.infinitepayConfigured, handle: config.infinitepay.handle, webhook: config.infinitepayConfigured ? require('../services/infinitePay').webhookUrl() : '' },
     appBaseUrl: config.appBaseUrl,
     storage: config.storageConfigured ? { direct: config.uploadDirect, origin: new URL(config.appBaseUrl).origin, cors: await require('../services/b2').corsStatus(new URL(config.appBaseUrl).origin) } : null,
-    social: { active: await require('../services/socialApi').activeId(), providers: await Promise.all(require('../services/socialApi').list().map(async (p) => ({ id: p.id, label: p.label, configured: p.configured(), live: p.live(), by: p.by, env: p.env, liveEnv: p.liveEnv, source: await require('../services/socialApi').liveSource(p.id) }))), outstandTiktok: await require('../services/outstand').tiktokMode(), outstandProcess: await require('../services/outstand').processMedia(),
+    social: { active: await require('../services/socialApi').activeId(), providers: await Promise.all(require('../services/socialApi').list().map(async (p) => ({ id: p.id, label: p.label, configured: p.configured(), live: p.live(), by: p.by, env: p.env, liveEnv: p.liveEnv, source: await require('../services/socialApi').liveSource(p.id) }))), outstandTiktok: await require('../services/outstand').tiktokMode(), tiktok: config.outstandConfigured ? (await require('../services/outstand').connected().catch(() => ({ platforms: {} }))).platforms?.tiktok || null : null, outstandProcess: await require('../services/outstand').processMedia(),
       routeMap: await require('../services/socialApi').routeMap(), overrides: await require('../services/socialApi').routes(), networks: Object.fromEntries(Object.entries(require('../services/socialApi').PLATFORMS).map(([k, v]) => [k, v.label])),
       accounts: await require('../services/socialHealth').overview({ pids: require('../services/scope').idsOf(req) }), problems: await require('../services/socialHealth').problems({ pids: require('../services/scope').idsOf(req) }) },
     comments: await commentsSetup(),
@@ -169,7 +169,7 @@ router.post('/integracoes/outstand/mensagens', requirePerm('integrations.manage'
     await audit(req, 'integracao.outstand_reconectar', 'settings', null);
     // Não dá para responder com redirecionamento para fora: a CSP do painel (form-action 'self') faz o navegador barrar em silêncio
     // um formulário que termina em outro site. Uma página do painel leva ao Instagram.
-    return res.render('integrations-go', { title: 'Reconectar o Instagram', url });
+    return res.render('integrations-go', { title: 'Reconectar o Instagram', url, go: { kicker: 'Comentários e directs', name: 'o Instagram', icon: 'instagram', text: 'Entre com a conta do projeto e aprove o acesso às mensagens. Depois, o Instagram volta para Integrações sozinho.', back: '/integracoes#comentarios' } });
   } catch (err) {
     await req.flash('error', `Não consegui abrir a reconexão: ${err.message}`);
     return res.redirect('/integracoes#comentarios');
@@ -185,6 +185,36 @@ router.get('/integracoes/outstand/voltou', requirePerm('integrations.manage'), w
     await req.flash('ok', `Instagram${req.query.username ? ` @${String(req.query.username).slice(0, 60)}` : ''} reconectado com acesso às mensagens.`);
   }
   res.redirect('/integracoes#comentarios');
+}));
+
+// TikTok Business: a mesma conta passa para a ligação nova da Outstand (sem volta). Só quem é dono do perfil aprova, no site do TikTok.
+router.post('/integracoes/outstand/tiktok', requirePerm('integrations.manage'), wrap(async (req, res) => {
+  try {
+    const url = await require('../services/outstand').tiktokAuthUrl(`${config.appBaseUrl.replace(/\/$/, '')}/integracoes/outstand/tiktok/voltou`);
+    await audit(req, 'integracao.outstand_reconectar', 'settings', null, { rede: 'tiktok' });
+    return res.render('integrations-go', { title: 'Reconectar o TikTok', url, go: { kicker: 'TikTok Business', name: 'o TikTok', icon: 'external-link', text: 'Entre com o mesmo perfil que já publica e aprove os acessos. Depois, o TikTok volta para Integrações sozinho.', back: '/integracoes#redes' } });
+  } catch (err) {
+    await req.flash('error', `Não consegui abrir a reconexão: ${err.message}`);
+    return res.redirect('/integracoes#redes');
+  }
+}));
+router.get('/integracoes/outstand/tiktok/voltou', requirePerm('integrations.manage'), wrap(async (req, res) => {
+  const ost = require('../services/outstand');
+  const who = String(req.query.username || '').replace(/^@/, '').slice(0, 60);
+  if (req.query.error || !req.query.success) {
+    await req.flash('error', `O TikTok não foi reconectado${req.query.error ? `: ${String(req.query.error).slice(0, 120)}` : ''}. A ligação de antes continua valendo. Tente de novo e aprove os acessos.`);
+  } else {
+    ost.resetCache();
+    const conn = await ost.connected({ fresh: true }); // vale o que a Outstand diz, não o endereço de volta
+    const acc = conn.platforms?.tiktok;
+    if (acc?.business) {
+      await require('../services/socialHealth').check({ only: ['outstand'] }).catch(() => {});
+      await audit(req, 'integracao.outstand_tiktok_business', 'settings', null, { conta: acc.handle });
+      await req.flash('ok', `TikTok @${String(acc.handle).replace(/^@/, '')} reconectado pelo TikTok Business. Os próximos posts já saem por ele.`);
+    } else if (acc) await req.flash('error', `A conta que publica continua sendo @${String(acc.handle).replace(/^@/, '')}, pela ligação antiga${who && who.toLowerCase() !== String(acc.handle).replace(/^@/, '').toLowerCase() ? `, porque você entrou como @${who}` : ''}. Reconecte entrando no TikTok com o perfil @${String(acc.handle).replace(/^@/, '')}.`);
+    else await req.flash('error', `Não encontrei a conta do TikTok na Outstand${conn.error ? `: ${conn.error}` : ''}. Use Testar Outstand e, se ela não aparecer, reconecte.`);
+  }
+  res.redirect('/integracoes#redes');
 }));
 
 // Envio direto ao Backblaze: liga ou desliga o CORS do bucket (a regra que deixa o navegador enviar as partes sem passar pelo servidor).

@@ -250,6 +250,13 @@ async function pubProject(pub) {
     .catch((err) => { console.error('Projeto da publicação:', err.message); return { rows: [{}] }; });
   return r?.id ?? null;
 }
+// Post de notícia com imagem gerada por IA (image_assets): o TikTok Business pergunta isso em todo post, e a resposta tem que ser verdadeira.
+async function aiPhoto(pub) {
+  const { rows } = await db.query(
+    `SELECT 1 FROM episode_covers c JOIN news_items n ON n.request_id = c.request_id JOIN image_assets a ON a.id = n.image_asset_id
+      WHERE c.id = ANY($1::int[]) AND a.kind = 'ia' LIMIT 1`, [pub.cover_ids || []]);
+  return rows.length > 0;
+}
 // Linha de uma rede desativada em Integrações > Contas das redes: fica de fora, sem falha e sem nova tentativa.
 const OFF_HINT = 'Rede desativada em Integrações > Contas das redes: ficou de fora.';
 const offRow = (p, provider = null) => ({ platform: p, ok: false, skipped: true, status: 'skipped', url: null, error: null, hint: OFF_HINT, code: 'desativada', retry_at: null, action: false, provider });
@@ -285,7 +292,7 @@ async function dispatch(pubId, { only = null, keep = [], trigger = 'agora' } = {
       try {
         const conn = g.provider.live() ? await g.provider.connected(profile) : { platforms: {} };
         const sent = target.kind === 'photo'
-          ? await g.provider.sendPhotos({ id: pub.id, media: pub.media, platforms: g.platforms, title: g.title, description: g.description, photoUrls: media.photosFor(g), accounts: conn.platforms, instagram: pub.options?.instagram || null, idempotencyKey: key, ...profile })
+          ? await g.provider.sendPhotos({ id: pub.id, media: pub.media, platforms: g.platforms, title: g.title, description: g.description, photoUrls: media.photosFor(g), accounts: conn.platforms, instagram: pub.options?.instagram || null, aiMade: await aiPhoto(pub), idempotencyKey: key, ...profile })
           : await g.provider.sendVideo({
             id: pub.id, kind: target.kind, platforms: g.platforms, title: g.title, description: g.description, videoUrl: media.videoFor(g),
             coverUrl: target.kind === 'clip' ? media.coverFor(g) : null, thumbnailUrl: target.kind === 'episode' ? media.coverFor(g) : (isWide(target) ? media.thumbFor(g) : null), wide: isWide(target), tags: pub.options?.tags || [], accounts: conn.platforms,

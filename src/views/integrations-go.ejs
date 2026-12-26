@@ -1,16 +1,16 @@
 <%- include('partials/head') %>
 <%
-  // Ponte para o Instagram (reconectar com acesso às mensagens). O formulário do painel só pode terminar no próprio painel (CSP
-  // form-action 'self'), então ele chega aqui e esta página leva ao Instagram: na hora (app.js, data-auto-open) ou pelo botão.
+  // Ponte para o site da rede (reconectar o Instagram ou o TikTok; `go` diz qual). O formulário do painel só pode terminar no próprio painel (CSP
+  // form-action 'self'), então ele chega aqui e esta página leva à rede: na hora (app.js, data-auto-open) ou pelo botão.
 %>
 <section class="card go-card">
-  <span class="kicker mono">Comentários e directs</span>
-  <h2>Abrindo o Instagram…</h2>
-  <p class="muted">Entre com a conta do projeto e aprove o acesso às mensagens. Depois, o Instagram volta para Integrações sozinho.</p>
+  <span class="kicker mono"><%= go.kicker %></span>
+  <h2>Abrindo <%= go.name %>…</h2>
+  <p class="muted"><%= go.text %></p>
   <div class="row top-gap">
-    <a class="btn primary" href="<%= url %>" data-auto-open rel="noreferrer"><%- icon('instagram') %> Abrir o Instagram</a>
-    <a class="btn ghost" href="/integracoes#comentarios">Voltar</a>
+    <a class="btn primary" href="<%= url %>" data-auto-open rel="noreferrer"><%- icon(go.icon) %> Abrir <%= go.name %></a>
+    <a class="btn ghost" href="<%= go.back %>">Voltar</a>
   </div>
-  <p class="small muted m-0 top-gap">Se o Instagram não abrir sozinho em alguns segundos, use o botão.</p>
+  <p class="small muted m-0 top-gap">Se <%= go.name %> não abrir sozinho em alguns segundos, use o botão.</p>
 </section>
 <%- include('partials/foot') %>

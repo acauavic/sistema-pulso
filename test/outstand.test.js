@@ -41,6 +41,7 @@ describe('Outstand como terceira via para publicar nas redes', () => {
       let m;
       if (method === 'GET' && (m = path.match(/^\/v1\/social-accounts\/([^/]+)\/health$/))) return Response.json({ success: true, data: { id: m[1], healthy: state.health[m[1]] !== false } });
       if (method === 'GET' && path.match(/^\/v1\/tiktok\/accounts\/[^/]+\/creator-info$/)) return Response.json({ success: true, data: { privacy_level_options: state.tiktokOptions, max_video_post_duration_sec: 600 } });
+      if (method === 'POST' && path === '/v1/social-networks/tiktok-business/auth-url') return Response.json({ success: true, data: { auth_url: 'https://business-api.tiktok.com/auth?x=1' } });
       if (method === 'POST' && path === '/v1/media/upload') return Response.json({ success: true, data: { id: 'm1', upload_url: 'https://upload.outstand.test/put/m1', expires_in: 3600 } });
       if (method === 'POST' && path === '/v1/media/m1/confirm') return Response.json({ success: true, data: { id: 'm1', url: 'https://media.outstand.test/m1/corte.mp4', status: 'active' } });
       if (method === 'POST' && path === '/v1/posts') {
@@ -246,7 +247,7 @@ describe('Outstand como terceira via para publicar nas redes', () => {
       state.tiktokOptions = ['SELF_ONLY'];
       const bad = await publishing.create({ clipId: clip.id, platforms: ['tiktok'], title: 'T', description: 'D', userId: u.gestao.id });
       assert.equal(bad.status, 'erro'); assert.match(bad.error, /só aceita publicar como SELF_ONLY pela Outstand.*rascunho/);
-      assert.equal(bad.retry_at, null, 'precisa de ação: não tenta de novo sozinho'); assert.match(bad.results[0].hint, /só publica como privado: em Integrações, mande o TikTok como rascunho/);
+      assert.equal(bad.retry_at, null, 'precisa de ação: não tenta de novo sozinho'); assert.match(bad.results[0].hint, /só publica como privado: reconecte pelo TikTok Business em Integrações/);
       await ost.setTiktokMode('rascunho'); calls.length = 0;
       const pub = await publishing.create({ clipId: clip.id, platforms: ['tiktok'], title: 'T2', description: 'D2', userId: u.gestao.id });
       assert.equal(sent().body.tiktok.postMode, 'MEDIA_UPLOAD'); assert.equal(sent().body.tiktok.privacyLevel, undefined);
@@ -257,6 +258,62 @@ describe('Outstand como terceira via para publicar nas redes', () => {
       assert.equal(done.status, 'publicado'); assert.equal(done.results[0].draft, true); assert.match(done.results[0].note, /abra o app do TikTok/);
       assert.match((await as.gestao.get(`/social/publicacoes/${pub.id}`)).text, /Rascunho[\s\S]*abra o app do TikTok/);
     } finally { h.config.outstand.live = false; state.tiktokOptions = ['PUBLIC_TO_EVERYONE', 'SELF_ONLY']; await ost.setTiktokMode('direto'); }
+  });
+
+  it('TikTok Business: a mesma conta vale como TikTok; envio direto e público com as três declarações, sem creator-info', async () => {
+    const BIZ = (extra = {}) => acc('TT1', 'tiktok-business', 'podcast.pulso', extra);
+    const old = () => ACCOUNTS().filter((a) => a.network !== 'tiktok');
+    h.config.outstand.live = true;
+    try {
+      // antes de reconectar: a tela mostra a ligação antiga e o botão
+      ost.resetCache(); state.accounts = ACCOUNTS();
+      assert.equal((await ost.connected({ fresh: true })).platforms.tiktok.business, undefined);
+      let page = (await as.gestao.get('/integracoes')).text;
+      assert.match(page, /ligação antiga/); assert.match(page, /Reconectar pelo TikTok Business/); assert.match(page, /Enviar como rascunho/);
+      // o pedido de conexão: sem tenant (a conta foi conectada sem) e com a escolha de perfil forçada
+      calls.length = 0;
+      const go = await as.gestao.act('/integracoes/outstand/tiktok', {}, { from: '/integracoes' });
+      assert.equal(go.status, 200); assert.match(go.text, /href="https:\/\/business-api\.tiktok\.com\/auth\?x=1" data-auto-open/); assert.match(go.text, /Abrindo o TikTok/);
+      const auth = calls.find((c) => c.path === '/v1/social-networks/tiktok-business/auth-url').body;
+      assert.equal(auth.force_account_selection, true); assert.equal(auth.tenant_id, undefined); assert.match(auth.redirect_uri, /\/integracoes\/outstand\/tiktok\/voltou$/);
+      assert.equal((await as.prod.act('/integracoes/outstand/tiktok', {}, { from: '/' })).status, 403);
+      // voltou dizendo que deu certo, mas a Outstand ainda mostra a ligação antiga: não comemora
+      await as.gestao.get('/integracoes/outstand/tiktok/voltou?success=true&username=outra.conta');
+      assert.match((await as.gestao.get('/integracoes')).text, /pela ligação antiga, porque você entrou como @outra\.conta/);
+      await as.gestao.get('/integracoes/outstand/tiktok/voltou?error=access_denied');
+      assert.match((await as.gestao.get('/integracoes')).text, /O TikTok não foi reconectado: access_denied/);
+      // outro perfil no Business não toma o lugar da conta de sempre
+      state.accounts = [...ACCOUNTS(), acc('TT9', 'tiktok-business', 'outra.conta')];
+      assert.equal((await ost.connected({ fresh: true })).platforms.tiktok.accountId, 'TT1');
+
+      // a conta trocou, mas este processo ainda guarda a lista antiga: confere na hora de enviar
+      ost.resetCache(); state.accounts = ACCOUNTS(); await ost.connected({ fresh: true }); await ost.setTiktokMode('rascunho');
+      state.accounts = [...old(), BIZ()]; calls.length = 0;
+      const late = await publishing.create({ clipId: clip.id, platforms: ['tiktok', 'instagram'], title: 'Troca no meio', description: 'D', userId: u.gestao.id });
+      const rules = { postMode: 'DIRECT_POST', privacyLevel: 'PUBLIC_TO_EVERYONE', brandOrganicToggle: false, brandContentToggle: false, isAigc: false };
+      for (const [k, v] of Object.entries(rules)) assert.equal(sent().body.tiktok[k], v, k);
+      assert.notEqual(late.job_id, 'tiktok-rascunho', 'no Business não existe rascunho');
+
+      // já no Business
+      ost.resetCache(); calls.length = 0;
+      await as.gestao.get('/integracoes/outstand/tiktok/voltou?success=true&username=podcast.pulso');
+      page = (await as.gestao.get('/integracoes')).text;
+      assert.match(page, /TikTok @podcast\.pulso reconectado pelo TikTok Business/); assert.match(page, /15 posts por conta a cada 24 horas/);
+      assert.doesNotMatch(page, /Enviar como rascunho/); assert.doesNotMatch(page, /Reconectar pelo TikTok Business/);
+      calls.length = 0;
+      const pub = await publishing.create({ clipId: clip.id, platforms: ['tiktok'], title: 'Pelo Business', description: 'Legenda', userId: u.gestao.id });
+      for (const [k, v] of Object.entries(rules)) assert.equal(sent().body.tiktok[k], v, k);
+      assert.ok(!calls.some((c) => c.path.includes('creator-info')), 'creator-info é da ligação antiga');
+      state.post.socialAccounts = [{ ...state.post.socialAccounts[0], status: 'published', platformPostId: '7412345678901234567' }];
+      assert.equal(state.post.socialAccounts[0].network, 'tiktok-business');
+      const done = await publishing.refresh(pub.id);
+      assert.equal(done.status, 'publicado'); assert.equal(done.results.length, 1); assert.equal(done.results[0].platform, 'tiktok');
+      assert.equal(done.results[0].url, 'https://www.tiktok.com/@podcast.pulso/video/7412345678901234567');
+      // foto feita por IA vai declarada
+      const accounts = { tiktok: { accountId: 'TT1', business: true } };
+      const photo = (aiMade) => ost.buildPhotoPost({ id: 1, media: 'imagem', platforms: ['tiktok'], title: 'T', description: 'D', photoUrls: ['https://b2.test/a.jpg'], accounts, aiMade }).tiktok.isAigc;
+      assert.equal(photo(true), true); assert.equal(photo(false), false);
+    } finally { h.config.outstand.live = false; state.accounts = ACCOUNTS(); ost.resetCache(); await ost.setTiktokMode('direto'); }
   });
 
   it('falhas: erro de validação vira mensagem legível, rede instável repete com a mesma chave, post sem fila é reenfileirado, conta não reconhecida é recusada', async () => {

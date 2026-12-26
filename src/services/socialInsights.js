@@ -35,7 +35,7 @@ async function outstandGet(path) {
 function fromOutstand(d) {
   const e = d.engagement || {};
   const ps = d.platform_specific || {};
-  const lifetimeOnly = d.network === 'youtube' || d.network === 'tiktok'; // essas duas só devolvem o total da conta, sem período
+  const lifetimeOnly = ['youtube', 'tiktok', 'tiktok-business'].includes(d.network); // essas duas só devolvem o total da conta, sem período
   const g = d.follower_growth;
   const series = (g?.daily_new_followers || []).filter((p) => Number.isFinite(Date.parse(p.end_time))).map((p) => ({ d: dayOf(Date.parse(p.end_time) - 86_400_000), v: n(p.value) ?? 0 })); // end_time é o fim do dia medido
   let note = null;
@@ -67,7 +67,7 @@ async function outstandTop() {
   }));
   const out = {};
   for (const r of rows) {
-    const acc = (byRef[r.ref]?.metrics_by_account || []).find((a) => a.social_account?.network === r.platform);
+    const acc = (byRef[r.ref]?.metrics_by_account || []).find((a) => require('./outstand').netOf(a.social_account?.network) === r.platform);
     const m = acc?.metrics;
     if (!m) continue;
     (out[r.platform] ||= []).push({ title: r.title || 'Sem título', url: safeUrl(acc.platform_post_url || r.url), at: acc.published_at || null, views: n(m.views ?? m.impressions), likes: n(m.likes), comments: n(m.comments), shares: n(m.shares) });

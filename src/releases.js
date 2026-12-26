@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.39.0', date: '2026-12-26', title: 'TikTok Business',
+    items: [
+      { kind: 'novo', text: 'Integrações > Opções da Outstand: "Reconectar pelo TikTok Business" passa a conta para a ligação nova do TikTok, com o mesmo perfil e o mesmo histórico. Até reconectar, tudo sai como hoje.' },
+      { kind: 'ajuste', text: 'Pelo TikTok Business todo post sai direto e público, sem a opção de rascunho. Imagem de notícia gerada por IA vai declarada como IA.' },
+      { kind: 'ajuste', text: 'O aviso de limite do TikTok agora diz o número: 15 posts por conta a cada 24 horas. O limite é do TikTok e vale nas duas ligações.' },
+    ],
+  },
+  {
     version: '2.38.1', date: '2026-12-24', title: 'Respostas da IA sem rascunho no texto',
     items: [
       { kind: 'correcao', text: 'Social > Comentários: resposta da IA com rascunho, com a marca {comunidade}, com frases coladas ou cortada no meio não sai mais. Texto novo com defeito vai para "Precisam de você".' },

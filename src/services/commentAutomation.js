@@ -143,7 +143,8 @@ async function receive(raw, signature) {
   if (!signatureOk(raw, signature, secret)) return { status: 401, body: { ok: false } };
   const body = parseJson(raw.toString('utf8'), null);
   if (!body || typeof body !== 'object') return { status: 400, body: { ok: false } };
-  const d = body.data || {};
+  const d = { ...(body.data || {}) };
+  if (d.network) d.network = require('./outstand').netOf(d.network); // tiktok-business é o TikTok do painel
   const now = new Date().toISOString();
   await note({ last_event_at: now, last_event: String(body.event || ''), ...(body.event === 'test' ? { last_test_at: now } : {}) });
   if (body.event === 'message.received' && d.messageId && d.conversationId) { // mensagem no direct (automação "mandou a palavra")

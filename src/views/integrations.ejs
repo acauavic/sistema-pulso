@@ -116,13 +116,30 @@
 
  <% if (social.providers.some(function (p) { return p.id === 'outstand' && p.configured; })) { %>
     <span class="kicker top-gap">Opções da Outstand</span>
+    <% if (social.tiktok) { var ttHandle = '@' + String(social.tiktok.handle).replace(/^@/, ''); %>
+    <div class="provider-mode">
+      <div class="provider-mode-head">
+        <strong>TikTok</strong>
+        <span class="badge <%= social.tiktok.business ? 'b-gray' : 'b-amber' %>"><%= social.tiktok.business ? 'TikTok Business' : 'ligação antiga' %></span>
+        <span class="mono small muted cmt-handle"><%= ttHandle %></span>
+      </div>
+      <% if (social.tiktok.business) { %>
+      <p class="small muted m-0">Todo post sai direto e público. O TikTok aceita 15 posts por conta a cada 24 horas.</p>
+      <% } else { %>
+      <p class="small muted m-0">Pelo TikTok Business, todo post sai direto e público. A conta e o histórico continuam os mesmos, o rascunho deixa de existir e não dá para voltar à ligação antiga. O limite de 15 posts a cada 24 horas é do TikTok e continua.</p>
+      <form method="post" action="/integracoes/outstand/tiktok" class="inline" data-no-skeleton data-confirm="Passar <%= ttHandle %> para o TikTok Business? Entre no TikTok com este mesmo perfil. Não dá para voltar à ligação antiga."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit">Reconectar pelo TikTok Business</button></form>
+      <% } %>
+    </div>
+    <% } %>
     <form method="post" action="/integracoes/redes/outstand" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (!(social.tiktok && social.tiktok.business)) { %>
       <div class="chips-radio">
         <label class="chip-radio"><input type="radio" name="modo" value="direto" <%= social.outstandTiktok === 'direto' ? 'checked' : '' %>><span>Publicar direto</span></label>
         <label class="chip-radio"><input type="radio" name="modo" value="rascunho" <%= social.outstandTiktok === 'rascunho' ? 'checked' : '' %>><span>Enviar como rascunho</span></label>
       </div>
       <p class="small muted m-0">Direto: o vídeo vai ao ar na hora, se o TikTok liberar publicação pública para a conta (senão o painel avisa o motivo). Rascunho: cai na caixa do TikTok e quem publica termina no app, escolhendo legenda e privacidade; não depende de liberação do TikTok.</p>
+      <% } %>
       <label class="check"><input type="checkbox" name="ajustar" value="1" <%= social.outstandProcess ? 'checked' : '' %>> Ajustar o vídeo para cada rede antes de publicar</label>
       <p class="small muted m-0">A Outstand só refaz o arquivo se precisar (por exemplo, o Instagram recusa vídeo com "edit list") e cobra US$ 0,30 por minuto de vídeo refeito. Desligado, o vídeo vai exatamente como foi enviado e o painel mostra os avisos dela.</p>
       <div><button class="btn sm" type="submit">Salvar</button></div>

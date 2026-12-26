@@ -25,7 +25,7 @@ function fromOutstand(json) {
   return (json?.metrics_by_account || []).filter((a) => a.metrics && a.social_account?.network).map((a) => {
     const m = a.metrics;
     return {
-      platform: a.social_account.network, views: n(m.views ?? m.total_plays ?? m.impressions), likes: n(m.likes), comments: n(m.comments ?? m.replies),
+      platform: require('./outstand').netOf(a.social_account.network), views: n(m.views ?? m.total_plays ?? m.impressions), likes: n(m.likes), comments: n(m.comments ?? m.replies),
       shares: n(m.shares ?? m.reposts), reach: n(m.reach), engagement_rate: Number.isFinite(Number(m.engagement_rate)) ? Number(m.engagement_rate) : null,
       url: a.platform_post_url || null, published_at: a.published_at || null,
     };

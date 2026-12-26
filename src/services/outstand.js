@@ -28,6 +28,11 @@ const L = require('./platformLimits');
 const { cause, mediaError, mb } = require('./mediaCheck');
 
 const NETWORKS = ['youtube', 'tiktok', 'instagram', 'facebook', 'threads', 'linkedin', 'x']; // os mesmos nomes do painel
+// TikTok Business (rede `tiktok-business` na Outstand): a ligação nova do TikTok, que aceita conta pessoal e comercial. Para o painel é o
+// mesmo TikTok; muda o envio: sempre direto e público, com três declarações obrigatórias, e sem creator-info. A troca não tem volta.
+const BUSINESS = 'tiktok-business';
+const netOf = (network) => (network === BUSINESS ? 'tiktok' : network);
+const handleKey = (acc) => String(acc?.username || '').replace(/^@/, '').toLowerCase();
 const api = (path) => `${config.outstand.base}${path}`;
 const headers = (extra = {}) => ({ Authorization: `Bearer ${config.outstand.key}`, Accept: 'application/json', ...extra });
 
@@ -96,11 +101,15 @@ async function connected({ force = false, fresh = false, outstandAccounts = null
       if (page.length < 100) break;
     }
     const platforms = {};
-    for (const acc of rows) {
-      const ours = NETWORKS.includes(acc.network) ? acc.network : null;
-      if (!ours || !acc.isActive || platforms[ours]) continue; // uma conta por rede: a primeira ativa
-      if (only && !only.has(String(acc.id))) continue; // conta de outro projeto
-      platforms[ours] = { handle: acc.username || acc.nickname || '', name: acc.nickname || '', reauth: false, accountId: acc.id, capabilities: [] };
+    const mine = rows.filter((acc) => acc.isActive && (!only || only.has(String(acc.id)))); // só as ativas e deste projeto
+    // a mesma conta do TikTok nas duas ligações: vale a Business. Business de OUTRO perfil não toma o lugar da conta de sempre.
+    const oldTiktok = mine.find((acc) => acc.network === 'tiktok');
+    const newTiktok = mine.find((acc) => acc.network === BUSINESS && (!oldTiktok || handleKey(acc) === handleKey(oldTiktok)));
+    for (const acc of mine) {
+      const ours = NETWORKS.includes(netOf(acc.network)) ? netOf(acc.network) : null;
+      if (!ours || platforms[ours]) continue; // uma conta por rede: a primeira ativa
+      if (ours === 'tiktok' && acc !== (newTiktok || oldTiktok)) continue;
+      platforms[ours] = { handle: acc.username || acc.nickname || '', name: acc.nickname || '', reauth: false, accountId: acc.id, capabilities: [], ...(acc.network === BUSINESS ? { business: true } : {}) };
     }
     if (force) {
       await Promise.all(Object.values(platforms).map(async (p) => {
@@ -124,6 +133,8 @@ const setTiktokMode = (mode) => settings.set('outstand_tiktok_mode', mode === 'r
 const processMedia = async () => (await settings.get('outstand_process_media')) === 'true';
 const setProcessMedia = (on) => settings.set('outstand_process_media', on ? 'true' : 'false');
 
+// O que o TikTok Business exige em todo post (sem isso, 400): direto, público e as três declarações. Rascunho e privado ele não aceita.
+const BUSINESS_RULES = { postMode: 'DIRECT_POST', privacyLevel: 'PUBLIC_TO_EVERYONE', brandOrganicToggle: false, brandContentToggle: false, isAigc: false };
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && !(Array.isArray(v) && !v.length)));
 
 // Collab e marcação do Instagram no formato da Outstand. userTags exige x e y, e o Instagram recusa posição em vídeo ("User tag
@@ -147,7 +158,7 @@ const videoTagNote = (ig) => (ig?.tags?.length
 // e o envio parado ligavam, e a Outstand cobra US$ 0,05 a cada 10 s por versão refeita). Os cortes saem do editor em 1080p, até 10 Mbps.
 
 // Opções de cada rede (o bloco com o nome da rede). Devolve { instagram?, youtube?, tiktok?, facebook? }.
-function networkBlocks(platforms, { kind, media, title, description, coverUrl, thumbnailUrl, tags, instagram, tiktokPostMode, wide = false }) {
+function networkBlocks(platforms, { kind, media, title, description, coverUrl, thumbnailUrl, tags, instagram, tiktokPostMode, tiktokBusiness = false, aiMade = false, wide = false }) {
   const out = {}; const caption = description || title;
   const photo = kind === 'photo';
   if (platforms.includes('youtube')) {
@@ -165,6 +176,7 @@ function networkBlocks(platforms, { kind, media, title, description, coverUrl, t
     out.tiktok = photo
       ? clean({ postMode: tiktokPostMode, title: L.fitWords(title || caption, 90), description: caption, disableComment: false })
       : clean({ postMode: tiktokPostMode, content: caption, disableComment: false });
+    if (tiktokBusiness) out.tiktok = { ...out.tiktok, ...BUSINESS_RULES, isAigc: aiMade };
   }
   if (platforms.includes('facebook') && kind === 'clip' && !wide) out.facebook = { publishAsReel: true }; // horizontal vai como vídeo
   if (platforms.includes('facebook') && media === 'story') out.facebook = { publishAsStory: true };
@@ -190,21 +202,21 @@ function buildPost({ id, kind, platforms, title, description, videoUrl, coverUrl
     containers: [{ content: caption, media: [{ url: videoUrl, filename: fileOf(videoUrl, kind === 'episode' ? 'episodio.mp4' : `corte-${id}.mp4`) }] }],
     ...(process ? { processMedia: true } : {}),
     ...(scheduledAt ? { scheduledAt } : {}), // só para testes: o agendamento do painel é nosso e o envio é imediato
-    ...networkBlocks(platforms, { kind, media: 'video', title, description, coverUrl, thumbnailUrl, tags, instagram, tiktokPostMode, wide }),
+    ...networkBlocks(platforms, { kind, media: 'video', title, description, coverUrl, thumbnailUrl, tags, instagram, tiktokPostMode, tiktokBusiness: Boolean(accounts.tiktok?.business), wide }),
     _missing: missingOf(platforms, accounts), _networks: platforms, _accountOf: accountMap(platforms, accounts), _tiktok: accounts.tiktok?.accountId, idempotency: key || idempotencyKey(id),
     _notes: platforms.includes('instagram') ? videoTagNote(instagram) : [],
   };
 }
 
 // Imagens: post (1), carrossel (2 a 10, um contêiner com várias mídias) ou story (só Instagram/Facebook, sem legenda).
-function buildPhotoPost({ id, media, platforms, title, description, photoUrls, accounts = {}, instagram = null, tiktokMode: mode = 'direto', scheduledAt = null, idempotencyKey: key = null }) {
+function buildPhotoPost({ id, media, platforms, title, description, photoUrls, accounts = {}, instagram = null, aiMade = false, tiktokMode: mode = 'direto', scheduledAt = null, idempotencyKey: key = null }) {
   const story = media === 'story';
   const caption = description || title || '';
   const container = { ...(story ? {} : { content: caption }), media: photoUrls.map((url, i) => ({ url, filename: fileOf(url, `imagem-${i + 1}.jpg`) })) };
   return {
     accounts: accountIds(platforms, accounts), containers: [container], ...(scheduledAt ? { scheduledAt } : {}),
-    ...networkBlocks(platforms, { kind: 'photo', media, title, description, instagram, tiktokPostMode: mode === 'rascunho' ? 'MEDIA_UPLOAD' : 'DIRECT_POST' }),
-    _missing: missingOf(platforms, accounts), _networks: platforms, _accountOf: accountMap(platforms, accounts), _tiktok: accounts.tiktok?.accountId, idempotency: key || idempotencyKey(id),
+    ...networkBlocks(platforms, { kind: 'photo', media, title, description, instagram, tiktokPostMode: mode === 'rascunho' ? 'MEDIA_UPLOAD' : 'DIRECT_POST', tiktokBusiness: Boolean(accounts.tiktok?.business), aiMade }),
+    _aiMade: aiMade, _missing: missingOf(platforms, accounts), _networks: platforms, _accountOf: accountMap(platforms, accounts), _tiktok: accounts.tiktok?.accountId, idempotency: key || idempotencyKey(id),
   };
 }
 
@@ -214,7 +226,7 @@ function urlOf(acc) {
   const id = acc.platformPostId; if (!id || acc.status !== 'published') return null;
   if (acc.network === 'youtube') return `https://www.youtube.com/watch?v=${id}`;
   if (acc.network === 'x' && acc.username) return `https://x.com/${acc.username}/status/${id}`;
-  if (acc.network === 'tiktok' && acc.username && /^\d+$/.test(id)) return `https://www.tiktok.com/@${String(acc.username).replace(/^@/, '')}/video/${id}`;
+  if (netOf(acc.network) === 'tiktok' && acc.username && /^\d+$/.test(id)) return `https://www.tiktok.com/@${String(acc.username).replace(/^@/, '')}/video/${id}`;
   return null;
 }
 
@@ -224,7 +236,7 @@ function normalizeResults(post, { draft = false } = {}) {
   return (post?.socialAccounts || []).map((a) => {
     const isDraft = draft && a.network === 'tiktok' && a.status === 'published';
     return {
-      platform: a.network, ok: a.status === 'published', skipped: false, status: STATES[a.status] || 'processing', url: urlOf(a), post_id: a.platformPostId || null,
+      platform: netOf(a.network), ok: a.status === 'published', skipped: false, status: STATES[a.status] || 'processing', url: urlOf(a), post_id: a.platformPostId || null,
       error: a.status === 'failed' ? (a.error || 'falhou') : (a.status === 'deleted' ? 'apagado na rede' : null),
       ...(isDraft ? { draft: true, note: 'Rascunho no TikTok: abra o app do TikTok para escolher a legenda e publicar.' } : {}),
     };
@@ -254,18 +266,30 @@ async function tiktokCreator(accountId) {
   return { privacyLevel: 'PUBLIC_TO_EVERYONE', maxSeconds: Number(data?.max_video_post_duration_sec) || null };
 }
 
+// Esta conta já está no TikTok Business? Sem resposta da Outstand, vale o que já se sabia (não).
+async function isBusinessNow(accountId) {
+  try {
+    const { json } = await call('GET', '/v1/social-accounts?limit=100&offset=0', { timeout: 15_000 });
+    return (json.data || []).some((a) => String(a.id) === String(accountId) && a.network === BUSINESS && a.isActive);
+  } catch { return false; }
+}
+
 // Envia. Devolve { simulated, request_id (id do post na Outstand), job_id, results, preFailed, done, fieldNames, warnings }. Sem OUTSTAND_LIVE não chama nada.
 // A rede que não dá para mandar (sem conta, TikTok sem a privacidade ou com vídeo longo demais) falha SÓ ela: as outras seguem.
 async function send(body) {
-  const { idempotency, _missing: missing = [], _networks: networks = [], _tiktok: tiktokId = null, _accountOf: accountOf = {}, _durationSec: durationSec = null, _notes: notes = [], ...payload } = body;
+  const { idempotency, _missing: missing = [], _networks: networks = [], _tiktok: tiktokId = null, _accountOf: accountOf = {}, _durationSec: durationSec = null, _notes: notes = [], _aiMade: aiMade = false, ...payload } = body;
   const names = Object.keys(payload);
-  const rascunho = payload.tiktok?.postMode === 'MEDIA_UPLOAD';
+  let rascunho = payload.tiktok?.postMode === 'MEDIA_UPLOAD';
   if (!config.outstand.live) return { simulated: true, status: 'simulado', fieldNames: names, results: networks.map((p) => ({ platform: p, ok: true, simulated: true, status: 'simulado', url: null, error: null })) };
   const preFailed = missing.map((p) => ({ platform: p, code: 'sem_conta', error: `Sem conta conectada na Outstand para ${p}.` }));
   const drop = (p, code, error) => { preFailed.push({ platform: p, code, error }); payload.accounts = payload.accounts.filter((a) => a !== accountOf[p]); delete payload[p]; };
-  if (payload.tiktok && tiktokId && payload.accounts.includes(tiktokId)) {
+  if (payload.tiktok && tiktokId && payload.accounts.includes(tiktokId) && payload.tiktok.isAigc === undefined) { // ligação antiga do TikTok
     try {
-      const creator = rascunho ? null : await tiktokCreator(tiktokId);
+      // a conta pode ter acabado de passar para o TikTok Business (cada processo guarda a lista de contas por até 10 min). Sem as
+      // declarações a Outstand recusa o post INTEIRO, com as outras redes junto: confere na hora e manda do jeito dela.
+      const moved = await isBusinessNow(tiktokId);
+      if (moved) { resetCache(); rascunho = false; payload.tiktok = { ...payload.tiktok, ...BUSINESS_RULES, isAigc: aiMade }; }
+      const creator = rascunho || moved ? null : await tiktokCreator(tiktokId);
       if (creator) payload.tiktok = { ...payload.tiktok, privacyLevel: creator.privacyLevel };
       if (creator?.maxSeconds && durationSec && durationSec > creator.maxSeconds) drop('tiktok', 'formato', `TikTok: o vídeo tem ${Math.round(durationSec)} s e esta conta aceita até ${creator.maxSeconds} s.`);
     } catch (err) { drop('tiktok', err.code, err.message); }
@@ -420,4 +444,13 @@ async function instagramAuthUrl(redirectUri) {
   return url;
 }
 
-module.exports = { NETWORKS, cancel, hostMedia, hosted, forgetHosted, fileOf, connected, resetCache, tiktokMode, setTiktokMode, processMedia, setProcessMedia, instagramData, buildPost, buildPhotoPost, normalizeResults, stateOf, send, status, reason, tiktokCreator, privateReply, replyToComment, listComments, deleteReply, instagramAuthUrl, MESSAGING_SCOPES, sendMessage };
+// Endereço para passar o TikTok para a ligação Business. A conta atual é convertida no lugar (mesmo id, mesmo histórico) quando quem
+// aprova é o mesmo perfil e o tenant é o mesmo (a nossa foi conectada sem tenant). Não dá para voltar para a ligação antiga.
+async function tiktokAuthUrl(redirectUri) {
+  const { json } = await call('POST', `/v1/social-networks/${BUSINESS}/auth-url`, { body: { redirect_uri: redirectUri, force_account_selection: true }, timeout: 20_000 });
+  const url = json.data?.auth_url || json.auth_url || json.url || null;
+  if (!url || !/^https:\/\//.test(url)) throw new Error('A Outstand não devolveu o endereço de conexão.');
+  return url;
+}
+
+module.exports = { netOf, tiktokAuthUrl, NETWORKS, cancel, hostMedia, hosted, forgetHosted, fileOf, connected, resetCache, tiktokMode, setTiktokMode, processMedia, setProcessMedia, instagramData, buildPost, buildPhotoPost, normalizeResults, stateOf, send, status, reason, tiktokCreator, privateReply, replyToComment, listComments, deleteReply, instagramAuthUrl, MESSAGING_SCOPES, sendMessage };
