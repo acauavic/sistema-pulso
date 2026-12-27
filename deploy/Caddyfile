@@ -88,3 +88,10 @@
 www.{$SITE_DOMINIO} {
 	redir https://{$SITE_DOMINIO}{uri} permanent
 }
+
+# Domínios que só levam ao site do Pulso (DOMINIOS_REDIRECIONAM, separados por espaço): o mesmo caminho, no endereço do site.
+# Cada domínio entra duas vezes, com e sem "http://": assim o pedido que chega sem HTTPS (Cloudflare em modo flexível) vai
+# direto ao site, em vez de voltar para o próprio domínio. Vazio: o endereço de reserva nunca recebe visita nem pede certificado.
+{$DOMINIOS_REDIRECIONAM:http://redirecionar.invalid} {
+	redir https://{$SITE_DOMINIO}{uri} permanent
+}

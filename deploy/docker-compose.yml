@@ -66,6 +66,7 @@ services:
       DOMINIO: ${DOMINIO}
       DOMINIOS_EXTRAS: ${DOMINIOS_EXTRAS:-}
       SITE_DOMINIO: ${SITE_DOMINIO:-podcastpulso.com}
+      DOMINIOS_REDIRECIONAM: ${DOMINIOS_REDIRECIONAM:-http://redirecionar.invalid}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # site do Pulso (podcastpulso.com): gerado pelo container "builder" do repositório site-pulso; a pasta de CIMA
