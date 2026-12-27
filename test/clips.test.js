@@ -200,7 +200,7 @@ describe('cortes enviados pelo editor', { skip: !hasFfmpeg && 'precisa de ffmpeg
     assert.doesNotMatch(asProd, /Enviar cortes/, 'mas não envia');
     const detail = await as.editor.get(`/cortes/${(await h.db.query('SELECT id FROM episode_clips ORDER BY id LIMIT 1')).rows[0].id}`);
     assert.equal(detail.status, 200);
-    assert.match(detail.text, /data-video-load data-src="\/cortes\/\d+\/video"/, 'o vídeo só carrega no clique');
+    assert.match(detail.text, /data-video-load data-shape="[a-z-]+" data-src="\/cortes\/\d+\/video"/, 'o vídeo só carrega no clique');
     assert.equal((detail.text.match(/class="cover-pick/g) || []).length, 3);
   });
 

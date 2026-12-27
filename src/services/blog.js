@@ -9,10 +9,24 @@ const projects = require('./projects');
 const jobs = require('./jobs');
 const { esc } = require('./richText');
 const search = require('./search');
+const team = require('./blogTeam');
 
 const LINES = { saude: 'Saúde', profissional: 'Profissionais' };
+// Temas: lista fechada, uma página cada (/temas/…). A editoria é texto livre e muda a cada notícia; o tema junta o que é do mesmo assunto.
+const TOPICS = {
+  'ia-e-tecnologia': { label: 'IA e tecnologia', desc: 'Inteligência artificial, software e equipamentos na saúde: o que já se usa, o que mudou e o que os estudos mostram.' },
+  'carreira-e-remuneracao': { label: 'Carreira e remuneração', desc: 'Salário, piso, carga horária, mercado de trabalho e carreira de quem trabalha na saúde no Brasil.' },
+  'leis-e-regulacao': { label: 'Leis e regulação', desc: 'Decisões da Anvisa, da ANS, dos conselhos, do Congresso e da Justiça que mudam a saúde no Brasil.' },
+  'sus-e-saude-publica': { label: 'SUS e saúde pública', desc: 'O que muda no SUS: acesso a exames e remédios, vacinação, programas e dados da saúde pública.' },
+  'pesquisa-e-tratamentos': { label: 'Pesquisa e tratamentos', desc: 'Estudos, remédios, exames e técnicas novas, com o que foi medido e em quem.' },
+  'negocios-da-saude': { label: 'Negócios da saúde', desc: 'Clínicas, hospitais, operadoras, indústria e startups: investimentos, contratos, impostos e gestão na saúde.' },
+  'saude-mental': { label: 'Saúde mental', desc: 'Notícias de saúde mental de pacientes e de profissionais: burnout, depressão, atendimento e pesquisa.' },
+};
+const SEO_TITLE = 60; const SEO_DESC = 160; // o que o Google costuma mostrar inteiro
 const PAGE = 12;
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+// Corta na palavra, para caber no limite sem partir nada.
+const short = (s, n) => { const t = clean(s, 1000); return t.length <= n ? t : `${t.slice(0, n - 1).replace(/\s+\S*$/, '').replace(/[\s,;:.–-]+$/, '')}…`; };
 const block = (s, n) => String(s ?? '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 const lines = (s) => String(s || '').split('\n').map((l) => l.replace(/^\s*[-•]\s+/, '').trim()).filter(Boolean);
 const httpUrl = (u) => { try { const x = new URL(String(u || '').trim()); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
@@ -41,14 +55,30 @@ async function freeSlug(projectId, title, id = 0) {
 }
 
 // ---------------------------------------------------------------- texto
-const words = (t) => (String(t || '').match(/[\p{L}\p{N}]+/gu) || []).length;
+// Link no texto: [as palavras](https://…) ou [as palavras](/2026/outra-materia). Só http(s) e endereço do próprio blog.
+const LINK = /\[([^[\]\n]{1,200})\]\((https?:\/\/[^\s()<>"]+|\/[a-z0-9][a-z0-9/-]*)\)/gi;
+const plain = (t) => String(t || '').replace(LINK, '$1');
+const links = (t) => [...String(t || '').matchAll(LINK)].map((m) => m[2]);
+// O link para o próprio blog vira caminho (funciona na prévia e não muda se o domínio mudar); o resto precisa ser endereço de verdade.
+const inner = (u) => (base() && (u === base() || u.startsWith(`${base()}/`)) ? u.slice(base().length) || '/' : u);
+function richLine(line) {
+  let out = ''; let at = 0;
+  for (const m of line.matchAll(LINK)) {
+    const href = m[2].startsWith('/') ? m[2] : inner(httpUrl(m[2]) || ''); const own = href.startsWith('/');
+    out += esc(line.slice(at, m.index)) + (href ? `<a href="${esc(own ? base() + href : href)}"${own ? '' : ' rel="noopener"'}>${esc(m[1])}</a>` : esc(m[1])); at = m.index + m[0].length;
+  }
+  return out + esc(line.slice(at));
+}
+// Da IA, só vale o link que mandamos na lista; o resto vira texto.
+const onlyLinks = (t, allowed) => String(t || '').replace(LINK, (all, label, url) => (allowed.has(url) ? all : label));
+const words = (t) => (plain(t).match(/[\p{L}\p{N}]+/gu) || []).length;
 const minutes = (p) => Math.max(1, Math.round(words(`${p.deck} ${p.body} ${p.practice}`) / 200));
 function bodyHtml(text) {
   return block(text, 20_000).split(/\n{2,}/).filter(Boolean).flatMap((b) => {
     const out = []; let list = []; let para = [];
     const flush = () => {
-      if (list.length) out.push(`<ul>${list.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`);
-      if (para.length) out.push(`<p>${para.map(esc).join('<br>')}</p>`);
+      if (list.length) out.push(`<ul>${list.map((l) => `<li>${richLine(l)}</li>`).join('')}</ul>`);
+      if (para.length) out.push(`<p>${para.map(richLine).join('<br>')}</p>`);
       list = []; para = [];
     };
     for (const l of b.split('\n')) {
@@ -75,7 +105,7 @@ function numbers(text) {
 }
 const RUN = 12; // palavras seguidas iguais às da fonte, fora de aspas
 function checks(written, source) {
-  const text = [written.title, written.deck, written.body, written.practice].join('\n');
+  const text = plain([written.title, written.deck, written.body, written.practice].join('\n'));
   const out = [];
   const known = new Set(numbers(source).flatMap((n) => n.forms));
   const odd = [...new Set(numbers(text).filter((n) => !n.forms.some((f) => known.has(f))).map((n) => n.raw))];
@@ -95,14 +125,19 @@ const SYSTEM = `
 
 Agora o texto é a matéria completa do blog, no estilo de uma boa newsletter: quem já viu o post vem aqui para entender a notícia inteira. Traga tudo o que a fonte dá e não coube no post: os números que faltaram, como foi feito, quem decidiu, prazos, diferenças entre regiões ou grupos, o que cada lado diz e o que a fonte ainda não responde. Escreva do zero, com as suas palavras: nunca copie frase da fonte. Frase de alguém só entre aspas, igual à da fonte e com o nome de quem disse.
 Abra com o fato e com o que ele muda para quem sente a notícia. Uma das seções conta esse impacto no dia a dia, com o que a fonte dá: dinheiro, regra, tratamento, rotina ou carreira. Depois siga em seções com subtítulo que diz o que a seção conta (nada de "Introdução", "Contexto" ou "Conclusão"). Converse com o leitor sem perder a seriedade. Parágrafos de até três frases. Termine no último fato útil, sem resumo do que já foi dito.
-O tamanho vem da fonte: se ela é curta, a matéria também é. Nunca repita uma ideia nem acrescente conhecimento seu para encher. Sem conselho médico: diga o que foi decidido, medido ou anunciado, e por quem.`;
+O tamanho vem da fonte: se ela é curta, a matéria também é. Nunca repita uma ideia nem acrescente conhecimento seu para encher. Sem conselho médico: diga o que foi decidido, medido ou anunciado, e por quem.
+Se o pedido trouxer "Páginas do Pulso para ligar", ligue até três, só onde o assunto do parágrafo é mesmo o da página: escreva [palavras do seu texto](endereço da lista), com as palavras que já estariam na frase. Nunca "clique aqui" ou "leia também", nunca no título ou no subtítulo, nunca um endereço fora da lista. Nenhuma combina? Não ligue nada.`;
 const SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['titulo', 'linha_fina', 'texto', 'pratica'],
+  type: 'object', additionalProperties: false, required: ['titulo', 'linha_fina', 'texto', 'pratica', 'titulo_google', 'descricao_google', 'tema', 'fonte_original'],
   properties: {
     titulo: { type: 'string', description: 'Título da matéria, até 90 caracteres, com o fato principal' },
     linha_fina: { type: 'string', description: 'Uma ou duas frases que completam o título sem repetir, até 220 caracteres' },
     texto: { type: 'string', description: 'De 500 a 900 palavras quando a fonte tem material para isso; menos se ela é curta. Parágrafos separados por linha em branco. De três a cinco seções, cada uma com subtítulo em linha própria começando com "## ". Lista com "- " só para comparar números ou passos.' },
     pratica: { type: 'array', items: { type: 'string' }, description: 'O que muda na prática para quem sente a notícia (paciente, profissional ou empresa da saúde): até 3 frases curtas, só o que segue do fato. Vazio se a fonte não permite dizer.' },
+    titulo_google: { type: 'string', description: `O título para o resultado do Google e para a capa de compartilhamento: até ${SEO_TITLE} caracteres, o fato com as palavras que a pessoa digitaria na busca, no começo. Sem o nome do site, sem suspense.` },
+    descricao_google: { type: 'string', description: `O que a pessoa encontra na matéria, em uma ou duas frases de 120 a ${SEO_DESC - 5} caracteres, com o dado principal. Não repita o título nem a linha fina.` },
+    tema: { type: 'string', enum: Object.keys(TOPICS), description: 'O tema principal da matéria' },
+    fonte_original: { type: 'string', description: 'Se a fonte só reproduz a apuração de outro veículo, estudo ou órgão, o nome de quem publicou primeiro (ex.: The Guardian). Vazio se ela mesma apurou.' },
   },
 };
 
@@ -137,6 +172,7 @@ async function write(postId) {
   const news = require('./news');
   const item = await news.get(post.news_id);
   const page = await news.articlePage(item.url);
+  const pages = await linkable(post.project_id, post.id, { posts: 25, episodes: 25 });
   const w = await news.aiJson({
     system: news.WRITE_SYSTEM + SYSTEM, schema: SCHEMA, feature: 'blog_materia',
     prompt: `Notícia aprovada para o blog do pulso.news.
@@ -147,19 +183,23 @@ Público: ${post.line === 'profissional' ? 'quem trabalha na saúde ou tem uma c
 Quem sente esta notícia: ${news.affectsText(item) || '(não informado)'}
 Impacto: ${item.why || '(não informado)'}
 
-${page.text ? `Texto da fonte (pode estar incompleto):\n"""\n${page.text}\n"""` : 'Não foi possível abrir a fonte: use só o título e o resumo, escreva um texto curto e não acrescente nenhum dado.'}`,
+${page.text ? `Texto da fonte (pode estar incompleto):\n"""\n${page.text}\n"""` : 'Não foi possível abrir a fonte: use só o título e o resumo, escreva um texto curto e não acrescente nenhum dado.'}${pages.length ? `\n\nPáginas do Pulso para ligar:\n${pages.map((p) => `- ${p.url} : ${p.title}${p.kind === 'episodio' ? ' (episódio do podcast)' : ''}`).join('\n')}` : ''}`,
   });
-  const next = { title: clean(w.titulo, 140), deck: clean(w.linha_fina, 300), body: block(w.texto, 12_000), practice: (w.pratica || []).map((l) => clean(l, 240)).filter(Boolean).slice(0, 3).join('\n') };
+  const allowed = new Set(pages.map((p) => p.url));
+  const next = { title: clean(plain(w.titulo), 140), deck: clean(plain(w.linha_fina), 300), body: block(onlyLinks(w.texto, allowed), 12_000), seoTitle: clean(plain(w.titulo_google), 200), seoDesc: short(plain(w.descricao_google), SEO_DESC), topic: TOPICS[w.tema] ? w.tema : null, practice: (w.pratica || []).map((l) => clean(plain(l), 240)).filter(Boolean).slice(0, 3).join('\n') };
   if (!next.title || !next.deck || words(next.body) < 40) throw new Error('A IA devolveu a matéria incompleta. Escreva de novo.');
   const review = checks(next, [item.title, item.summary, item.source, page.text].filter(Boolean).join('\n'));
   review.unshift('A IA escreveu este texto e ninguém da equipe conferiu ainda.'); // decisão do dono (2026-12-22): nada vai ao ar sem uma pessoa ler
+  if (next.seoTitle.length > SEO_TITLE) next.seoTitle = ''; // cortado no meio seria pior que o título inteiro
+  const first = clean(w.fonte_original, 80);
+  if (first && search.norm(first) !== search.norm(item.source)) review.push(`${item.source} parece reproduzir ${first}. Se for isso, troque a fonte e o link pelos originais.`);
   if (!page.text) review.push('Não consegui abrir a página da fonte: o texto saiu só do resumo.');
   if (words(page.text) >= 400 && words(next.body) < 350) review.push(`O texto saiu curto para uma matéria completa: ${words(next.body)} palavras. A fonte tem mais.`);
   const { rows: [out] } = await db.query(
-    `UPDATE blog_posts b SET title = $2, deck = $3, body = $4, practice = $5, slug = $6, gen_status = 'pronto', gen_error = NULL, updated_by = NULL, updated_at = now(),
+    `UPDATE blog_posts b SET title = $2, deck = $3, body = $4, practice = $5, slug = $6, seo_title = $8, seo_desc = $9, topic = coalesce($10, topic), gen_status = 'pronto', gen_error = NULL, updated_by = NULL, updated_at = now(),
             review = CASE WHEN ${IS_OUT} THEN concat_ws(' ', 'O post já saiu nas redes.', $7::text) ELSE $7::text END
       WHERE b.id = $1 AND b.status = 'rascunho' AND b.gen_status IN ('gerando', 'erro') RETURNING *`,
-    [post.id, next.title, next.deck, next.body, next.practice, await freeSlug(post.project_id, next.title, post.id), review.join(' ')]);
+    [post.id, next.title, next.deck, next.body, next.practice, await freeSlug(post.project_id, next.title, post.id), review.join(' '), next.seoTitle || null, next.seoDesc || null, next.topic]);
   return out || null;
 }
 jobs.register('blog_materia', async (job) => write(job.ref_id), {
@@ -181,10 +221,14 @@ async function save(post, f, userId) {
   const v = {
     title: clean(f.title, 140), deck: clean(f.deck, 300), body: block(f.body, 12_000), practice: lines(f.practice).slice(0, 5).map((l) => l.slice(0, 240)).join('\n'),
     kicker: clean(f.kicker, 40), line: LINES[f.line] ? f.line : post.line,
-    source: post.news_id ? post.source : clean(f.source, 120) || null, source_url: post.source_url,
+    source: f.source === undefined ? post.source : clean(f.source, 120) || null, source_url: post.source_url,
+    // campo que não veio (chamada antiga, outra tela) fica como está
+    seo_title: f.seo_title === undefined ? post.seo_title : clean(f.seo_title, SEO_TITLE) || null, seo_desc: f.seo_desc === undefined ? post.seo_desc : clean(f.seo_desc, SEO_DESC) || null,
+    topic: f.topic === undefined ? post.topic : TOPICS[f.topic] ? f.topic : null, author: f.author === undefined ? post.author : team.get(f.author) ? f.author : null,
+    reviewer: f.reviewer === undefined ? post.reviewer : team.get(f.reviewer) ? f.reviewer : null,
   };
   if (!v.title) throw fail('Escreva o título da matéria.');
-  if (!post.news_id) {
+  if (f.source_url !== undefined) {
     v.source_url = f.source_url ? httpUrl(f.source_url) : null;
     if (f.source_url && !v.source_url) throw fail('Link da fonte inválido. Cole o endereço completo, como https://…');
   }
@@ -192,12 +236,12 @@ async function save(post, f, userId) {
   const changed = ['title', 'deck', 'body', 'practice'].some((k) => v[k] !== post[k]);
   const live = post.status === 'no_ar';
   const { rows: [out] } = await db.query(
-    `UPDATE blog_posts SET title=$2, deck=$3, body=$4, practice=$5, kicker=$6, line=$7, source=$8, source_url=$9, slug=$10, updated_by=$11, updated_at=now(), review=NULL,
+    `UPDATE blog_posts SET title=$2, deck=$3, body=$4, practice=$5, kicker=$6, line=$7, source=$8, source_url=$9, slug=$10, updated_by=$11, updated_at=now(), review=NULL, seo_title=$15, seo_desc=$16, topic=$17, author=$18, reviewer=$19,
             corrected_at = CASE WHEN $12 THEN now() ELSE corrected_at END, correction_note = CASE WHEN $12 THEN $13 ELSE correction_note END,
             gen_status = CASE WHEN gen_status = 'erro' THEN 'pronto' ELSE gen_status END, gen_error = NULL
       WHERE id=$1 AND status=$14 AND gen_status IS DISTINCT FROM 'gerando' RETURNING *`,
     [post.id, v.title, v.deck, v.body, v.practice, v.kicker, v.line, v.source, v.source_url, post.published_at ? post.slug : await freeSlug(post.project_id, v.title, post.id), userId,
-      live && changed, clean(f.note, 240) || null, post.status]);
+      live && changed, clean(f.note, 240) || null, post.status, v.seo_title, v.seo_desc, v.topic, v.author, v.reviewer]);
   if (!out) throw fail('A situação da matéria mudou enquanto você editava. Confira e salve de novo.');
   return out;
 }
@@ -295,13 +339,35 @@ async function list(projectIds, { q = '', page = 1, size = 50 } = {}) {
 }
 
 // ---------------------------------------------------------------- o que o público lê (só o que está no ar)
-async function published(projectId, { line = '', q = '', page = 1, size = PAGE, except = 0 } = {}) {
+async function published(projectId, { line = '', topic = '', person = '', q = '', page = 1, size = PAGE, except = 0 } = {}) {
   const params = [projectId, except]; let where = "b.project_id = $1 AND b.id <> $2 AND b.status = 'no_ar'";
   if (LINES[line]) { params.push(line); where += ` AND b.line = $${params.length}`; }
+  if (topic) { params.push(topic); where += ` AND b.topic = $${params.length}`; }
+  if (person) { params.push(person); where += ` AND $${params.length} IN (b.author, b.reviewer)`; }
   if (q) { const m = search.match(['b.title', 'b.deck', 'b.body', 'b.kicker'], q, params.length); params.push(...m.params); where += ` AND ${m.sql}`; }
   const { rows } = await db.query(`SELECT b.* FROM blog_posts b WHERE ${where} ORDER BY b.published_at DESC, b.id DESC LIMIT ${size + 1} OFFSET ${(page - 1) * size}`, params);
   return { rows: rows.slice(0, size), hasNext: rows.length > size };
 }
+// "Leia também": primeiro o mesmo tema, depois as palavras do título em comum, depois a mesma lista; empate, a mais nova.
+const STOP = new Set('para com que por uma dos das nos nas mais como sobre entre pode sem ate apos ser sao tem ter foi vai seu sua saude brasil'.split(' '));
+const keys = (p) => new Set((search.norm(`${p.title} ${p.kicker}`).match(/[a-z0-9]{3,}/g) || []).filter((w) => !STOP.has(w)));
+async function related(post, size = 3) {
+  const { rows } = await db.query("SELECT * FROM blog_posts WHERE project_id = $1 AND id <> $2 AND status = 'no_ar' ORDER BY (topic IS NOT DISTINCT FROM $3 AND $3 IS NOT NULL) DESC, published_at DESC, id DESC LIMIT 200", [post.project_id, post.id, post.topic]);
+  const mine = keys(post);
+  const score = (p) => (post.topic && p.topic === post.topic ? 3 : 0) + [...keys(p)].filter((w) => mine.has(w)).length * 2 + (p.line === post.line ? 1 : 0);
+  return rows.map((p) => ({ p, s: score(p) })).sort((a, b) => b.s - a.s || new Date(b.p.published_at) - new Date(a.p.published_at)).slice(0, size).map((x) => x.p);
+}
+// Temas que têm matéria no ar, com a data da mais nova: página vazia não entra em menu nem no mapa do site.
+const topics = async (projectId) => (await db.query("SELECT topic, count(*)::int AS n, max(published_at) AS last FROM blog_posts WHERE project_id = $1 AND status = 'no_ar' AND topic IS NOT NULL GROUP BY topic", [projectId])).rows
+  .filter((r) => TOPICS[r.topic]).map((r) => ({ slug: r.topic, ...TOPICS[r.topic], n: r.n, last: r.last })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+// O que dá para ligar no texto: matérias no ar e episódios publicados.
+async function linkable(projectId, except = 0, { posts = 100, episodes = 60 } = {}) {
+  const live = (await published(projectId, { size: posts, except })).rows.map((p) => ({ kind: 'materia', url: pathOf(p), title: p.title }));
+  const { rows } = await db.query("SELECT e.number, e.title, e.youtube_url, g.name AS guest, g.topic FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id WHERE e.project_id = $1 AND e.status = 'publicado' AND e.number IS NOT NULL AND e.youtube_url ~ '^https://' ORDER BY e.number DESC LIMIT $2", [projectId, episodes]);
+  return [...live, ...rows.map((e) => ({ kind: 'episodio', url: String(e.youtube_url).replace(/[?&]si=[^&]*/, ''), title: [e.title, e.guest && !e.title.includes(e.guest) ? `com ${e.guest}` : '', e.topic].filter(Boolean).join(', ') }))].filter((x) => links(`[a](${x.url})`).length);
+}
+// A capa de compartilhamento da matéria (services/shareCard.js): o título curto, que cabe grande.
+const cardOf = (p) => ({ title: p.seo_title || p.title, kicker: TOPICS[p.topic]?.label || p.kicker || LINES[p.line], key: p.image_key || null });
 const publicPost = async (projectId, slug) => (await db.query("SELECT b.*, n.published_at AS news_at FROM blog_posts b LEFT JOIN news_items n ON n.id = b.news_id WHERE b.project_id = $1 AND b.slug = $2 AND b.status = 'no_ar'", [projectId, slug])).rows[0] || null;
 
-module.exports = { LINES, PAGE, host, base, pathOf, urlOf, project, httpUrl, slugify, bodyHtml, words, minutes, lines, checks, get, byNews, full, request, write, create, save, setWhen, setPhoto, setAsset, photoLinks, publish, takeDown, tick, situation, dates, datesByNews, list, published, publicPost };
+module.exports = { LINES, TOPICS, SEO_TITLE, SEO_DESC, PAGE, short, plain, links, related, topics, linkable, cardOf, host, base, pathOf, urlOf, project, httpUrl, slugify, bodyHtml, words, minutes, lines, richLine, checks, get, byNews, full, request, write, create, save, setWhen, setPhoto, setAsset, photoLinks, publish, takeDown, tick, situation, dates, datesByNews, list, published, publicPost };

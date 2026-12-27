@@ -67,7 +67,7 @@
           <% if (!col.cards.length) { %><p class="small muted col-hint"><%= col.key === 'pedido' && perm.request ? 'Peça um trailer, um vídeo avulso ou um post no botão “Pedir conteúdo”.' : col.hint %></p><% } %>
           <% col.cards.forEach(function (k) { var kTitle = k.episode && String(k.title).toLowerCase() === String(k.kind).toLowerCase() ? (k.episode.split(' · ').slice(1).join(' · ') || k.title) : k.title; %>
           <a class="kcard has-thumb" href="<%= k.href %>">
-            <% if (k.thumb) { %><img class="kthumb <%= k.media === 'video' && k.vertical === false ? '' : (k.media !== 'video' && k.type !== 'story' ? 'wide' : '') %>" src="<%= k.thumb %>" alt="" loading="lazy"<%- cardUi.attr('capa') %>><% } else { %><span class="kthumb ph"<%- cardUi.attr('capa') %>><%- icon(k.media === 'video' ? 'film' : 'image', 16) %></span><% } %>
+            <% if (k.thumb) { %><img class="kthumb is-<%= k.shape %>" src="<%= k.thumb %>" alt="" loading="lazy"<%- cardUi.attr('capa') %>><% } else { %><span class="kthumb ph"<%- cardUi.attr('capa') %>><%- icon(k.media === 'video' ? 'film' : 'image', 16) %></span><% } %>
             <span class="ktype"<%- cardUi.attr('tipo') %>><%- include('../partials/project-tag', { id: k.projectId }) %> <%= k.kind %><%= k.episode ? ' · ' + k.episode.split(' · ')[0] : (k.type !== 'pedido' && k.media === 'video' && !k.warn ? ' · avulso' : '') %></span>
             <strong><%= kTitle %></strong>
             <span class="meta">

@@ -66,7 +66,7 @@ router.get(both('/imagem'), requirePerm('episodes.read'), wrap(async (req, res) 
   const current = String(req.query.v || '') === String(new Date(c.updated_at).getTime()) && req.query.baixar !== '1';
   if (req.query.baixar !== '1') { // para ver: WebP guardado no servidor (a versão entra na chave: capa refeita = WebP novo)
     const sent = await require('../services/webImage').send(req, res, {
-      key: c.storage_key, version: String(new Date(c.updated_at).getTime()), maxSide: req.query.w === String(THUMB_SIDE) ? THUMB_SIDE : 2400, // ?w=640: miniatura das listas
+      key: c.storage_key, version: String(new Date(c.updated_at).getTime()), maxSide: [160, THUMB_SIDE, 1080].includes(Number(req.query.w)) ? Number(req.query.w) : 2400, // ?w=640: miniatura das listas; 1080: a prévia; 160: a tira do carrossel
       headers: { 'Cache-Control': current ? 'private, max-age=86400' : 'no-cache' }, fallback: () => false,
     });
     if (sent !== false) return sent;

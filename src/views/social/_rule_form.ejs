@@ -31,8 +31,9 @@
   <label data-when="trigger=comentario">O que fazer
     <select name="action"><% Object.keys(actions).forEach(function (a) { %><option value="<%= a %>" <%= sel(r.action, a) %>><%= actions[a] %></option><% }) %></select>
   </label>
+  <% if (fixedPost && r.message_before) { %><label data-when="action=dm ambos">Mensagem até a estreia<textarea name="message_before" rows="6" maxlength="1000"><%= r.message_before %></textarea><span class="field-help">Vai enquanto o episódio não estreia. Depois, vale a mensagem de baixo.</span></label><% } %>
   <label data-when="action=dm ambos">Mensagem do direct<textarea name="message" rows="4" maxlength="1000" placeholder="Oi! Aqui está o link da conversa completa."><%= r.message || '' %></textarea></label>
-  <label data-when="action=resposta ambos">Resposta pública ao comentário<textarea name="reply_text" rows="3" maxlength="1000" placeholder="Te mandamos o link no direct."><%= r.reply_text || '' %></textarea></label>
+  <%- include('../partials/auto-replies', { name: 'reply_text', replies: (r.reply_texts && r.reply_texts.length ? r.reply_texts : [r.reply_text]).filter(Boolean), when: 'data-when="action=resposta ambos"' }) %>
   <fieldset data-when="action=dm ambos">
     <legend>Botões no direct (opcional, até 3)</legend>
     <% [0, 1, 2].forEach(function (n) { %>

@@ -19,11 +19,16 @@
   <fieldset class="nb-fields" <%= edit ? '' : 'disabled' %>>
     <div class="field"><label class="field-label" for="m-t">Título<span class="required" aria-hidden="true">*</span></label><textarea class="textarea nb-title" id="m-t" name="titulo" rows="2" required maxlength="140" data-chars="90"><%= post.title %></textarea><p class="field-help num" data-chars-out><%= post.title.length %> de 90 caracteres</p></div>
     <div class="field"><label class="field-label" for="m-d">Linha fina</label><textarea class="textarea nb-deck" id="m-d" name="linha_fina" rows="2" maxlength="300" <%= live ? 'required' : '' %>><%= post.deck %></textarea></div>
-    <div class="field"><label class="field-label" for="m-x">Texto</label><textarea class="textarea nb-body" id="m-x" name="texto" rows="18" maxlength="12000" data-words <%= live ? 'required' : '' %> aria-describedby="m-x-h"><%= post.body %></textarea><p class="field-help" id="m-x-h">Linha em branco separa parágrafos. "## " no começo da linha vira subtítulo, e "- " vira lista.</p></div>
+    <div class="field"><div class="nb-acts"><label class="field-label" for="m-x">Texto</label><button class="btn btn-ghost" type="button" data-modal-trigger="modal-link" data-link-open>Inserir link…</button></div><textarea class="textarea nb-body" id="m-x" name="texto" rows="18" maxlength="12000" data-words <%= live ? 'required' : '' %> aria-describedby="m-x-h"><%= post.body %></textarea><p class="field-help" id="m-x-h">Linha em branco separa parágrafos. "## " no começo da linha vira subtítulo, e "- " vira lista.</p></div>
     <div class="field"><label class="field-label" for="m-p">O que muda na prática</label><textarea class="textarea nb-body" id="m-p" name="pratica" rows="3" maxlength="1200" aria-describedby="m-p-h"><%= post.practice %></textarea><p class="field-help" id="m-p-h">Uma frase por linha. Em branco, a parte não aparece.</p></div>
     <div class="field-row"><div class="field"><label class="field-label" for="m-k">Editoria</label><input class="input" id="m-k" name="editoria" maxlength="40" value="<%= post.kicker %>" placeholder="ex.: Saúde pública"></div>
       <div class="field"><label class="field-label" for="m-l">Lista</label><select class="input" id="m-l" name="lista" data-ui="select"><% Object.keys(LINES).forEach(function (k) { %><option value="<%= k %>" <%= post.line === k ? 'selected' : '' %>><%= LINES[k] %></option><% }) %></select></div></div>
-    <% if (!post.news_id) { %><div class="field-row"><div class="field"><label class="field-label" for="m-f">Fonte</label><input class="input" id="m-f" name="fonte" maxlength="120" value="<%= post.source || '' %>" placeholder="ex.: Ministério da Saúde"></div><div class="field"><label class="field-label" for="m-u">Link da fonte</label><input class="input" id="m-u" name="link" type="url" maxlength="500" value="<%= post.source_url || '' %>" placeholder="https://…"></div></div><% } %>
+    <div class="field-row"><div class="field"><label class="field-label" for="m-tm">Tema</label><select class="input" id="m-tm" name="tema" data-ui="select"><option value="">Sem tema</option><% Object.keys(TOPICS).forEach(function (k) { %><option value="<%= k %>" <%= post.topic === k ? 'selected' : '' %>><%= TOPICS[k].label %></option><% }) %></select></div>
+      <div class="field"><label class="field-label" for="m-as">Quem assina</label><select class="input" id="m-as" name="assina" data-ui="select"><option value="">Redação pulso.news</option><% TEAM.forEach(function (p) { %><option value="<%= p.slug %>" <%= post.author === p.slug ? 'selected' : '' %>><%= p.name %></option><% }) %></select></div>
+      <div class="field"><label class="field-label" for="m-rv">Quem revisou</label><select class="input" id="m-rv" name="revisou" data-ui="select" aria-describedby="m-rv-h"><option value="">Ninguém com nome</option><% TEAM.forEach(function (p) { %><option value="<%= p.slug %>" <%= post.reviewer === p.slug ? 'selected' : '' %>><%= p.name %></option><% }) %></select><p class="field-help" id="m-rv-h">O nome sai na matéria. Marque só quem leu este texto de verdade.</p></div></div>
+    <div class="field"><label class="field-label" for="m-gt">Título curto, no Google e na capa de compartilhamento</label><input class="input" id="m-gt" name="titulo_google" maxlength="<%= SEO_TITLE %>" value="<%= post.seo_title || '' %>" placeholder="<%= post.title %>"></div>
+    <div class="field"><label class="field-label" for="m-gd">Descrição no Google</label><textarea class="textarea" id="m-gd" name="descricao_google" rows="2" maxlength="<%= SEO_DESC %>" placeholder="<%= seoDesc %>"><%= post.seo_desc || '' %></textarea></div>
+    <div class="field-row"><div class="field"><label class="field-label" for="m-f">Fonte</label><input class="input" id="m-f" name="fonte" maxlength="120" value="<%= post.source || '' %>" placeholder="ex.: Ministério da Saúde"></div><div class="field"><label class="field-label" for="m-u">Link da fonte</label><input class="input" id="m-u" name="link" type="url" maxlength="500" value="<%= post.source_url || '' %>" placeholder="https://…"></div></div>
     <% if (live) { %><div class="field"><label class="field-label" for="m-n">O que mudou</label><input class="input" id="m-n" name="nota" maxlength="240" value="<%= post.note || '' %>" placeholder="ex.: Corrigido o número de municípios." aria-describedby="m-n-h"><p class="field-help" id="m-n-h">Aparece no fim da matéria, com a data da atualização.</p></div><% } %>
   </fieldset>
 </form>
@@ -44,6 +49,9 @@
     <% } else { %><p class="text-2">Sem foto, a matéria sai só com texto. A da fonte não entra: ela é do veículo.</p><% } %>
     <% if (edit && storageOn) { %><div class="nb-acts"><button class="btn btn-secondary" type="button" data-modal-trigger="modal-foto"><%= post.image_key ? 'Trocar foto…' : 'Escolher foto…' %></button><% if (post.image_key) { %><form method="post" action="/blog/<%= post.id %>/foto/tirar" data-confirm="Tirar a foto da matéria? <%= post.image_asset_id ? 'Ela continua guardada, com a licença.' : 'O arquivo é apagado, e não dá para desfazer.' %>" data-confirm-label="Tirar foto" data-confirm-tone="danger"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger-ghost" type="submit">Tirar foto</button></form><% } %></div><% } %>
   </section>
+  <section class="card" aria-labelledby="s-capa"><div class="card-header"><h2 class="card-title" id="s-capa">Ao compartilhar</h2></div>
+    <img class="nb-photo" src="/blog/<%= post.id %>/capa.jpg?v=<%= cardV %>" alt="Capa de compartilhamento: <%= post.seo_title || post.title %>" width="1200" height="630" loading="lazy"><p class="text-sm text-2">É assim no WhatsApp e nas redes. O Google recebe a foto sem o texto.</p>
+  </section>
   <section class="card" aria-labelledby="s-fonte"><div class="card-header"><h2 class="card-title" id="s-fonte">Fonte</h2></div>
     <p><% if (post.source_url) { %><a href="<%= post.source_url %>" target="_blank" rel="noopener noreferrer"><%= post.source || 'Abrir a fonte' %></a><% } else { %><span class="text-2"><%= post.source || 'Sem fonte.' %></span><% } %></p>
     <p class="text-sm text-2 wrap-any nb-path"><%= publicPath %><%= post.published_at ? ' (não muda mais)' : '' %></p>
@@ -54,5 +62,16 @@
 <% if (edit) { %><div class="nb-save"><button class="btn btn-primary btn-lg" type="submit" form="materia"><%= post.review ? 'Salvar como conferida' : 'Salvar' %></button><span class="text-sm text-2" role="status" data-nb-dirty></span></div><% } %>
 <% if (edit && storageOn) { %>
 <%- include('../partials/image-picker', { alvo: 'blog:' + post.id, titulo: 'Foto da matéria', upload: { url: '/blog/' + post.id + '/foto', credit: post.image_asset_id ? '' : post.image_credit, alt: post.image_asset_id ? '' : post.image_alt }, tambem: post.request_id ? 'Usar também na capa do post das redes' : null, tambemOn: postNoPhoto }) %>
+<% } %>
+<% if (edit) { %>
+<dialog data-modal id="modal-link" aria-labelledby="m-link-h">
+  <div class="modal-header"><h2 class="modal-title" id="m-link-h">Inserir link</h2><button class="btn btn-icon btn-ghost" type="button" data-dismiss aria-label="Fechar"><%- ic('x') %></button></div>
+  <form class="modal-body form" id="f-link" data-link-form>
+    <div class="field"><label class="field-label" for="lk-p">Palavras do link</label><input class="input" id="lk-p" name="palavras" maxlength="200" required></div>
+    <div class="field"><label class="field-label" for="lk-e">Endereço</label><input class="input" id="lk-e" name="endereco" maxlength="500" required placeholder="https://…" list="lk-l"><datalist id="lk-l"><% pages.forEach(function (p) { %><option value="<%= p.url %>"><%= p.title %></option><% }) %></datalist></div>
+    <p class="text-sm text-bad" role="alert" data-link-error hidden></p>
+  </form>
+  <div class="modal-footer"><button class="btn btn-secondary" type="button" data-dismiss>Cancelar</button><button class="btn btn-primary" type="submit" form="f-link">Inserir</button></div>
+</dialog>
 <% } %>
 <%- include('../partials/foot', { js: ['noticias-blog'], legacyJs: ['materia', 'imagens'].concat(writing && !typed ? ['noticias'] : []) }) %>

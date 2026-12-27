@@ -620,7 +620,7 @@ document.addEventListener('click', (e) => {
   const v = document.createElement('video');
   v.id = p.dataset.id; v.controls = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto'; v.src = p.dataset.src;
   if (p.dataset.poster) v.poster = p.dataset.poster;
-  v.className = p.classList.contains('tall') ? 'tall' : '';
+  v.className = `is-${p.dataset.shape || 'em-pe'}`; // o player fica na mesma moldura da capa
   p.replaceWith(v); v.focus(); v.play().catch(() => {});
 });
 document.addEventListener('click', (e) => {

@@ -221,6 +221,7 @@ async function move(ep, to, user, { trusted = false, outside = false } = {}) {
   if (to === 'gravado' && ep.status === 'pre_producao') await onRecorded({ ...ep, status: to }, user.id);
   try { await notifyStage(ep, to, user); } catch (err) { console.error('Avisos da etapa:', err.message); }
   try { await require('./tasks').applyRoutines(`etapa:${to}`, ep.id, user); } catch (err) { console.error('Rotinas de tarefas:', err.message); }
+  if (to === 'publicado') { try { await require('./commentAutomation').onAired(ep); } catch (err) { console.error('Quem espera o link:', err.message); } }
   try { await require('./finance').onEpisodeStage(ep.id, to); } catch (err) { console.error('Financeiro (etapa):', err.message); }
   return { ok: true };
 }

@@ -54,3 +54,12 @@ figcaption{font-size:.875rem;line-height:1.45;color:var(--muted);margin-top:8px}
 .top nav{flex-wrap:wrap}.seg{flex-wrap:wrap;border-radius:26px}.sec{letter-spacing:-.022em}.vazio h2{font-size:1.25rem}.pag{display:flex;flex-wrap:wrap;gap:12px;padding-top:28px;border-top:1px solid var(--line)}
 .body p,.body li,.art h1,.row h3{overflow-wrap:break-word}.body p a{text-decoration:underline;text-underline-offset:3px}
 @media print{.top nav,.by button,.mais,.foot ul{display:none}}
+/* 2.42: temas, equipe, trilha, favoritos */
+.crumbs ol{display:flex;flex-wrap:wrap;font-size:.875rem;color:var(--muted)}.crumbs li{display:flex;align-items:center}.crumbs li+li::before{content:"/";margin:0 8px}.crumbs a{display:inline-flex;align-items:center;min-height:44px}.crumbs a:hover,.by a:hover,.temas a:hover,.time a:hover{text-decoration:underline;text-underline-offset:4px}
+.by .rev{display:block}.by .rev a{text-decoration:underline;text-underline-offset:3px}.intro{color:var(--text-2);margin-top:8px;max-width:40rem}
+.body li a,.body .note a{text-decoration:underline;text-underline-offset:3px}
+.temas ul{margin-top:8px}.temas a{display:flex;align-items:center;min-height:44px;color:var(--text-2)}.temas li+li{border-top:1px solid var(--line)}.temas [aria-current]{color:var(--text);font-weight:600}
+.time{margin-top:28px;border-top:1px solid var(--line)}.time li{padding-block:24px;border-bottom:1px solid var(--line)}.time h2{font-size:1.25rem}.time p+p{margin-top:8px;color:var(--text-2)}
+.fav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;max-width:44rem;margin:32px auto 0;padding:20px;border-radius:var(--r-card);background:var(--surface)}.fav>div{flex:1 1 16rem}.fav h2{font-size:1.125rem}.fav p{color:var(--text-2);font-size:.9375rem;margin-top:4px}.w+.fav{margin-bottom:56px}
+.foot .small{font-size:.8125rem;color:var(--muted)}
+@media(max-width:760px){.fav{margin-inline:16px}.fav .b{width:100%}}

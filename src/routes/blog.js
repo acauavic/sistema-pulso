@@ -2,8 +2,13 @@
 // no ar junto com o post. Publicar só no blog e tirar do ar: quem publica (social.publish).
 const crypto = require('crypto');
 const express = require('express');
+const { loadImage } = require('@napi-rs/canvas');
 const b2 = require('../services/b2');
 const blog = require('../services/blog');
+const seo = require('../services/blogSeo');
+const settings = require('../services/settings');
+const shareCard = require('../services/shareCard');
+const team = require('../services/blogTeam');
 const config = require('../config');
 const news = require('../services/news');
 const projects = require('../services/projects');
@@ -46,7 +51,19 @@ router.get('/blog', requirePerm('social.read'), wrap(async (req, res) => {
   const { page } = pageOf(req, 50);
   const { rows, hasNext } = await blog.list(ids, { q, page });
   res.render('blog/index', { title: 'Blog', posts: rows.map((p) => ({ ...p, sit: blog.situation(p), dates: blog.dates(p) })), q, LINES: blog.LINES, blogUrl: blog.base(), canWork: can(req.user, 'social.request'),
+    google: can(req.user, 'social.publish') ? { code: await settings.get('blog_google_codigo'), favorites: await settings.get('blog_favoritos') === 'true', url: seo.favoritesUrl() } : null,
     pager: { page, hasNext, url: (n) => `/blog?${new URLSearchParams({ ...(q ? { q } : {}), pagina: n })}` } });
+}));
+
+// Search Console (o código que prova que o blog é nosso) e o convite para os favoritos do Google.
+router.post('/blog/google', requirePerm('social.publish'), wrap(async (req, res) => {
+  if (!blogIds(req).length) return notFound(res);
+  const typed = String(req.body.codigo || '').trim(); const code = seo.verification(typed);
+  if (typed && !code) { await req.flash('error', 'Código do Search Console inválido. Cole a etiqueta inteira que o Google mostra, ou só o código.'); return res.redirect('/blog'); }
+  await settings.set('blog_google_codigo', code); await settings.set('blog_favoritos', req.body.favoritos ? 'true' : 'false');
+  await audit(req, 'blog.google', 'blog_post', null, { codigo: Boolean(code), favoritos: Boolean(req.body.favoritos) });
+  await req.flash('ok', 'Ajustes do Google salvos.');
+  return res.redirect('/blog');
 }));
 
 router.post('/blog', requirePerm('social.request'), wrap(async (req, res) => {
@@ -79,7 +96,7 @@ async function show(req, res, post, typed = null) {
   // o post das redes desta notícia está com a capa sem foto? A janela Foto já oferece a mesma nas duas peças
   const item = post.request_id ? (await news.carousel(post.request_id))?.item : null;
   res.render('blog/edit', { title: post.title, post: { ...post, ...typed }, typed: Boolean(typed), sit: blog.situation(post), dates: blog.dates(post), LINES: blog.LINES, blogUrl: blog.base(), publicPath: blog.pathOf(post), publicUrl: blog.urlOf(post), words: blog.words(`${post.body} ${post.practice}`),
-    canWork: can(req.user, 'social.request'), canPublish: can(req.user, 'social.publish'), storageOn: config.storageConfigured, postNoPhoto: Boolean(item && !item.image_asset_id && !item.image_url) });
+    canWork: can(req.user, 'social.request'), canPublish: can(req.user, 'social.publish'), storageOn: config.storageConfigured, TOPICS: blog.TOPICS, TEAM: team.TEAM, SEO_TITLE: blog.SEO_TITLE, SEO_DESC: blog.SEO_DESC, seoDesc: seo.descOf(post), pages: can(req.user, 'social.request') ? await blog.linkable(post.project_id, post.id) : [], cardV: shareCard.version(blog.cardOf(post)), postNoPhoto: Boolean(item && !item.image_asset_id && !item.image_url) });
 }
 router.get('/blog/:id', requirePerm('social.read'), wrap(async (req, res) => { const post = await postOf(req, res); if (post) await show(req, res, post); }));
 
@@ -92,11 +109,11 @@ router.post('/blog/:id', requirePerm('social.request'), wrap(async (req, res) =>
   const post = await postOf(req, res);
   if (!post) return;
   const b = req.body;
-  const f = { title: b.titulo, deck: b.linha_fina, body: b.texto, practice: b.pratica, kicker: b.editoria, line: b.lista, source: b.fonte, source_url: b.link, note: b.nota };
+  const f = { title: b.titulo, deck: b.linha_fina, body: b.texto, practice: b.pratica, kicker: b.editoria, line: b.lista, source: b.fonte, source_url: b.link, note: b.nota, seo_title: b.titulo_google, seo_desc: b.descricao_google, topic: b.tema, author: b.assina, reviewer: b.revisou };
   try { await blog.save(post, f, req.user.id); } catch (err) {
     if (!err.expose) throw err;
     res.locals.flash = { type: 'error', message: err.message };
-    const typed = Object.fromEntries(['title', 'deck', 'body', 'practice', 'kicker', 'line', ...(post.news_id ? [] : ['source', 'source_url']), 'note'].map((k) => [k, String(f[k] ?? '')]));
+    const typed = Object.fromEntries(['title', 'deck', 'body', 'practice', 'kicker', 'line', 'source', 'source_url', 'note', 'seo_title', 'seo_desc', 'topic', 'author', 'reviewer'].map((k) => [k, String(f[k] ?? '')]));
     res.status(409); await show(req, res, (await blog.full(post.id)) || post, typed); return;
   }
   await audit(req, 'blog.editada', 'blog_post', post.id);
@@ -140,6 +157,14 @@ router.get('/blog/:id/foto', requirePerm('social.read'), wrap(async (req, res) =
     return res.set({ ...headers, 'Content-Type': obj.headers.get('content-type') || 'image/jpeg' }).send(Buffer.from(await obj.arrayBuffer()));
   } });
 }));
+// A capa de compartilhamento como vai sair, para a equipe ver antes de publicar.
+router.get('/blog/:id/capa.jpg', requirePerm('social.read'), wrap(async (req, res) => {
+  const post = await postOf(req, res);
+  if (!post) return undefined;
+  const file = await shareCard.card(blog.cardOf(post)).catch((err) => { console.warn('[capa do blog]', err.message); return null; });
+  if (!file) return res.status(404).type('text').send('A capa não saiu agora.');
+  return res.set({ 'Cache-Control': 'private, max-age=300', 'Content-Security-Policy': "default-src 'none'; sandbox" }).type('image/jpeg').sendFile(file);
+}));
 router.post('/blog/:id/foto', requirePerm('social.request'), express.raw({ type: () => true, limit: MAX_IMG }), wrap(async (req, res) => {
   const post = isIntId(req.params.id) ? await blog.full(Number(req.params.id)) : null;
   if (!post || !blogIds(req).includes(post.project_id)) return res.status(404).json({ ok: false, error: 'Matéria não encontrada.' });
@@ -148,6 +173,9 @@ router.post('/blog/:id/foto', requirePerm('social.request'), express.raw({ type:
   if (!credit) return res.status(400).json({ ok: false, error: 'Escreva o crédito: de quem é a foto.' });
   const img = imageType(req.body);
   if (!img) return res.status(400).json({ ok: false, error: 'Envie a foto em JPEG, PNG ou WebP (até 8 MB).' });
+  const size = await loadImage(req.body).catch(() => null);
+  if (!size) return res.status(400).json({ ok: false, error: 'A foto não abriu. Exporte de novo em JPEG e envie.' });
+  if (size.width < 1200) return res.status(400).json({ ok: false, error: `A foto tem ${size.width} px de largura. O Google pede 1200 ou mais: envie uma maior.` });
   const key = await b2.keyFor('blog', String(post.id), `foto-${crypto.randomBytes(8).toString('hex')}.${img.ext}`);
   await b2.putObject(key, req.body, img.type);
   await blog.setPhoto(post, { key, credit, alt });

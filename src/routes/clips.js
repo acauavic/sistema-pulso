@@ -382,7 +382,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   const light = Boolean(await require('../services/videoViews').viewKeyFor(c.storage_key));
   const automation = require('../services/commentAutomation');
   const [autoDefaults, autoOf, nums] = await Promise.all([
-    automation.formDefaults({ guest: ep.rows[0]?.guest_name ? { name: ep.rows[0].guest_name } : null, reason: c.ctas?.direct || '' }),
+    automation.formDefaults({ guest: ep.rows[0]?.guest_name ? { name: ep.rows[0].guest_name } : null, reason: c.ctas?.direct || '', episodeId: c.episode_id }),
     Promise.all(pubs.rows.map(async (p) => [p.id, await automation.ofPublication(p.id)])).then((l) => Object.fromEntries(l.filter(([, r]) => r))),
     pubs.rows.length ? require('../services/postMetrics').forClips([c.id]).then((m) => m[c.id] || null) : null,
   ]);
@@ -390,6 +390,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   const vf = require('../services/videoFormats');
   const formats = { sizes: vf.sizesFor(c), label: vf.LABELS[vf.clipFormat(c)] || null, format: vf.clipFormat(c), mismatch: vf.mismatch(c), networks: vf.networksFor(c), ruled: vf.rulesOf(c.video_type).networks.length > 0, igTrial: vf.igTrial(c), wideCover: covers.rows.some((cv) => cv.kind === 'youtube_thumb' && (cv.id === c.cover_id || cv.id === c.cover_alt_id)), KIND_SIZE: vf.KIND_SIZE, SIZE_LABELS: vf.SIZE_LABELS, SIZE_HINT: vf.SIZE_HINT };
   res.render('content/clip', {
+    pv: (await require('../services/postPreview').ofClips([c])).get(c.id),
     formats, netOff: await require('../services/networkSwitch').offOf(c.project_id),
     videoTypes: require('../services/catalog').videoOptions(c.video_type), K: require('../services/contentRequests').KINDS,
     ctas: require('../services/socialCopy').forClip(c), autoDefaults, autoOf, nums,
@@ -554,7 +555,7 @@ async function publish(req, res, { episodeId, clipId, projectId }) {
     const auto = clipId ? automation.readForm(req.body) : null;
     const prep = await automation.prepare(auto, { platforms: form.platforms, ctas: clipId ? require('../services/socialCopy').readForm(req.body, form.platforms) : null, clipId });
     const pub = await publishing.create({ episodeId, clipId, ...form, userId: req.user.id, review, instagram: clipId ? ig.instagram : null, ctas: prep.ctas });
-    if (auto) await automation.attach(pub, auto, { keyword: prep.keyword, userId: req.user.id });
+    if (auto) await automation.attach(pub, auto, { keyword: prep.keyword, keywords: prep.keywords, userId: req.user.id });
     await audit(req, 'publicacao.criada', 'publication', pub.id, { redes: pub.platforms, simulado: pub.status === 'simulado' });
     if (wantsJson(req)) return res.json({ ok: true, publication: pub });
     await req.flash(pub.status === 'erro' ? 'error' : 'ok', socialApi.sentMessage(pub, { trail: ' O andamento aparece abaixo.' }));

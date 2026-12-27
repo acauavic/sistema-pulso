@@ -56,7 +56,7 @@ describe('Automação de comentário → direct ao publicar (Outstand)', () => {
     assert.doesNotMatch(noCommunity, /comunidade/, 'sem link da comunidade, a linha não vai');
     assert.match(A.render('Veja: {episodio}', { episode: {}, linkSet: { youtube_channel: 'https://youtube.com/@pulso' } }), /youtube\.com\/@pulso/, 'antes da estreia: o canal');
     assert.equal(A.readForm({ auto_palavra: 'x' }), null);
-    assert.deepEqual(A.readForm({ auto_on: '1', auto_palavra: 'tamiris!', auto_dias: '7' }), { keyword: 'TAMIRIS', message: A.DEFAULT_MESSAGE, reply: null, days: 7 });
+    assert.deepEqual(A.readForm({ auto_on: '1', auto_palavra: 'tamiris!', auto_dias: '7' }), { keyword: 'TAMIRIS', triggers: [], action: 'dm', message: A.DEFAULT_MESSAGE, before: A.DEFAULT_BEFORE, replies: [], days: 7 });
   });
 
   it('links da automação (Social > Automações) e o aviso de comentários em Integrações', async () => {
@@ -92,11 +92,11 @@ describe('Automação de comentário → direct ao publicar (Outstand)', () => {
     const [pub] = await q('SELECT * FROM episode_publications WHERE clip_id = $1 ORDER BY id DESC LIMIT 1', [clip.id]);
     assert.equal(pub.options.ctas.instagram, 'Comente TAMIRIS e receba no direct o link do episódio completo.'); assert.equal(pub.options.ctas.tiktok, 'Segue o Pulso.');
     const [rule] = await q('SELECT * FROM social_rules WHERE publication_id = $1', [pub.id]);
-    assert.deepEqual(rule.keywords, ['TAMIRIS']); assert.equal(rule.scope, 'publicacao'); assert.equal(rule.provider, 'outstand'); assert.equal(rule.active, true);
+    assert.equal(rule.keywords[0], 'TAMIRIS'); assert.ok(rule.keywords.includes('TAMIRES'), 'a grafia parecida do nome entra junto'); assert.equal(rule.scope, 'publicacao'); assert.equal(rule.provider, 'outstand'); assert.equal(rule.active, true);
     assert.ok(new Date(rule.expires_at) > new Date(Date.now() + 29 * 86400_000));
     // o post saiu pela Outstand
     await q("UPDATE episode_publications SET status = 'publicado', results = $2 WHERE id = $1", [pub.id, JSON.stringify([{ platform: 'instagram', ok: true, provider: 'outstand', ref: 'op9', post_id: '17890', url: 'https://www.instagram.com/reel/x/' }, { platform: 'tiktok', ok: true, provider: 'outstand', ref: 'op9' }])]);
-    assert.match((await as.gestao.get(`/social/publicacoes/${pub.id}`)).text, /Quem comentar <span class="mono">TAMIRIS<\/span> recebe o link no direct/);
+    assert.match((await as.gestao.get(`/social/publicacoes/${pub.id}`)).text, /Quem comentar <span class="mono">TAMIRIS, [^<]*<\/span> recebe o link no direct/);
   });
 
   it('comentário com a palavra: um aviso por comentário e a resposta no direct com o link do episódio e da comunidade', async () => {

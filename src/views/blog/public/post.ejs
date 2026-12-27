@@ -1,17 +1,19 @@
 <%- include('_top') %>
+<% var topic = TOPICS[post.topic]; %>
 <article class="art">
-  <p class="meta num"><% if (post.kicker) { %><b><%= post.kicker %></b><% } %><span><%= LINES[post.line] %></span></p>
+  <nav class="crumbs" aria-label="Onde você está"><ol><li><a href="<%= base %>/">Início</a></li><li><% if (topic) { %><a href="<%= base %>/temas/<%= post.topic %>"><%= topic.label %></a><% } else { %><a href="<%= base + VIEWS[post.line].path %>"><%= LINES[post.line] %></a><% } %></li></ol></nav>
   <h1><%= post.title %></h1>
   <% if (post.deck) { %><p class="deck"><%= post.deck %></p><% } %>
-  <div class="by"><p><b>Redação pulso.news</b><span class="num">Publicada em <time datetime="<%= new Date(post.published_at || post.publish_at || Date.now()).toISOString() %>"><%= day(post.published_at || post.publish_at || Date.now()) %></time> · <%= minutes(post) %> min de leitura</span></p><button class="b line" type="button" data-copy="<%= url %>" hidden><%- icon('copy', 18) %><span aria-live="polite">Copiar link</span></button></div>
+  <div class="by"><p><b><% if (author) { %>Por <a href="<%= base %>/equipe/<%= author.slug %>" rel="author"><%= author.name %></a><% } else { %><a href="<%= base %>/equipe">Redação pulso.news</a><% } %></b><% if (reviewer) { %><span class="rev">Revisada por <a href="<%= base %>/equipe/<%= reviewer.slug %>"><%= reviewer.name %></a></span><% } %><span class="num">Publicada em <time datetime="<%= new Date(post.published_at || post.publish_at || Date.now()).toISOString() %>"><%= day(post.published_at || post.publish_at || Date.now()) %></time><% if (post.corrected_at) { %> · atualizada em <time datetime="<%= new Date(post.corrected_at).toISOString() %>"><%= day(post.corrected_at) %></time><% } %> · <%= minutes(post) %> min de leitura</span></p><button class="b line" type="button" data-copy="<%= url %>" hidden><%- icon('copy', 18) %><span aria-live="polite">Copiar link</span></button></div>
   <% if (post.image_key) { %><figure><img class="foto" src="<%= preview ? '/blog/' + post.id + '/foto' : '/foto/' + post.id %>" alt="<%= post.image_alt || '' %>" width="1200" height="800" fetchpriority="high"><% if (post.image_credit) { %><figcaption><%= post.image_credit %><% if (photo && photo.source_url) { %> · <a href="<%= photo.source_url %>" rel="noopener nofollow">original</a><% if (photo.license_url) { %> · <a href="<%= photo.license_url %>" rel="license noopener nofollow">licença</a><% } %><% } %></figcaption><% } %></figure><% } %>
   <div class="body">
     <%- bodyHtml %>
-    <% if (practice.length) { %><h2>O que muda na prática</h2><ul><% practice.forEach(function (l) { %><li><%= l %></li><% }) %></ul><% } %>
+    <% if (practice.length) { %><h2>O que muda na prática</h2><ul><% practice.forEach(function (l) { %><li><%- l %></li><% }) %></ul><% } %>
     <% if (post.source) { %><p class="src">Fonte: <% if (sourceUrl) { %><a href="<%= sourceUrl %>" rel="noopener"><%= post.source %> <%- icon('arrow-up-right', 16) %></a><% } else { %><%= post.source %><% } %><% if (post.news_at) { %><span class="num"> · notícia de <%= day(post.news_at) %></span><% } %></p><% } %>
     <% if (post.corrected_at) { %><p class="note">Atualizada em <%= day(post.corrected_at) %>.<%= post.correction_note ? ' ' + post.correction_note : '' %></p><% } %>
-    <% if (post.news_id) { %><p class="note">Texto feito com apoio de inteligência artificial e revisado pela equipe do Pulso.</p><% } %>
+    <% if (post.news_id) { %><p class="note">Texto feito com apoio de inteligência artificial e revisado pela equipe do Pulso. <a href="<%= base %>/politica-editorial">Como trabalhamos</a></p><% } %>
   </div>
 </article>
+<%- include('_fav') %>
 <% if (more.length) { %><section class="mais" aria-labelledby="h-mais"><h2 id="h-mais">Leia também</h2><% more.forEach(function (n) { %><%- include('_row', { n: n }) %><% }) %></section><% } %>
 <%- include('_foot') %>

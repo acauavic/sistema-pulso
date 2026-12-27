@@ -27,7 +27,7 @@
 <% if (!items.length && !storyPosts.length) { %>
 <div class="empty card"><%- include('../partials/signal') %><p><strong>Nada para postar aqui.</strong></p><p class="muted small"><%= emptyText[tipo] %></p><% if (tipo !== 'video') { %><p><a class="btn sm" href="/conteudo?pedir=<%= tipo === 'imagem' ? 'post' : tipo %>"><%- icon('plus', 14) %> Pedir ao editor</a></p><% } %></div>
 <% } else { %>
-<form method="post" action="/social/publicar" class="stack-lg" data-compose data-busy="Enviando…" data-publish="<%= live ? 'live' : 'test' %>">
+<form method="post" action="/social/publicar" class="stack-lg compose" data-compose data-busy="Enviando…" data-publish="<%= live ? 'live' : 'test' %>">
   <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tipo" value="<%= tipo %>">
   <section>
     <p class="small muted"><%= showUsed ? 'Mostrando também o que já saiu (marcado). Postar de novo é possível, mas confira se faz sentido.' : 'Só aparece o que ainda não foi publicado nem agendado. Os sugeridos vêm primeiro: do episódio que foi ao ar mais recentemente.' %> Escolha <%= tipo === 'carrossel' ? 'um carrossel' : 'um item' %>.</p>
@@ -37,9 +37,10 @@
       var foldTxt = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
     %>
     <div class="pick-chosen" data-pick-chosen hidden>
-      <img alt="" data-pick-chosen-img hidden><span class="pick-chosen-txt"><span class="kicker m-0" data-pick-chosen-ep></span><strong data-pick-chosen-title></strong></span>
+      <span class="pick-chosen-txt"><span class="kicker m-0" data-pick-chosen-ep></span><strong data-pick-chosen-title></strong></span>
       <button class="btn sm" type="button" data-pick-change><%- icon('refresh-cw', 14) %> Trocar</button>
     </div>
+    <div class="pick-preview" data-pick-preview aria-live="polite" hidden></div>
     <div class="pick-tools" data-pick-tools>
       <input type="search" placeholder="Buscar pelo título, convidado ou EP" aria-label="Buscar <%= tipo === 'video' ? 'corte' : 'item' %>" data-pick-search autocomplete="off">
       <% if (eps.length > 1) { %><select aria-label="Filtrar por episódio" data-pick-ep data-search><option value="">Todos os episódios</option><% eps.forEach(function (e) { %><option value="<%= e.id %>"><%= e.label %></option><% }) %></select><% } %>
@@ -49,7 +50,7 @@
       <% if (tipo === 'video') { clips.forEach(function (c) { %>
       <label class="pick <%= c.pub ? 'used' : '' %>" data-pick data-ep="<%= c.episode_id || '' %>" data-short="<%= shortLabel(c, c.duration_ms ? dur(c.duration_ms) : '') %>" data-find="<%= foldTxt([c.post_title, c.title, epLabel(c), c.guest_name].join(' ')) %>">
         <input type="radio" name="clip_id" value="<%= c.id %>" data-episode="<%= c.episode_id || '' %>" required <%= String(pick) === String(c.id) ? 'checked' : '' %> data-title="<%= c.post_title || c.title %>" data-caption="<%= c.caption || '' %>" data-ctas="<%= JSON.stringify(c.ctas || {}) %>" data-cover="<%= c.cover_id || '' %>" data-clip="<%= c.id %>"<% if (c.trial) { %> data-trial="1"<% } %>>
-        <% if (c.cover_id) { %><img src="/capas/<%= c.cover_id %>/imagem?w=640" alt="" loading="lazy"><% } else { %><span class="ph"><%- icon('film', 20) %></span><% } %>
+        <% if (c.cover_id) { %><img class="is-<%= shapeOf(c.width, c.height) || 'em-pe' %>" src="/capas/<%= c.cover_id %>/imagem?w=640" alt="" loading="lazy"><% } else { %><span class="ph is-<%= shapeOf(c.width, c.height) || 'em-pe' %>"><%- icon('film', 20) %></span><% } %>
         <strong><%= c.post_title || c.title %></strong>
         <span class="small muted"><%= c.request_id && !c.episode_id ? 'Avulso · ' + (requestKinds[c.request_kind] ? requestKinds[c.request_kind].label : 'pedido') : epLabel(c) %><%= c.duration_ms ? ' · ' + dur(c.duration_ms) : '' %></span>
         <span class="row small"><%- usedChip(c) %><% if (c.tested && !c.pub) { %><span class="badge b-gray">só testado</span><% } %></span>
@@ -57,7 +58,7 @@
       <% }); } else if (tipo === 'carrossel') { images.carousels.forEach(function (g) { %>
       <label class="pick <%= g.pub ? 'used' : '' %>" data-pick data-ep="<%= g.episode_id || (g.slides[0] && g.slides[0].episode_id) || '' %>" data-find="<%= foldTxt([g.label, epLabel(g)].join(' ')) %>">
         <input type="radio" name="cover_ids" value="<%= g.slides.map(function (s) { return s.id; }).join(',') %>" data-episode="<%= g.episode_id || (g.slides[0] && g.slides[0].episode_id) || '' %>" required <%= String(pick) === g.slides.map(function (s) { return s.id; }).join(',') ? 'checked' : '' %> data-title="<%= g.label || 'Carrossel' %>"<% if (g.caption) { %> data-caption="<%= g.caption %>"<% } %> data-cover="<%= g.slides[0] && g.slides[0].kind !== 'entrega' ? g.slides[0].id : '' %>">
-        <span class="slides"><% g.slides.slice(0, 3).forEach(function (s) { %><img src="/capas/<%= s.id %>/imagem?w=640" alt="" loading="lazy"><% }) %></span>
+        <span class="slides"><% g.slides.slice(0, 4).forEach(function (s, i) { %><img class="is-<%= shapeOf(g.slides[0].width, g.slides[0].height) || 'retrato' %>" src="/capas/<%= s.id %>/imagem?w=<%= i ? 160 : 640 %>" alt="" loading="lazy"><% }) %></span>
         <strong><%= g.label || 'Carrossel' %></strong>
         <span class="small muted"><%= epLabel(g) %> · <span class="mono"><%= g.slides.length %></span> slides</span>
         <span class="row small"><%- usedChip(g) %></span>
@@ -65,7 +66,7 @@
       <% }); } else { items.forEach(function (c) { %>
       <label class="pick <%= c.pub ? 'used' : '' %>" data-pick data-ep="<%= c.episode_id || '' %>" data-find="<%= foldTxt([c.label, epLabel(c)].join(' ')) %>">
         <input type="radio" name="cover_ids" value="<%= c.id %>" data-episode="<%= c.episode_id || '' %>" required <%= String(pick) === String(c.id) ? 'checked' : '' %> data-title="<%= c.label || (tipo === 'story' ? 'Story' : 'Post') %>"<% if (c.caption) { %> data-caption="<%= c.caption %>"<% } %> data-cover="<%= c.kind !== 'entrega' ? c.id : '' %>">
-        <img class="<%= tipo === 'imagem' ? 'sq' : '' %>" src="/capas/<%= c.id %>/imagem?w=640" alt="" loading="lazy">
+        <img class="is-<%= shapeOf(c.width, c.height) || (tipo === 'imagem' ? 'retrato' : 'em-pe') %>" src="/capas/<%= c.id %>/imagem?w=640" alt="" loading="lazy">
         <strong><%= c.label || (c.kind === 'post_quote' ? 'Frase' : c.kind === 'post_split' ? 'Tela dividida' : tipo === 'story' ? 'Story' : 'Post') %></strong>
         <span class="small muted"><%= epLabel(c) %></span>
         <span class="row small"><%- usedChip(c) %></span>
@@ -82,7 +83,7 @@
         <% storyPosts.forEach(function (c) { %>
         <label class="pick">
           <input type="radio" name="cover_ids" value="<%= c.id %>" data-episode="<%= c.episode_id || '' %>" required <%= String(pick) === String(c.id) ? 'checked' : '' %> data-title="<%= c.label || 'Story' %>" data-cover="<%= c.kind !== 'entrega' ? c.id : '' %>">
-          <img class="sq" src="/capas/<%= c.id %>/imagem?w=640" alt="" loading="lazy">
+          <img class="is-<%= shapeOf(c.width, c.height) || 'retrato' %>" src="/capas/<%= c.id %>/imagem?w=640" alt="" loading="lazy">
           <strong><%= c.label || (c.kind === 'post_split' ? 'Tela dividida' : 'Frase') %></strong>
           <span class="small muted"><%= epLabel(c) %></span>
         </label>
@@ -127,6 +128,7 @@
   <% } %>
 </form>
 <% } %>
+<script src="/static/previa.js?v=<%= assetV %>" defer></script>
 <script src="/static/social.js?v=<%= assetV %>" defer></script>
 <script src="/static/autocta.js?v=<%= assetV %>" defer></script>
 <script src="/static/publicar.js?v=<%= assetV %>" defer></script>

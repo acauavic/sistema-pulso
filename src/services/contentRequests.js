@@ -118,7 +118,7 @@ async function deliveries(r) {
   const id = typeof r === 'object' ? r.id : r;
   const all = typeof r === 'object' && KINDS[r.kind]?.continuous && r.episode_id;
   const [videos, images] = await Promise.all([
-    db.query(`SELECT id, title, status, error, duration_ms, width, height, cover_id, episode_id, created_at FROM episode_clips
+    db.query(`SELECT id, title, post_title, status, storage_key, version, error, duration_ms, width, height, cover_id, cover_alt_id, episode_id, created_at FROM episode_clips
                WHERE request_id = $1 ${all ? 'OR (episode_id = $2 AND request_id IS NULL)' : ''} ORDER BY id`, all ? [id, r.episode_id] : [id]),
     db.query('SELECT id, width, height, position, size_bytes, updated_at FROM episode_covers WHERE request_id = $1 ORDER BY position, id', [id]),
   ]);

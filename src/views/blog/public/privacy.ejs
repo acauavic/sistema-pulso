@@ -1,0 +1,16 @@
+<%- include('_top') %>
+<article class="art">
+  <h1>Privacidade</h1>
+  <p class="deck">Ler o pulso.news não pede cadastro. O blog não usa cookies, pixel nem anúncios.</p>
+  <div class="body">
+    <h2>O que é registrado</h2>
+    <p>Como todo site, o servidor registra dados técnicos de cada acesso, como endereço IP, data, página pedida e navegador, para segurança e para corrigir falhas. O acesso passa pela rede da Cloudflare, que protege o site. O que você escreve na busca vai no endereço da página de resultados e fica só nesses registros.</p>
+    <h2>Links para outros sites</h2>
+    <p>As matérias levam a páginas de outros endereços, como a fonte da notícia, o YouTube e o Google. Lá, vale a política de cada um.</p>
+    <h2>Se você escrever para a gente</h2>
+    <p>Usamos o seu e-mail e a sua mensagem só para responder.</p>
+    <h2>Seus direitos</h2>
+    <p>Pela Lei Geral de Proteção de Dados, você pode pedir acesso, correção ou exclusão dos seus dados. A responsável é a <%= OWNER.name %>, CNPJ <%= OWNER.cnpj %>.<% if (contact) { %> Escreva para <a href="mailto:<%= contact %>?subject=Meus%20dados%20no%20pulso.news"><%= contact %></a>.<% } %> A política completa do Pulso está em <a href="https://podcastpulso.com/politica-de-privacidade">podcastpulso.com</a>.</p>
+  </div>
+</article>
+<%- include('_foot') %>

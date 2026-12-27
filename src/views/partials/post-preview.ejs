@@ -1,0 +1,13 @@
+<%# Prévia do conteúdo na moldura dele (services/postPreview.js). locals: pv, pvId (id do <video>, opcional). Carrossel: public/previa.js; sem JS, a tira rola. %>
+<% if (pv) { %><div class="pv is-<%= pv.shape %>"<%- pv.media === 'carrossel' ? ' data-pv-carousel' : '' %>>
+<% if (pv.media === 'video') { %>
+  <% if (pv.src) { %><%- include('video-poster', { src: pv.src, id: typeof pvId !== 'undefined' ? pvId : 'pv-video-' + pv.id, poster: pv.poster, duration: pv.duration, shape: pv.shape, label: pv.label }) %><% } else if (pv.poster) { %><img class="pv-img" src="<%= pv.poster %>" alt="Capa do vídeo"><% } else { %><span class="poster-empty pv-none"><%- icon('film', 28) %></span><% } %>
+<% } else if (pv.media === 'carrossel') { %>
+  <ol class="pv-track" data-pv-track tabindex="0" aria-label="Slides do carrossel"><% pv.slides.forEach(function (s, i) { %><li><img src="<%= s.src %>" alt="<%= s.alt %>"<% if (s.width) { %> width="<%= s.width %>" height="<%= s.height %>"<% } %><%- i > 1 ? ' loading="lazy"' : '' %> decoding="async"></li><% }) %></ol>
+  <div class="pv-bar"><button class="icon-btn" type="button" data-pv-go="-1" disabled aria-label="Slide anterior"><%- icon('chevron-left', 18) %></button><span class="mono small" data-pv-pos aria-live="polite">1 de <%= pv.slides.length %></span><button class="icon-btn" type="button" data-pv-go="1" aria-label="Próximo slide"><%- icon('chevron-right', 18) %></button><a class="small push-right" href="<%= pv.slides[0].full %>" target="_blank" rel="noopener" data-pv-full>abrir inteiro</a></div>
+  <div class="pv-thumbs"><% pv.slides.forEach(function (s, i) { %><button type="button" data-pv-at="<%= i %>" data-full="<%= s.full %>"<%- i ? '' : ' aria-current="true"' %> aria-label="Ir ao slide <%= i + 1 %>"><img src="<%= s.thumb %>" alt="" loading="lazy" decoding="async"></button><% }) %></div>
+  <% if (pv.uneven.length) { %><p class="notice small m-0"><%= pv.uneven.length === 1 ? 'O slide ' + pv.uneven[0] + ' tem' : 'Os slides ' + pv.uneven.join(', ') + ' têm' %> outra proporção. O Instagram corta todos no formato do primeiro.</p><% } %>
+<% } else { var s = pv.slides[0]; %>
+  <a class="pv-one" href="<%= s.full %>" target="_blank" rel="noopener" title="Abrir a imagem inteira"><img class="pv-img" src="<%= s.src %>" alt="<%= s.alt %>"<% if (s.width) { %> width="<%= s.width %>" height="<%= s.height %>"<% } %>></a>
+<% } %>
+</div><% } %>

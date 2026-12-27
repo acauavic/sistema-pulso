@@ -102,7 +102,8 @@ async function search(q, { where = 'blog' } = {}) {
     if (cache.size > 200) cache.delete(cache.keys().next().value);
     cache.set(key, hit);
   }
-  return hit.list.filter((r) => okFor(r.license, where)).slice(0, 24).map((r) => ({ token: sign(r), title: r.title, credit: creditOf({ ...r, kind: 'banco', license_label: r.label }), license: r.label, licenseUrl: r.licenseUrl, page: r.page, w: r.w, h: r.h }));
+  return hit.list.filter((r) => okFor(r.license, where) && (where !== 'blog' || r.w >= 1200)) // o Google pede 1200 px de largura
+   .slice(0, 24).map((r) => ({ token: sign(r), title: r.title, credit: creditOf({ ...r, kind: 'banco', license_label: r.label }), license: r.label, licenseUrl: r.licenseUrl, page: r.page, w: r.w, h: r.h }));
 }
 
 const mac = (s) => crypto.createHmac('sha256', String(config.sessionSecret)).update(`imagem:${s}`).digest('base64url').slice(0, 32);

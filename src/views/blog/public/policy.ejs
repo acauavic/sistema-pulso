@@ -1,0 +1,20 @@
+<%- include('_top') %>
+<article class="art">
+  <h1>Política editorial</h1>
+  <p class="deck">Como o pulso.news escolhe, escreve, confere e corrige as notícias.</p>
+  <div class="body">
+    <h2>O que vira notícia</h2>
+    <p>Publicamos o que muda algo para pacientes, profissionais ou empresas da saúde: dinheiro, regra, tratamento, trabalho ou tecnologia. Notícia sem efeito claro fica de fora.</p>
+    <h2>Fontes</h2>
+    <p>A fonte da notícia aparece com nome e link no fim do texto. Damos preferência a quem apurou primeiro: órgãos públicos, conselhos, tribunais, revistas científicas e veículos de imprensa. O que é opinião ou acusação aparece com o nome de quem disse.</p>
+    <h2>Uso de inteligência artificial</h2>
+    <p>Usamos inteligência artificial para encontrar notícias, escrever a primeira versão do texto e, às vezes, criar a imagem. Uma pessoa da equipe lê e confere cada matéria antes de publicar. Imagem feita com inteligência artificial leva essa informação no crédito.</p>
+    <h2>Notícias de saúde</h2>
+    <p>Contamos o que foi decidido, medido ou anunciado, e por quem. Não indicamos tratamento, remédio nem dose. Quando uma pessoa com formação na área revisa o texto, o nome dela aparece no alto da matéria.</p>
+    <h2 id="correcoes">Correções</h2>
+    <p>Erro se corrige no próprio texto. A data da atualização aparece no alto e no fim da matéria, com o que mudou.<% if (contact) { %> Achou um erro? Escreva para <a href="mailto:<%= contact %>?subject=Corre%C3%A7%C3%A3o%20no%20pulso.news"><%= contact %></a>.<% } %></p>
+    <h2>Publicidade</h2>
+    <p>Quem anuncia ou patrocina o Pulso não escolhe o que o pulso.news publica. Conteúdo pago é identificado como tal.</p>
+  </div>
+</article>
+<%- include('_foot') %>

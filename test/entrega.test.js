@@ -279,7 +279,7 @@ describe('entrega garantida: arquivo conferido antes, nova tentativa na hora cer
     assert.equal((await publishing.create(args)).id, a.id, 'e logo depois também');
     assert.notEqual((await publishing.create({ ...args, title: 'Outro título' })).id, a.id, 'pedido diferente é outra publicação');
     const page = (await as.gestao.get('/social/novo')).text;
-    assert.match(page, /action="\/social\/publicar" class="stack-lg" data-compose data-busy="Enviando…"/, 'o botão mostra o andamento e trava o formulário');
+    assert.match(page, /action="\/social\/publicar" class="stack-lg compose" data-compose data-busy="Enviando…"/, 'o botão mostra o andamento e trava o formulário');
   });
 
   it('o link que chega depois (TikTok) é buscado de novo nas horas seguintes', async () => {

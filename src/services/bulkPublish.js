@@ -113,7 +113,7 @@ async function schedule(items, { platforms, trialMode = 'auto', userId, review =
         episodeId: c.episode_id, clipId: c.id, platforms: nets, title: c.post_title || c.title, description: c.caption || '', scheduledAt: it.at, userId, review,
         instagram: trial ? { collaborators: [], tags: [], trial: trialMode } : null, ctas: prep.ctas,
       });
-      const rule = auto && nets.includes('instagram') ? await automation.attach(pub, auto, { keyword: prep.keyword, userId }) : null;
+      const rule = auto && nets.includes('instagram') ? await automation.attach(pub, auto, { keyword: prep.keyword, keywords: prep.keywords, userId }) : null;
       created.push({ clip: c, pub, trial, keyword: rule ? prep.keyword : null });
     } catch (err) { failed.push({ clipId: c.id, title: c.post_title || c.title, why: err.message }); }
   }
@@ -125,7 +125,7 @@ async function schedule(items, { platforms, trialMode = 'auto', userId, review =
 // uma semana de um convidado só), os mais recentes primeiro e, dentro de cada episódio, os cortes com capa antes. A pessoa confere
 // e agenda com um clique (a mesma página de "Publicar em massa"). As escolhas ficam guardadas em app_settings 'piloto_semana'.
 const PILOT_KEY = 'piloto_semana';
-const PILOT_DEFAULTS = { platforms: ['instagram', 'tiktok', 'youtube'], perDay: 3, from: '08:00', to: '22:00', trialPerDay: 0, trialMode: 'auto', auto: false, autoWord: '', autoMessage: '', autoDays: 30 };
+const PILOT_DEFAULTS = { platforms: ['instagram', 'tiktok', 'youtube'], perDay: 3, from: '08:00', to: '22:00', trialPerDay: 0, trialMode: 'auto', auto: false, autoWord: '', autoTriggers: [], autoAction: 'dm', autoReplies: [], autoMessage: '', autoBefore: '', autoDays: 30 };
 async function pilotSettings() {
   let v = {};
   try { v = JSON.parse((await require('./settings').get(PILOT_KEY)) || '{}'); } catch { v = {}; }
@@ -138,7 +138,7 @@ async function savePilot(body) {
   if (opts.error) return { error: opts.error };
   if (!platforms.length) return { error: 'Escolha pelo menos uma rede.' };
   const v = { platforms, perDay: opts.perDay, from: hhmm(opts.from), to: hhmm(opts.to), trialPerDay: opts.trialPerDay, trialMode: opts.trialMode,
-    auto: String(body.auto_on || '') === '1', autoWord: require('./commentAutomation').cleanKeyword(body.auto_palavra), autoMessage: String(body.auto_mensagem || '').replace(/\r/g, '').trim().slice(0, 1000), autoDays: [7, 30, 90].includes(Number(body.auto_dias)) ? Number(body.auto_dias) : 30 };
+    auto: String(body.auto_on || '') === '1', autoWord: require('./commentAutomation').cleanKeyword(body.auto_palavra), autoTriggers: require('./commentAutomation').cleanTriggers(body.auto_gatilhos), autoAction: ['dm', 'ambos', 'resposta'].includes(body.auto_acao) ? body.auto_acao : 'dm', autoReplies: require('./commentAutomation').cleanReplies(body.auto_respostas), autoMessage: String(body.auto_mensagem || '').replace(/\r/g, '').trim().slice(0, 1000), autoBefore: String(body.auto_antes || '').replace(/\r/g, '').trim().slice(0, 1000), autoDays: [7, 30, 90].includes(Number(body.auto_dias)) ? Number(body.auto_dias) : 30 };
   await require('./settings').set(PILOT_KEY, JSON.stringify(v));
   return { settings: v };
 }

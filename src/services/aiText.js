@@ -137,4 +137,36 @@ async function suggest({ field, coverKind = null, current = '', shortcut = null,
   return { opcoes: ranked.slice(0, 3).map((x) => x.t) };
 }
 
-module.exports = { FIELDS, COVER_FIELD, SHORTCUTS, EXCEPT, shortcutsFor, suggest, tidyOption };
+// Variações da resposta pública da automação ("Te mandei no direct"): curtas, naturais e verdadeiras antes e depois da estreia (não
+// dizem o que foi na mensagem, só onde ela está). direct = false quando a automação só responde no comentário.
+const REPLY_MAX = 110;
+async function replies({ clipId = null, episodeId = null, direct = true, current = [] }) {
+  const off = await ai.whyOff('sugerir_texto');
+  if (off) return { error: off, status: 503 };
+  const ctx = await context({ episodeId, clipId });
+  const parts = [{ text: [
+    fin.MARCA, '',
+    direct ? 'Uma pessoa comentou a palavra pedida num post do Instagram e o Pulso já mandou uma mensagem no direct dela. Escreva a resposta pública a esse comentário, que avisa que a mensagem está no direct.'
+      : 'Uma pessoa comentou a palavra pedida num post do Instagram. Escreva a resposta pública a esse comentário, agradecendo o interesse pelo assunto. Ela NÃO recebe direct: não prometa mensagem, link nem retorno.',
+    ctx.clip ? `Assunto do post: ${ctx.clip.post_title || ctx.clip.title}` : '', ctx.guest ? `Convidado: ${ctx.guest.name}` : '',
+    '', 'Regras: uma frase curta (de 3 a 14 palavras), em português do Brasil falado, como uma pessoa da equipe escreveria. Sem emoji, sem link, sem hashtag, sem @, sem "!!!", sem nome próprio de quem comentou.',
+    direct ? 'Não diga o que há na mensagem (link, episódio), só que ela está no direct. Em uma ou duas delas, lembre de olhar a aba Solicitações, onde a mensagem de quem ainda não segue costuma cair.' : '',
+    'As respostas aparecem uma embaixo da outra no mesmo post: cada uma precisa começar de um jeito e ter um ritmo diferente.',
+    current.length ? `Já existem estas (não repita nem parafraseie): ${current.join(' | ')}` : '', 'Devolva 8 em "opcoes".',
+  ].filter((x) => x !== '').join('\n') }];
+  let data;
+  try { ({ data } = await ai.generateJson({ feature: 'sugerir_texto', parts, schema: SCHEMA, temperature: 0.95, timeoutMs: 45_000, attempts: 2 })); } catch (err) {
+    console.error('[ia-texto] respostas:', err.message);
+    return { error: ai.friendlyError(err), status: 502 };
+  }
+  const seen = new Set(current.map((c) => c.toLowerCase())); const out = [];
+  for (const o of data?.opcoes || []) {
+    const t = L.tidy(fin.stripEmoji(String(o || ''))).replace(/\s*\n+\s*/g, ' ').replace(/!{2,}/g, '!').replace(/^["“'\s]+|["”'\s]+$/g, '');
+    if (!t || t.length > REPLY_MAX || /https?:|www\.|[@#{}]/i.test(t) || seen.has(t.toLowerCase())) continue;
+    if (!direct && /direct|mensagem|\blink\b/i.test(t)) continue; // prometeria o que não vai
+    seen.add(t.toLowerCase()); out.push(t);
+  }
+  return out.length ? { respostas: out.slice(0, 6) } : { error: 'A IA não trouxe variações novas. Tente de novo.', status: 502 };
+}
+
+module.exports = { replies, FIELDS, COVER_FIELD, SHORTCUTS, EXCEPT, shortcutsFor, suggest, tidyOption };

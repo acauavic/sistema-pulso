@@ -306,7 +306,7 @@ async function runCommentRule(rule) {
       try {
         let simulated = !config.uploadPost.live;
         if (rule.action === 'dm' || rule.action === 'ambos') { const r = await up.privateReply({ commentId: c.id, message: rule.message, buttons: rule.buttons }); simulated = simulated || r.simulated; replies.push(`DM: ${rule.message}`); }
-        if (rule.action === 'resposta' || rule.action === 'ambos') { const txt = rule.reply_text || rule.message; const r = await up.replyComment({ platform: rule.platform, commentId: c.id, message: txt }); simulated = simulated || r.simulated; replies.push(`Resposta: ${txt}`); }
+        if (rule.action === 'resposta' || rule.action === 'ambos') { const txt = await require('./commentAutomation').pickReply(rule) || rule.message; const r = await up.replyComment({ platform: rule.platform, commentId: c.id, message: txt }); simulated = simulated || r.simulated; replies.push(`Resposta: ${txt}`); }
         await record(rule, item, simulated ? 'simulado' : 'enviado', replies.join(' · '));
         handled += 1;
       } catch (err) { await record(rule, item, 'erro', replies.join(' · ') || null, err.message); }

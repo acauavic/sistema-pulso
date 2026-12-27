@@ -204,9 +204,11 @@ router.post('/conteudo/em-massa/publicar/previa', requirePerm('episodes.read'), 
   const days = [...new Set(rows.map((r) => fmt.formatDateTime(r.at).slice(0, 5)))];
   const auto = platforms.includes('instagram') ? require('../services/commentAutomation').readForm(req.body) : null;
   const automation = require('../services/commentAutomation');
+  const autoDefaults = automation.formValues(await automation.formDefaults({}), auto);
   res.render('content/bulk-publish', {
+    autoDefaults,
     netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
-    title: 'Publicar em massa', rows, skipped, platforms, opts, days, auto, keywordOf: (c) => (auto ? auto.keyword || automation.keywordFor(c.guest_name || 'Episódio') : null), labelOf: (p) => up.PLATFORMS[p]?.clipLabel || up.PLATFORMS[p]?.label || p,
+    title: 'Publicar em massa', rows, skipped, platforms, opts, days, auto, keywordOf: (c) => automation.keywordFor(c.guest_name || 'Episódio'), labelOf: (p) => up.PLATFORMS[p]?.clipLabel || up.PLATFORMS[p]?.label || p,
     review: !directIn(req.user, ok), episodio: isIntId(req.body.episodio) ? req.body.episodio : '', hhmm: bulk.hhmm,
   });
 }));
@@ -251,12 +253,12 @@ router.get('/conteudo/semana', requirePerm('episodes.read'), wrap(async (req, re
   const days = [...new Set(rows.map((r) => fmt.formatDateTime(r.at).slice(0, 5)))];
   const automation = require('../services/commentAutomation');
   const defaults = await automation.formDefaults({});
-  const auto = st.auto && st.platforms.includes('instagram') ? automation.readForm({ auto_on: '1', auto_palavra: st.autoWord || '', auto_mensagem: st.autoMessage || defaults.message, auto_dias: String(st.autoDays) }) : null;
+  const auto = st.auto && st.platforms.includes('instagram') ? automation.readForm({ auto_on: '1', auto_palavra: st.autoWord || '', auto_mensagem: st.autoMessage || defaults.message, auto_antes: st.autoBefore || '', auto_dias: String(st.autoDays), auto_gatilhos: st.autoTriggers, auto_acao: st.autoAction, auto_respostas: st.autoReplies }) : null;
   res.render('content/bulk-publish', {
     netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
     title: 'Agenda da semana', week: true, pilot: st, weekEnd: bulk.addDays(opts.start, 6), uploadPost: up,
-    autoDefaults: { ...defaults, on: st.auto, keyword: st.autoWord || '', message: st.autoMessage || defaults.message, days: st.autoDays }, rows, skipped, platforms: st.platforms, opts, days, auto,
-    keywordOf: (c) => (auto ? auto.keyword || automation.keywordFor(c.guest_name || 'Episódio') : null),
+    autoDefaults: { ...defaults, on: st.auto, keyword: st.autoWord || '', triggers: st.autoTriggers, action: st.autoAction, replies: st.autoReplies, message: st.autoMessage || defaults.message, before: st.autoBefore || defaults.before, days: st.autoDays }, rows, skipped, platforms: st.platforms, opts, days, auto,
+    keywordOf: (c) => automation.keywordFor(c.guest_name || 'Episódio'),
     labelOf: (p) => up.PLATFORMS[p]?.clipLabel || up.PLATFORMS[p]?.label || p, review: !directIn(req.user, ok), episodio: '', hhmm: bulk.hhmm, openSettings: req.query.ajustar === '1',
   });
 }));

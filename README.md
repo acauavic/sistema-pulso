@@ -443,6 +443,9 @@ redes, a marca de Reel de teste e um mapa de horários (régua de 0h a 24h por d
 levam de volta à lista de onde a pessoa veio, com os filtros (lembrança na aba do navegador).
 **Agenda da semana** (`/conteudo/semana`, `bulkPublish.weekPicks`): a semana montada com os cortes prontos, um episódio de cada vez, para
 conferir e agendar; "Ajustar" guarda as escolhas (`app_settings.piloto_semana`) e a rotina `piloto-semana` avisa a equipe na segunda de manhã.
+**Automação ao agendar** (`src/services/commentAutomation.js`, migrações 128 e 129): no corte, no Novo post, no Publicar em massa e na Agenda
+da semana, a palavra do post, outros gatilhos (as grafias parecidas do nome do convidado entram sozinhas), o que fazer (direct, resposta no
+comentário ou os dois), a mensagem antes e depois da estreia e até 10 respostas alternadas, que a IA sugere (`POST /ia/respostas`).
 **Palavra no direct**: o webhook da Outstand também aceita `message.received`; a mensagem vira `social_inbox` e o trabalho `direct_recebido`
 responde na conversa (`POST /v1/conversations/{id}/messages`) quando há automação de Direct ativa com a palavra.
 
@@ -450,6 +453,7 @@ responde na conversa (`POST /v1/conversations/{id}/messages`) quando há automa�
 nada sai para as redes** (posts, edições, respostas e directs ficam como "simulado"; leituras — números, comentários, directs — são reais).
 
 - **Publicações**: tudo o que foi publicado, agendado, testado ou deu erro (vídeo, post, carrossel, story), com filtros. No detalhe: onde saiu, links, tentar de novo, cancelar agendamento e **editar**. Agendado: muda texto e horário aqui. Publicado: a edição vai para as redes que deixam (**YouTube, Facebook, LinkedIn, X**); **Instagram, TikTok e Threads não permitem editar pela API** e a tela avisa.
+- **Prévia no formato da peça** (revisão da entrega, corte, Novo post e publicação): `src/services/postPreview.js` + `partials/post-preview.ejs`; a moldura sai das medidas do arquivo.
 - **Novo post**: mostra **só o que ainda não foi usado** (publicação simulada ou com erro não "gasta" o conteúdo): cortes prontos, posts de imagem, carrosséis (slides na ordem) e stories (imagens verticais). Escolhe as redes conectadas, legenda e horário. Imagens vão por `/upload_photos` (story = `media_type=STORIES`, só Instagram).
 - **Ideias**: escolha um, vários ou todos os episódios com transcrição e o que quer (cortes, stories, carrosséis). O Gemini lê a conversa (com as marcas de tempo) e sugere título, gancho, trecho com início/fim e frase, slides e legenda. **Memória**: o pedido leva tudo o que já foi sugerido, cortado ou publicado do episódio e a resposta é filtrada (título igual ou parecido não entra). Ideia **aprovada vira tarefa** (corte vai para o editor do episódio); "Já fizemos" e "Descartar" saem da lista e continuam na memória. Vários episódios vão para a fila e avisam por notificação.
 - **Insights**: cada rede lida no provedor em que está conectada (o mesmo da publicação: hoje Instagram, Facebook, TikTok e Threads pela Outstand; YouTube e X pela Zernio). Resumo com seguidores e variação em 7 dias; aba por rede com os números de 30 dias, gráfico de seguidores por dia e os posts que mais renderam. Lidos no máximo uma vez por hora (o X pela Outstand, uma vez por dia, porque é cobrado) e guardados como a foto do dia. Código: `src/services/socialInsights.js`.
@@ -458,6 +462,10 @@ nada sai para as redes** (posts, edições, respostas e directs ficam como "simu
 - **Blog** (`/blog`, `src/routes/blog.js`, `src/services/blog.js`, módulo `blog`; hoje só o Pulso): cada notícia aprovada ganha uma matéria,
   escrita com o carrossel. Ela entra no ar quando o post sai, ou na data própria que a gestão marcar, e sempre depois que alguém da equipe confere e salva (número sem fonte e trecho copiado vêm avisados). A gestão publica sozinha
   e tira do ar. A página pública é `src/routes/blogPublic.js`.
+  **Google (2.42)**: título curto, descrição, tema, quem assina e quem revisou em cada matéria; links no texto (`[palavras](endereço)`); capa de
+  compartilhamento feita na hora, com contraste medido (`src/services/shareCard.js`); dados estruturados e mapa de notícias
+  (`src/services/blogSeo.js`, `/sitemap.xml` e `/news-sitemap.xml`); temas em `/temas/…`; equipe em `src/services/blogTeam.js` (pessoa nova = uma
+  entrada). O código do Search Console e o botão dos favoritos ficam em Blog > Google (permissão `social.publish`).
 - **Notícias** (`/social/noticias`, `src/routes/news.js`, `src/services/news.js`, módulo `noticias` do projeto; hoje só o Pulso):
   toda manhã (`NEWS_HOUR`, padrão 6h de Brasília; rotina `noticias`) a IA lê os feeds de mais de 50 fontes e os estudos novos do PubMed (`src/services/newsFeeds.js`) e busca na web (Gemini com a busca do Google; com `ANTHROPIC_API_KEY`, o Claude) em
   duas linhas: o que muda algo para o paciente, o profissional ou a empresa da saúde (até 8, dos últimos 3 dias) e o que afeta diretamente quem trabalha na saúde ou tem uma clínica (até 8, dos últimos 7 dias). Uma segunda leitura (`sift`) tira a genérica e grava quem é afetado (`news_items.affects`) (`LINES`; `news_items.line`, uma rodada por dia em `news_runs`; "Buscar de novo" refaz sem duplicar). Só entra link que veio do

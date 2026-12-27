@@ -10,7 +10,7 @@ const DEFAULTS = {
   lembrete_msg_d1: 'Oi, {primeiro_nome}! Está tudo certo para amanhã: gravação do Pulso Podcast às {hora}. Do nosso lado, estúdio e equipe prontos para te receber. Até amanhã.',
   lembrete_msg_dia: 'Bom dia, {primeiro_nome}! Hoje é dia de Pulso. Te esperamos às {hora}.\n\nEndereço: {endereco}\n\nQualquer coisa no caminho, é só chamar por aqui.',
   lembrete_msg_h3: 'Oi, {primeiro_nome}! Daqui a pouco, às {hora}, começamos a gravação. Está tudo certo por aí? Precisa de alguma coisa?',
-  plateia_whatsapp: '', plateia_meta_pixel: '', plateia_ga4: '', plateia_hero_key: '', plateia_studio_key: '',
+  plateia_whatsapp: '', plateia_meta_pixel: '', plateia_ga4: '', blog_google_codigo: '', blog_favoritos: 'false', plateia_hero_key: '', plateia_studio_key: '',
 };
 
 // Na mesma requisição, a mesma chave vai ao banco uma vez (uma página chegava a ler 18 ajustes um por um).

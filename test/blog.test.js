@@ -30,6 +30,7 @@ describe('blog pulso.news', () => {
   const raw = async (fields) => { const n = await item(fields); const p = await blog.request(n); return { n, p: await blog.write(p.id) }; };
   const written = async (fields) => { const { n, p } = await raw(fields); return { n, p: await blog.save(p, p, null) }; }; // conferida pela equipe
 
+  const graph = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
   before(async () => {
     await h.resetDb(); app = await h.startServer(); config.blogHost = HOST;
     for (const [k, role] of [['gestao', 'gestao'], ['prod', 'produtora'], ['editor', 'editor_video']]) { await h.createUser({ name: k, email: `${k}@t.com`, role }); as[k] = h.client(app.base); await as[k].login(`${k}@t.com`); }
@@ -153,8 +154,7 @@ describe('blog pulso.news', () => {
     await assert.rejects(() => blog.save(saved, { ...saved, body: '' }, null), /não podem ficar vazios/);
     const res = await pub(blog.pathOf(saved)); const html = await res.text();
     assert.equal(res.status, 200); assert.match(html, /Atualizada em .*Corrigido o título\./s); assert.ok(!html.includes('<b>"aspas"'));
-    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
-    assert.equal(ld['@type'], 'NewsArticle'); assert.match(ld.headline, /<\/script>/);
+    const ld = graph(html).find((x) => x['@type'] === 'NewsArticle'); assert.match(ld.headline, /<\/script>/);
     assert.ok(!(await (await pub('/feed.xml')).text()).includes('<b>'));
   });
 
@@ -192,5 +192,84 @@ describe('blog pulso.news', () => {
     await as.gestao.act(`/blog/${p.id}/tirar-do-ar`, {}, { from: `/blog/${p.id}` }); assert.equal((await blog.get(p.id)).status, 'fora');
     const other = await one("INSERT INTO blog_posts (project_id, slug, title) VALUES (2,'x','De outro projeto') RETURNING id");
     assert.equal((await as.gestao.get(`/blog/${other.id}`)).status, 404); assert.equal((await as.gestao.get('/blog/999999')).status, 404);
+  });
+
+  it('links no texto: só endereço de verdade, sempre escapado, e o do próprio blog abre no blog', () => {
+    const html = blog.bodyHtml('Veja [o <b>piso</b>](/2026/piso) e [a "regra"](https://www.gov.br/x?a=1&b=2).\n\n- [item](https://a.com.br/b)');
+    assert.equal(html, `<p>Veja <a href="${blog.base()}/2026/piso">o &lt;b&gt;piso&lt;/b&gt;</a> e <a href="https://www.gov.br/x?a=1&amp;b=2" rel="noopener">a &quot;regra&quot;</a>.</p><ul><li><a href="https://a.com.br/b" rel="noopener">item</a></li></ul>`);
+    assert.equal(blog.bodyHtml(`[a](${blog.base()}/temas/saude-mental)`), `<p><a href="${blog.base()}/temas/saude-mental">a</a></p>`, 'sem rel, é link interno');
+    for (const bad of ['[a](javascript:alert(1))', '[a](//evil.com)', '[a](data:text/html,x)', '[a](https://a.com" onclick="x)']) assert.ok(!/<a /.test(blog.bodyHtml(bad)), bad);
+    assert.equal(blog.words('um [dois três](https://a.com.br/quatro/cinco)'), 3, 'o endereço não conta como palavra');
+  });
+
+  it('a IA preenche título curto, descrição e tema; link fora da lista vira texto; fonte de segunda mão avisa', async () => {
+    const live = await written({ title: 'Para ligar' }); await blog.publish(await blog.get(live.p.id), null); const url = blog.pathOf(await blog.get(live.p.id));
+    answer = { ...good(), titulo_google: 'Teste de HPV no SUS começa em março', descricao_google: 'O exame chega a 1.200 cidades. '.repeat(12), tema: 'sus-e-saude-publica', fonte_original: 'The Guardian',
+      texto: `${good().texto}\n\nO assunto aparece em [outra matéria](${url}) e em [um site qualquer](https://inventado.com/x).` };
+    const { p } = await raw(); answer = null;
+    assert.equal(p.seo_title, 'Teste de HPV no SUS começa em março'); assert.ok(p.seo_desc.length <= 160 && p.seo_desc.endsWith('…')); assert.equal(p.topic, 'sus-e-saude-publica');
+    assert.ok(p.body.includes(`[outra matéria](${url})`)); assert.ok(!p.body.includes('inventado.com')); assert.match(p.body, /em um site qualquer\./); assert.match(p.review, /reproduzir The Guardian/);
+    answer = { ...good(), titulo_google: 'x'.repeat(80), tema: 'inventado' }; const odd = await raw(); answer = null;
+    assert.equal(odd.p.seo_title, null, 'título longo demais não é cortado: vale o da matéria'); assert.equal(odd.p.topic, null);
+  });
+
+  it('o Google recebe título curto, descrição própria, dados certos e a foto sem texto; as redes, a capa com título', async () => {
+    const { createCanvas } = require('@napi-rs/canvas'); const c = createCanvas(1600, 1000); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1600, 1000); const photo = c.toBuffer('image/jpeg');
+    const b2 = require('../src/services/b2'); const real = b2.getObject; let opened = 0; b2.getObject = async () => { opened += 1; return new Response(photo, { headers: { 'content-type': 'image/jpeg' } }); };
+    try {
+      const { p } = await written({ title: 'Completa' });
+      const saved = await blog.save(p, { ...p, seo_title: 'Título curto', seo_desc: 'Descrição para a busca.', topic: 'leis-e-regulacao', author: 'matheus-belo', reviewer: 'ane-karoline-ranzi' }, null);
+      await blog.setPhoto(saved, { key: `blog/teste-${Date.now()}.jpg`, credit: 'Foto: Ana', alt: 'Sala' });
+      assert.equal((await pub(`/compartilhar/${p.id}.jpg`)).status, 404, 'rascunho não mostra capa'); assert.equal((await pub(`/foto/${p.id}/16x9.jpg`)).status, 404);
+      const live = await blog.publish(await blog.get(p.id), null); const html = await (await pub(blog.pathOf(live))).text();
+      assert.match(html, /<title>Título curto<\/title>/); assert.match(html, /<meta name="description" content="Descrição para a busca\.">/); assert.match(html, /max-image-preview:large/); assert.equal((html.match(/<h1/g) || []).length, 1);
+      assert.match(html, /Por <a href="[^"]+\/equipe\/matheus-belo"/); assert.match(html, /Revisada por <a href="[^"]+\/equipe\/ane-karoline-ranzi"/); assert.match(html, /\/temas\/leis-e-regulacao/);
+      const g = graph(html); const art = g.find((n) => n['@type'] === 'NewsArticle'); const web = g.find((n) => n['@type'] === 'WebPage');
+      assert.deepEqual(art.author, { '@type': 'Person', name: 'Matheus Belo', url: `${blog.base()}/equipe/matheus-belo` }); assert.equal(art.image.length, 3); assert.match(web.primaryImageOfPage.url, /\/foto\/\d+\/16x9\.jpg$/); assert.match(web.reviewedBy['@id'], /ane-karoline/);
+      assert.ok(g.some((n) => n['@type'] === 'BreadcrumbList') && g.some((n) => n['@type'] === 'NewsMediaOrganization'));
+      const og = html.match(/og:image" content="([^"]+)"/)[1]; assert.match(og, /\/compartilhar\/\d+\.jpg\?v=\w+$/); assert.ok(!art.image.includes(og), 'a capa com texto não vai para o Google');
+      const { loadImage } = require('@napi-rs/canvas');
+      const size = async (path) => { const r = await pub(path); assert.equal(r.status, 200, path); assert.equal(r.headers.get('content-type'), 'image/jpeg'); const i = await loadImage(Buffer.from(await r.arrayBuffer())); return [i.width, i.height]; };
+      assert.deepEqual(await size(new URL(og).pathname), [1200, 630]); assert.deepEqual(await size(`/foto/${p.id}/16x9.jpg`), [1600, 900]); assert.deepEqual(await size(`/foto/${p.id}/4x3.jpg`), [1333, 1000]); assert.deepEqual(await size(`/foto/${p.id}/1x1.jpg`), [1200, 1200]);
+      const n = opened; await pub(new URL(og).pathname); assert.equal(opened, n, 'feita uma vez, fica no disco');
+      const edited = await blog.save(live, { ...live, seo_title: 'Outro título' }, null); assert.ok(!(await (await pub(blog.pathOf(edited))).text()).includes(og), 'título novo, endereço novo da capa');
+      assert.deepEqual(await size('/compartilhar/leis-e-regulacao.jpg'), [1200, 630]); assert.equal((await pub('/compartilhar/inventado.jpg')).status, 404); assert.equal((await pub('/compartilhar/999999.jpg')).status, 404);
+      assert.equal((await as.gestao.get(`/blog/${p.id}/capa.jpg`)).status, 200); assert.equal((await as.editor.get(`/blog/${p.id}/capa.jpg`)).status, 403);
+    } finally { b2.getObject = real; }
+  });
+
+  it('a capa tem contraste em qualquer foto, com título curto ou no limite', async () => {
+    const { createCanvas } = require('@napi-rs/canvas'); const card = require('../src/services/shareCard');
+    const paint = (fn, w = 1500, h = 1000) => { const c = createCanvas(w, h); fn(c.getContext('2d'), w, h); return c.toBuffer('image/jpeg'); };
+    const photos = { branca: paint((x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); }), listras: paint((x, w, h) => { for (let i = 0; i < w; i += 24) { x.fillStyle = i % 48 ? '#ff0' : '#000'; x.fillRect(i, 0, 24, h); } }), empe: paint((x, w, h) => { x.fillStyle = '#C8FF42'; x.fillRect(0, 0, w, h); }, 800, 1600), nenhuma: null };
+    for (const [name, photo] of Object.entries(photos)) for (const title of ['HPV', 'Enfermeiros dizem que IA piora escalas', 'Otorrinolaringologistas e fisioterapeutas '.repeat(4).slice(0, 140)]) {
+      const o = await card.draw({ title, kicker: 'SUS e saúde pública', photo }); // eslint-disable-line no-await-in-loop
+      assert.ok(o.contrast.title >= card.MIN.title && o.contrast.small >= card.MIN.small, `${name}: ${JSON.stringify(o.contrast)}`); assert.ok(o.lines.length <= 5 && o.size >= 34); assert.equal(o.lines.join(' '), title.trim(), 'o título sai inteiro');
+    }
+  });
+
+  it('mapa de notícias só com 48 horas; temas, equipe e páginas de confiança, cada uma com a sua descrição', async () => {
+    const mine = async (title, fields = {}) => { const m = await blog.create({ projectId: 1, title }); await blog.save(m, { ...m, deck: `Linha de ${title}.`, body: 'Texto.', ...fields }, null); return blog.publish(await blog.get(m.id), null); };
+    const fresh = await mine('Burnout em residentes <hoje>', { topic: 'saude-mental' }); const old = await mine('Burnout em enfermeiros', { topic: 'saude-mental' }); const other = await mine('Fusão de hospitais', { topic: 'negocios-da-saude' });
+    await h.db.query("UPDATE blog_posts SET published_at = now() - interval '49 hours' WHERE id = $1", [old.id]);
+    const map = await (await pub('/news-sitemap.xml')).text(); assert.match(map, /Burnout em residentes &lt;hoje&gt;/); assert.match(map, /<news:language>pt</); assert.ok(!map.includes('Burnout em enfermeiros'));
+    const all = await (await pub('/sitemap.xml')).text(); for (const u of [old.slug, '/temas/saude-mental', '/politica-editorial', '/equipe/acaua-santos']) assert.ok(all.includes(u), u); assert.ok(!all.includes('/temas/pesquisa-e-tratamentos'), 'tema vazio fica fora');
+    assert.equal((await blog.related(fresh))[0].id, old.id, 'leia também: o mesmo assunto vem antes do mais novo'); assert.ok(other.id);
+    assert.match(await (await pub('/robots.txt')).text(), /news-sitemap\.xml/); assert.equal((await pub('/temas/pesquisa-e-tratamentos')).status, 404); assert.equal((await pub('/equipe/ninguem')).status, 404);
+    const seen = new Map();
+    for (const u of ['/', '/saude', '/profissionais', '/temas/saude-mental', '/sobre', '/equipe', '/equipe/matheus-belo', '/politica-editorial', '/contato', '/privacidade', blog.pathOf(fresh)]) {
+      const r2 = await pub(u); assert.equal(r2.status, 200, u); const html = await r2.text(); const d = html.match(/name="description" content="([^"]+)"/)[1]; const t = html.match(/<title>([^<]+)</)[1];
+      assert.ok(!seen.has(d) && !seen.has(t), `repetida em ${u}`); seen.set(d, u); seen.set(t, u); assert.ok(d.length <= 170, `${u}: ${d.length}`); assert.equal((html.match(/<h1/g) || []).length, 1, u); graph(html); assert.ok(!/ style=/.test(html));
+    }
+  });
+
+  it('Google: código do Search Console e convite para os favoritos, só pela gestão', async () => {
+    const save = (who, f) => who.act('/blog/google', f, { from: '/blog' }); const code = 'abcDEF_123-abcDEF_123-abcDEF_123-abcdefghi';
+    assert.equal((await save(as.prod, { codigo: code })).status, 403); assert.ok(!(await as.prod.get('/blog')).text.includes('modal-google'));
+    assert.ok(!(await (await pub('/')).text()).includes('google-site-verification'));
+    await save(as.gestao, { codigo: `<meta name="google-site-verification" content="${code}" />`, favoritos: '1' });
+    let html = await (await pub('/')).text(); assert.ok(html.includes(`<meta name="google-site-verification" content="${code}">`)); assert.match(html, /preferences\/favorites\?q=blog\.pulso\.test/);
+    await save(as.gestao, { codigo: '"><script>' }); html = await (await pub('/')).text(); assert.ok(html.includes(code), 'código inválido não troca o que valia');
+    await save(as.gestao, { codigo: '' }); html = await (await pub('/')).text(); assert.ok(!html.includes('google-site-verification') && !html.includes('preferences/favorites'));
   });
 });

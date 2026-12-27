@@ -114,6 +114,7 @@ router.get('/social/publicacoes/:id', requirePerm('social.read'), wrap(async (re
   const canResend = can(req.user, 'social.publish') && ['parcial', 'erro', 'publicado', 'simulado'].includes(pub.status);
   const resend = canResend ? await resendChoices(pub) : null;
   res.render('social/publication', {
+    pv: await require('../services/postPreview').ofPublication(pub, { watch: can(req.user, 'episodes.read') }),
     resend, videoTags: await socialApi.videoTags(), auto: await automation.ofPublication(pub.id), aiReplies: await require('../services/commentReplies').ofPublication(pub.id), canAutomate: can(req.user, 'social.automate'), canComments: can(req.user, 'social.comments'), nums: await require('../services/postMetrics').forPublication(pub.id),
     title: pub.title, tab: 'publicacoes', pub, MEDIA, statusLabel: social.STATUS_LABEL, platforms: up.PLATFORMS, live: providers.every((p) => p.live()), provider: providers[0], providers,
     providerNames: socialApi.joinNames(providers.map((p) => p.label)), providerBy: socialApi.joinNames(providers.map((p) => p.by)), viaCanEdit: providers.some((p) => p.canEdit),
@@ -208,6 +209,22 @@ router.post('/social/publicacoes/:id/:acao(atualizar|repetir|parar|cancelar)', r
 }));
 
 // ---------------------------------------------------------------- novo post (só o que ainda não foi usado)
+// Prévia do item escolhido no Novo post, na moldura do conteúdo (só o pedaço de HTML): ?corte=12 ou ?capas=3,4,5.
+router.get('/social/previa', requirePerm('social.read'), wrap(async (req, res) => {
+  const preview = require('../services/postPreview'); const scope = require('../services/scope');
+  const nums = (v) => String(v || '').split(',').filter((x) => isIntId(x)).map(Number).slice(0, 20);
+  const [clipId] = nums(req.query.corte); const ids = nums(req.query.capas); let pv = null;
+  if (clipId) {
+    const { rows: [clip] } = await db.query('SELECT * FROM episode_clips WHERE id = $1', [clipId]);
+    if (clip && scope.canSee(req, clip.project_id)) pv = (await preview.ofClips([clip], { watch: can(req.user, 'episodes.read') })).get(clip.id);
+  } else if (ids.length) {
+    const { rows } = await db.query('SELECT coalesce(e.project_id, r.project_id) AS project_id FROM episode_covers c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN content_requests r ON r.id = c.request_id WHERE c.id = ANY($1::int[])', [ids]);
+    if (rows.length && rows.every((r) => scope.canSee(req, r.project_id))) pv = await preview.ofCovers(ids, { story: req.query.tipo === 'story' });
+  }
+  if (!pv) return res.status(404).send('');
+  res.set('Cache-Control', 'no-store').render('partials/post-preview', { pv });
+}));
+
 router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => {
   // Vindo do carrossel de notícia ("Agendar"): nasce como carrossel, com os slides, a legenda e a automação da chamada já postos.
   let news = isIntId(String(req.query.noticia || '')) ? await require('../services/news').postDraft(Number(req.query.noticia)) : null;
@@ -217,7 +234,7 @@ router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => 
   const provider = await socialApi.active();
   const showUsed = req.query.publicados === '1';
   const [clips, images, conn, ls] = await Promise.all([social.availableClips({ includeUsed: showUsed }), social.availableImages({ includeUsed: showUsed }), socialApi.connectedAll({ projectId: require('../services/scope').target(req, {}) }), socialApi.liveState()]);
-  const autoDefaults = await require('../services/commentAutomation').formDefaults({});
+  const autoDefaults = await require('../services/commentAutomation').formDefaults({ episodeIds: [...clips.map((c) => c.episode_id), ...images.posts.map((c) => c.episode_id), ...images.carousels.map((g) => g.episode_id)] });
   const defaultCtas = require('../services/socialCopy').forClip(null);
   if (news) {
     const key = news.coverIds.join(',');
@@ -235,6 +252,7 @@ router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => 
   });
 }));
 
+const automation = require('../services/commentAutomation');
 // IA nos textos (capa, título, legenda, YouTube): 3 opções a partir de um atalho ou de um pedido livre. Não grava nada.
 const aiLimiter = require('../auth/rateLimit').createLimiter({ name: 'ia-texto', max: 40, windowMs: 10 * 60_000 });
 router.post('/ia/texto', wrap(async (req, res) => {
@@ -250,6 +268,16 @@ router.post('/ia/texto', wrap(async (req, res) => {
   });
   if (r.error) return res.status(r.status || 400).json({ ok: false, error: r.error });
   res.json({ ok: true, opcoes: r.opcoes });
+}));
+
+// Variações da resposta pública ao comentário (automação): o sistema alterna entre elas.
+router.post('/ia/respostas', wrap(async (req, res) => {
+  if (!req.user || !(can(req.user, 'episodes.read') || can(req.user, 'social.read'))) return res.status(403).json({ ok: false, error: 'Sua função não usa a IA nos textos.' });
+  if (!await aiLimiter.hit(req.user.id)) return res.status(429).json({ ok: false, error: 'Muitos pedidos seguidos. Espere alguns minutos.' });
+  const id = (v) => (isIntId(String(v || '')) ? Number(v) : null);
+  const r = await require('../services/aiText').replies({ clipId: id(req.body.corte), episodeId: id(req.body.episodio), direct: req.body.acao !== 'resposta', current: automation.cleanReplies(req.body.atual) });
+  if (r.error) return res.status(r.status || 400).json({ ok: false, error: r.error });
+  res.json({ ok: true, respostas: r.respostas });
 }));
 
 // Instagram: alternativas para collab e marcação (convidado do episódio primeiro, convidados com @ e perfis já usados).
@@ -289,7 +317,7 @@ router.post('/social/publicar', requirePerm('social.request'), wrap(async (req, 
     const auto = media === 'story' ? null : automation.readForm(req.body);
     const prep = await automation.prepare(auto, { platforms, ctas: require('../services/socialCopy').readForm(req.body, platforms), clipId: target.clipId || null, coverIds: target.coverIds || [] });
     const pub = await publishing.create({ ...target, media, platforms, title, description, scheduledAt, userId: req.user.id, review, instagram: ig.instagram, ctas: prep.ctas });
-    if (auto) await automation.attach(pub, auto, { keyword: prep.keyword, userId: req.user.id });
+    if (auto) await automation.attach(pub, auto, { keyword: prep.keyword, keywords: prep.keywords, userId: req.user.id });
     await audit(req, review ? 'publicacao.pedida' : 'publicacao.criada', 'publication', pub.id, { redes: pub.platforms, tipo: media, simulado: pub.status === 'simulado' });
     await req.flash(pub.status === 'erro' ? 'error' : 'ok', socialApi.sentMessage(pub));
     return res.redirect(`/social/publicacoes/${pub.id}`);
@@ -367,18 +395,18 @@ router.get('/social/insights', requirePerm('social.read'), wrap(async (req, res)
 }));
 
 // ---------------------------------------------------------------- automações
-const automation = require('../services/commentAutomation');
 const TRIGGERS = { comentario: 'Comentário', direct: 'Direct' };
 const ACTIONS = { dm: 'Mandar direct para quem comentou', resposta: 'Responder o comentário publicamente', ambos: 'Os dois' };
 const COMMENT_PLATFORMS = ['instagram', 'facebook', 'youtube'];
 
 function parseRule(body) {
+  const replies = automation.cleanReplies(body.reply_text);
   const v = {
     name: fmt.clean(body.name, 120), trigger: TRIGGERS[body.trigger] ? body.trigger : 'comentario',
     platform: COMMENT_PLATFORMS.includes(body.platform) ? body.platform : 'instagram', scope: body.scope === 'post' ? 'post' : 'recentes',
     post_url: fmt.clean(body.post_url, 500) || null, keywords: String(body.keywords || '').split(/[,\n]/).map((k) => fmt.clean(k, 60)).filter(Boolean).slice(0, 20),
-    action: ACTIONS[body.action] ? body.action : 'dm', message: String(body.message || '').replace(/\r/g, '').trim().slice(0, 1000),
-    reply_text: String(body.reply_text || '').replace(/\r/g, '').trim().slice(0, 1000) || null,
+    action: ACTIONS[body.action] ? body.action : 'dm', message: String(body.message || '').replace(/\r/g, '').trim().slice(0, 1000), message_before: String(body.message_before || '').replace(/\r/g, '').trim().slice(0, 1000) || null,
+    reply_text: replies[0] || null, reply_texts: replies,
     buttons: [0, 1, 2].map((n) => ({ title: fmt.clean(body[`button_title_${n}`], 20), url: fmt.clean(body[`button_url_${n}`], 500) })).filter((b) => b.title || b.url),
   };
   if (v.trigger === 'direct') { v.platform = 'instagram'; v.action = 'dm'; v.scope = 'recentes'; v.post_url = null; }
@@ -406,7 +434,7 @@ router.get('/social/automacoes', requirePerm('social.read'), wrap(async (req, re
   res.render('social/automations', {
     title: 'Automações', tab: 'automacoes', rules, triggers: TRIGGERS, actions: ACTIONS, commentPlatforms: COMMENT_PLATFORMS, platforms: up.PLATFORMS, igPosts,
     live: live(), configured: config.uploadPostConfigured, canAutomate: can(req.user, 'social.automate'), openNew: req.query.nova === '1',
-    links: await automation.links(require('../services/scope').target(req, {})), inbox: await automation.state(), outstandLive: config.outstand.live, canIntegrate: can(req.user, 'integrations.manage'),
+    links: await automation.links(require('../services/scope').target(req, {})), inbox: await automation.state(), waiting: await automation.waitingEpisodes(require('../services/scope').idsOf(req)), outstandLive: config.outstand.live, canIntegrate: can(req.user, 'integrations.manage'),
   });
 }));
 
@@ -423,14 +451,30 @@ router.post('/social/automacoes', requirePerm('social.automate'), wrap(async (re
   const { values: v, error } = parseRule(req.body);
   if (error) { await req.flash('error', error); return res.redirect('/social/automacoes?nova=1'); }
   const { rows: [r] } = await db.query(
-    `INSERT INTO social_rules (name, trigger, platform, scope, post_url, keywords, action, message, reply_text, buttons, created_by, provider)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    `INSERT INTO social_rules (name, trigger, platform, scope, post_url, keywords, action, message, reply_text, buttons, created_by, provider, reply_texts)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
     // comentário e direct no Instagram: chegam pela Outstand (aviso na hora); o resto continua pela leitura da Upload-Post
     [v.name, v.trigger, v.platform, v.scope, v.post_url, v.keywords, v.action, v.message, v.reply_text, JSON.stringify(v.buttons), req.user.id,
-      ((v.trigger === 'comentario' && v.platform === 'instagram') || v.trigger === 'direct') && config.outstandConfigured ? 'outstand' : 'uploadpost']);
+      ((v.trigger === 'comentario' && v.platform === 'instagram') || v.trigger === 'direct') && config.outstandConfigured ? 'outstand' : 'uploadpost', v.reply_texts]);
   await audit(req, 'automacao.criada', 'social_rule', r.id, { name: v.name });
   await req.flash('ok', 'Automação criada, ainda pausada. Revise e ative quando quiser.');
   res.redirect(`/social/automacoes/${r.id}`);
+}));
+
+// Quem comentou antes da estreia e espera o link do episódio.
+async function waitingEpisode(req) {
+  if (!isIntId(req.params.ep)) return null;
+  const { rows: [ep] } = await db.query('SELECT id, number, title, status, youtube_url, spotify_url, guest_id, project_id FROM episodes WHERE id = $1', [req.params.ep]);
+  return ep && require('../services/scope').canSee(req, ep.project_id) ? ep : null;
+}
+router.get('/social/automacoes/espera/:ep', requirePerm('social.read'), wrap(async (req, res) => {
+  const ep = await waitingEpisode(req); if (!ep) return notFound(res);
+  res.render('social/waiting', { title: 'Quem espera o link', tab: 'automacoes', ep, people: await automation.waiting(ep.id), message: await automation.waitingMessage(ep), canAutomate: can(req.user, 'social.automate') });
+}));
+router.post('/social/automacoes/espera/:ep', requirePerm('social.automate'), wrap(async (req, res) => {
+  const ep = await waitingEpisode(req); if (!ep) return notFound(res);
+  const author = fmt.clean(req.body.author, 80); if (author) await automation.markSent(ep.id, author, req.body.sent === '1');
+  res.redirect(`/social/automacoes/espera/${ep.id}`);
 }));
 
 async function findRule(id) {
@@ -442,6 +486,11 @@ async function findRule(id) {
 router.get('/social/automacoes/:id', requirePerm('social.read'), wrap(async (req, res) => {
   const rule = await findRule(req.params.id);
   if (!rule) return notFound(res);
+  // regra criada antes da mensagem de pré-lançamento: mostra o texto que vai mesmo até a estreia
+  if (rule.publication_id && !rule.message_before && /\{episodio\}/i.test(rule.message)) {
+    const { rows: [pub] } = await db.query('SELECT * FROM episode_publications WHERE id = $1', [rule.publication_id]);
+    if (pub && Object.keys(await automation.upcoming([await automation.episodeOf(pub)])).length) rule.message_before = automation.DEFAULT_BEFORE;
+  }
   const { rows: events } = await db.query('SELECT * FROM social_events WHERE rule_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100', [rule.id]);
   res.render('social/automation', {
     title: rule.name, tab: 'automacoes', rule, events, triggers: TRIGGERS, actions: ACTIONS, commentPlatforms: COMMENT_PLATFORMS, platforms: up.PLATFORMS,
@@ -456,8 +505,8 @@ router.post('/social/automacoes/:id', requirePerm('social.automate'), wrap(async
   if (error) { await req.flash('error', error); return res.redirect(`/social/automacoes/${rule.id}`); }
   if (rule.scope === 'publicacao') { v.scope = 'publicacao'; v.post_url = null; } // a de uma publicação continua presa ao post dela
   await db.query(
-    `UPDATE social_rules SET name=$2, trigger=$3, platform=$4, scope=$5, post_url=$6, keywords=$7, action=$8, message=$9, reply_text=$10, buttons=$11, updated_at=now() WHERE id=$1`,
-    [rule.id, v.name, v.trigger, v.platform, v.scope, v.post_url, v.keywords, v.action, v.message, v.reply_text, JSON.stringify(v.buttons)]);
+    `UPDATE social_rules SET name=$2, trigger=$3, platform=$4, scope=$5, post_url=$6, keywords=$7, action=$8, message=$9, reply_text=$10, buttons=$11, message_before=$12, reply_texts=$13, updated_at=now() WHERE id=$1`,
+    [rule.id, v.name, v.trigger, v.platform, v.scope, v.post_url, v.keywords, v.action, v.message, v.reply_text, JSON.stringify(v.buttons), rule.scope === 'publicacao' && req.body.message_before !== undefined ? v.message_before || automation.DEFAULT_BEFORE : rule.message_before, v.reply_texts]);
   await audit(req, 'automacao.editada', 'social_rule', rule.id);
   await req.flash('ok', 'Automação atualizada.');
   res.redirect(`/social/automacoes/${rule.id}`);

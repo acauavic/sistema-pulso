@@ -6,10 +6,11 @@
    var fileLabel = c.filename ? String(c.filename).replace(/\.[A-Za-z0-9]{2,4}$/, '') : ''; /* o nome que quem enviou deu ao arquivo */ %>
 <% var pick = typeof pick !== 'undefined' && pick;
    var cfa = function (k) { return typeof cardUi !== 'undefined' && cardUi && cardUi.list === 'cortes' ? cardUi.attr(k) : ''; }; /* Campos do cartão (Conteúdo > Cortes) */ %>
-<article class="clip-card" data-clip="<%= c.id %>"<% if (pick) { %> data-dl-item data-id="<%= c.id %>"<% if (c.status === 'pronto' && c.storage_key) { %> data-zip="c<%= c.id %>" data-href="/cortes/<%= c.id %>/video?baixar=1" data-name="<%= c.title %>.mp4" data-bytes="<%= Number(c.size_bytes || 0) %>"<% } %><% } %>>
+<% var shape = shapeOf(c.width, c.height) || 'em-pe'; %>
+<article class="clip-card is-<%= shape %>" data-clip="<%= c.id %>"<% if (pick) { %> data-dl-item data-id="<%= c.id %>"<% if (c.status === 'pronto' && c.storage_key) { %> data-zip="c<%= c.id %>" data-href="/cortes/<%= c.id %>/video?baixar=1" data-name="<%= c.title %>.mp4" data-bytes="<%= Number(c.size_bytes || 0) %>"<% } %><% } %>>
   <% if (pick) { %><input type="checkbox" class="dl-check" data-dl-check aria-label="Selecionar <%= c.title %>"><% } %>
   <a class="clip-poster" href="/cortes/<%= c.id %>" aria-label="Abrir <%= c.title %>"<%- pick ? ' data-dl-pick' : '' %><%- cfa('capa') %>>
-    <% if (chosen) { %><img src="/capas/<%= chosen.id %>/imagem?v=<%= new Date(chosen.updated_at).getTime() %>&w=640" alt="Capa de <%= c.title %>" loading="lazy" width="108" height="192"><% } else { %><span class="poster-empty"><%- icon('film', 28) %></span><% } %>
+    <% if (chosen) { %><img src="/capas/<%= chosen.id %>/imagem?v=<%= new Date(chosen.updated_at).getTime() %>&w=640" alt="Capa de <%= c.title %>" loading="lazy"><% } else { %><span class="poster-empty"><%- icon('film', 28) %></span><% } %>
   </a>
   <div class="clip-body">
     <div class="row spread clip-head"><a href="/cortes/<%= c.id %>"><strong><%= c.post_title || fileLabel || c.title %></strong></a><span class="badge <%= st[0] %>" data-clip-badge><%= st[1] %></span></div>

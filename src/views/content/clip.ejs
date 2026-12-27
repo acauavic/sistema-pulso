@@ -60,8 +60,8 @@
         <h2>Vídeo e capa<% if (clip.version > 1) { %> <span class="mono small muted">v<%= clip.version %></span><% } %></h2>
         <% if (perm.cut && replace.allowed) { %><button class="btn sm" type="button" data-modal-open="modal-trocar"><%- icon('upload', 14) %> Trocar vídeo</button><% } %>
       </div>
-      <div class="clip-media">
-        <div class="clip-player"><%- include('../partials/video-poster', { src: '/cortes/' + clip.id + '/video' + (clip.version > 1 ? '?v=' + clip.version : ''), id: 'clip-video', poster: chosen ? '/capas/' + chosen.id + '/imagem?v=' + new Date(chosen.updated_at).getTime() + '&w=640' : null, duration: clip.duration_ms, label: clip.post_title || clip.title }) %>
+      <div class="clip-media is-<%= pv.shape %>">
+        <div class="clip-player"><%- include('../partials/video-poster', { src: '/cortes/' + clip.id + '/video' + (clip.version > 1 ? '?v=' + clip.version : ''), id: 'clip-video', poster: pv.poster, shape: pv.shape, duration: clip.duration_ms, label: clip.post_title || clip.title }) %>
         <% if (light) { %><p class="video-quality small muted"><span class="mono" data-video-label>Versão leve · 720p</span> <button type="button" class="link small" data-video-swap="clip-video">Ver no original</button></p><% } %></div>
         <div class="clip-cover-groups">
           <% var KS = formats.KIND_SIZE; var shownSizes = formats.sizes.slice(); covers.forEach(function (cv) { var sz = KS[cv.kind]; if (sz && shownSizes.indexOf(sz) < 0) shownSizes.push(sz); }); %>
@@ -215,7 +215,7 @@
           <% var ptrial = p.options && p.options.instagram && p.options.instagram.trial; %>
           <% (p.results || []).forEach(function (r) { %><p class="small <%= r.ok || r.retry_at ? '' : 'err' %>"><%= UP[r.platform] ? UP[r.platform].label : r.platform %><% if (ptrial && r.platform === 'instagram') { %> <span class="badge b-trial">Reel de teste</span><% } %>: <%= r.simulated ? 'simulado, nada enviado' : (r.ok ? (r.url ? '' : (r.note || 'ok')) : (r.hint || r.error || r.status)) %><% if (r.url && /^https?:\/\//.test(r.url)) { %> <a href="<%= r.url %>" target="_blank" rel="noopener">abrir publicação</a><% } %></p><% }) %>
           <% if (p.error && !(p.results || []).some(function (r) { return r.hint; })) { %><p class="small err"><%= p.error %></p><% } %>
-          <% var au = autoOf[p.id]; if (au) { %><p class="small"><span class="muted">Automação:</span> quem comentar <span class="mono"><%= au.keywords.join(', ') %></span> recebe o link no direct · <span class="mono"><%= au.answered %></span> <%= au.answered === 1 ? 'resposta' : 'respostas' %><%= au.errors ? ' · ' + au.errors + ' com erro' : '' %> · <a href="/social/automacoes/<%= au.id %>">ver</a></p><% } %>
+          <% var au = autoOf[p.id]; if (au) { %><p class="small"><span class="muted">Automação:</span> quem comentar <span class="mono"><%= au.keywords.join(', ') %></span> <%= au.action === 'resposta' ? 'recebe uma resposta no comentário' : 'recebe o link no direct' %> · <span class="mono"><%= au.answered %></span> <%= au.answered === 1 ? 'resposta' : 'respostas' %><%= au.errors ? ' · ' + au.errors + ' com erro' : '' %> · <a href="/social/automacoes/<%= au.id %>">ver</a></p><% } %>
           <p class="row small">
             <a href="/social/publicacoes/<%= p.id %>">ver no Social</a>
             <% if (p.status === 'enviando') { %><form method="post" action="<%= p.episode_id ? '/episodios/' + p.episode_id + '/publicacoes/' + p.id : '/social/publicacoes/' + p.id %>/atualizar" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link" type="submit">atualizar</button></form><% } %>

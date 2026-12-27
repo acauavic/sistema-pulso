@@ -86,7 +86,7 @@ async function attachSession(req, res, next) {
     res.locals.flash = flash || null;
     res.locals.can = (perm) => Boolean(req.user && can(req.user, perm));
     res.locals.ROLES = ROLES;
-    res.locals.fmt = fmt;
+    res.locals.fmt = fmt; res.locals.shapeOf = require('./services/postPreview').shapeOf;
     // número do vídeo com o prefixo do projeto dele (EP.012 no Pulso, V.003 no Projeto 100)
     res.locals.prefixOf = (projectId) => require('./services/projects').get(projectId)?.number_prefix || 'EP.';
     res.locals.videoNo = (number, projectId) => fmt.epNo(number, res.locals.prefixOf(projectId));

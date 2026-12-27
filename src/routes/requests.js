@@ -47,7 +47,10 @@ router.get('/conteudo/pedidos/:id', requirePerm('episodes.read'), wrap(async (re
   const idx = r.status === 'aprovado' || R.KINDS[r.kind].continuous ? await board.publicationIndex() : null; // cortes: cada um sai assim que fica pronto
   const pubOf = (v) => (idx ? board.stateOf(idx.byClip.get(v.id)) : null);
   const imagesPub = idx && d.images.length ? (R.KINDS[r.kind].publish === 'carrossel' ? board.stateOfCovers(idx, d.images.map((i) => i.id)) : null) : null;
+  const preview = require('../services/postPreview'); const story = r.kind === 'story';
+  const imagePvs = R.KINDS[r.kind].publish === 'carrossel' && d.images.length > 1 ? [preview.images(d.images)] : d.images.map((i) => preview.images([i], { story })); // carrossel: os slides juntos; post e story: cada imagem
   res.render('content/request', {
+    videoPvs: await preview.ofClips(d.videos), imagePvs,
     title: r.title, r, videos: d.videos.map((v) => ({ ...v, pub: pubOf(v) })), images: d.images.map((i) => ({ ...i, pub: idx && !imagesPub ? board.stateOf(idx.byCover.get(i.id)) : imagesPub })),
     comments: thread, docs: files.filter((a) => a.kind === 'file'), people: ppl, episodeList: eps, K: R.KINDS, S: R.STATUSES, F: R.FORMATS,
     today: new Date().toISOString().slice(0, 10), storageReady: config.storageConfigured,

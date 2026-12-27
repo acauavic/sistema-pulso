@@ -62,6 +62,8 @@ só texto (listas e matéria funcionam sem foto), foto de banco livre com crédi
 
 ## Newsletter
 
+> Substituída pelo desenho de 27/12/2026 (`2026-12-27-newsletter-design.md`): envio pelo Amazon SES, na estreia do episódio.
+
 - **Edição:** abertura curta (2 ou 3 frases), 5 a 7 notícias da semana (título, resumo e "Ler no blog"), um bloco para profissionais, o
   episódio da semana quando houver e a chamada para o YouTube. Assunto com 3 sugestões. A IA monta; a pessoa troca, reordena e tira.
 - **Semana fraca:** com menos de 3 matérias publicadas, não monta e avisa.

@@ -88,15 +88,28 @@ document.querySelectorAll('[data-check-all]').forEach((all) => {
     if (moreWrap) { moreWrap.hidden = hits.length <= limit; if (moreN) moreN.textContent = `(${hits.length - limit})`; }
     if (empty) empty.hidden = hits.length > 0;
   };
+  // o escolhido aparece grande, na moldura do conteúdo: vídeo em pé, quadrado ou deitado, imagem, carrossel com os slides
+  const box = form.querySelector('[data-pick-preview]'); let turn = 0;
+  const preview = async (input) => {
+    if (!box) return;
+    turn += 1; const mine = turn;
+    const tipo = form.querySelector('input[name="tipo"]').value;
+    const q = input.name === 'clip_id' ? `corte=${input.value}` : `capas=${input.value}`;
+    try {
+      const r = await fetch(`/social/previa?${q}&tipo=${encodeURIComponent(tipo)}`, { credentials: 'same-origin' });
+      const html = r.ok && !r.redirected ? await r.text() : '';
+      if (mine !== turn) return;
+      box.innerHTML = html; box.hidden = !html; form.classList.toggle('is-chosen', Boolean(html));
+    } catch { if (mine === turn) { box.hidden = true; form.classList.remove('is-chosen'); } }
+  };
   const collapse = (input) => {
     const card = input.closest('[data-pick]'); if (!card || !chosen) return;
-    const img = card.querySelector('img'); const pic = chosen.querySelector('[data-pick-chosen-img]');
-    if (img && pic) { pic.src = img.currentSrc || img.src; pic.hidden = false; } else if (pic) pic.hidden = true;
+    preview(input);
     chosen.querySelector('[data-pick-chosen-title]').textContent = card.querySelector('strong')?.textContent || '';
     chosen.querySelector('[data-pick-chosen-ep]').textContent = card.dataset.short || card.querySelector('.small.muted')?.textContent || '';
     chosen.hidden = false; grid.hidden = true; if (tools) tools.hidden = true; if (moreWrap) moreWrap.hidden = true; if (empty) empty.hidden = true;
   };
-  const expand = () => { chosen.hidden = true; grid.hidden = false; if (tools) tools.hidden = false; apply(); search?.focus(); };
+  const expand = () => { turn += 1; if (box) { box.hidden = true; box.replaceChildren(); } form.classList.remove('is-chosen'); chosen.hidden = true; grid.hidden = false; if (tools) tools.hidden = false; apply(); search?.focus(); };
   search?.addEventListener('input', () => { limit = PAGE; apply(); });
   ep?.addEventListener('change', () => { limit = PAGE; apply(); });
   form.querySelector('[data-pick-more]')?.addEventListener('click', () => { limit += PAGE; apply(); });

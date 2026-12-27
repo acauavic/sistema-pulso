@@ -37,7 +37,7 @@
   </div>
 </div>
 
-<div class="grid-2 top-gap">
+<div class="grid-2 top-gap<%= videos.length || images.length ? ' req-review' : '' %>">
   <section class="card next-step" data-cortes data-running="<%= running ? '1' : '0' %>" data-url="/cortes/status">
     <% if (stage === 'pedido') { %>
       <h2>Próximo passo</h2>
@@ -100,7 +100,7 @@
       <ul class="plain stack top-gap">
         <% videos.forEach(function (v) { %>
         <li class="<%= v.status === 'pronto' ? 'req-video' : 'clip-card' %>" data-clip="<%= v.id %>">
-          <% if (v.status === 'pronto') { %><%- include('../partials/video-poster', { src: '/cortes/' + v.id + '/video', id: 'req-video-' + v.id, poster: v.cover_id ? '/capas/' + v.cover_id + '/imagem?w=640' : null, duration: v.duration_ms, tall: v.height > v.width, label: v.title }) %><% } else { %>
+          <% if (v.status === 'pronto') { %><%- include('../partials/post-preview', { pv: videoPvs.get(v.id), pvId: 'req-video-' + v.id }) %><% } else { %>
           <a class="clip-poster" href="/cortes/<%= v.id %>"><span class="poster-empty"><%- icon('film', 28) %></span></a><% } %>
           <div class="clip-body">
             <div class="row spread"><a href="/cortes/<%= v.id %>"><strong><%= v.title %></strong></a>
@@ -117,6 +117,8 @@
       </ul>
       <% } %>
       <% if (images.length) { %>
+      <div class="delivery-pvs top-gap<%= imagePvs.length > 1 ? ' is-many' : '' %>"><% imagePvs.forEach(function (one) { %><%- include('../partials/post-preview', { pv: one }) %><% }) %></div>
+      <% if ((r.status === 'producao' && perm.work) || (r.status === 'aprovado' && k.publish !== 'carrossel')) { %>
       <div class="delivery-grid top-gap">
         <% images.forEach(function (im, i) { %>
         <figure>
@@ -129,6 +131,7 @@
         </figure>
         <% }) %>
       </div>
+      <% } %>
       <% if (r.status === 'aprovado' && k.publish === 'carrossel') { %><p class="row small top-gap"><%- chipOf(images[0].pub) %></p><% } %>
       <% } %>
     </div>
@@ -170,5 +173,6 @@
 </dialog>
 <% } %>
 <script src="/static/producao.js?v=<%= assetV %>" defer></script>
+<script src="/static/previa.js?v=<%= assetV %>" defer></script>
 <script src="/static/pedidos.js?v=<%= assetV %>" defer></script>
 <%- include('../partials/foot') %>

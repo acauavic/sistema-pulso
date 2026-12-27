@@ -1,0 +1,35 @@
+<%- include('../partials/head') %>
+<%# Quem comentou antes da estreia e espera o link: abrir a conversa, colar o texto, marcar. O Instagram não deixa o sistema mandar a segunda mensagem. %>
+<% var left = people.filter(function (p) { return !p.sent; }).length; var aired = ep.status === 'publicado' && ep.youtube_url; %>
+<div class="page-head">
+  <div>
+    <span class="kicker">Social · Automação</span>
+    <h1>Quem espera o link</h1>
+    <p class="muted top-gap"><a href="/episodios/<%= ep.id %>"><%= videoNo(ep.number, ep.project_id) %> · <%= ep.title %></a><% if (people.length) { %> · <%= left ? (left === 1 ? 'falta ' : 'faltam ') + left + ' de ' + people.length : 'todos receberam' %><% } %></p>
+  </div>
+  <div class="row"><a class="btn ghost" href="/social/automacoes"><%- icon('arrow-left') %> Automações</a></div>
+</div>
+<% if (!people.length) { %>
+<div class="empty card"><%- include('../partials/signal') %><p><strong>Ninguém esperando.</strong></p><p class="muted small">Quem comentar a palavra antes da estreia aparece aqui, para receber o link quando o episódio sair.</p></div>
+<% } else { %>
+<section class="card stack">
+  <h2>Mensagem</h2>
+  <% if (aired) { %>
+  <p class="pre m-0" id="espera-texto"><%= message %></p>
+  <div class="row"><button class="btn primary" type="button" data-copy="<%= message %>"><%- icon('copy', 14) %> Copiar mensagem</button></div>
+  <% } else { %><p class="muted m-0">O episódio ainda não foi ao ar. O texto com o link aparece aqui na estreia, e você recebe um aviso.</p><% } %>
+  <p class="small muted m-0">Cada pessoa já recebeu a mensagem automática, e o Instagram só deixa mandar uma por comentário. Abra a conversa, cole o texto e marque como enviado.</p>
+</section>
+<div class="top-gap"><ul class="plain req-list">
+  <% people.forEach(function (p) { %>
+  <li class="req-row wait-row">
+    <span><strong>@<%= p.author %></strong><span class="meta">comentou em <%= fmt.formatDateTime(p.created_at) %></span></span>
+    <span class="row">
+      <% if (p.sent) { %><span class="badge b-gray">link enviado</span><% } else { %><a class="btn sm" href="https://ig.me/m/<%= encodeURIComponent(p.author) %>" target="_blank" rel="noopener noreferrer"><%- icon('external-link', 14) %> Abrir conversa</a><% } %>
+      <% if (canAutomate) { %><form method="post" action="/social/automacoes/espera/<%= ep.id %>" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="author" value="<%= p.author %>"><input type="hidden" name="sent" value="<%= p.sent ? '0' : '1' %>"><button class="<%= p.sent ? 'link small' : 'btn sm ghost' %>" type="submit"><%= p.sent ? 'desfazer' : 'Marcar enviado' %></button></form><% } %>
+    </span>
+  </li>
+  <% }) %>
+</ul></div>
+<% } %>
+<%- include('../partials/foot') %>

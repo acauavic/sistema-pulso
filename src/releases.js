@@ -4,6 +4,28 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.42.0', date: '2026-12-27', title: 'Automação mais completa, blog pronto para o Google e prévia no formato certo',
+    items: [
+      { kind: 'novo', text: 'Automação ao agendar: além da palavra do post, dá para somar outros gatilhos. As grafias parecidas do nome do convidado (ELAINE para ELAINNE) entram sozinhas.' },
+      { kind: 'novo', text: 'Respostas no comentário: escreva até 10 variações e o sistema alterna entre elas. "Sugerir variações com IA" escreve por você. Vale ao agendar e em Social > Automações.' },
+      { kind: 'novo', text: 'Publicar em massa e Agenda da semana têm a automação inteira, também na página da agenda: gatilhos, o que fazer (direct, comentário ou os dois), mensagens e respostas.' },
+      { kind: 'novo', text: 'Automação de comentário: corte de episódio que ainda não estreou vem com um texto próprio, com o dia e a hora da estreia e o convite para a comunidade. Na estreia, a mensagem com o link assume sozinha.' },
+      { kind: 'novo', text: 'Social > Automações > Quem espera o link: a lista de quem comentou antes da estreia. Quando o episódio vai ao ar, chega um aviso com o texto pronto para mandar pela conversa do Instagram.' },
+      { kind: 'novo', text: 'A revisão da entrega, a página do corte, o Novo post e a publicação mostram cada peça no formato dela: vídeo em pé, quadrado ou deitado, post 4:5 e story.' },
+      { kind: 'novo', text: 'Carrossel: um slide grande por vez, com setas, posição e miniaturas (no celular, é só arrastar). Se algum slide tem outra proporção, a tela avisa antes de postar.' },
+      { kind: 'novo', text: 'Novo post: o item escolhido aparece grande ao lado do formulário. Na aprovação, a prévia do post vem antes dos detalhes.' },
+      { kind: 'ajuste', text: 'As miniaturas do quadro, dos cortes, dos agendados e do Publicar em massa seguem o formato e não cortam mais a capa.' },
+      { kind: 'novo', text: 'Cada matéria do pulso.news ganha a própria capa de compartilhamento: a foto, um escurecido por cima e o título. O escurecido se ajusta sozinho a cada foto, para o texto ficar sempre legível.' },
+      { kind: 'novo', text: 'Links no texto da matéria: "Inserir link" liga palavras a outra matéria, a um episódio ou a qualquer endereço. A IA também sugere os links ao escrever, só para páginas do Pulso.' },
+      { kind: 'novo', text: 'No Google e ao compartilhar: título curto e descrição de cada matéria, escritos pela IA e editáveis. As outras páginas do blog também ganharam descrição própria.' },
+      { kind: 'novo', text: 'Temas com página própria, e "Leia também" escolhido pelo assunto. A matéria pode levar o nome de quem assina e de quem revisou.' },
+      { kind: 'novo', text: 'Páginas de equipe, política editorial, contato e privacidade no blog.' },
+      { kind: 'novo', text: 'Blog > Google: código do Search Console, os dois mapas do site para enviar e o botão "Adicionar aos favoritos no Google".' },
+      { kind: 'ajuste', text: 'Foto do blog agora precisa de 1200 px de largura ou mais, o mínimo que o Google pede para mostrar a imagem grande.' },
+      { kind: 'correcao', text: 'O link do Instagram no blog e na página do Natal levava ao perfil errado. Agora abre o @podcastpulso.' },
+    ],
+  },
+  {
     version: '2.41.0', date: '2026-12-26', title: 'Notícias pelo impacto',
     items: [
       { kind: 'ajuste', text: 'Social > Notícias: a busca agora só traz o que muda algo para o paciente, o profissional ou a empresa da saúde: dinheiro, regra, tratamento, trabalho e saúde mental, para o bem ou para o mal. Boletim de casos, campanha, recolhimento de cosmético e inauguração ficam de fora.' },

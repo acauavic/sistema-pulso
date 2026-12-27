@@ -79,7 +79,7 @@
     <% d.items.forEach(function (it) { var href = hrefOf(it); %>
     <div class="agenda-row is-view">
       <span class="when mono"><%= it.hhmm %></span>
-      <% if (it.thumb) { %><img src="<%= it.thumb %>" alt="" loading="lazy" decoding="async"><% } else { %><span class="poster-empty"><%- icon(it.media === 'video' ? 'film' : 'image', 16) %></span><% } %>
+      <% if (it.thumb) { %><img class="is-<%= it.shape %>" src="<%= it.thumb %>" alt="" loading="lazy" decoding="async"><% } else { %><span class="poster-empty is-<%= it.shape %>"><%- icon(it.media === 'video' ? 'film' : 'image', 16) %></span><% } %>
       <div>
         <% if (href) { %><a href="<%= href %>"><strong><%= it.title || it.post_title %></strong></a><% } else { %><strong><%= it.title || it.post_title %></strong><% } %>
         <p class="mono small muted m-0"><%- include('../partials/project-tag', { id: it.project_id }) %> <%= it.episode_number ? videoNo(it.episode_number, it.project_id) + ' · ' : '' %><%= { video: 'VÍDEO', imagem: 'IMAGEM', carrossel: 'CARROSSEL', story: 'STORY' }[it.media] %> · <%= it.networks.join(', ') %><%= it.scheduled ? '' : ' · SAIU NA HORA' %></p>
