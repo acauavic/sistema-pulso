@@ -443,6 +443,9 @@ redes, a marca de Reel de teste e um mapa de horários (régua de 0h a 24h por d
 levam de volta à lista de onde a pessoa veio, com os filtros (lembrança na aba do navegador).
 **Agenda da semana** (`/conteudo/semana`, `bulkPublish.weekPicks`): a semana montada com os cortes prontos, um episódio de cada vez, para
 conferir e agendar; "Ajustar" guarda as escolhas (`app_settings.piloto_semana`) e a rotina `piloto-semana` avisa a equipe na segunda de manhã.
+**Aviso da estreia** (`src/services/premiereNotice.js`, rotina `aviso-da-estreia`): no dia de veiculação, 30 minutos depois da hora de
+estreia do projeto, a gestão e a produtora recebem um aviso se o episódio não foi finalizado ou está sem o link do YouTube ou do Spotify.
+O sistema não procura o link: quem coloca e finaliza é uma pessoa.
 **Automação ao agendar** (`src/services/commentAutomation.js`, migrações 128 e 129): no corte, no Novo post, no Publicar em massa e na Agenda
 da semana, a palavra do post, outros gatilhos (as grafias parecidas do nome do convidado entram sozinhas), o que fazer (direct, resposta no
 comentário ou os dois), a mensagem antes e depois da estreia e até 10 respostas alternadas, que a IA sugere (`POST /ia/respostas`).
@@ -556,7 +559,8 @@ e-mail em dry-run — nada externo é chamado), página pública, rastreio de cl
 
 **Domínios**: `DOMINIO` (o de sempre, `sistema.podcastpulso.com`) e `DOMINIOS_EXTRAS` (separados por espaço: o painel
 `studio.healthscale.com.br` e o endereço público de cada projeto, como `links.projeto100.com`) no `deploy/.env`; o Caddy
-emite o certificado de cada um. `APP_BASE_URL` é o painel; `PUBLIC_BASE_URL` é o endereço público de sempre (sem ele, os
+emite o certificado de cada um. `DOMINIOS_REDIRECIONAM` lista os domínios que só levam ao site do Pulso (hoje, `pulsopodcast.com` e
+`www.pulsopodcast.com`), cada um escrito duas vezes, com e sem `http://`: o Caddy responde com um 301 para o mesmo caminho no site. `APP_BASE_URL` é o painel; `PUBLIC_BASE_URL` é o endereço público de sempre (sem ele, os
 links públicos seguiriam o painel). Quem decide o que abre em cada domínio é `services/hostContext.js`, com o endereço de
 cada projeto em Gestão > Projetos. Ao trocar o domínio do painel: os domínios novos entram no widget do "Não sou robô" do
 Cloudflare, e o envio direto ao Backblaze é religado em Integrações (o CORS passa a listar todas as origens).

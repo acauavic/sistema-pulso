@@ -5,7 +5,7 @@ const F = "font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,san
 const BLOG = 'https://blog.podcastpulso.com'; const VIDEO = 'https://youtu.be/GoOxqWtX7Yk';
 const TIPOS = {
   abertura: { nome: 'Abertura', icone: 'pencil', desc: 'Duas ou três frases que abrem a edição' },
-  episodio: { nome: 'Episódio da semana', icone: 'play', desc: 'Capa, título e por que assistir. O link entra na estreia', ligado: 'episódio' },
+  episodio: { nome: 'Episódio da semana', icone: 'play', desc: 'Capa, título e por que assistir. O link é o que a equipe coloca ao finalizar', ligado: 'episódio' },
   destaque: { nome: 'Notícia em destaque', icone: 'star', desc: 'Uma matéria do blog com resumo e o que muda', ligado: 'blog' },
   resumao: { nome: 'Resumão', icone: 'list', desc: 'Várias matérias da semana, duas linhas cada', ligado: 'blog' },
   texto: { nome: 'Texto livre', icone: 'file-text', desc: 'Um recado da equipe, com título' },

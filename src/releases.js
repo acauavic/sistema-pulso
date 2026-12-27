@@ -4,6 +4,13 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.43.0', date: '2026-12-27', title: 'Aviso da estreia',
+    items: [
+      { kind: 'novo', text: 'No dia da estreia, meia hora depois da hora marcada (9h30 quando a estreia é às 9h), a gestão e a produtora recebem um aviso se o episódio ainda não foi finalizado ou está sem o link do YouTube ou do Spotify.' },
+      { kind: 'novo', text: 'O aviso diz a etapa em que o episódio está e o que falta, leva direto a ele e sai do sino sozinho quando o episódio fica publicado e com os links.' },
+    ],
+  },
+  {
     version: '2.42.0', date: '2026-12-27', title: 'Automação mais completa, blog pronto para o Google e prévia no formato certo',
     items: [
       { kind: 'novo', text: 'Automação ao agendar: além da palavra do post, dá para somar outros gatilhos. As grafias parecidas do nome do convidado (ELAINE para ELAINNE) entram sozinhas.' },

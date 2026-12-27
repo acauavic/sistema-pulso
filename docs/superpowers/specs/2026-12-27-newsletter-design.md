@@ -1,4 +1,4 @@
-# Newsletter do pulso.news dentro do Studio: desenho (versão 3)
+# Newsletter do pulso.news dentro do Studio: desenho (versão 4)
 
 Data: 27/12/2026 · Status: **aguardando aprovação do Acauã, nada construído**
 Protótipo navegável: `docs/prototipos/newsletter/index.html` (painel) e `publico.html` (páginas públicas).
@@ -45,8 +45,8 @@ na lista, no editor nem nos números.
 |---|---|
 | Domínio verificado no SES | Feito |
 | Assinatura do domínio (DKIM) | Feita, com os três registros no Cloudflare |
-| Política do domínio (DMARC) | **Falta.** O Gmail exige de quem envia em volume |
-| Endereço de retorno próprio (`mail.pulsopodcast.com`) | **Falta.** Não impede o envio, mas melhora a entrega |
+| Política do domínio (DMARC) | Feita, em "só observar" (`p=none`), sem endereço de relatório |
+| Endereço de retorno próprio (`mail.pulsopodcast.com`) | Ligado no SES em 27/12. **Faltam os dois registros no Cloudflare** |
 | Caixa para receber em `news@pulsopodcast.com` | **Falta.** O domínio não recebe e-mail, então resposta de leitor se perde |
 | Aviso de eventos para o Studio | **Falta.** Existe só o conjunto de configuração padrão, sem destino |
 
@@ -109,13 +109,13 @@ funciona em todo aplicativo de e-mail.
 | Bloco | De onde vem |
 |---|---|
 | Abertura | Texto livre, com sugestão da IA |
-| Episódio da semana | Capa, título e links do episódio. O link do YouTube entra na estreia |
+| Episódio da semana | Capa, título e links do episódio. O link do YouTube é o que a equipe coloca ao finalizar |
 | Notícia em destaque | Uma matéria do blog: título, resumo e "O que muda" |
 | Resumão | Várias matérias da semana, em ordem escolhida |
 | Frase do convidado | Uma fala escolhida na transcrição, com o minuto. Nada inventado |
 | Quem vem por aí | Os próximos episódios, da agenda de estreias |
 | Texto livre | Um recado da equipe |
-| Apoio | O patrocinador da semana, sempre marcado como apoio. Só quem tem contrato ativo |
+| Apoio | O patrocinador da semana, sempre marcado como apoio. Só quem tem contrato ativo. **Entra na primeira versão** |
 | Comunidade | O convite para o grupo no WhatsApp |
 | O que achou? | Duas respostas de um clique |
 
@@ -139,15 +139,18 @@ pelo modelo e avisa.
 
 ### Enviar
 
-- **Quando:** quando o episódio abrir no YouTube (padrão), em dia e hora marcados, ou agora.
+- **Quando:** quando o episódio for finalizado (padrão), em dia e hora marcados, ou agora.
 - **Para quem:** todos, um perfil (profissionais da saúde) ou só quem lê.
 - **Durante:** andamento ao vivo, pausar e retomar, e o registro do que aconteceu.
 - **Proteções:** cada pessoa recebe uma vez; quem saiu nunca entra na fila; devolução acima de 5% ou reclamação acima de 0,1% pausa e
   avisa.
 - **Opcional:** reenviar a quem não abriu, três dias depois, com outro assunto.
 
-O gatilho da estreia continua como na versão anterior: o Studio olha a lista pública do canal no YouTube. A etapa "Publicado" do
-painel não serve, porque costuma ser marcada horas ou dias depois.
+**O gatilho é uma pessoa, não o YouTube.** Decidido pelo Acauã em 27/12/2026: o sistema não adivinha se o episódio saiu. A edição
+aprovada fica pronta e dispara quando alguém da equipe **finaliza o episódio** (etapa Publicado, com os links do YouTube e do
+Spotify). Para isso não atrasar, existe o aviso da estreia (versão 2.43.0): no dia, meia hora depois da hora marcada, a gestão e a
+produtora são avisadas se o episódio ainda não foi finalizado. Se ninguém finalizar até o meio-dia, a edição não sai e a gestão
+recebe outro aviso, com: esperar, enviar só as notícias ou cancelar.
 
 ### Resultado
 
@@ -185,7 +188,7 @@ O tema mais clicado pode pesar na busca diária de notícias. Fica para a últim
 
 ## O que dá diferencial
 
-1. **Sai na estreia**, com o link do episódio já aberto.
+1. **Sai na estreia**, assim que a equipe finaliza o episódio, com o link certo.
 2. **Blocos ligados ao sistema**: episódio, matérias, agenda e patrocinador sem copiar e colar.
 3. **Custo que quase não cresce** com a lista: centavos de dólar por mil e-mails.
 4. **Conferência antes de aprovar** e aprovação pelo celular.
@@ -198,7 +201,7 @@ O tema mais clicado pode pesar na busca diária de notícias. Fica para a últim
 
 ## O que só o Acauã faz
 
-1. Criar no Cloudflare os registros que faltam (DMARC e endereço de retorno). Eu entrego a lista exata.
+1. Criar no Cloudflare os dois registros do endereço de retorno (`mail`: MX e TXT).
 2. Criar a caixa ou o redirecionamento de `news@pulsopodcast.com`.
 3. Renovar o login da AWS quando o terminal pedir (vale 12 horas e se renova por 90 dias).
 4. Revisar o texto de privacidade, com advogado se possível.
@@ -207,7 +210,7 @@ O tema mais clicado pode pesar na busca diária de notícias. Fica para a últim
 
 Cada uma vai ao ar sozinha, com ok.
 
-1. **Estreia pelo YouTube.** Não depende de nada e já melhora a automação de comentários.
+1. **Aviso da estreia.** Feito na versão 2.43.0: no dia, até 9h30, a gestão e a produtora são avisadas para colocar os links e finalizar.
 2. **SES e saúde do envio:** os registros que faltam, o encaixe do SES, o aviso de eventos e o teste nas caixas do Gmail, Outlook e iCloud.
 3. **Assinar:** página, obrigado, confirmar com redirecionamento, boas-vindas, preferências e sair, blocos no blog, Assinantes e
    Crescimento. A lista começa a crescer aqui.
@@ -245,10 +248,8 @@ Tomadas pelo Acauã em 27/12/2026:
 - Editor: arrasta e solta, em blocos.
 - Aprovação: permissão do painel, ligada para a gestão e para a produtora.
 
-Em aberto:
-
-1. O bloco Apoio (patrocinador) entra na primeira versão ou depois?
-2. A primeira etapa é a que percebe a estreia pelo YouTube?
+- Bloco Apoio (patrocinador): entra na primeira versão.
+- Estreia: o sistema não lê o YouTube. Ele avisa a equipe, e a newsletter dispara quando o episódio é finalizado por uma pessoa.
 
 ## Fontes
 

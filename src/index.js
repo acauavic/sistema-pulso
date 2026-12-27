@@ -25,6 +25,7 @@ function registerRoutines() {
   scheduler.every('rotinas-recorrentes', 15 * 60_000, () => require('./services/recurring').tick(), { delayMs: 25_000 }); // rotinas que se repetem: a tarefa ou o pedido do dia
   scheduler.every('tarefas-vencendo', 15 * 60_000, () => require('./services/tasks').dueTick(), { delayMs: 20_000 });
   scheduler.every('lembretes', 5 * 60_000, () => require('./services/reminders').tick(), { delayMs: 30_000 });
+  scheduler.every('aviso-da-estreia', 60_000, () => require('./services/premiereNotice').tick(), { delayMs: 55_000 }); // dia da estreia, 30 min depois da hora: faltam os links ou a finalização
   scheduler.every('google-agenda', 60_000, () => require('./services/googleCalendar').tick(), { delayMs: 40_000 });
   scheduler.every('reunioes', 15 * 60_000, () => require('./services/sponsorMeetings').tick(), { delayMs: 100_000 }); // reuniões com patrocinador: reenvia ao Google e lê o que mudou lá
   scheduler.every('convite-agenda', 60_000, () => require('./services/calendarInvites').tick(), { delayMs: 50_000 });
