@@ -266,7 +266,7 @@ describe('notícias da saúde', () => {
       assert.equal(write.generationConfig.responseSchema.type, 'OBJECT');
       assert.ok(!JSON.stringify(write.generationConfig.responseSchema).includes('additionalProperties'));
       const uses = await q("SELECT feature FROM ai_usage WHERE feature IN ('noticias_busca', 'noticias_carrossel') AND provider = 'gemini'");
-      assert.equal(uses.length, 3, 'as duas buscas e a escrita');
+      assert.equal(uses.length, 5, 'as duas buscas, a segunda leitura de cada uma e a escrita');
     } finally { config.anthropicConfigured = before.a; config.geminiConfigured = before.g; config.gemini.key = before.k; }
   });
 
@@ -291,8 +291,10 @@ describe('notícias da saúde', () => {
       await news.fetchDay(1, { day: '2027-02-01' });
       const items = await q("SELECT * FROM news_items WHERE day = '2027-02-01' ORDER BY id");
       const pro = items.filter((n) => n.line === 'profissional');
-      assert.ok(items.some((n) => n.line === 'saude' && n.cta_kind === 'youtube'));
-      assert.deepEqual(pro.map((n) => n.title), ['Robô faz cirurgia no cérebro a distância na China'], 'confere pelo título original, mostra em português; o fato que a outra linha trouxe não repete');
+      assert.ok(items.length && items.every((n) => n.cta_kind === 'youtube'), 'a chamada padrão é o canal');
+      assert.deepEqual(pro.map((n) => n.title), ['Robô faz cirurgia no cérebro a distância na China', 'SUS amplia teste de HPV para 1.200 municípios'], 'confere pelo título original, mostra em português');
+      assert.ok(!items.some((n) => n.line === 'saude' && /HPV/.test(n.title)), 'o fato que a linha dos profissionais trouxe não repete na outra');
+      await q("INSERT INTO news_items (project_id, day, title, source, url) VALUES (1, '2027-02-01', 'Plano terá de cobrir exame', 'X', 'https://x.com.br/exame')"); // as duas linhas no dia: aparece o filtro
       const [g] = await q("INSERT INTO guests (name, email, project_id) VALUES ('Dra. Ana Lima', 'ana@x.com', 1) RETURNING id");
       const ep = async (n, title, status, url, guest = null) => (await q('INSERT INTO episodes (number, title, status, youtube_url, guest_id, project_id) VALUES ($1,$2,$3,$4,$5,1) RETURNING id', [n, title, status, url, guest]))[0].id;
       const e12 = await ep(12, 'Cirurgia robótica', 'publicado', 'https://youtu.be/doze', g.id); await ep(13, 'Ainda não saiu', 'gravado', null);
@@ -361,11 +363,93 @@ describe('notícias da saúde', () => {
     const run = async () => { await q("DELETE FROM news_items WHERE day = '2027-03-01'"); await news.fetchDay(1, { day: '2027-03-01', trigger: 'manual', force: true }); return (await q("SELECT title FROM news_items WHERE day = '2027-03-01' ORDER BY id")).map((n) => n.title); };
     try {
       answer = JSON.stringify({ repetidas: [{ nova: 1, antiga: 1 }, { nova: 2, antiga: 99 }] });
-      assert.deepEqual(await run(), [A, C], 'sai a repetida; par com número que não existe é ignorado');
+      assert.deepEqual(await run(), [B, C], 'sai a repetida (a dos profissionais é buscada antes); par com número que não existe é ignorado');
       assert.match(asked, /Resumo de https:\/\/a\.com\.br\/1/, 'compara também pelo resumo');
       answer = 'sem json';
-      assert.deepEqual(await run(), [A, B, C]);
+      assert.deepEqual(await run(), [B, C, A]);
     } finally { reply = null; lp.setFetcher(site); }
+  });
+
+  it('segunda leitura: a genérica sai, a forte vem primeiro, e o cartão diz quem sente; se ela falhar, a busca vale como veio', async () => {
+    const it4 = ['Casos de mpox sobem', 'Plano terá de cobrir exame', 'Piso da enfermagem sobe', 'Pulada pela IA'].map((title, i) => ({ title, source: 'X', summary: `r${i}`, why: 'da busca' }));
+    let sys; let answer = JSON.stringify({ lidas: [
+      { numero: 1, afeta: [], impacto: '', forca: 3 }, { numero: 2, afeta: ['paciente'], impacto: 'O exame passa a ser coberto.', forca: 2 },
+      { numero: 3, afeta: ['empresa', 'profissional'], impacto: 'O salário sobe.', forca: 3 }, { numero: 99, afeta: ['paciente'], impacto: 'x', forca: 3 }] });
+    reply = (b) => { sys = JSON.stringify(b.system); return { ...writeReply(), content: [{ type: 'text', text: answer }] }; };
+    try {
+      const saude = await news.sift(it4, 'saude');
+      assert.deepEqual(saude.map((n) => n.title), ['Piso da enfermagem sobe', 'Plano terá de cobrir exame', 'Pulada pela IA'], 'sem ninguém afetado sai, mesmo com força alta');
+      assert.deepEqual(saude[0].affects, ['profissional', 'empresa']); assert.equal(saude[0].why, 'O salário sobe.'); assert.equal(saude[2].why, 'da busca');
+      assert.match(sys, /profissional desvalorizado/, 'o recorte vai na segunda leitura');
+      assert.deepEqual((await news.sift(it4, 'profissional')).map((n) => n.title), ['Piso da enfermagem sobe', 'Pulada pela IA'], 'a que afeta só o paciente não entra na aba dos profissionais');
+      answer = 'sem json';
+      assert.equal((await news.sift(it4, 'saude')).length, 4);
+    } finally { reply = null; }
+    for (const s of Object.values(news.SYSTEMS)) assert.match(s, /não é um jornal de saúde geral/);
+    assert.equal(news.affectsText({ affects: ['paciente', 'profissional', 'empresa'] }), 'paciente, profissional e empresa'); assert.equal(news.affectsText({}), '');
+    const [n] = await q("INSERT INTO news_items (project_id, day, title, source, url, why, affects) VALUES (1, '2027-04-01', 'Piso sobe', 'X', 'https://x.com.br/piso', 'O salário sobe.', '{profissional,empresa}') RETURNING id");
+    const html = (await as.gestao.get('/social/noticias?dia=2027-04-01')).text;
+    assert.match(html, /<strong>Afeta profissional e empresa\.<\/strong> O salário sobe\./);
+    await q('DELETE FROM news_items WHERE id = $1', [n.id]);
+  });
+
+  it('feeds dos veículos: matéria nova vai para a IA e o link dela vale; velha, sem data, fora do assunto ou já sugerida não', async () => {
+    const feeds = require('../src/services/newsFeeds');
+    const item = (t, link, date, d = '') => `<item><title><![CDATA[${t}]]></title><link>${link}</link><pubDate>${date}</pubDate><description>${d}</description></item>`;
+    const xml = `<rss><channel><title>Site</title>${item('Glosa cai &#8211; clínicas recebem mais', 'https://medicinasa.com.br/glosa/', 'Tue, 01 Jun 2027 10:00:00 +0000', '&lt;p&gt;Resumo&lt;/p&gt;')}${item('Velha', 'https://medicinasa.com.br/velha', 'Tue, 01 Jan 2026 10:00:00 +0000')}${item('Sem data', 'https://medicinasa.com.br/x', '')}${item('Link ruim', 'javascript:alert(1)', 'Tue, 01 Jun 2027 10:00:00 +0000')}`;
+    const since = Date.parse('2027-05-30T00:00:00Z'); const realNow = Date.now; Date.now = () => Date.parse('2027-06-01T12:00:00Z');
+    try {
+      const got = feeds.parse(xml, { source: 'Medicina S/A' }, since);
+      assert.deepEqual(got.map((n) => [n.title, n.about, n.url]), [['Glosa cai – clínicas recebem mais', 'Resumo', 'https://medicinasa.com.br/glosa/']], 'item cortado no fim do arquivo não quebra');
+      assert.equal(feeds.parse(xml, { source: 'JOTA', only: /tribut/ }, since).length, 0);
+      const t0 = realNow(); feeds.parse('<item><title'.repeat(200000), { source: 'X' }, since); assert.ok(realNow() - t0 < 1500, 'feed hostil não prende o processo');
+      let asked;
+      lp.setFetcher(async (u) => {
+        if (/medicinasa\.com\.br\/feed/.test(u)) return { status: 200, headers: {}, body: Buffer.from(`${xml}</channel></rss>`), url: u };
+        if (/medicinasa\.com\.br\/glosa/.test(u)) return { status: 200, headers: { 'content-type': 'text/html' }, url: u, body: Buffer.from('<meta property="article:published_time" content="2027-06-01T07:00:00-03:00"><title>Glosa cai: clínicas recebem mais</title><p>x</p>') };
+        throw new Error('fora do ar');
+      });
+      reply = (b) => {
+        if (!b.tools) return { ...writeReply(), content: [{ type: 'text', text: JSON.stringify({ lidas: [{ numero: 1, afeta: ['empresa'], impacto: 'A clínica recebe mais.', forca: 3 }], repetidas: [] }) }] };
+        if (/só para quem trabalha na saúde/.test(JSON.stringify(b.system))) asked = b.messages[0].content; const r = searchReply();
+        r.content = [r.content[1], { type: 'text', text: JSON.stringify({ noticias: [{ url: 'https://medicinasa.com.br/glosa/', titulo: 'Glosa cai: clínicas recebem mais', fonte: 'Medicina S/A', publicada_em: '2027-06-01', resumo: 'r', por_que: 'p', editoria: 'Planos', numero: '' }] }) }]; return r;
+      };
+      await news.fetchDay(1, { day: '2027-06-01', trigger: 'manual', force: true });
+      assert.match(asked, /Glosa cai – clínicas recebem mais \(Medicina S\/A\)/); assert.match(asked, /junho 2027/);
+      const rows = await q("SELECT title, line, affects, why FROM news_items WHERE day = '2027-06-01'");
+      assert.deepEqual(rows, [{ title: 'Glosa cai: clínicas recebem mais', line: 'profissional', affects: ['empresa'], why: 'A clínica recebe mais.' }], 'o link do feed vale mesmo fora da busca, e a dos profissionais vem primeiro');
+      await news.fetchDay(1, { day: '2027-06-01', trigger: 'manual', force: true });
+      assert.doesNotMatch(asked, /medicinasa\.com\.br\/glosa/, 'a já sugerida não volta na lista');
+    } finally { Date.now = realNow; reply = null; lp.setFetcher(site); await q("DELETE FROM news_items WHERE day = '2027-06-01'"); }
+  });
+
+  it('mapa de notícias (sitemap) vale como feed, e o estudo do PubMed entra pela consulta oficial, no máximo dois por dia', async () => {
+    const feeds = require('../src/services/newsFeeds');
+    const map = '<urlset><url><loc>https://www.cnnbrasil.com.br/saude/ia-le-exame/</loc><news:news><news:publication_date>2027-07-01T09:00:00Z</news:publication_date><news:title>IA lê exame</news:title></news:news></url><url><loc>https://www.cnnbrasil.com.br/esportes/gol/</loc><news:news><news:publication_date>2027-07-01T09:00:00Z</news:publication_date><news:title>Gol do paciente</news:title></news:news></url></urlset>';
+    const cnn = feeds.FEEDS.find((f) => f.source === 'CNN Brasil');
+    const article = (id) => `<PubmedArticle><PMID Version="1">${id}</PMID><Journal><ISOAbbreviation>JAMA</ISOAbbreviation></Journal><ArticleTitle>AI study <i>number</i> ${id}.</ArticleTitle><Abstract><AbstractText Label="CONCLUSIONS">Finding ${id}.</AbstractText><CopyrightInformation>(c) X</CopyrightInformation></Abstract><PubMedPubDate PubStatus="entrez"><Year>2027</Year><Month>6</Month><Day>30</Day></PubMedPubDate></PubmedArticle>`;
+    assert.equal(feeds.papers('<PubmedArticle><PMID>1</PMID></PubmedArticle>').length, 0, 'sem título, resumo ou data, não vale');
+    assert.ok(feeds.isPaper('https://pubmed.ncbi.nlm.nih.gov/11/')); assert.ok(!feeds.isPaper('https://pubmed.ncbi.nlm.nih.gov.x.com/11/'));
+    const opened = []; const realNow = Date.now; Date.now = () => Date.parse('2027-07-01T12:00:00Z');
+    lp.setFetcher(async (u) => {
+      opened.push(u); const ok = (body) => ({ status: 200, headers: {}, body: Buffer.from(body), url: u });
+      if (/esearch/.test(u)) return ok('{"esearchresult":{"idlist":["11","12","13","x;y"]}}');
+      if (/efetch/.test(u)) return ok(u.split('id=')[1].split(',').map(article).join(''));
+      throw new Error('fora do ar');
+    });
+    reply = (b) => {
+      if (!b.tools) return { ...writeReply(), content: [{ type: 'text', text: JSON.stringify({ lidas: [11, 12, 13].map((_, i) => ({ numero: i + 1, afeta: ['profissional'], impacto: 'Muda a conduta.', forca: 2 })), repetidas: [] }) }] };
+      const r2 = searchReply(); r2.content = [r2.content[1], { type: 'text', text: JSON.stringify({ noticias: /só para quem trabalha/.test(JSON.stringify(b.system)) ? [11, 12, 13].map((id) => ({ url: `https://pubmed.ncbi.nlm.nih.gov/${id}/`, titulo: `AI study number ${id}`, titulo_pt: `Manchete ${id}`, fonte: 'PubMed', publicada_em: '2020-01-01', resumo: 'r', por_que: 'p', editoria: 'IA', numero: '' })) : [] }) }]; return r2;
+    };
+    try {
+      assert.deepEqual(feeds.parse(map, cnn, Date.parse('2027-06-30T00:00:00Z')).map((n) => n.title), ['IA lê exame'], 'só a editoria de saúde');
+      await news.fetchDay(1, { day: '2027-07-01', trigger: 'manual', force: true });
+      const rows = await q("SELECT title, source, to_char(published_at, 'YYYY-MM-DD') AS dia FROM news_items WHERE day = '2027-07-01' ORDER BY id");
+      assert.deepEqual(rows, [{ title: 'Manchete 11', source: 'JAMA', dia: '2027-06-30' }, { title: 'Manchete 12', source: 'JAMA', dia: '2027-06-30' }], 'revista e data são as da consulta');
+      assert.ok(opened.some((u) => /efetch.*id=11,12,13$/.test(u)), 'número que não é número não vai na consulta');
+      assert.match((await news.articlePage('https://pubmed.ncbi.nlm.nih.gov/11/')).text, /JAMA\nFinding 11\.$/);
+      assert.ok(!opened.some((u) => /pubmed\.ncbi/.test(u)), 'a página do PubMed, que recusa robô, nunca é aberta');
+    } finally { Date.now = realNow; reply = null; lp.setFetcher(site); await q("DELETE FROM news_items WHERE day = '2027-07-01'"); }
   });
 
   it('uma das duas buscas falha: a outra vale e a tela avisa', async () => {

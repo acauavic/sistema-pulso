@@ -33,8 +33,8 @@ describe('texto rico: limpeza do HTML', () => {
 
 describe('prévia de link: proteção contra rede interna e leitura das tags', () => {
   it('recusa IPs privados, localhost, nuvem, portas e usuário/senha; deixa o público passar', async () => {
-    for (const ip of ['127.0.0.1', '10.0.0.5', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '224.0.0.1']) assert.equal(lp.isPrivateIp(ip), true, ip);
-    for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700::1111']) assert.equal(lp.isPrivateIp(ip), false, ip);
+    for (const ip of ['127.0.0.1', '10.0.0.5', '172.16.0.1', '192.168.1.1', '192.0.0.8', '192.0.2.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '224.0.0.1']) assert.equal(lp.isPrivateIp(ip), true, ip);
+    for (const ip of ['8.8.8.8', '1.1.1.1', '192.0.66.204', '2606:4700::1111']) assert.equal(lp.isPrivateIp(ip), false, ip);
     for (const u of ['http://127.0.0.1/x', 'http://[::1]/x', 'http://2130706433/', 'http://169.254.169.254/latest/meta-data/', 'http://localhost/', 'http://0x7f.1/']) await assert.rejects(lp.safeGet(u), { code: 'EBLOCKED' }, u);
     await assert.rejects(lp.safeGet('http://example.com:8080/'), /Porta/); await assert.rejects(lp.safeGet('ftp://example.com/'), /http/); await assert.rejects(lp.safeGet('http://a:b@example.com/'), /usuário/);
   });

@@ -4,6 +4,15 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.41.0', date: '2026-12-26', title: 'Notícias pelo impacto',
+    items: [
+      { kind: 'ajuste', text: 'Social > Notícias: a busca agora só traz o que muda algo para o paciente, o profissional ou a empresa da saúde: dinheiro, regra, tratamento, trabalho e saúde mental, para o bem ou para o mal. Boletim de casos, campanha, recolhimento de cosmético e inauguração ficam de fora.' },
+      { kind: 'ajuste', text: 'Profissionais da saúde: a aba é só do que afeta diretamente quem trabalha na saúde ou tem uma clínica: decisões, remuneração, tecnologia, ciência que muda a conduta e a vida de quem atende.' },
+      { kind: 'novo', text: 'Cada notícia diz quem ela afeta e o que muda. O carrossel e a matéria do blog partem desse impacto.' },
+      { kind: 'novo', text: 'A busca lê mais de 50 fontes: o setor no Brasil, jornais e portais (CNN Brasil, Valor, Folha, BBC), inteligência artificial na saúde (Google, NVIDIA, MIT Technology Review), a profissão lá fora (STAT, Medscape, The Guardian) e os estudos do PubMed.' },
+    ],
+  },
+  {
     version: '2.40.0', date: '2026-12-26', title: 'Episódio feito por fora',
     items: [
       { kind: 'novo', text: 'Episódio em finalização: "Já foi ao ar por fora" marca como publicado só com os links do YouTube e do Spotify, sem pedir textos, capa e checklist. O histórico registra que foi feito por fora.' },

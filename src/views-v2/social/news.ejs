@@ -18,7 +18,7 @@
 <% if (run && run.status === 'pronta' && run.error) { %><div class="banner banner-warn nb-gap"><%- ic('alerta', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">Faltou uma parte</p><p><%= run.error %>. Use Buscar de novo.</p></div></div><% } %>
 <% if (running) { %><div class="banner banner-info nb-gap" role="status" data-news-wait><%- ic('relogio', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">Buscando as notícias</p><p>Leva até cinco minutos. A lista aparece sozinha.</p></div></div><% } else if (generating) { %><span hidden data-news-wait></span><% } %>
 <% if (!items.length && !running) { %>
-<div class="card"><div class="empty"><%- ic('busca', 24, 'empty-icon') %><p class="empty-title"><%= day === today ? 'Nenhuma notícia ainda hoje' : 'Nenhuma notícia neste dia' %></p><p class="empty-desc">A busca roda sozinha todo dia às <%= hour %>h. Você aprova as que viram post e matéria.</p>
+<div class="card"><div class="empty"><%- ic('busca', 24, 'empty-icon') %><p class="empty-title"><%= day === today ? 'Nenhuma notícia ainda hoje' : 'Nenhuma notícia neste dia' %></p><p class="empty-desc">A busca roda sozinha todo dia às <%= hour %>h e traz só o que muda algo para o paciente, o profissional ou a empresa da saúde. Você aprova as que viram post e matéria.</p>
   <% if (canWork && configured && day === today) { %><form method="post" action="/social/noticias/buscar" data-busy="Buscando…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-primary empty-action" type="submit"><%- ic('busca') %>Buscar agora</button></form><% } %></div></div>
 <% } else if (items.length) { %>
 <p class="text-2 nb-sum"><span class="num"><%= count('status', 'sugerida') %></span> para decidir · <span class="num"><%= count('status', 'aprovada') %></span> aprovadas · <span class="num"><%= count('status', 'descartada') %></span> descartadas</p>
@@ -28,7 +28,7 @@
     <div class="nb-item-main">
       <p class="text-sm text-2"><%= n.line === 'profissional' ? 'Profissionais' : 'Saúde' %><%= n.kicker ? ' · ' + n.kicker : '' %> · <%= n.source %></p>
       <h2 class="nb-item-t" id="n<%= n.id %>-h"><%= n.title %></h2>
-      <% if (!off) { %><% if (n.summary) { %><p class="text-2"><%= n.summary %></p><% } %><% if (n.why) { %><p class="nb-why"><%= n.why %></p><% } %><% } %>
+      <% if (!off) { %><% if (n.summary) { %><p class="text-2"><%= n.summary %></p><% } %><% if (n.why) { %><% var who = affectsText(n); %><p class="nb-why"><% if (who) { %><strong>Afeta <%= who %>.</strong> <% } %><%= n.why %></p><% } %><% } %>
       <% if (dates.has(n.id)) { %><%- include('../blog/_dates', { dates: dates.get(n.id), compact: true }) %><% } else if (n.published_at) { %><span class="nb-dates-line"><span><%- ic('link', 14) %>Notícia <b class="num"><%= dt(n.published_at, { time: false }) %></b></span></span><% } %>
       <a class="nb-link" href="<%= n.url %>" target="_blank" rel="noopener noreferrer">Abrir a fonte<%- ic('externo', 14) %></a>
     </div>

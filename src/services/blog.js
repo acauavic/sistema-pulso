@@ -94,7 +94,7 @@ function checks(written, source) {
 const SYSTEM = `
 
 Agora o texto é a matéria completa do blog, no estilo de uma boa newsletter: quem já viu o post vem aqui para entender a notícia inteira. Traga tudo o que a fonte dá e não coube no post: os números que faltaram, como foi feito, quem decidiu, prazos, diferenças entre regiões ou grupos, o que cada lado diz e o que a fonte ainda não responde. Escreva do zero, com as suas palavras: nunca copie frase da fonte. Frase de alguém só entre aspas, igual à da fonte e com o nome de quem disse.
-Abra com o fato e o motivo de ele importar para quem lê. Depois siga em seções com subtítulo que diz o que a seção conta (nada de "Introdução", "Contexto" ou "Conclusão"). Converse com o leitor sem perder a seriedade. Parágrafos de até três frases. Termine no último fato útil, sem resumo do que já foi dito.
+Abra com o fato e com o que ele muda para quem sente a notícia. Uma das seções conta esse impacto no dia a dia, com o que a fonte dá: dinheiro, regra, tratamento, rotina ou carreira. Depois siga em seções com subtítulo que diz o que a seção conta (nada de "Introdução", "Contexto" ou "Conclusão"). Converse com o leitor sem perder a seriedade. Parágrafos de até três frases. Termine no último fato útil, sem resumo do que já foi dito.
 O tamanho vem da fonte: se ela é curta, a matéria também é. Nunca repita uma ideia nem acrescente conhecimento seu para encher. Sem conselho médico: diga o que foi decidido, medido ou anunciado, e por quem.`;
 const SCHEMA = {
   type: 'object', additionalProperties: false, required: ['titulo', 'linha_fina', 'texto', 'pratica'],
@@ -102,7 +102,7 @@ const SCHEMA = {
     titulo: { type: 'string', description: 'Título da matéria, até 90 caracteres, com o fato principal' },
     linha_fina: { type: 'string', description: 'Uma ou duas frases que completam o título sem repetir, até 220 caracteres' },
     texto: { type: 'string', description: 'De 500 a 900 palavras quando a fonte tem material para isso; menos se ela é curta. Parágrafos separados por linha em branco. De três a cinco seções, cada uma com subtítulo em linha própria começando com "## ". Lista com "- " só para comparar números ou passos.' },
-    pratica: { type: 'array', items: { type: 'string' }, description: 'O que muda na prática para o paciente ou para quem trabalha na saúde: até 3 frases curtas, só o que segue do fato. Vazio se a fonte não permite dizer.' },
+    pratica: { type: 'array', items: { type: 'string' }, description: 'O que muda na prática para quem sente a notícia (paciente, profissional ou empresa da saúde): até 3 frases curtas, só o que segue do fato. Vazio se a fonte não permite dizer.' },
   },
 };
 
@@ -143,7 +143,9 @@ async function write(postId) {
 Título: ${item.title}
 Veículo: ${item.source}
 Resumo da busca: ${item.summary || '(sem resumo)'}
-Público: ${post.line === 'profissional' ? 'quem trabalha na saúde' : 'quem acompanha a saúde no Brasil'}
+Público: ${post.line === 'profissional' ? 'quem trabalha na saúde ou tem uma clínica' : 'pacientes, profissionais e empresas da saúde no Brasil'}
+Quem sente esta notícia: ${news.affectsText(item) || '(não informado)'}
+Impacto: ${item.why || '(não informado)'}
 
 ${page.text ? `Texto da fonte (pode estar incompleto):\n"""\n${page.text}\n"""` : 'Não foi possível abrir a fonte: use só o título e o resumo, escreva um texto curto e não acrescente nenhum dado.'}`,
   });

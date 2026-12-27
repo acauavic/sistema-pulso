@@ -37,9 +37,9 @@ function expandIpv6(ip) {
 // IP que não é da internet pública: privado, loopback, link-local (inclui 169.254.169.254 da nuvem), CGNAT, multicast, reservado.
 function isPrivateIp(ip) {
   if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
+    const [a, b, c] = ip.split('.').map(Number);
     return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
+      || (a === 192 && b === 168) || (a === 192 && b === 0 && (c === 0 || c === 2)) /* só 192.0.0.0/24 e 192.0.2.0/24: 192.0.64.0/18 é público (CNN Brasil, Veja, InfoMoney) */ || (a === 198 && (b === 18 || b === 19)) || a >= 224;
   }
   if (net.isIPv6(ip)) {
     const h = expandIpv6(ip);

@@ -36,7 +36,7 @@ router.get('/social/noticias', requirePerm('social.read'), wrap(async (req, res)
   res.render('social/news', {
     dates,
     title: 'Notícias da saúde', tab: 'noticias', ...data, today, prev: shiftDay(day, -1), next: day < today ? shiftDay(day, 1) : null,
-    canWork: can(req.user, 'social.request'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, LINES: news.LINES, hour: require('../config').anthropic.hour,
+    canWork: can(req.user, 'social.request'), MODELS: news.MODELS, VERSIONS: news.VERSIONS, LINES: news.LINES, affectsText: news.affectsText, hour: require('../config').anthropic.hour,
   });
 }));
 

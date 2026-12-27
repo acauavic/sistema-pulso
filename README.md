@@ -459,8 +459,8 @@ nada sai para as redes** (posts, edições, respostas e directs ficam como "simu
   escrita com o carrossel. Ela entra no ar quando o post sai, ou na data própria que a gestão marcar, e sempre depois que alguém da equipe confere e salva (número sem fonte e trecho copiado vêm avisados). A gestão publica sozinha
   e tira do ar. A página pública é `src/routes/blogPublic.js`.
 - **Notícias** (`/social/noticias`, `src/routes/news.js`, `src/services/news.js`, módulo `noticias` do projeto; hoje só o Pulso):
-  toda manhã (`NEWS_HOUR`, padrão 6h de Brasília; rotina `noticias`) a IA busca na web as notícias das últimas 24 h (Gemini com a busca do Google; com `ANTHROPIC_API_KEY`, o Claude) em
-  duas linhas, a saúde em geral (até 8) e o que afeta quem trabalha na saúde (até 6, dos últimos 7 dias) (`LINES`; `news_items.line`, uma rodada por dia em `news_runs`; "Buscar de novo" refaz sem duplicar). Só entra link que veio do
+  toda manhã (`NEWS_HOUR`, padrão 6h de Brasília; rotina `noticias`) a IA lê os feeds de mais de 50 fontes e os estudos novos do PubMed (`src/services/newsFeeds.js`) e busca na web (Gemini com a busca do Google; com `ANTHROPIC_API_KEY`, o Claude) em
+  duas linhas: o que muda algo para o paciente, o profissional ou a empresa da saúde (até 8, dos últimos 3 dias) e o que afeta diretamente quem trabalha na saúde ou tem uma clínica (até 8, dos últimos 7 dias). Uma segunda leitura (`sift`) tira a genérica e grava quem é afetado (`news_items.affects`) (`LINES`; `news_items.line`, uma rodada por dia em `news_runs`; "Buscar de novo" refaz sem duplicar). Só entra link que veio do
   resultado da busca. Aprovar pede o post (carrossel Manchete ou Boletim, versão curta ou completa; ou Destaque, post único com foto cheia): o trabalho
   `noticia_carrossel` lê a matéria, a mesma IA escreve slides e legenda (JSON estruturado), a foto da matéria (og:image) vira quadro do
   pedido e os slides nascem como capas editáveis de um pedido de conteúdo `carrossel` (`src/services/newsDesigns.js`, assinatura
