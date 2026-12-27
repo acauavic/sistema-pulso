@@ -41,6 +41,11 @@ const PERMISSIONS = {
   'social.publish': ['superadmin', 'gestao'],            // publicar direto, aprovar/devolver pedidos, editar posts
   'social.comments': ['superadmin', 'gestao', 'produtora'], // ver os comentários dos posts, aprovar e editar as respostas da IA, responder
   'social.automate': ['superadmin', 'gestao'],           // criar, ativar e pausar automações de comentários e directs
+  'newsletter.read': ['superadmin', 'gestao', 'produtora'],    // ver as edições e os números
+  'newsletter.write': ['superadmin', 'gestao', 'produtora'],   // montar a edição e mandar teste
+  'newsletter.approve': ['superadmin', 'gestao', 'produtora'], // aprovar, deixar pronta, pausar e cancelar o envio
+  'newsletter.subscribers': ['superadmin', 'gestao'],          // ver, exportar e apagar assinantes
+  'newsletter.manage': ['superadmin', 'gestao'],               // remetente, senha de envio, blocos de inscrição e o que acontece depois de assinar
   // financeiro
   'finance.read': ['superadmin', 'gestao'],   // contas a pagar e receber, fluxo de caixa, custos por episódio
   'finance.write': ['superadmin', 'gestao'],  // lançar, pagar, regras de custo automático e parcelas de patrocínio
@@ -114,6 +119,7 @@ const AREAS = [
   { key: 'pautas', label: 'Pautas e roteiros', read: ['pautas.read'], edit: ['pautas.write'], manage: [] },
   { key: 'producao', label: 'Vídeos e produção', read: ['episodes.read'], edit: ['episodes.write', 'production.manage', 'production.upload', 'production.edit', 'covers.edit', 'production.checklists'], manage: ['production.review', 'episodes.delete'] },
   { key: 'redes', label: 'Redes', read: ['social.read'], edit: ['social.ideas', 'social.request', 'social.comments'], manage: ['social.publish', 'social.automate'] },
+  { key: 'newsletter', label: 'Newsletter', read: ['newsletter.read'], edit: ['newsletter.write', 'newsletter.approve'], manage: ['newsletter.subscribers', 'newsletter.manage'] },
   { key: 'financeiro', label: 'Financeiro', read: ['finance.read'], edit: ['finance.write'], manage: [] },
   { key: 'estoque', label: 'Estoque', read: ['stock.read'], edit: ['stock.write'], manage: [] },
   { key: 'plateia', label: 'Plateia', read: ['audience.read'], edit: [], manage: ['audience.manage'] },
@@ -131,6 +137,8 @@ const PERM_LABELS = {
   'production.review': 'Revisar, aprovar e publicar', 'episodes.delete': 'Apagar vídeos',
   'social.read': 'Ver publicações, ideias e números', 'social.ideas': 'Pedir ideias à IA', 'social.request': 'Montar posts (vão para revisão)', 'social.comments': 'Cuidar dos comentários',
   'social.publish': 'Publicar direto e aprovar posts', 'social.automate': 'Automações de comentários e directs',
+  'newsletter.read': 'Ver as edições e os números', 'newsletter.write': 'Montar a edição e mandar teste', 'newsletter.approve': 'Aprovar e enviar a newsletter',
+  'newsletter.subscribers': 'Ver, exportar e apagar assinantes', 'newsletter.manage': 'Configurar o envio e os blocos de inscrição',
   'finance.read': 'Ver contas, caixa e resultado', 'finance.write': 'Lançar, pagar, acertar e fechar o mês',
   'stock.read': 'Ver o estoque', 'stock.write': 'Cadastrar e ajustar o estoque',
   'audience.read': 'Ver inscrições da plateia', 'audience.manage': 'Ajustar a página da plateia',

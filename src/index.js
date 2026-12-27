@@ -25,6 +25,9 @@ function registerRoutines() {
   scheduler.every('rotinas-recorrentes', 15 * 60_000, () => require('./services/recurring').tick(), { delayMs: 25_000 }); // rotinas que se repetem: a tarefa ou o pedido do dia
   scheduler.every('tarefas-vencendo', 15 * 60_000, () => require('./services/tasks').dueTick(), { delayMs: 20_000 });
   scheduler.every('lembretes', 5 * 60_000, () => require('./services/reminders').tick(), { delayMs: 30_000 });
+  scheduler.every('newsletter-gatilho', 30_000, () => require('./services/newsletterSend').triggerTick(), { delayMs: 65_000 }); // edição pronta: sai quando o episódio é finalizado, ou na hora marcada
+  scheduler.every('newsletter-fila', 5_000, () => require('./services/newsletterSend').sendTick(), { delayMs: 70_000 }); // um lote da edição que está saindo
+  scheduler.every('newsletter-rotina', 15 * 60_000, async () => { await require('./services/newsletter').tick(); await require('./services/newsletterIssues').autoTick(); await require('./services/newsletterSend').summaryTick(); }, { delayMs: 130_000 }); // lembrete de confirmação, montagem da quinta e resumo de 48 h
   scheduler.every('aviso-da-estreia', 60_000, () => require('./services/premiereNotice').tick(), { delayMs: 55_000 }); // dia da estreia, 30 min depois da hora: faltam os links ou a finalização
   scheduler.every('google-agenda', 60_000, () => require('./services/googleCalendar').tick(), { delayMs: 40_000 });
   scheduler.every('reunioes', 15 * 60_000, () => require('./services/sponsorMeetings').tick(), { delayMs: 100_000 }); // reuniões com patrocinador: reenvia ao Google e lê o que mudou lá

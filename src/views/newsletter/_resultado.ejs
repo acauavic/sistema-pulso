@@ -1,0 +1,42 @@
+<%# Aba Resultado: o que aconteceu com a edição. Medir não é ação: nada de verde. %>
+<% var n = function (v) { return Number(v || 0).toLocaleString('pt-BR'); }; var has = s.total > 0;
+   var delta = function (v, a, digits) { if (v == null || a == null) return ''; var d = v - a; if (Math.abs(d) < 0.5) return 'na média'; return (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(digits || 0).replace('.', ',') + ' pts da média'; }; %>
+<% if (!has) { %>
+<div class="card empty"><%- include('../partials/signal') %><strong>Ainda não há números</strong><p>Os números aparecem aqui quando a edição começar a sair: entregas, aberturas, cliques por bloco e quem saiu da lista.</p></div>
+<% } else { %>
+<div class="stat-grid">
+  <div class="stat"><span class="stat-label">Entregues</span><span class="stat-n"><%= n(s.delivered) %></span><span class="mono small muted"><%= pct(s.delivered_rate, 1) %> dos enviados</span></div>
+  <div class="stat"><span class="stat-label">Abertura estimada</span><span class="stat-n"><%= pct(s.open_rate) %></span><span class="mono small muted"><%= avg ? delta(s.open_rate, avg.open_rate) : n(s.opened) + ' pessoas' %></span></div>
+  <div class="stat"><span class="stat-label">Clicaram</span><span class="stat-n"><%= pct(s.click_rate, 1) %></span><span class="mono small muted"><%= avg ? delta(s.click_rate, avg.click_rate, 1) : n(s.clicked) + ' pessoas' %></span></div>
+  <div class="stat"><span class="stat-label">Saíram da lista</span><span class="stat-n<%= s.unsub_rate >= 1 ? ' bad-text' : '' %>"><%= n(s.unsub) %></span><span class="mono small muted"><%= pct(s.unsub_rate, 1) %> dos entregues</span></div>
+</div>
+<p class="small muted">Abertura é estimativa: o Apple Mail abre sozinho todo e-mail e alguns programas escondem a abertura. Sem as aberturas automáticas, foram <span class="mono"><%= pct(s.open_real_rate) %></span>. O clique é o número em que dá para confiar.</p>
+<% if (insights.length) { %><section class="card nl-card"><h2>O que os números dizem</h2><ul class="nl-insights"><% insights.forEach(function (t) { %><li><%= t %></li><% }) %></ul></section><% } %>
+<div class="nl-cols">
+  <section class="card nl-card"><h2>Cliques por bloco</h2>
+    <% if (blocks.length) { var top = blocks[0].clicks; %><ul class="plain nl-rows"><% blocks.forEach(function (b, i) { %><li><span><%= b.name %></span><%- include('_bar', { value: b.clicks / top * 100, strong: i === 0 }) %><span class="mono small"><%= n(b.clicks) %></span></li><% }) %></ul>
+    <% } else { %><p class="small muted m-0">Ninguém clicou ainda.</p><% } %>
+  </section>
+  <section class="card nl-card"><h2>Aberturas nas primeiras 48 horas</h2>
+    <% var maxH = Math.max.apply(null, hours.concat([1])); %>
+    <svg class="nl-hours" viewBox="0 0 240 64" preserveAspectRatio="none" role="img" aria-label="Aberturas a cada 4 horas"><% hours.forEach(function (h, i) { var ht = Math.round(h / maxH * 60); %><rect x="<%= i * 20 + 2 %>" y="<%= 64 - Math.max(ht, 1) %>" width="16" height="<%= Math.max(ht, 1) %>"></rect><% }) %></svg>
+    <p class="mono small muted nl-hours-x"><span>envio</span><span>12 h</span><span>24 h</span><span>36 h</span><span>48 h</span></p>
+  </section>
+</div>
+<% if (links.length) { %><section class="card nl-card"><h2>Links mais clicados</h2>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Link</th><th>Bloco</th><th class="num">Cliques</th><th class="num">Pessoas</th></tr></thead><tbody>
+    <% links.forEach(function (l) { %><tr><td><%= l.label || l.url %><br><span class="mono small muted nl-url"><%= l.url.replace(/^https?:\/\//, '').slice(0, 70) %></span></td><td class="small"><%= (TYPES[l.block_type] || {}).name || '' %></td><td class="num mono"><%= n(l.clicks) %></td><td class="num mono"><%= n(l.people) %></td></tr><% }) %>
+  </tbody></table></div></section><% } %>
+<div class="nl-cols">
+  <section class="card nl-card"><h2>Por provedor de e-mail</h2>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Provedor</th><th class="num">Enviados</th><th class="num">Entregues</th><th class="num">Abriram</th><th class="num">Clicaram</th></tr></thead><tbody>
+      <% prov.forEach(function (p) { %><tr><td><%= p.name %></td><td class="num mono"><%= n(p.sent) %></td><td class="num mono"><%= p.delivered_rate == null ? '—' : p.delivered_rate + '%' %></td><td class="num mono"><%= p.open_rate == null ? '—' : p.open_rate + '%' %></td><td class="num mono"><%= p.click_rate == null ? '—' : p.click_rate + '%' %></td></tr><% }) %>
+    </tbody></table></div>
+  </section>
+  <section class="card nl-card"><h2>Entrega e saídas</h2>
+    <dl class="kv"><dt>Voltaram</dt><dd class="mono<%= s.bounce_rate >= 2 ? ' bad-text' : '' %>"><%= n(s.bounced) %> · <%= pct(s.bounce_rate, 1) %></dd><dt>Marcaram como spam</dt><dd class="mono<%= s.complained ? ' bad-text' : '' %>"><%= n(s.complained) %> · <%= pct(s.complaint_rate, 2) %></dd><dt>Com erro</dt><dd class="mono"><%= n(s.failed) %></dd>
+      <% if (s.poll_yes + s.poll_no) { %><dt>Gostaram da edição</dt><dd class="mono"><%= n(s.poll_yes) %> sim · <%= n(s.poll_no) %> não</dd><% } %></dl>
+    <% if (exits.length) { %><h3 class="small">Por que saíram</h3><ul class="plain nl-rows"><% exits.forEach(function (e) { %><li><span><%= e.label %></span><%- include('_bar', { value: e.n / exits[0].n * 100 }) %><span class="mono small"><%= n(e.n) %></span></li><% }) %></ul><% } %>
+  </section>
+</div>
+<% } %>

@@ -469,6 +469,13 @@ nada sai para as redes** (posts, edições, respostas e directs ficam como "simu
   compartilhamento feita na hora, com contraste medido (`src/services/shareCard.js`); dados estruturados e mapa de notícias
   (`src/services/blogSeo.js`, `/sitemap.xml` e `/news-sitemap.xml`); temas em `/temas/…`; equipe em `src/services/blogTeam.js` (pessoa nova = uma
   entrada). O código do Search Console e o botão dos favoritos ficam em Blog > Google (permissão `social.publish`).
+- **Newsletter** (`/blog/newsletter`, `src/routes/newsletter.js`; serviços `newsletter*.js`; módulo `blog`): a edição semanal do pulso.news, feita e medida
+  dentro do Studio e entregue pelo **Amazon SES** (SMTP). A edição é uma lista de blocos (`src/services/newsletterRender.js`) que a pessoa arrasta e edita com a prévia ao lado;
+  blocos ligados (episódio, matéria, patrocinador, agenda) puxam o conteúdo do sistema. Passa por conferência automática, teste e **aprovação** (permissão `newsletter.approve`),
+  e sai quando alguém **finaliza o episódio** com o link do YouTube (o sistema não adivinha a estreia), em dia e hora marcados, ou na hora. Cada pessoa recebe uma vez; o envio pausa sozinho
+  com devolução ou reclamação acima do limite. Abertura (estimada), clique por bloco e por link, provedores e saídas ficam no Resultado. No blog (`src/routes/newsletterPublic.js`):
+  página de assinatura, blocos no topo, meio e fim das matérias, confirmação por e-mail, preferências, pausa e saída em um clique. **Assinantes**, **Crescimento** e **Envio**
+  (remetente e senha do SES, cifrada) são da gestão. `POST /webhooks/ses` recebe do SNS a devolução e a reclamação. Com `MAIL_DRY_RUN=true`, ou com "Enviar de verdade" desligado, nada sai.
 - **Notícias** (`/social/noticias`, `src/routes/news.js`, `src/services/news.js`, módulo `noticias` do projeto; hoje só o Pulso):
   toda manhã (`NEWS_HOUR`, padrão 6h de Brasília; rotina `noticias`) a IA lê os feeds de mais de 50 fontes e os estudos novos do PubMed (`src/services/newsFeeds.js`) e busca na web (Gemini com a busca do Google; com `ANTHROPIC_API_KEY`, o Claude) em
   duas linhas: o que muda algo para o paciente, o profissional ou a empresa da saúde (até 8, dos últimos 3 dias) e o que afeta diretamente quem trabalha na saúde ou tem uma clínica (até 8, dos últimos 7 dias). Uma segunda leitura (`sift`) tira a genérica e grava quem é afetado (`news_items.affects`) (`LINES`; `news_items.line`, uma rodada por dia em `news_runs`; "Buscar de novo" refaz sem duplicar). Só entra link que veio do

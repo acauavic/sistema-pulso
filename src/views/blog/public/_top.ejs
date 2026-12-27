@@ -39,6 +39,6 @@
 <% if (preview) { %><p class="previa" role="note">Prévia. Só a equipe vê esta página.</p><% } %>
 <header class="top"><div class="w">
   <a class="home" href="<%= base %>/" aria-label="pulso.news, início"><%- include('_wm') %></a>
-  <nav aria-label="Principal"><a href="<%= base %>/"<%- current === 'noticias' ? ' aria-current="page"' : '' %>>Notícias</a><a href="<%= base %>/equipe"<%- current === 'equipe' ? ' aria-current="page"' : '' %>>Equipe</a><a href="https://podcastpulso.com">Podcast</a></nav>
+  <nav aria-label="Principal"><a href="<%= base %>/"<%- current === 'noticias' ? ' aria-current="page"' : '' %>>Notícias</a><% if (!(locals.nl && nl.open === false)) { %><a href="<%= base %>/newsletter"<%- current === 'newsletter' ? ' aria-current="page"' : '' %>>Newsletter</a><% } %><a href="<%= base %>/equipe"<%- current === 'equipe' ? ' aria-current="page"' : '' %>>Equipe</a><a href="https://podcastpulso.com">Podcast</a></nav>
 </div></header>
 <main id="conteudo">

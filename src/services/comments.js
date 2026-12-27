@@ -12,6 +12,7 @@ const ENTITIES = {
   episode: { perm: 'episodes.read', label: 'episódio', load: (id) => q1("SELECT id, coalesce('EP.' || lpad(number::text, 3, '0') || ' · ', '') || title AS title, editor_id AS responsible FROM episodes WHERE id = $1", [id]), url: (id) => `/episodios/${id}#comentarios` },
   clip: { perm: 'episodes.read', label: 'corte', load: (id) => q1('SELECT id, title, created_by AS responsible FROM episode_clips WHERE id = $1', [id]), url: (id) => `/cortes/${id}#comentarios` },
   content_request: { perm: 'episodes.read', label: 'pedido de conteúdo', load: (id) => q1('SELECT id, title, assignee_id AS responsible, created_by AS creator FROM content_requests WHERE id = $1', [id]), url: (id) => `/conteudo/pedidos/${id}#comentarios` },
+  newsletter: { perm: 'newsletter.read', label: 'edição da newsletter', load: (id) => q1("SELECT id, 'Edição de ' || to_char(send_on, 'DD/MM') AS title, created_by AS responsible FROM newsletter_issues WHERE id = $1", [id]), url: (id) => `/blog/newsletter/${id}?aba=revisar#comentarios` },
   task: { perm: 'tasks.read', label: 'tarefa', load: (id) => q1('SELECT id, title, assignee_id AS responsible, created_by AS creator FROM tasks WHERE id = $1', [id]), url: (id) => `/tarefas/${id}#comentarios` },
 };
 async function q1(sql, params) { const { rows } = await db.query(sql, params); return rows[0] || null; }

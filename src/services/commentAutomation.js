@@ -35,7 +35,8 @@ const parseJson = (s, fallback) => { try { return s ? JSON.parse(s) : fallback; 
 const timeOk = (t) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || '')) ? String(t) : '');
 async function links(projectId = null) {
   const v = parseJson(await settings.getFor(LINKS_KEY, projectId), {});
-  return { youtube_channel: v.youtube_channel || '', whatsapp_community: v.whatsapp_community || '', spotify_show: v.spotify_show || '', newsletter: v.newsletter || '', premiere_time: timeOk(v.premiere_time) || PREMIERE_TIME };
+  const blogBase = require('./blog').base(); // sem link cadastrado, {newsletter} é a página de assinatura do blog, marcada como vinda do NEWS
+  return { youtube_channel: v.youtube_channel || '', whatsapp_community: v.whatsapp_community || '', spotify_show: v.spotify_show || '', newsletter: v.newsletter || (blogBase ? `${blogBase}/newsletter?o=news` : ''), premiere_time: timeOk(v.premiere_time) || PREMIERE_TIME };
 }
 const httpsOrEmpty = (s) => { const t = String(s || '').trim().slice(0, 500); return /^https:\/\/\S+$/i.test(t) ? t : ''; };
 async function setLinks(body, { projectId = null } = {}) {

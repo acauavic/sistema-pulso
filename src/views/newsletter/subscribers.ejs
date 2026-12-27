@@ -1,0 +1,46 @@
+<%- include('../partials/head') %>
+<%# Blog > Assinantes. Jornada: quem cuida da lista confere quem entrou, quem está quieto e quem saiu; abre uma pessoa para ver a história dela. %>
+<% var n = function (v) { return Number(v || 0).toLocaleString('pt-BR'); }; var F = [['todos', 'Todos'], ['ativos', 'Ativos'], ['pendentes', 'Faltam confirmar'], ['quietos', 'Quietos'], ['sairam', 'Saíram']];
+   var qs = function (o) { var p = []; var all = { f: filter === 'todos' ? '' : filter, q: q }; Object.keys(o).forEach(function (k) { all[k] = o[k]; }); Object.keys(all).forEach(function (k) { if (all[k]) p.push(k + '=' + encodeURIComponent(all[k])); }); return p.length ? '?' + p.join('&') : ''; }; %>
+<div class="page-head"><div><span class="kicker">Blog</span><h1>Assinantes</h1></div>
+  <div class="row"><a class="btn ghost" href="/blog/newsletter/assinantes.csv<%= qs({ q: '' }) %>" data-no-skeleton><%- icon('download') %> <span class="lbl-desk">Baixar planilha<%= filter !== 'todos' ? ' (deste filtro)' : '' %></span></a><button class="btn" type="button" data-modal-open="modal-convidar"><%- icon('plus') %> Incluir e-mail</button></div>
+</div>
+<%- include('_nav', { tab: 'assinantes' }) %>
+<div class="stat-grid">
+  <div class="stat"><span class="stat-label">Ativos</span><span class="stat-n"><%= n(counts.active) %></span><span class="mono small muted"><%= counts.week_in %> entraram · <%= counts.week_out %> saíram na semana</span></div>
+  <div class="stat"><span class="stat-label">Leem de verdade</span><span class="stat-n"><%= counts.read_rate == null ? '—' : counts.read_rate + '%' %></span><span class="mono small muted">abriram ou clicaram em 60 dias</span></div>
+  <div class="stat"><span class="stat-label">Quietos</span><span class="stat-n"><%= n(counts.quiet) %></span><span class="mono small muted">sem abrir há mais de 90 dias</span></div>
+  <div class="stat"><span class="stat-label">Faltam confirmar</span><span class="stat-n"><%= n(counts.pending) %></span><span class="mono small muted">só recebem depois de confirmar</span></div>
+</div>
+<% if (profiles.known) { %><section class="card nl-card"><div class="row spread"><h2>Quem são</h2><span class="mono small muted"><%= profiles.answered %>% responderam</span></div>
+  <ul class="plain nl-rows"><% profiles.rows.forEach(function (p) { %><li><span><%= p.label %></span><%- include('_bar', { value: p.pct }) %><span class="mono small"><%= p.pct %>%</span></li><% }) %></ul></section><% } %>
+<div class="filters">
+  <div class="seg" role="group" aria-label="Situação"><% F.forEach(function (f) { %><a href="/blog/newsletter/assinantes<%= qs({ f: f[0] === 'todos' ? '' : f[0] }) %>" class="<%= filter === f[0] ? 'on' : '' %>"><%= f[1] %></a><% }) %></div>
+  <form method="get" action="/blog/newsletter/assinantes" class="row" role="search"><% if (filter !== 'todos') { %><input type="hidden" name="f" value="<%= filter %>"><% } %><input type="search" name="q" value="<%= q %>" placeholder="Buscar pelo e-mail" aria-label="Buscar pelo e-mail"></form>
+  <% if (q || filter !== 'todos') { %><a class="small" href="/blog/newsletter/assinantes">Limpar filtros</a><% } %>
+</div>
+<% if (rows.length) { %>
+<div class="table-wrap"><table class="table"><thead><tr><th>E-mail</th><th>Situação</th><th>Veio de</th><th>Perfil</th><th>Leitura</th><th>Desde</th></tr></thead><tbody>
+  <% rows.forEach(function (r) { var st = STATUS[r.status]; %><tr>
+    <td><a href="/blog/newsletter/assinantes/<%= r.id %>" class="nl-email"><%= r.email %></a></td>
+    <td><span class="badge <%= st[1] %>"><%= st[0] %></span></td>
+    <td class="small"><%= SOURCES[r.source] || r.source %><% if (r.post_title) { %><br><span class="muted"><%= r.post_title.slice(0, 48) %></span><% } %></td>
+    <td class="small"><%= PROFILES[r.profile] || '—' %></td>
+    <td class="small"><% var rd = reading(r); %><%= rd ? rd[0] : '—' %></td>
+    <td class="mono"><%= fmt.shortDate(r.confirmed_at || r.created_at) %></td>
+  </tr><% }) %>
+</tbody></table></div>
+<div class="row pager"><% if (page > 1) { %><a class="btn sm" href="/blog/newsletter/assinantes<%= qs({ pagina: page > 2 ? page - 1 : '' }) %>">Anteriores</a><% } %><span class="mono small muted">Página <%= page %></span><% if (more) { %><a class="btn sm" href="/blog/newsletter/assinantes<%= qs({ pagina: page + 1 }) %>">Próximos</a><% } %></div>
+<% } else { %>
+<div class="card empty"><%- include('../partials/signal') %><strong><%= q || filter !== 'todos' ? 'Ninguém com esses filtros' : 'Nenhum assinante ainda' %></strong><p><%= q || filter !== 'todos' ? 'Tente outro filtro ou outra busca.' : 'Os blocos de inscrição já estão no blog. A página para divulgar é ' + subscribeUrl.replace(/^https?:\/\//, '') + '.' %></p></div>
+<% } %>
+<dialog class="modal" id="modal-convidar" aria-labelledby="m-conv-h">
+  <form method="post" action="/blog/newsletter/assinantes" class="stack" data-busy="Enviando…">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="m-conv-h">Incluir e-mail</h2>
+    <label>E-mail<input type="email" name="email" required maxlength="160" placeholder="ex.: nome@clinica.com.br"></label>
+    <p class="small muted m-0">A pessoa recebe um pedido de confirmação e só entra na lista quando confirmar. É assim que a lei pede, e é o que mantém os e-mails fora do spam.</p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Enviar pedido de confirmação</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<%- include('../partials/foot') %>

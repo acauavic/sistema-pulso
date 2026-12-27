@@ -5,6 +5,7 @@
 %>
 <div class="page-head"><div><span class="kicker">Blog</span><h1>Matérias</h1></div>
   <div class="row"><% if (google) { %><button class="btn ghost" type="button" data-modal-open="modal-google">Google</button><% } %><% if (blogUrl) { %><a class="btn" href="<%= blogUrl %>/" target="_blank" rel="noopener"><%- icon('external-link') %> Ver o blog</a><% } %><% if (canWork) { %><button class="btn primary" type="button" data-modal-open="modal-nova"><%- icon('plus') %> Nova matéria</button><% } %></div></div>
+<%- include('../newsletter/_nav', { tab: 'materias' }) %>
 <% if (!blogUrl) { %><p class="notice notice-info small">O endereço público do blog ainda não está ligado. As matérias ficam guardadas aqui, e a prévia mostra como cada uma vai sair.</p><% } %>
 <form class="filters" method="get" action="/blog" role="search"><input type="search" name="q" value="<%= q %>" maxlength="80" placeholder="Buscar pelo título" aria-label="Buscar matéria"><% if (q) { %><a class="link small" href="/blog">Limpar busca</a><% } %></form>
 <% if (posts.length) { %>

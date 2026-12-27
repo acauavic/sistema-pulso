@@ -112,6 +112,7 @@ function createApp() {
   app.use(require('./routes/clips')); // cortes e publicação nas redes
   app.use(require('./routes/images')); // janela Foto: buscar com licença ou gerar com IA (matéria, notícia e editor de capas)
   app.use(require('./routes/news')); // Social > Notícias (pulso.news): antes de /social/:… genéricas
+  app.use(require('./routes/newsletter')); // Blog > Newsletter: antes de /blog/:id
   app.use(require('./routes/blog')); // Blog: as matérias do pulso.news (a página pública é routes/blogPublic.js)
   app.use(require('./routes/social')); // Social: publicações, novo post, ideias, insights e automações
   app.use(require('./routes/pautas')); // pauta e roteiro do vídeo (antes da gravação)

@@ -1,0 +1,8 @@
+<%# Formulário de inscrição na newsletter. Variáveis: f (chave do bloco: topo, meio, fim, pagina…), postId, ref, email, label (texto do botão). Sem JavaScript. %>
+<form class="nl-form" method="post" action="<%= base %>/newsletter/assinar">
+  <input type="hidden" name="origem" value="<%= f %>"><% if (locals.postId) { %><input type="hidden" name="post" value="<%= postId %>"><% } %><% if (locals.ref) { %><input type="hidden" name="ref" value="<%= ref %>"><% } %>
+  <p class="nl-hp" aria-hidden="true"><label>Site <input type="text" name="site" tabindex="-1" autocomplete="off"></label></p>
+  <label class="sr" for="nl-<%= f %>">Seu e-mail</label>
+  <input id="nl-<%= f %>" type="email" name="email" required maxlength="254" placeholder="seu@email.com" autocomplete="email" inputmode="email" value="<%= locals.email || '' %>">
+  <button class="b" type="submit"><%= locals.label || 'Assinar' %></button>
+</form>

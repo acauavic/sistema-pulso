@@ -4,6 +4,20 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.44.0', date: '2026-12-27', title: 'Newsletter do pulso.news',
+    items: [
+      { kind: 'novo', text: 'Blog > Newsletter: a edição da semana nasce montada com o episódio que estreia e as matérias do blog. Você arrasta os blocos, troca os textos e vê ao lado o e-mail como vai chegar, no celular e no computador.' },
+      { kind: 'novo', text: 'Blocos da edição: abertura, episódio, notícia em destaque, resumão, duas colunas, texto, frase do convidado, imagem, botão, quem vem por aí, apoio (o patrocinador, sempre marcado), comunidade e a pergunta do fim. "Sugerir com IA" escreve assunto, prévia e abertura.' },
+      { kind: 'novo', text: 'Revisar: a conferência automática aponta matéria fora do ar, link quebrado, bloco vazio e assunto comprido; dá para mandar um teste e comentar. Aprovar é uma permissão (Gestão > Equipe > Funções), hoje da gestão e da produtora.' },
+      { kind: 'novo', text: 'Enviar: a edição aprovada sai sozinha quando alguém finaliza o episódio com o link do YouTube, ou em dia e hora marcados. O sistema não adivinha a estreia. O envio pausa sozinho se muitos e-mails voltarem ou se o servidor de envio recusar, sem pular ninguém.' },
+      { kind: 'novo', text: 'Resultado: entregues, abertura estimada, cliques por bloco e por link, as primeiras 48 horas, cada provedor de e-mail e por que as pessoas saíram, com frases que resumem os números.' },
+      { kind: 'novo', text: 'No blog: página de assinatura, blocos de inscrição no topo, no meio e no fim das matérias e uma faixa no celular. A pessoa confirma pelo e-mail, volta para a matéria que estava lendo e pode pausar ou sair com um toque. Os blocos só aparecem com o envio ligado.' },
+      { kind: 'novo', text: 'Blog > Assinantes e Crescimento (gestão): quem entrou, de onde veio, quem segue lendo, as matérias que mais trazem assinantes, planilha e o atendimento a pedido de dados ou de exclusão.' },
+      { kind: 'novo', text: 'Blog > Envio (gestão): remetente, usuário e senha do Amazon SES (a senha fica cifrada), teste e a saúde do envio. Enquanto "Enviar de verdade" estiver desligado, nada sai para as pessoas.' },
+      { kind: 'ajuste', text: 'Automação NEWS: sem link cadastrado, {newsletter} leva à página de assinatura do blog e a origem fica registrada.' },
+    ],
+  },
+  {
     version: '2.43.0', date: '2026-12-27', title: 'Aviso da estreia',
     items: [
       { kind: 'novo', text: 'No dia da estreia, meia hora depois da hora marcada (9h30 quando a estreia é às 9h), a gestão e a produtora recebem um aviso se o episódio ainda não foi finalizado ou está sem o link do YouTube ou do Spotify.' },

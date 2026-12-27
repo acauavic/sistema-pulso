@@ -26,7 +26,7 @@ const VIEWS = { '': { path: '/', label: 'Todas' }, saude: { path: '/saude', labe
 
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Cache-Control': 'public, max-age=60',
-  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 
 // O que toda página do blog usa. A prévia do Studio (routes/blog.js) monta a mesma página com isto.
@@ -57,13 +57,25 @@ const image = (req, res, key, version, age = 3600) => {
     return res.send(Buffer.from(await obj.arrayBuffer()));
   } });
 };
+// O que os blocos de inscrição precisam: os textos, quais estão ligados e quantas pessoas recebem (lido de 5 em 5 minutos).
+let nlCache = { at: 0, pid: 0, data: null };
+async function newsletterLocals(pid) {
+  if (nlCache.data && nlCache.pid === pid && Date.now() - nlCache.at < 60_000) return nlCache.data;
+  const nl = require('../services/newsletter'); const cfg = await nl.config(pid);
+  const { rows: [c] } = await db.query("SELECT count(*)::int AS n FROM newsletter_subscribers WHERE project_id = $1 AND status = 'ativo'", [pid]);
+  // Inscrição fechada (envio desligado ou sem senha): os blocos somem do blog, porque o e-mail de confirmação não sairia.
+  const open = nl.accepting(cfg); const forms = Object.fromEntries(Object.entries(cfg.forms).map(([k, f]) => [k, { ...f, on: f.on && open }]));
+  nlCache = { at: Date.now(), pid, data: { forms, readers: c.n, open } };
+  return nlCache.data;
+}
 const page = (req, res, view, locals) => res.render(`blog/public/${view}`, { ...common(req.blogProject, req.blogGoogle), url: blog.base() + req.path, ...locals });
 const notFound = (req, res) => { res.status(404); return page(req, res, 'message', { title: 'Página não encontrada', noindex: true, text: 'O endereço pode ter mudado ou a matéria saiu do ar.' }); };
 
 router.use((req, res, next) => {
   res.set(HEADERS);
   if (config.isProd) res.set('Strict-Transport-Security', 'max-age=31536000');
-  if (!['GET', 'HEAD'].includes(req.method)) return res.set('Allow', 'GET, HEAD').status(405).type('text').send('Só leitura.');
+  // só a newsletter recebe formulário (assinar, preferências, sair) e o aviso de que um bloco foi visto
+  if (!['GET', 'HEAD'].includes(req.method) && !(req.method === 'POST' && req.path.startsWith('/newsletter/'))) return res.set('Allow', 'GET, HEAD').status(405).type('text').send('Só leitura.');
   return next();
 });
 for (const f of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png']) router.get(`/${f}`, (req, res) => res.sendFile(path.join(staticDir, 'brand', 'pulso', f), { maxAge: '7d' }));
@@ -71,8 +83,11 @@ router.use(wrap(async (req, res, next) => {
   await projects.refresh();
   req.blogProject = blog.project();
   req.blogGoogle = { verification: await settings.get('blog_google_codigo'), favorites: await settings.get('blog_favoritos') === 'true' };
-  return req.blogProject ? next() : notFound(req, res);
+  if (!req.blogProject) return notFound(req, res);
+  res.locals.nl = await newsletterLocals(req.blogProject.id); // blocos de inscrição (a prévia do Studio não passa por aqui e fica sem eles)
+  return next();
 }));
+router.use(require('./newsletterPublic')({ page: (...a) => page(...a), notFound: (...a) => notFound(...a), image: (...a) => image(...a), HEADERS }));
 
 router.get(['/', '/saude', '/profissionais', '/temas/:tema([a-z-]{1,60})'], wrap(async (req, res) => {
   const topic = req.params.tema || '';
@@ -165,4 +180,4 @@ router.use((err, req, res, next) => {
 
 const middleware = (req, res, next) => (blog.host() && publicUrl.bare(req.hostname) === publicUrl.bare(blog.host()) ? router(req, res, next) : next());
 
-module.exports = { middleware, postLocals };
+module.exports = { middleware, postLocals, forgetNewsletter: () => { nlCache = { at: 0, pid: 0, data: null }; } };

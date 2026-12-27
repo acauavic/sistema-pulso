@@ -1,0 +1,18 @@
+<%- include('_top') %>
+<%# Preferências (link no rodapé de todo e-mail): quem é, dar um tempo ou sair. %>
+<section class="nl-passo">
+  <h1>Suas preferências</h1>
+  <p><%= sub.email %> · <%= STATUS[sub.status][0] %></p>
+  <% if (done) { %><p class="nl-ok" role="status"><%= { perfil: 'Perfil salvo.', pausa: 'Pausado por 30 dias. A newsletter volta sozinha depois disso.', volta: 'Você volta a receber na próxima edição.' }[done] || 'Salvo.' %></p><% } %>
+  <% if (sub.status === 'ativo' || sub.status === 'pausado') { %>
+  <form class="nl-caixa" method="post" action="<%= base %>/newsletter/preferencias/<%= token %>"><input type="hidden" name="acao" value="perfil"><h2>Você é…</h2><p>Muda as notícias que aparecem primeiro.</p>
+    <div class="nl-chips"><% Object.keys(PROFILES).forEach(function (k) { %><button type="submit" name="perfil" value="<%= k %>" aria-pressed="<%= sub.profile === k %>"><%= PROFILES[k] %></button><% }) %></div></form>
+  <% } %>
+  <% if (sub.status === 'ativo') { %>
+  <form class="nl-caixa" method="post" action="<%= base %>/newsletter/preferencias/<%= token %>"><input type="hidden" name="acao" value="pausar"><h2>Dar um tempo</h2><p>Pausa por 30 dias e volta sozinha. Nada se perde.</p><button class="b line" type="submit">Pausar por 30 dias</button></form>
+  <div class="nl-caixa"><h2>Sair da lista</h2><p>Para de receber agora. Dá para voltar quando quiser.</p><a class="b line" href="<%= base %>/newsletter/sair/<%= token %>">Sair da lista</a></div>
+  <% } else if (sub.status === 'pausado' || sub.status === 'saiu') { %>
+  <form class="nl-caixa" method="post" action="<%= base %>/newsletter/preferencias/<%= token %>"><input type="hidden" name="acao" value="voltar"><h2>Voltar a receber</h2><p><%= sub.status === 'saiu' ? 'Mandamos um e-mail para você confirmar de novo.' : 'A newsletter volta na próxima edição.' %></p><button class="b" type="submit">Voltar a receber</button></form>
+  <% } else if (sub.status === 'pendente') { %><div class="nl-caixa"><h2>Falta confirmar</h2><p>Abra o e-mail que mandamos e toque em "Confirmar meu e-mail".</p></div><% } %>
+</section>
+<%- include('_foot') %>

@@ -1,0 +1,49 @@
+<%- include('../partials/head') %>
+<%# Blog > Envio. Jornada: a gestão cadastra uma vez o remetente e a senha de envio do Amazon SES, testa e liga; depois volta só para ver a saúde. Configuração: sem verde. %>
+<div class="page-head"><div><span class="kicker">Blog</span><h1>Envio da newsletter</h1></div></div>
+<%- include('_nav', { tab: 'envio' }) %>
+<% var ICON = { ok: 'circle-check', atencao: 'triangle-alert', trava: 'x' }; %>
+<section class="card nl-card">
+  <div class="row spread"><div><h2>Enviar de verdade</h2><p class="small muted m-0"><%= cfg.live ? 'Confirmações, boas-vindas e edições saem para as pessoas.' : 'Modo de teste: tudo é montado e conferido, mas nada sai para as pessoas.' %> <%= open ? 'Os blocos de inscrição aparecem no blog.' : 'Enquanto estiver assim, os blocos de inscrição não aparecem no blog.' %></p></div>
+    <form method="post" action="/blog/newsletter/envio"<%- cfg.live ? ' data-confirm="Voltar ao modo de teste? Enquanto estiver assim, ninguém recebe confirmação nem edição."' : ' data-confirm="Ligar o envio de verdade? A partir de agora, os e-mails saem para as pessoas."' %>><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="parte" value="ligar"><input type="hidden" name="ligado" value="<%= cfg.live ? '0' : '1' %>">
+      <button class="btn" type="submit" <%= !cfg.live && !cfg.ready ? 'disabled' : '' %>><%= cfg.live ? 'Voltar ao modo de teste' : 'Ligar o envio' %></button></form></div>
+</section>
+<div class="nl-cols">
+  <section class="card nl-card"><div class="row spread"><h2>Amazon SES</h2><button class="btn ghost sm" type="button" data-modal-open="modal-envio">Editar</button></div>
+    <dl class="kv"><dt>Remetente</dt><dd><%= cfg.from_email ? cfg.from_name + ' <' + cfg.from_email + '>' : 'não cadastrado' %></dd>
+      <dt>Respostas para</dt><dd><%= cfg.reply_to || cfg.from_email || '—' %></dd>
+      <dt>Servidor</dt><dd class="mono nl-url"><%= cfg.smtp_host %>:<%= cfg.smtp_port %></dd>
+      <dt>Usuário</dt><dd class="mono nl-url"><%= cfg.smtp_user ? cfg.smtp_user.slice(0, 4) + '…' + cfg.smtp_user.slice(-4) : 'não cadastrado' %></dd>
+      <dt>Senha</dt><dd><%= cfg.hasPassword ? 'cadastrada (não aparece aqui)' : 'não cadastrada' %></dd>
+      <dt>Ritmo</dt><dd class="mono"><%= cfg.per_second %> por segundo</dd>
+      <dt>Conjunto</dt><dd class="mono nl-url"><%= cfg.config_set || '—' %></dd></dl>
+    <div class="row top-gap"><form method="post" action="/blog/newsletter/envio/testar" data-busy="Testando…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn" type="submit" <%= cfg.ready ? '' : 'disabled' %>><%- icon('send') %> Testar</button></form><span class="small muted">Confere o usuário e a senha e manda um e-mail para <%= currentUser.email %>.</span></div>
+  </section>
+  <section class="card nl-card"><h2>Saúde do envio</h2>
+    <ul class="plain nl-checks"><% health.forEach(function (c) { %><li class="<%= c.level %>"><span class="nl-check-i"><%- icon(ICON[c.level]) %></span><div><strong><%= c.title %></strong><p class="small muted m-0"><%= c.text %></p></div></li><% }) %></ul>
+  </section>
+</div>
+<section class="card nl-card"><h2>Aviso de devolução e reclamação</h2>
+  <p class="small muted">Para o Studio saber quando um e-mail voltou ou foi marcado como spam, o SES precisa avisar este endereço (um tópico do SNS ligado ao conjunto de configuração). É feito uma vez, no projeto da AWS.</p>
+  <dl class="kv"><dt>Endereço</dt><dd class="mono nl-url"><%= webhook %> <button class="link small" type="button" data-copy="<%= webhook %>">copiar</button></dd>
+    <dt>Tópico</dt><dd class="mono nl-url"><%= cfg.sns_topic || 'não cadastrado' %></dd>
+    <dt>Situação</dt><dd><%= !cfg.sns_topic ? 'Falta cadastrar o tópico (em Editar): sem ele, todo aviso é recusado' : sns ? 'Ligado' : 'Tópico cadastrado; a inscrição ainda não foi confirmada' %></dd></dl>
+</section>
+<dialog class="modal" id="modal-envio" aria-labelledby="m-env-h">
+  <form method="post" action="/blog/newsletter/envio" class="stack" autocomplete="off"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="m-env-h">Amazon SES</h2>
+    <div class="grid-2"><label>Nome de quem envia<input name="nome" value="<%= cfg.from_name %>" maxlength="60" required></label><label>E-mail de quem envia<input type="email" name="email" value="<%= cfg.from_email %>" required placeholder="ex.: news@pulsopodcast.com"></label></div>
+    <label>Respostas vão para<input type="email" name="responder" value="<%= cfg.reply_to %>"><span class="field-help">Em branco, a resposta do leitor volta para o próprio remetente.</span></label>
+    <div class="grid-2"><label>Usuário SMTP<input name="usuario" value="<%= cfg.smtp_user %>" maxlength="120" autocomplete="off" spellcheck="false"></label><label>Senha SMTP<input type="password" name="senha" autocomplete="new-password" placeholder="<%= cfg.hasPassword ? 'já cadastrada: em branco mantém' : '' %>"></label></div>
+    <p class="small muted m-0">O usuário e a senha são as "credenciais SMTP" criadas no painel do SES. A senha fica guardada cifrada e nunca volta para a tela.</p>
+    <details class="blog-more"><summary>Servidor, conjunto e ritmo</summary><div class="stack top-gap">
+      <label>Servidor<input name="servidor" value="<%= cfg.smtp_host %>" maxlength="120"></label>
+      <label>Tópico do aviso (ARN do SNS)<input name="topico" value="<%= cfg.sns_topic %>" maxlength="300" spellcheck="false" placeholder="ex.: arn:aws:sns:us-east-2:123456789012:newsletter"><span class="field-help">Só os avisos deste tópico são aceitos. Em branco, o Studio recusa todos.</span></label>
+      <div class="grid-2"><label>Conjunto de configuração<input name="conjunto" value="<%= cfg.config_set %>" maxlength="64"></label><label>E-mails por segundo<input type="number" name="por_segundo" min="1" max="14" value="<%= cfg.per_second %>"></label></div>
+    </div></details>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button>
+      <% if (cfg.hasPassword) { %><button class="link small err" type="submit" name="parte" value="tirar-senha" formnovalidate data-confirm-click="Tirar a senha de envio? O envio volta ao modo de teste até cadastrar outra.">tirar a senha</button><% } %></div>
+  </form>
+</dialog>
+<script src="/static/newsletter.js?v=<%= assetV %>" defer></script>
+<%- include('../partials/foot') %>

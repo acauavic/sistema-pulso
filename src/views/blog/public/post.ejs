@@ -7,13 +7,19 @@
   <div class="by"><p><b><% if (author) { %>Por <a href="<%= base %>/equipe/<%= author.slug %>" rel="author"><%= author.name %></a><% } else { %><a href="<%= base %>/equipe">Redação pulso.news</a><% } %></b><% if (reviewer) { %><span class="rev">Revisada por <a href="<%= base %>/equipe/<%= reviewer.slug %>"><%= reviewer.name %></a></span><% } %><span class="num">Publicada em <time datetime="<%= new Date(post.published_at || post.publish_at || Date.now()).toISOString() %>"><%= day(post.published_at || post.publish_at || Date.now()) %></time><% if (post.corrected_at) { %> · atualizada em <time datetime="<%= new Date(post.corrected_at).toISOString() %>"><%= day(post.corrected_at) %></time><% } %> · <%= minutes(post) %> min de leitura</span></p><button class="b line" type="button" data-copy="<%= url %>" hidden><%- icon('copy', 18) %><span aria-live="polite">Copiar link</span></button></div>
   <% if (post.image_key) { %><figure><img class="foto" src="<%= preview ? '/blog/' + post.id + '/foto' : '/foto/' + post.id %>" alt="<%= post.image_alt || '' %>" width="1200" height="800" fetchpriority="high"><% if (post.image_credit) { %><figcaption><%= post.image_credit %><% if (photo && photo.source_url) { %> · <a href="<%= photo.source_url %>" rel="noopener nofollow">original</a><% if (photo.license_url) { %> · <a href="<%= photo.license_url %>" rel="license noopener nofollow">licença</a><% } %><% } %></figcaption><% } %></figure><% } %>
   <div class="body">
-    <%- bodyHtml %>
+    <% var nlCut = (function (h) { var i = -1; for (var k = 0; k < 3; k++) { i = h.indexOf('</p>', i + 1); if (i < 0) return -1; } return i + 4; })(bodyHtml);
+       var nlOn = locals.nl && !preview; var nlMid = nlOn && nl.forms.meio.on && nlCut > 0 && bodyHtml.length - nlCut > 300; %>
+    <%- nlMid ? bodyHtml.slice(0, nlCut) : bodyHtml %>
+    <% if (nlMid) { %><aside class="nl-inline" aria-labelledby="h-nl-meio" data-nl-seen="meio" data-nl-post="<%= post.id %>"><h2 id="h-nl-meio"><%= nl.forms.meio.title %></h2><p><%= topic ? 'Esta matéria é de ' + topic.label + '. ' : '' %><%= nl.forms.meio.text %></p><%- include('_nl-form', { f: 'meio', postId: post.id }) %><p class="nl-fine">Um e-mail por semana. Sair é um clique. <a href="<%= base %>/privacidade">Privacidade</a></p></aside>
+    <%- bodyHtml.slice(nlCut) %><% } %>
     <% if (practice.length) { %><h2>O que muda na prática</h2><ul><% practice.forEach(function (l) { %><li><%- l %></li><% }) %></ul><% } %>
     <% if (post.source) { %><p class="src">Fonte: <% if (sourceUrl) { %><a href="<%= sourceUrl %>" rel="noopener"><%= post.source %> <%- icon('arrow-up-right', 16) %></a><% } else { %><%= post.source %><% } %><% if (post.news_at) { %><span class="num"> · notícia de <%= day(post.news_at) %></span><% } %></p><% } %>
     <% if (post.corrected_at) { %><p class="note">Atualizada em <%= day(post.corrected_at) %>.<%= post.correction_note ? ' ' + post.correction_note : '' %></p><% } %>
     <% if (post.news_id) { %><p class="note">Texto feito com apoio de inteligência artificial e revisado pela equipe do Pulso. <a href="<%= base %>/politica-editorial">Como trabalhamos</a></p><% } %>
   </div>
+  <% if (nlOn && nl.forms.fim.on) { %><section class="nl-fim" aria-labelledby="h-nl-fim" data-nl-seen="fim" data-nl-post="<%= post.id %>"><h2 id="h-nl-fim"><%= nl.forms.fim.title %></h2><p><%= nl.forms.fim.text %></p><%- include('_nl-form', { f: 'fim', postId: post.id }) %><p class="nl-fine"><a href="<%= base %>/newsletter">Ver a última edição antes de assinar</a></p></section><% } %>
 </article>
+<% if (nlOn && nl.forms.faixa.on) { %><div class="nl-barra-cel" data-nl-bar data-nl-post="<%= post.id %>" hidden><span><%= nl.forms.faixa.title %></span><a class="b" href="<%= base %>/newsletter?o=faixa">Assinar</a><button class="x" type="button" aria-label="Fechar" data-nl-bar-close>×</button></div><% } %>
 <%- include('_fav') %>
 <% if (more.length) { %><section class="mais" aria-labelledby="h-mais"><h2 id="h-mais">Leia também</h2><% more.forEach(function (n) { %><%- include('_row', { n: n }) %><% }) %></section><% } %>
 <%- include('_foot') %>

@@ -63,3 +63,30 @@ figcaption{font-size:.875rem;line-height:1.45;color:var(--muted);margin-top:8px}
 .fav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;max-width:44rem;margin:32px auto 0;padding:20px;border-radius:var(--r-card);background:var(--surface)}.fav>div{flex:1 1 16rem}.fav h2{font-size:1.125rem}.fav p{color:var(--text-2);font-size:.9375rem;margin-top:4px}.w+.fav{margin-bottom:56px}
 .foot .small{font-size:.8125rem;color:var(--muted)}
 @media(max-width:760px){.fav{margin-inline:16px}.fav .b{width:100%}}
+
+/* Newsletter (routes/newsletterPublic.js): assinar, confirmar, preferências e os blocos de inscrição. Mesma identidade: lime só na ação. */
+.nl-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.nl-form{display:flex;gap:8px;max-width:30rem;margin-inline:auto}.nl-form input[type=email]{flex:1;min-height:var(--h);border:1px solid var(--ctl);border-radius:99px;background:var(--bg);padding:0 18px;font-size:1rem}
+.nl-fine{font-size:.875rem;color:var(--muted);margin-top:12px}.nl-fine a,.nl-passo>p a{text-decoration:underline;text-underline-offset:3px}
+.nl-erro{color:light-dark(#9E2A1E,#FF9B8E);font-weight:500;margin:0 auto 14px}.nl-ok{background:var(--surface);border-radius:var(--r-card);padding:10px 14px;font-size:.9375rem;margin:0 auto 20px;max-width:30rem}
+.nl-prova{margin-top:24px;font-size:.9375rem;color:var(--text-2)}.nl-prova b{color:var(--text);font-weight:600}
+.nl-topo{margin-top:8px}.nl-topo-t{font-size:1rem;color:var(--text-2);margin:0 auto 14px;max-width:34rem}.nl-topo-t b{color:var(--text);font-weight:600}
+.nl-faixa{background:var(--surface);padding:clamp(32px,5vw,56px) 16px}.nl-faixa>h2{text-align:center;font-size:1.5rem;margin-bottom:8px}.nl-faixa>p{text-align:center;color:var(--text-2);margin-bottom:24px}
+.nl-folha{max-width:600px;margin-inline:auto;border-radius:var(--r-card);box-shadow:0 0 0 1px var(--line);overflow:hidden;background:#fff}.nl-folha iframe{display:block;width:100%;height:min(70vh,640px);border:0}
+.nl-arq{max-width:44rem;margin:0 auto;padding:clamp(32px,5vw,56px) 16px}.nl-arq h2{font-size:1.5rem;margin-bottom:12px}.nl-arq li{border-top:1px solid var(--line)}.nl-arq a{display:grid;gap:2px;padding:14px 0;min-height:44px}.nl-arq a:hover b{text-decoration:underline;text-underline-offset:3px}.nl-arq b{font-weight:600}.nl-arq span{font-size:.875rem;color:var(--muted)}
+.art .body .nl-inline{margin:32px 0;padding:22px 24px;border:1px solid var(--line);border-left:4px solid var(--text);border-radius:var(--r-card);background:var(--surface)}
+.art .body .nl-inline h2{margin:0 0 6px;font-size:1.25rem}.art .body .nl-inline p{margin:0 0 14px;font-size:1rem;line-height:1.5;color:var(--text-2)}.art .body .nl-inline .nl-fine{margin:10px 0 0;font-size:.875rem;color:var(--muted)}
+.nl-inline .nl-form,.nl-inline .nl-hp{margin:0;max-width:none}.art .body .nl-inline .nl-hp{position:absolute;margin:0}
+.nl-fim{margin:40px 0 0;padding:28px 24px;border-radius:var(--r-card);background:var(--surface);text-align:center}.nl-fim h2{font-size:1.5rem;margin-bottom:8px}.nl-fim>p{color:var(--text-2);margin-bottom:18px}
+.nl-barra-cel{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px #0000001a}
+.nl-barra-cel[hidden]{display:none}.nl-barra-cel span{flex:1;font-size:.9375rem;font-weight:600;line-height:1.25}.nl-barra-cel .x{border:0;background:none;width:44px;height:44px;font-size:1.25rem;color:var(--muted)}
+@media(min-width:701px){.nl-barra-cel{display:none}}
+.nl-passo{max-width:36rem;margin:0 auto;padding:clamp(40px,7vw,80px) 16px;text-align:center}.nl-passo h1{font-size:clamp(1.75rem,4.4vw,2.5rem);letter-spacing:-.028em;margin-bottom:12px}.nl-passo>p{font-size:1.125rem;color:var(--text-2);margin-bottom:24px;overflow-wrap:anywhere}
+.nl-passo .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.nl-passo .acts form{display:contents}
+.nl-etapas{display:flex;justify-content:center;gap:8px 20px;flex-wrap:wrap;margin-bottom:28px;font-size:.875rem;color:var(--muted)}.nl-etapas li{display:flex;align-items:center;gap:8px}.nl-etapas li::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}
+.nl-etapas .ok{color:var(--text-2)}.nl-etapas .ok::before{background:currentColor}.nl-etapas .on{color:var(--text);font-weight:600}
+.nl-caixa{margin-top:28px;padding:22px;border:1px solid var(--line);border-radius:var(--r-card);text-align:left}.nl-caixa h2{font-size:1.125rem;margin-bottom:6px}.nl-caixa>p{color:var(--text-2);font-size:.9375rem;margin-bottom:14px}
+.nl-chips{display:flex;flex-wrap:wrap;gap:8px}.nl-chips button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--ctl);background:none}.nl-chips button:hover{background:var(--surface)}.nl-chips button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.nl-volta{margin-top:8px;padding:18px 20px;border-radius:var(--r-card);background:var(--surface);text-align:left;display:grid;gap:12px}.nl-volta p{color:var(--text)}.nl-volta b{font-variant-numeric:tabular-nums}.nl-volta .acts{justify-content:flex-start}
+.nl-links-pub{display:grid;margin-top:28px;text-align:left}.nl-links-pub a{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line);min-height:44px}.nl-links-pub a:hover b{text-decoration:underline;text-underline-offset:3px}.nl-links-pub span{color:var(--muted)}
+@media(max-width:520px){.nl-form{flex-direction:column}.nl-form .b{width:100%}.nl-folha iframe{height:520px}}

@@ -1,0 +1,8 @@
+<%# Abas da área Blog. Variável: tab (materias | newsletter | crescimento | assinantes | envio). Cada aba só aparece para quem pode abrir. %>
+<nav class="subnav" aria-label="Blog">
+  <% if (can('social.read')) { %><a href="/blog" class="<%= tab === 'materias' ? 'on' : '' %>"<%- tab === 'materias' ? ' aria-current="page"' : '' %>>Matérias</a><% } %>
+  <% if (can('newsletter.read')) { %><a href="/blog/newsletter" class="<%= tab === 'newsletter' ? 'on' : '' %>"<%- tab === 'newsletter' ? ' aria-current="page"' : '' %>>Newsletter</a>
+  <a href="/blog/newsletter/crescimento" class="<%= tab === 'crescimento' ? 'on' : '' %>"<%- tab === 'crescimento' ? ' aria-current="page"' : '' %>>Crescimento</a><% } %>
+  <% if (can('newsletter.subscribers')) { %><a href="/blog/newsletter/assinantes" class="<%= tab === 'assinantes' ? 'on' : '' %>"<%- tab === 'assinantes' ? ' aria-current="page"' : '' %>>Assinantes</a><% } %>
+  <% if (can('newsletter.manage')) { %><a href="/blog/newsletter/envio" class="<%= tab === 'envio' ? 'on' : '' %>"<%- tab === 'envio' ? ' aria-current="page"' : '' %>>Envio</a><% } %>
+</nav>

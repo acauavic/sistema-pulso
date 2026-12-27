@@ -1,0 +1,31 @@
+<%# Aba Montar: arrasta e solta, em blocos. À esquerda o assunto e a lista de blocos; à direita o e-mail como vai sair. Salva sozinho. %>
+<% if (locked) { %><p class="notice notice-info small">Esta edição já saiu (ou está saindo) e não muda mais. A prévia mostra o que foi enviado.</p><% } %>
+<div class="nl-edit" data-nl-editor data-save="/blog/newsletter/<%= issue.id %>/salvar" data-preview="/blog/newsletter/<%= issue.id %>/previa" data-ia="/blog/newsletter/<%= issue.id %>/ia" data-version="<%= new Date(issue.updated_at).toISOString() %>"<%= locked || !nlPerms.write ? ' data-locked' : '' %>>
+  <div class="stack nl-edit-main">
+    <section class="card nl-card">
+      <div class="row spread"><h2>Assunto e prévia</h2><span class="small muted" role="status" data-nl-state></span></div>
+      <label>Assunto<input data-nl-subject value="<%= issue.subject %>" maxlength="150" placeholder="ex.: Elainne Ourives no Pulso, e o que mudou na saúde"></label>
+      <p class="mono small muted m-0" data-nl-count></p>
+      <label>Texto de prévia<input data-nl-preheader value="<%= issue.preheader %>" maxlength="160"><span class="field-help">A linha que aparece ao lado do assunto na caixa de entrada.</span></label>
+      <div class="nl-ia" data-nl-ia-box><button class="btn sm" type="button" data-nl-ia="assunto" data-target="subject"><%- icon('sparkles', 14) %> Sugerir assuntos</button><button class="btn sm ghost" type="button" data-nl-ia="previa" data-target="preheader">Sugerir a prévia</button><span class="small muted" role="status" data-nl-ia-status></span><div class="nl-ia-options" data-nl-ia-options></div></div>
+    </section>
+    <section class="card nl-card">
+      <div class="row spread"><h2>Blocos <span class="mono small muted" data-nl-total><%= issue.blocks.length %></span></h2></div>
+      <% if (!locked && nlPerms.write) { %>
+      <details class="nl-palette" open><summary>Blocos para arrastar <span class="small muted">ou toque para pôr no fim</span></summary>
+        <div class="nl-palette-list"><% Object.keys(TYPES).forEach(function (k) { %><button type="button" class="nl-chip" draggable="true" data-nl-add="<%= k %>" title="<%= TYPES[k].desc %>"><%- icon(TYPES[k].icon, 14) %> <%= TYPES[k].name %></button><% }) %></div>
+      </details>
+      <% } %>
+      <ol class="nl-blocks" data-nl-blocks><% issue.blocks.forEach(function (b) { %><%- include('_block', { b: b }) %><% }) %></ol>
+      <p class="small muted nl-empty" data-nl-empty<%= issue.blocks.length ? ' hidden' : '' %>>A edição está vazia. Arraste um bloco para cá.</p>
+      <% Object.keys(blanks).forEach(function (k) { %><template data-nl-tpl="<%= k %>"><%- include('_block', { b: blanks[k] }) %></template><% }) %>
+    </section>
+    <% if (!locked && nlPerms.write) { %><div class="row sticky-actions"><a class="btn primary" href="/blog/newsletter/<%= issue.id %>?aba=revisar" data-nl-next>Seguir para a revisão</a><span class="small muted lbl-desk">Tudo é salvo sozinho.</span>
+      <details class="row-menu"><summary class="icon-btn" aria-label="Mais ações"><%- icon('ellipsis') %></summary><div class="row-menu-list"><form method="post" action="/blog/newsletter/<%= issue.id %>/excluir" data-confirm="Apagar esta edição de vez? Não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link err" type="submit">Apagar esta edição</button></form></div></details></div><% } %>
+  </div>
+  <aside class="nl-prev">
+    <div class="row spread"><div class="seg" role="group" aria-label="Como ver a prévia"><button type="button" class="on" data-nl-view="cel">Celular</button><button type="button" data-nl-view="pc">Computador</button><button type="button" data-nl-view="txt">Só texto</button></div></div>
+    <div class="nl-box cel" data-nl-box><div class="nl-inbox"><b>pulso.news</b><span data-nl-inbox-subject><%= issue.subject || 'Assunto da edição' %></span><small data-nl-inbox-pre><%= issue.preheader %></small></div><iframe data-nl-frame title="Prévia do e-mail" src="/blog/newsletter/<%= issue.id %>/previa"></iframe></div>
+    <p class="small muted center m-0">É o e-mail como vai sair. Abra um bloco na lista para a prévia ir até ele.</p>
+  </aside>
+</div>

@@ -110,6 +110,7 @@ const NOTIFICATION_TYPES = {
   site: { label: 'Pedidos pelo site', hint: 'Alguém pediu para ser convidado ou para patrocinar pelo site podcastpulso.com.' },
   aprovacao: { label: 'Respostas pelo link de aprovação', hint: 'Quem recebeu o link aprovou ou pediu ajustes na pauta, no roteiro, no vídeo ou nas capas. Vai para quem gerou o link, quem escreve a pauta e o editor do vídeo.' },
   noticias: { label: 'Notícias da saúde', hint: 'As notícias do dia chegaram para aprovar, e o carrossel de uma notícia aprovada ficou pronto (ou deu erro).' },
+  newsletter: { label: 'Newsletter', hint: 'A edição da semana ficou montada, o envio foi pausado, o episódio não foi finalizado a tempo, e o resumo com os números 48 horas depois.' },
   rotina: { label: 'Rotinas do sistema', hint: 'Análise por IA pronta ou com erro, corte lido, publicação concluída, patrocinador respondeu o formulário.' },
 };
 // Momentos que disparam rotinas de tarefas.
