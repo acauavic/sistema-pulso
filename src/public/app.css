@@ -2331,6 +2331,7 @@ body:has(.chat) .assist-fab { display: none; } /* o botão do assistente cobriri
 .agenda-row img.is-deitado, .agenda-row .poster-empty.is-deitado { width: 72px; }
 .agenda-row > div { grid-area: txt; min-width: 0; } .agenda-row > div strong { font-family: var(--f-display); }
 .agenda-row .when { grid-area: when; font-size: 13px; } .agenda-row .trial-cell { grid-area: trial; align-self: center; margin: 0; }
+.agenda-row:has(.trial-cell input:checked) .agenda-collab { display: none; } .agenda-collab.warn { color: var(--warn); } /* Reel de teste não aceita collab */
 .agenda-row input[type="datetime-local"] { width: 100%; font-family: var(--f-mono); font-size: 12px; padding: 0 10px; }
 /* Conteúdo > Agendados: cabeçalho com o período, régua de 0h a 24h por dia (SVG, sem style=) e a lista por horário. Nada de verde:
    ver a agenda não é ação; o verde fica só no chip "publicado". */

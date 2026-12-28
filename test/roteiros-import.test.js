@@ -26,7 +26,7 @@ describe('roteiros: leitura e importação', () => {
   });
 
   it('os 10 roteiros renderizam com pontos', () => {
-    for (const f of fs.readdirSync(DIR)) {
+    for (const f of fs.readdirSync(DIR).filter((n) => !n.startsWith('._'))) { // '._': o macOS cria no SSD exFAT
       const html = render(parseRoteiro(fs.readFileSync(path.join(DIR, f), 'utf8')).roteiroHtml, SP);
       assert.match(html, /class="ponto"/, f);
     }

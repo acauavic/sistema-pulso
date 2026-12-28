@@ -73,9 +73,11 @@ function plan(clipIds, { start, from, to, perDay, trialPerDay }, now = new Date(
 async function eligible(ids, platforms = null) {
   const vf = require('./videoFormats'); await vf.ready();
   const { rows } = await db.query(
-    `SELECT c.id, c.title, c.post_title, c.caption, c.ctas, c.status, c.episode_id, c.request_id, c.cover_id, c.duration_ms, c.project_id, c.video_type, c.width, c.height, c.review_state, e.number AS ep_number, g.name AS guest_name,
+    `SELECT c.id, c.title, c.post_title, c.caption, c.ctas, c.status, c.episode_id, c.request_id, c.cover_id, c.duration_ms, c.project_id, c.video_type, c.width, c.height, c.review_state, e.number AS ep_number, g.name AS guest_name, g.instagram AS guest_instagram,
             (SELECT p.status FROM episode_publications p WHERE p.clip_id = c.id AND p.status = ANY($2) ORDER BY p.id DESC LIMIT 1) AS queued
        FROM episode_clips c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN guests g ON g.id = e.guest_id WHERE c.id = ANY($1)`, [ids, QUEUED]);
+  const { clean } = require('./igPeople');
+  for (const r of rows) r.collab = clean(r.guest_instagram) || null; // @ do convidado: o collab do Instagram (schedule)
   const byId = new Map(rows.map((r) => [r.id, r]));
   const ok = []; const skipped = [];
   for (const id of ids) {
@@ -95,6 +97,7 @@ async function eligible(ids, platforms = null) {
 }
 
 // Cria as publicações agendadas. items: [{ clipId, at, trial }]. Cada corte com o seu texto, capa e chamadas por rede.
+// Collab no Instagram com o convidado do episódio em todos, menos no Reel de teste (o Instagram não aceita).
 // Falha num corte não para os outros: volta em `failed` com o motivo.
 // auto: automação de comentário → direct (commentAutomation.readForm); palavra vazia = primeiro nome do convidado de cada corte.
 async function schedule(items, { platforms, trialMode = 'auto', userId, review = false, auto = null }) {
@@ -108,14 +111,15 @@ async function schedule(items, { platforms, trialMode = 'auto', userId, review =
     if (!c) { const sk = skipped.find((x) => x.clip.id === it.clipId); failed.push({ clipId: it.clipId, why: sk ? sk.why : 'não pode mais ser publicado (já saiu, está na fila ou mudou)' }); continue; }
     const nets = c.nets || platforms; // só as redes que a categoria do corte marca
     const trial = it.trial && nets.includes('instagram');
+    const collab = !trial && nets.includes('instagram') ? c.collab : null;
     try {
       const prep = await automation.prepare(nets.includes('instagram') ? auto : null, { platforms: nets, ctas: SC.forClip(c, nets), guestName: c.guest_name || 'Episódio', reason: c.ctas?.direct || '' });
       const pub = await publishing.create({
         episodeId: c.episode_id, clipId: c.id, platforms: nets, title: c.post_title || c.title, description: c.caption || '', scheduledAt: it.at, userId, review,
-        instagram: trial ? { collaborators: [], tags: [], trial: trialMode } : null, ctas: prep.ctas,
+        instagram: trial ? { collaborators: [], tags: [], trial: trialMode } : (collab ? { collaborators: [collab], tags: [] } : null), ctas: prep.ctas,
       });
       const rule = auto && nets.includes('instagram') ? await automation.attach(pub, auto, { keyword: prep.keyword, keywords: prep.keywords, userId }) : null;
-      created.push({ clip: c, pub, trial, keyword: rule ? prep.keyword : null });
+      created.push({ clip: c, pub, trial, collab, keyword: rule ? prep.keyword : null });
     } catch (err) { failed.push({ clipId: c.id, title: c.post_title || c.title, why: err.message }); }
   }
   return { created, failed };

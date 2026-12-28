@@ -6,6 +6,7 @@
 
 ## Estado Atual
 
+- **Collab no Publicar em massa (2.48.2)**: `bulkPublish.eligible` devolve `collab` (o @ do convidado do episódio, limpo) e `schedule` manda em `options.instagram.collaborators` de todo corte que sai no Instagram, menos no Reel de teste. A agenda mostra o @ (`.agenda-collab`, some com o Reel de teste marcado) ou avisa que falta.
 - **Chave para todos e docs (2.48.0)**: `/perfil/api` (cada um, só as próprias) e `/gestao/api` (`api.manage`, todas + auditoria), mesmas views com `base`. Documentação em `/api/docs` (tela), `/api/docs.md` e `/api/docs/referencia.md` (lidas de `docs/`, copiadas no Dockerfile).
 - **Auditoria da API (2.47.0)**: `/gestao/api/auditoria` (`services/apiAudit.js`, permissão `api.manage`): chamadas de todas as chaves, o que mudou e alertas calculados na hora (limites fixos, sem aviso no sino). Migração 133: chave inexistente também é registrada (`key_id` nulo).
 - **Junção com a linha em produção (2.47.0, 2026-12-28)**: API e Roteiros em cima de `claude/hopeful-volta-vt44fa`. Migração 132 une os tipos de comentário (Roteiros e newsletter); números 113 a 116 repetidos entre as linhas convivem (vale o nome do arquivo).
@@ -268,6 +269,7 @@
 
 ## Últimas Decisões
 
+- **2026-12-28 · Collab no Publicar em massa (2.48.2)**: regra do Acauã: em massa sempre com collab, exceto Reel de teste. O lote desde a v1.73.0 só preenchia o Instagram para Reel de teste. Os 18 posts do lote de 28/12 às 17:14 ainda na fila (763 a 780) receberam o collab direto no banco; 757 a 762 já tinham saído sem.
 - **2026-12-28 · API = as rotas do painel com chave** (2.47.0): sem REST paralela; usuários, funções, senha e chaves só pela tela.
 - **2026-12-10 · Roteiros**: módulo próprio no Studio com tema neutro e jeito de app do iOS (diverge do design system do painel e da marca do projeto por decisão do dono: é subsistema de projeto, o logo do projeto basta). Médicos entram por link pessoal sem senha; só a equipe marca gravado; Short de corte grava com o vídeo.
 - **2026-12-28 · Revisão de cortes e posts (2.45.0)**: pedido do Acauã (só dava para comentar marcando o editor). Decisões minhas: "Em revisão" = está com o editor (a palavra dele); "A revisar" junta o que ninguém viu e o que voltou; revisar **não** é obrigatório para publicar, mas o que foi mandado para revisão não sai até alguém marcar como revisado, nem se já estava agendado. Nos posts, "Aprovar" é o revisado.

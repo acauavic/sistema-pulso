@@ -241,9 +241,9 @@ router.post('/conteudo/em-massa/publicar', requirePerm('episodes.read'), wrap(as
   const auto = require('../services/commentAutomation').readForm(req.body);
   const { created, failed } = await bulk.schedule(items, { platforms, trialMode: req.body.teste_modo === 'manual' ? 'manual' : 'auto', userId: req.user.id, review, auto });
   await audit(req, review ? 'publicacao.pedida' : 'publicacao.criada', 'publication', null, { em_massa: true, ids: created.map((x) => x.pub.id), redes: platforms });
-  const trials = created.filter((x) => x.trial).length;
+  const trials = created.filter((x) => x.trial).length; const collabs = created.filter((x) => x.collab).length;
   const msg = created.length
-    ? `${plural(created.length, review ? 'publicação foi para a revisão' : 'publicação agendada', review ? 'publicações foram para a revisão' : 'publicações agendadas')}${trials ? ` (${trials} como Reel de teste no Instagram)` : ''}.${created.some((x) => x.keyword) ? ` A automação do Instagram responde no direct quem comentar ${[...new Set(created.map((x) => x.keyword).filter(Boolean))].slice(0, 4).join(', ')}.` : ''}`
+    ? `${plural(created.length, review ? 'publicação foi para a revisão' : 'publicação agendada', review ? 'publicações foram para a revisão' : 'publicações agendadas')}${trials ? ` (${trials} como Reel de teste no Instagram)` : ''}.${collabs ? ` ${plural(collabs, 'vai', 'vão')} em collab com o convidado no Instagram.` : ''}${created.some((x) => x.keyword) ? ` A automação do Instagram responde no direct quem comentar ${[...new Set(created.map((x) => x.keyword).filter(Boolean))].slice(0, 4).join(', ')}.` : ''}`
     : 'Nenhuma publicação foi agendada.';
   const why = failed.length ? ` ${plural(failed.length, 'ficou de fora', 'ficaram de fora')}: ${failed.slice(0, 3).map((f) => `${f.title || `corte ${f.clipId}`} (${f.why})`).join('; ')}${failed.length > 3 ? '…' : ''}` : '';
   await req.flash(created.length ? 'ok' : 'error', msg + why);

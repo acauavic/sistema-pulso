@@ -87,6 +87,22 @@ describe('Conteúdo: filtro por episódio, ordem, publicar em massa com agenda e
     assert.match(again.text, /Nada para agendar/);
   });
 
+  it('collab: o convidado do episódio entra em cada corte da agenda, menos no Reel de teste', async () => {
+    const guest = async (name, insta) => (await q("INSERT INTO guests (name, profile, status, instagram) VALUES ($1, 'medico', 'gravado', $2) RETURNING id", [name, insta]))[0].id;
+    const episode = async (n, g) => (await q("INSERT INTO episodes (number, title, status, guest_id) VALUES ($1, 'Collab', 'publicado', $2) RETURNING id", [n, g]))[0].id;
+    const withAt = await episode(40, await guest('Dra. Com Arroba', 'https://www.instagram.com/Dra.Arroba/')); const noAt = await episode(41, await guest('Dr. Sem Arroba', null));
+    const clip = async (t, e) => (await q("INSERT INTO episode_clips (title, source, status, episode_id, storage_key, size_bytes, content_type, width, height, duration_ms) VALUES ($1, 'upload', 'pronto', $2, $3, 10, 'video/mp4', 1080, 1920, 30000) RETURNING id", [t, e, `pp/${t}.mp4`]))[0].id;
+    const id = { normal: await clip('colnormal', withAt), teste: await clip('colteste', withAt), sem: await clip('colsem', noAt), tiktok: await clip('coltiktok', withAt) };
+    const prev = (await as.gestao.act('/conteudo/em-massa/publicar/previa', { ids: [id.normal, id.sem].map(String), platforms: ['instagram'], inicio: tomorrow(), de: '08:00', ate: '22:00', por_dia: '2', teste_por_dia: '0' }, { from: '/conteudo?vista=cortes' })).text;
+    assert.match(prev, /collab @dra\.arroba/, 'a agenda mostra com quem é o collab'); assert.match(prev, /sem collab: falta o @ no cadastro do convidado/);
+    const send = async (list, platforms, extra = {}) => { const b = { ids: list.map(String), platforms, confirmar: '1', ...extra }; list.forEach((c, i) => { b[`at_${c}`] = `${tomorrow()}T1${i}:00`; }); return as.gestao.act('/conteudo/em-massa/publicar', b, { from: '/conteudo?vista=cortes' }); };
+    await send([id.normal, id.teste, id.sem], ['instagram', 'tiktok'], { [`teste_${id.teste}`]: '1' }); await send([id.tiktok], ['tiktok']);
+    const ig = async (c) => (await q("SELECT options->'instagram' AS ig FROM episode_publications WHERE clip_id = $1", [c]))[0].ig;
+    assert.deepEqual((await ig(id.normal)).collaborators, ['dra.arroba']); assert.equal((await ig(id.normal)).trial, undefined);
+    assert.deepEqual((await ig(id.teste)).collaborators, [], 'Reel de teste não aceita collab'); assert.equal((await ig(id.teste)).trial, 'auto');
+    assert.equal(await ig(id.sem), null); assert.equal(await ig(id.tiktok), null, 'sem Instagram, sem collab');
+  });
+
   it('a produtora manda a agenda para a revisão da gestão', async () => {
     const [c] = await q("INSERT INTO episode_clips (title, source, status, episode_id, storage_key, size_bytes, content_type, duration_ms) VALUES ('Corte 4', 'upload', 'pronto', $1, 'pp/x4.mp4', 10, 'video/mp4', 30000) RETURNING id", [ep.id]);
     const r = await as.prod.act('/conteudo/em-massa/publicar', { ids: [String(c.id)], platforms: ['tiktok'], [`at_${c.id}`]: `${tomorrow()}T10:00` }, { from: '/conteudo?vista=cortes' });

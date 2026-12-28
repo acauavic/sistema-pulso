@@ -4,6 +4,13 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.48.2', date: '2026-12-28', title: 'Collab no Publicar em massa',
+    items: [
+      { kind: 'correcao', text: 'Publicar em massa e Agenda da semana agora convidam o convidado do episódio como collab no Instagram. Antes, os posts agendados assim saíam sem a marcação. O Reel de teste continua sem collab, porque o Instagram não aceita.' },
+      { kind: 'ajuste', text: 'A agenda mostra o @ do collab em cada corte e avisa quando falta o @ no cadastro do convidado.' },
+    ],
+  },
+  {
     version: '2.48.1', date: '2026-12-28', title: 'Chave sem validade',
     items: [
       { kind: 'ajuste', text: 'A chave de API pode ser criada sem validade: ela vale até ser revogada.' },

@@ -74,6 +74,7 @@
       <div>
         <a href="/cortes/<%= c.id %>" target="_blank" rel="noopener"><strong><%= c.post_title || c.title %></strong></a>
         <p class="handle muted m-0"><%= c.ep_number ? videoNo(c.ep_number, c.project_id) + ' · ' : '' %><%= c.title %><%= c.duration_ms ? ' · ' + fmt.formatClock(c.duration_ms) : '' %><%= r.cover ? '' : ' · sem capa' %><% if (ig && (!c.nets || c.nets.indexOf('instagram') >= 0)) { %><span data-auto-row="<%= keywordOf(c) %>"<%= auto && auto.action !== 'resposta' ? '' : ' hidden' %>> · comente <span data-auto-row-word><%= auto && auto.keyword ? auto.keyword : keywordOf(c) %></span></span><% } %><%= c.nets && c.nets.length < platforms.length ? ' · só ' + c.nets.map(labelOf).join(', ') : '' %></p>
+        <% if (ig && c.guest_name && (!c.nets || c.nets.indexOf('instagram') >= 0)) { %><p class="small m-0 agenda-collab<%= c.collab ? ' muted' : ' warn' %>"><%= c.collab ? 'collab @' + c.collab : 'sem collab: falta o @ no cadastro do convidado' %></p><% } %>
       </div>
       <% if (ig) { %><label class="check small trial-cell"<%- r.byCategory ? ' title="Corte de teste: a categoria sai como Reel de teste no Instagram. Desmarque para sair como Reel normal."' : '' %>><input type="checkbox" name="teste_<%= c.id %>" value="1" <%= r.trial ? 'checked' : '' %>> Reel de teste<% if (r.byCategory) { %> <span class="muted">· corte de teste</span><% } %></label><% } %>
     </div>
