@@ -14,7 +14,7 @@
 <section class="card">
   <h2>Copie agora a chave “<%= created.name %>”</h2>
   <p class="small muted">Ela não aparece de novo. Guarde em <span class="mono">.env.api.local</span> como <span class="mono">HSS_API_KEY</span>. Depois, <a href="/api/docs">ensine a sua IA</a>.</p>
-  <div class="row"><input class="mono grow" type="text" readonly value="<%= created.key %>" aria-label="Chave de API"><button class="btn" type="button" data-copy="<%= created.key %>">Copiar</button></div>
+  <div class="row"><input class="mono raw grow" type="text" readonly value="<%= created.key %>" aria-label="Chave de API"><button class="btn" type="button" data-copy="<%= created.key %>">Copiar</button></div>
 </section>
 <% } %>
 

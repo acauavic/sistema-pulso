@@ -2903,3 +2903,5 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
 .review-card > .row:last-child { margin-top: 12px; }
 .review-note { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--line-strong); color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
 .clip-review { overflow-wrap: anywhere; }
+/* Chave e comando mostrados como são: sem caixa alta. */
+input.mono.raw { text-transform: none; letter-spacing: 0; }
