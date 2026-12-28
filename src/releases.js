@@ -7,6 +7,7 @@ module.exports = [
     version: '2.47.0', date: '2026-12-28', title: 'API do painel',
     items: [
       { kind: 'novo', text: 'Chaves de API (Gestão > Sistema): um assistente ou outro sistema lê e faz pelo painel o que você faria. Cada chave tem nome, validade, projetos e permissões escolhidas (ou só leitura), mostra o que fez e pode ser revogada na hora. Segue a função do dono, e funcionalidade nova entra em toda chave.' },
+      { kind: 'novo', text: 'Auditoria da API (Gestão > Chaves de API > Auditoria): tudo o que as chaves de todas as contas fizeram, com filtro por chave, tipo e IP, e alertas de uso estranho (endereço novo, muitas exclusões ou recusas, rajada, chave revogada ou inexistente sendo tentada).' },
       { kind: 'correcao', text: 'Funções ajustadas passam a valer também nos cortes, capas, comentários, checklists e publicação (antes essas telas seguiam o perfil de fábrica).' },
     ],
   },

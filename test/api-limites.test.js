@@ -137,3 +137,25 @@ describe('limites da chave de API', () => {
     assert.equal(file.headers['x-filename'], 'api-limites.test.js');
   });
 });
+
+describe('auditoria da API', () => {
+  let app; let admin;
+  before(async () => { await h.resetDb(); app = await h.startServer(); admin = await h.createUser({ name: 'Bia Sá', email: 'bia@lim.com', role: 'superadmin' }); });
+  after(async () => { await app.close(); await h.db.close(); });
+
+  it('mostra as chamadas de todas as chaves e aponta o que foge do normal', async () => {
+    const { rows: [k] } = await h.db.query("INSERT INTO api_keys (user_id, name, token_hash, revoked_at) VALUES ($1, 'velha', $2, now()) RETURNING id", [admin.id, hashKey('hss_velha')]);
+    for (const key of ['hss_velha', 'hss_nada']) assert.equal((await fetch(`${app.base}/tarefas`, { headers: { authorization: `Bearer ${key}` } })).status, 401);
+    await new Promise((r) => setTimeout(r, 200)); // o registro é gravado depois da resposta
+    const monitor = require('../src/services/apiAudit');
+    const titles = (await monitor.alerts()).map((a) => a.title).join(' | ');
+    assert.match(titles, /fora de uso ainda sendo tentada: velha/);
+    assert.match(titles, /Chave inexistente/);
+    assert.equal((await monitor.hits({}, { limit: 10, offset: 0 })).length, 2);
+    assert.equal((await monitor.hits({ key: k.id }, { limit: 10, offset: 0 })).length, 1);
+    const browser = h.client(app.base); await browser.login(admin.email);
+    const page = await browser.get('/gestao/api/auditoria');
+    assert.equal(page.status, 200);
+    assert.match(page.text, /velha/);
+  });
+});

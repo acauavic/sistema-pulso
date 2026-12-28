@@ -1726,6 +1726,11 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 - Permissão: `api.manage` (Chaves de API)
 
+### GET /gestao/api/auditoria
+
+- Permissão: `api.manage` (Chaves de API)
+- Parâmetros na URL: `chave`, `tipo`, `ip`
+
 ### GET /gestao/cadencia
 
 - Permissão: `outreach.manage` (Cadência de abordagem)

@@ -83,6 +83,8 @@ async function authenticate(req, res) {
   if (!u || !u.valid) { // só chave errada é freada: a certa, do mesmo endereço, continua entrando
     if (await failures.blocked(req.ip)) return refuse(429, 'Muitas chaves recusadas. Espere alguns minutos.');
     await failures.hit(req.ip);
+    // chave que não existe entra na auditoria; depois do freio, para de gravar
+    if (!u) db.query('INSERT INTO api_key_hits (method, path, status, ip) VALUES ($1, $2, 401, $3)', [req.method, req.path.slice(0, 300), req.ip]).catch((err) => console.error('api hit:', err.message));
     return refuse(401, 'Chave de API inválida, revogada ou vencida.');
   }
   await db.query('UPDATE api_keys SET last_used_at = now(), last_ip = $2 WHERE id = $1', [u.key_id, req.ip]);

@@ -126,3 +126,7 @@ Feita como as outras, a tela já é a API e toda chave já a alcança. O que pre
 6. **Comentário** em uma linha acima da rota (vira a descrição) e `npm run docs:api`.
 
 `test/api-rotas.test.js` recusa rota sem regra, permissão perguntada ao texto e referência desatualizada.
+
+## Auditoria
+
+Gestão > Chaves de API > Auditoria mostra as chamadas de todas as chaves (90 dias), o que mudou e os alertas: chave revogada ou inexistente sendo tentada, endereço novo, muitas exclusões ou recusas e rajada de chamadas. Os limites ficam em `src/services/apiAudit.js`.

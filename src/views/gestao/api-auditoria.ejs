@@ -1,0 +1,48 @@
+<%- include('../partials/head') %>
+<%# Jornada: quem cuida do sistema confere o que as chaves fizeram. Primeiro o que foge do normal, depois o que mudou e cada chamada. %>
+<div class="page-head">
+  <div><span class="kicker">Gestão · Sistema</span><h1>Auditoria da API</h1></div>
+</div>
+<%- include('../partials/gestao-nav', { active: 'api' }) %>
+<nav class="seg seg-tabs" aria-label="Chaves de API"><a href="/gestao/api">Chaves</a><a class="active" href="/gestao/api/auditoria" aria-current="page">Auditoria</a></nav>
+
+<% if (!alerts.length) { %>
+  <p class="notice notice-info">Nada fora do normal.</p>
+<% } else { alerts.forEach(function (a) { %>
+  <div class="notice <%= a.level === 'grave' ? 'notice-bad' : '' %>">
+    <strong><%= a.title %></strong> <%= a.text %> <span class="mono small muted"><%= fmt.formatDateTime(a.last) %></span>
+    <% if (a.keyId) { %><a class="small" href="/gestao/api/auditoria?chave=<%= a.keyId %>">ver chamadas</a><% } %>
+    <% if (a.keyId && a.live) { %><form class="inline" method="post" action="/gestao/api/<%= a.keyId %>/revogar" data-confirm="Revogar a chave <%= a.keyName %>? Quem usa ela para de funcionar na hora e não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small danger-link" type="submit">revogar</button></form><% } %>
+  </div>
+<% }) } %>
+
+<form class="filters top-gap" method="get" action="/gestao/api/auditoria">
+  <select name="chave" data-autosubmit aria-label="Chave"><option value="">Todas as chaves</option><% keys.forEach(function (k) { %><option value="<%= k.id %>" <%= filter.key === k.id ? 'selected' : '' %>><%= k.name %> · <%= k.owner %></option><% }) %></select>
+  <select name="tipo" data-autosubmit aria-label="Tipo de chamada"><option value="">Todas as chamadas</option><option value="acoes" <%= filter.kind === 'acoes' ? 'selected' : '' %>>Só ações</option><option value="recusas" <%= filter.kind === 'recusas' ? 'selected' : '' %>>Recusadas ou com erro</option></select>
+  <input class="mono" type="search" name="ip" value="<%= filter.ip %>" placeholder="ex.: 200.10.0.1" aria-label="Endereço IP">
+  <% if (filter.key || filter.kind || filter.ip) { %><a class="small" href="/gestao/api/auditoria">Limpar filtros</a><% } %>
+</form>
+
+<% if (changes.length) { %>
+<section class="card top-gap"><h2>O que mudou</h2><div class="table-wrap"><table>
+  <thead><tr><th>Quando</th><th>Chave</th><th>O quê</th><th>Alvo</th><th>Dono</th><th>IP</th></tr></thead>
+  <tbody><% changes.forEach(function (c) { %><tr>
+    <td class="mono"><%= fmt.formatDateTime(c.at) %></td><td><%= c.key_name %></td><td title="<%= c.action %>"><%= labels.auditLabel(c.action) %></td>
+    <td class="small"><%= c.entity ? labels.entityLabel(c.entity) : '' %> <span class="mono"><%= c.entity_id ? '#' + c.entity_id : '' %></span></td><td class="mono small"><%= c.user_email %></td><td class="mono"><%= c.ip %></td></tr><% }) %></tbody>
+</table></div></section>
+<% } %>
+
+<% if (!hits.length) { %>
+  <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma chamada</h3><p>Cada uso de uma chave aparece aqui.</p></div>
+<% } else { %>
+<section class="card top-gap"><h2>Chamadas</h2><div class="table-wrap"><table>
+  <thead><tr><th>Quando</th><th>Chave</th><th>Ação</th><th class="num">Resposta</th><th class="num">ms</th><th>IP</th></tr></thead>
+  <tbody><% hits.forEach(function (h) { %><tr>
+    <td class="mono"><%= fmt.formatDateTime(h.at) %></td>
+    <td><% if (h.key_id) { %><a href="/gestao/api/<%= h.key_id %>"><%= h.key_name %></a> <span class="small muted"><%= h.owner %></span><% } else { %><span class="muted">inexistente</span><% } %></td>
+    <td><code><%= h.method %> <%= h.path %></code></td><td class="num mono <%= h.status >= 400 ? 'bad-text' : '' %>"><%= h.status %></td><td class="num mono"><%= h.ms %></td><td class="mono"><%= h.ip %></td></tr><% }) %></tbody>
+</table></div></section>
+<%- include('../partials/pager') %>
+<% } %>
+<p class="small muted">Guardamos 90 dias de chamadas. O corpo e os parâmetros não são gravados.</p>
+<%- include('../partials/foot') %>

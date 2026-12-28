@@ -5,6 +5,7 @@
   <button class="btn primary" type="button" data-modal-open="key-new"><%- icon('plus') %> Nova chave</button>
 </div>
 <%- include('../partials/gestao-nav', { active: 'api' }) %>
+<nav class="seg seg-tabs" aria-label="Chaves de API"><a class="active" href="/gestao/api" aria-current="page">Chaves</a><a href="/gestao/api/auditoria">Auditoria</a></nav>
 
 <% if (created) { %>
 <section class="card">

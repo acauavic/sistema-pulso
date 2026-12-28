@@ -6,6 +6,8 @@ const { wrap, isIntId } = require('../utils/wrap');
 const { audit } = require('../services/audit');
 const keys = require('../services/apiKeys');
 const roles = require('../services/roles');
+const monitor = require('../services/apiAudit');
+const { pageOf, paginate } = require('../utils/pager');
 
 const router = express.Router();
 const PATH = '/gestao/api';
@@ -19,6 +21,14 @@ async function page(req, res, extra = {}) {
 }
 
 router.get(PATH, manage, wrap((req, res) => page(req, res)));
+
+router.get(`${PATH}/auditoria`, manage, wrap(async (req, res) => {
+  const filter = { key: isIntId(req.query.chave) ? Number(req.query.chave) : null, kind: ['acoes', 'recusas'].includes(req.query.tipo) ? req.query.tipo : '', ip: String(req.query.ip || '').trim().slice(0, 60) };
+  const at = pageOf(req, 100);
+  const [alerts, all, list, changes] = await Promise.all([monitor.alerts(), monitor.hits(filter, at), keys.list(), monitor.changes(filter.key)]);
+  const { rows: hits, pager } = paginate(req, all, at);
+  res.render('gestao/api-auditoria', { title: 'Auditoria da API', alerts, hits, pager, keys: list, changes: at.page === 1 ? changes : [], filter, labels: require('../utils/auditLabels') });
+}));
 
 router.post(PATH, manage, wrap(async (req, res) => {
   const out = await keys.create(req.user, req.body, req.scope.projects.map((p) => p.id));
