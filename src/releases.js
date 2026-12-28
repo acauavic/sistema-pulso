@@ -4,6 +4,13 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.48.0', date: '2026-12-28', title: 'Chave de API para todos',
+    items: [
+      { kind: 'novo', text: 'Cada pessoa cria a própria chave de API em Meu perfil > Chaves de API. A chave faz só o que a pessoa já pode fazer; a gestão continua vendo, auditando e revogando as de todos.' },
+      { kind: 'novo', text: 'Documentação da API no painel (Meu perfil > Documentação), com a frase pronta para colar numa IA; o guia e a referência também abrem em texto puro em /api/docs.md, com a chave.' },
+    ],
+  },
+  {
     version: '2.47.0', date: '2026-12-28', title: 'API do painel',
     items: [
       { kind: 'novo', text: 'Chaves de API (Gestão > Sistema): um assistente ou outro sistema lê e faz pelo painel o que você faria. Cada chave tem nome, validade, projetos e permissões escolhidas (ou só leitura), mostra o que fez e pode ser revogada na hora. Segue a função do dono, e funcionalidade nova entra em toda chave.' },

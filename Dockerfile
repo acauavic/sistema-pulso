@@ -10,6 +10,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --libc=musl && node -e "require(\"@napi-rs/canvas\")"
 
 COPY src ./src
+# A documentação da API é servida pelo painel (/api/docs)
+COPY docs/api.md docs/api-referencia.md ./docs/
 # Miniaturas da galeria (volume "previews" no docker-compose): a pasta já nasce do usuário node
 RUN mkdir -p /app/data/previews && chown -R node:node /app/data
 

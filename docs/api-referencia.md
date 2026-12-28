@@ -30,6 +30,21 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 ## api
 
+### GET /api/docs
+
+- Permissão: conferida dentro da rota
+- Documentação da API na tela, com a frase pronta para colar numa IA.
+
+### GET /api/docs.md
+
+- Permissão: conferida dentro da rota
+- Guia em texto puro (Markdown), para uma IA ou outro sistema ler.
+
+### GET /api/docs/referencia.md
+
+- Permissão: conferida dentro da rota
+- Referência de todas as rotas em texto puro.
+
 ### GET /api/studio/eu
 
 - Permissão: conferida dentro da rota
@@ -1716,7 +1731,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### POST /gestao/api
 
 - Permissão: `api.manage` (Chaves de API)
-- Campos do envio: `name`, `days`, `mode`, `project_id`, `perm` (e outros que a tela mandar: confira com --html)
+- Campos do envio: ver o formulário na tela (--html) ou o arquivo em src/routes
 
 ### GET /gestao/api/:id
 
@@ -2658,6 +2673,23 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 - Permissão: pessoal: só chave sem permissão desmarcada
 - Campos do envio: `name`
+
+### GET /perfil/api
+
+- Permissão: pessoal: só chave sem permissão desmarcada
+
+### POST /perfil/api
+
+- Permissão: pessoal: só chave sem permissão desmarcada
+- Campos do envio: ver o formulário na tela (--html) ou o arquivo em src/routes
+
+### GET /perfil/api/:id
+
+- Permissão: pessoal: só chave sem permissão desmarcada
+
+### POST /perfil/api/:id/revogar
+
+- Permissão: pessoal: só chave sem permissão desmarcada
 
 ### POST /perfil/senha
 

@@ -6,9 +6,24 @@ irreversível ou que chega a gente de fora (publicar, enviar e-mail ou convite, 
 
 Referência de todas as rotas (permissão, parâmetros e campos): [api-referencia.md](api-referencia.md).
 
+## Para uma IA (sem o repositório)
+
+Base: `https://studio.healthscale.com.br`. A chave vem da variável `HSS_API_KEY`; nunca a escreva na conversa nem em log.
+
+```bash
+curl -H "Authorization: Bearer $HSS_API_KEY" https://studio.healthscale.com.br/api/studio/eu       # quem sou e projetos
+curl -H "Authorization: Bearer $HSS_API_KEY" https://studio.healthscale.com.br/api/studio/rotas    # rotas
+curl -H "Authorization: Bearer $HSS_API_KEY" https://studio.healthscale.com.br/api/docs/referencia.md
+curl -H "Authorization: Bearer $HSS_API_KEY" https://studio.healthscale.com.br/convidados          # ler (JSON)
+curl -H "Authorization: Bearer $HSS_API_KEY" -H "Accept: text/html" https://studio.healthscale.com.br/convidados/12   # formulários e campos
+curl -H "Authorization: Bearer $HSS_API_KEY" --data-urlencode "title=Ligar" https://studio.healthscale.com.br/tarefas  # agir
+```
+
+Onde o guia usa `npm run studio`, faça o mesmo pedido em HTTP.
+
 ## Criar a chave (uma vez)
 
-1. No painel: **Gestão > Sistema > Chaves de API > Nova chave** (só Superadmin). Escolha nome, validade (7, 30, 90 ou
+1. No painel: **Meu perfil > Chaves de API > Nova chave** (qualquer pessoa; a chave faz só o que ela já pode). Escolha nome, validade (7, 30, 90 ou
    365 dias), projetos e o que ela pode: tudo, só ler, ou desmarcar o que não pode.
 2. A chave aparece uma vez. Cole em `.env.api.local` na raiz do repositório (fora do git):
    `HSS_API_URL=https://studio.healthscale.com.br` e `HSS_API_KEY=hss_…`.

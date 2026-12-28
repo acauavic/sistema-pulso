@@ -163,3 +163,29 @@ describe('auditoria da API', () => {
     assert.match((await monitor.alerts()).map((a) => a.title).join(' | '), /Muitas exclusões: velha/);
   });
 });
+
+describe('chave própria de cada pessoa', () => {
+  let app; let admin; let ed;
+  before(async () => { await h.resetDb(); app = await h.startServer(); admin = await h.createUser({ name: 'Ana', email: 'ana@k.com', role: 'superadmin' }); ed = await h.createUser({ name: 'Edu', email: 'edu@k.com', role: 'editor_video' }); });
+  after(async () => { await app.close(); await h.db.close(); });
+
+  it('cria a própria, não vê nem revoga a dos outros, e lê a documentação com ela', async () => {
+    const { rows: [theirs] } = await h.db.query("INSERT INTO api_keys (user_id, name, token_hash) VALUES ($1, 'da-ana', 'x') RETURNING id", [admin.id]);
+    const browser = h.client(app.base); await browser.login(ed.email);
+    const page = await browser.get('/perfil/api');
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(page.text, /da-ana/);
+    const made = await browser.act('/perfil/api', { name: 'minha', days: '90', mode: 'leitura', project_id: '1' });
+    const key = /hss_[A-Za-z0-9_-]+/.exec(made.text)[0];
+    assert.equal((await browser.get(`/perfil/api/${theirs.id}`)).status, 404);
+    await browser.act(`/perfil/api/${theirs.id}/revogar`);
+    assert.equal((await h.db.query('SELECT revoked_at FROM api_keys WHERE id = $1', [theirs.id])).rows[0].revoked_at, null);
+    assert.equal((await browser.get('/gestao/api')).status, 403);
+    assert.equal((await browser.get('/api/docs')).status, 200);
+    for (const [path, expected] of [['/api/docs.md', /Para uma IA/], ['/api/docs/referencia.md', /Referência da API/]]) {
+      const r = await fetch(app.base + path, { headers: { authorization: `Bearer ${key}` } });
+      assert.equal(r.status, 200, path);
+      assert.match(await r.text(), expected);
+    }
+  });
+});

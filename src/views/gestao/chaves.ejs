@@ -1,16 +1,19 @@
 <%- include('../partials/head') %>
 <%# Jornada: dar a um assistente acesso ao painel. Cria a chave (o que pode, onde, até quando), copia uma vez, acompanha o uso e revoga. %>
 <div class="page-head">
-  <div><span class="kicker">Gestão · Sistema</span><h1>Chaves de API</h1></div>
-  <button class="btn primary" type="button" data-modal-open="key-new"><%- icon('plus') %> Nova chave</button>
+  <div><span class="kicker"><%= base === '/gestao/api' ? 'Gestão · Sistema' : 'Conta' %></span><h1>Chaves de API</h1></div>
+  <span class="row"><a class="btn" href="/api/docs">Documentação</a>
+  <button class="btn primary" type="button" data-modal-open="key-new"><%- icon('plus') %> Nova chave</button></span>
 </div>
+<% if (base === '/gestao/api') { %>
 <%- include('../partials/gestao-nav', { active: 'api' }) %>
 <nav class="seg seg-tabs" aria-label="Chaves de API"><a class="on" href="/gestao/api" aria-current="page">Chaves</a><a href="/gestao/api/auditoria">Auditoria</a></nav>
+<% } %>
 
 <% if (created) { %>
 <section class="card">
   <h2>Copie agora a chave “<%= created.name %>”</h2>
-  <p class="small muted">Ela não aparece de novo. Guarde em <span class="mono">.env.api.local</span> como <span class="mono">HSS_API_KEY</span>.</p>
+  <p class="small muted">Ela não aparece de novo. Guarde em <span class="mono">.env.api.local</span> como <span class="mono">HSS_API_KEY</span>. Depois, <a href="/api/docs">ensine a sua IA</a>.</p>
   <div class="row"><input class="mono grow" type="text" readonly value="<%= created.key %>" aria-label="Chave de API"><button class="btn" type="button" data-copy="<%= created.key %>">Copiar</button></div>
 </section>
 <% } %>
@@ -23,12 +26,12 @@
     <% list.forEach(function (k) { %>
     <li class="cat-row">
       <div class="plan-list-main">
-        <strong><a href="/gestao/api/<%= k.id %>"><%= k.name %></a></strong>
+        <strong><a href="<%= base %>/<%= k.id %>"><%= k.name %></a></strong>
         <span class="mono small muted"><%= k.prefix %>… · <%= k.owner %> · <%= k.read_only ? 'SÓ LEITURA' : k.denied ? 'COM RESTRIÇÕES' : 'TUDO DO DONO' %> · <%= k.calls %> CHAMADAS EM 30 DIAS · <%= k.last_used_at ? 'USADA ' + fmt.formatDateTime(k.last_used_at) : 'NUNCA USADA' %></span>
       </div>
       <span class="row">
         <span class="badge <%= k.state === 'ativa' ? 'b-gray' : 'b-red' %>"><%= k.state %></span>
-        <% if (!k.revoked_at) { %><form method="post" action="/gestao/api/<%= k.id %>/revogar" data-confirm="Revogar a chave <%= k.name %>? Quem usa ela para de funcionar na hora e não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small danger-link" type="submit">revogar</button></form><% } %>
+        <% if (!k.revoked_at) { %><form method="post" action="<%= base %>/<%= k.id %>/revogar" data-confirm="Revogar a chave <%= k.name %>? Quem usa ela para de funcionar na hora e não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small danger-link" type="submit">revogar</button></form><% } %>
       </span>
     </li>
     <% }) %>
@@ -37,7 +40,7 @@
 <% } %>
 
 <dialog class="modal modal-wide" id="key-new" aria-labelledby="key-new-h">
-  <form method="post" action="/gestao/api" class="stack" data-when-form>
+  <form method="post" action="<%= base %>" class="stack" data-when-form>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <h2 id="key-new-h">Nova chave</h2>
     <div class="grid-2">

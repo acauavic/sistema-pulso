@@ -107,7 +107,7 @@ async function authenticate(req, res) {
 // e para docs/api-referencia.md. Rota nova com requirePerm (ou num destes grupos) já vale para toda chave. O teste
 // test/api-rotas.test.js recusa rota que não se encaixa em nenhum caso.
 // Conferem a permissão dentro do código (can(req.user, …)), sem requirePerm na rota:
-const CHECKS_INSIDE = /^\/(api\/studio|roteiros|duplicatas|abordagens|anexos|busca|responsavel|imagens|ia\/(texto|respostas))(\/|$)/;
+const CHECKS_INSIDE = /^\/(api\/studio|api\/docs(\.md)?|roteiros|duplicatas|abordagens|anexos|busca|responsavel|imagens|ia\/(texto|respostas))(\/|$)/;
 // Pessoais de quem está na tela (avisos, assistente, lixeira, preferências): só chave sem permissão desmarcada.
 const PERSONAL = /^\/($|perfil|notificacoes|assistente|eventos|filtros|novidades|lixeira|projeto|metricas|previa-link|gestao$)/;
 // Sem login (páginas de fora, webhooks, entrada): não fazem parte da API do painel.

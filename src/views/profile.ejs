@@ -12,6 +12,11 @@
   <div class="row spread top-gap profile-pass"><span class="small muted">Senha: a troca encerra as outras sessões abertas.</span><button class="btn sm" type="button" data-modal-open="modal-senha"><%- icon('key-round', 14) %> Trocar a senha</button></div>
 </section>
 
+<section class="card profile-card top-gap">
+  <div class="row spread"><h2>Chaves de API</h2><span class="row"><a class="btn sm ghost" href="/api/docs">Documentação</a> <a class="btn sm" href="/perfil/api"><%- icon('key-round', 14) %> Abrir</a></span></div>
+  <p class="small muted m-0">Para um assistente ou outro sistema fazer no painel o que você faria, só no que você marcar.</p>
+</section>
+
 <dialog class="modal" id="modal-nome" aria-labelledby="mnome-h">
   <form method="post" action="/perfil" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">

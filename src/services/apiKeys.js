@@ -38,10 +38,11 @@ const SELECT = `SELECT k.*, u.name AS owner, u.email AS owner_email,
   FROM api_keys k JOIN users u ON u.id = k.user_id LEFT JOIN api_key_hits h ON h.key_id = k.id`;
 const GROUP = 'GROUP BY k.id, u.name, u.email';
 
-const list = async () => (await db.query(`${SELECT} ${GROUP} ORDER BY (k.revoked_at IS NULL) DESC, k.created_at DESC`)).rows;
+// `ownerId` limita às chaves da própria pessoa (tela do Perfil); sem ele, todas (Gestão).
+const list = async (ownerId = null) => (await db.query(`${SELECT} WHERE $1::uuid IS NULL OR k.user_id = $1 ${GROUP} ORDER BY (k.revoked_at IS NULL) DESC, k.created_at DESC`, [ownerId])).rows;
 
-async function detail(id) {
-  const { rows: [key] } = await db.query(`${SELECT} WHERE k.id = $1 ${GROUP}`, [id]);
+async function detail(id, ownerId = null) {
+  const { rows: [key] } = await db.query(`${SELECT} WHERE k.id = $1 AND ($2::uuid IS NULL OR k.user_id = $2) ${GROUP}`, [id, ownerId]);
   if (!key) return null;
   const q = (sql) => db.query(sql, [id]).then((r) => r.rows);
   const [byDay, top, recent] = await Promise.all([
@@ -54,8 +55,8 @@ async function detail(id) {
   return { key, byDay, top, recent };
 }
 
-const revoke = async (id, byUserId) => (await db.query(
-  'UPDATE api_keys SET revoked_at = now(), revoked_by = $2 WHERE id = $1 AND revoked_at IS NULL RETURNING name', [id, byUserId])).rows[0] || null;
+const revoke = async (id, byUserId, ownerId = null) => (await db.query(
+  'UPDATE api_keys SET revoked_at = now(), revoked_by = $2 WHERE id = $1 AND revoked_at IS NULL AND ($3::uuid IS NULL OR user_id = $3) RETURNING name', [id, byUserId, ownerId])).rows[0] || null;
 
 const purge = () => db.query("DELETE FROM api_key_hits WHERE at < now() - interval '90 days'");
 

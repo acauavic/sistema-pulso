@@ -6,6 +6,7 @@
 
 ## Estado Atual
 
+- **Chave para todos e docs (2.48.0)**: `/perfil/api` (cada um, só as próprias) e `/gestao/api` (`api.manage`, todas + auditoria), mesmas views com `base`. Documentação em `/api/docs` (tela), `/api/docs.md` e `/api/docs/referencia.md` (lidas de `docs/`, copiadas no Dockerfile).
 - **Auditoria da API (2.47.0)**: `/gestao/api/auditoria` (`services/apiAudit.js`, permissão `api.manage`): chamadas de todas as chaves, o que mudou e alertas calculados na hora (limites fixos, sem aviso no sino). Migração 133: chave inexistente também é registrada (`key_id` nulo).
 - **Junção com a linha em produção (2.47.0, 2026-12-28)**: API e Roteiros em cima de `claude/hopeful-volta-vt44fa`. Migração 132 une os tipos de comentário (Roteiros e newsletter); números 113 a 116 repetidos entre as linhas convivem (vale o nome do arquivo).
 - **API com chave (2.47.0, em produção desde 28/12/2026; guia `docs/api.md`)**: migração 116_api_keys (`api_keys`, `api_key_hits` 90 dias); `Bearer hss_…` usa as **mesmas rotas** do painel (`services/apiAccess.js`: render vira JSON, redirect vira `{ok,message,location}`, sem CSRF; `Accept: text/html` devolve a tela); Gestão > Sistema > **Chaves de API** (`api.manage`, superadmin): validade, projetos, só leitura ou permissões escolhidas, uso e revogação; cliente `npm run studio`.
