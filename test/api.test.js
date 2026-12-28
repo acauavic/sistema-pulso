@@ -97,7 +97,7 @@ describe('API do painel com chave', () => {
     assert.match((await web.get('/gestao/api')).text, /convidados/);
     await send(`/gestao/api/${row.id}/revogar`, []);
     assert.equal((await call(['GET', '/convidados'], scoped)).status, 401);
-    assert.equal((await q("SELECT count(*)::int AS n FROM audit_log WHERE action IN ('api.chave_criada', 'api.chave_revogada')"))[0].n, 3);
+    assert.equal((await q("SELECT count(*)::int AS n FROM audit_log WHERE action IN ('api.chave_criada', 'api.chave_revogada')"))[0].n, 4);
   });
 
   it('a sessão por cookie continua exigindo CSRF', async () => {
