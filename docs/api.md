@@ -11,7 +11,7 @@ Referência de todas as rotas (permissão, parâmetros e campos): [api-referenci
 1. No painel: **Gestão > Sistema > Chaves de API > Nova chave** (só Superadmin). Escolha nome, validade (7, 30, 90 ou
    365 dias), projetos e o que ela pode: tudo, só ler, ou desmarcar o que não pode.
 2. A chave aparece uma vez. Cole em `.env.api.local` na raiz do repositório (fora do git):
-   `HSS_API_URL=https://sistema.podcastpulso.com` e `HSS_API_KEY=hss_…`.
+   `HSS_API_URL=https://studio.healthscale.com.br` e `HSS_API_KEY=hss_…`.
 3. Conferir: `npm run studio -- GET /api/studio/eu`.
 
 Revogar e ver o que cada chave fez: mesma tela.
