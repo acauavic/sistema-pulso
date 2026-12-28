@@ -13,17 +13,25 @@ async function attach(req, res, next) {
               (SELECT coalesce(json_agg(json_build_object('id', pm.project_id, 'finance', pm.finance, 'role_id', pm.role_id)), '[]'::json) FROM project_members pm WHERE pm.user_id = u.id) AS memberships
          FROM users u WHERE u.id = $1`, [req.user.id]);
     const mine = new Map(((u && u.memberships) || []).map((m) => [m.id, m]));
-    const list = projects.all().filter((p) => mine.has(p.id));
+    const allowed = req.apiKey?.projectIds; // chave de API limitada a alguns projetos
+    const list = projects.all().filter((p) => mine.has(p.id) && (!allowed || allowed.includes(p.id)));
     const multi = list.length > 1;
     // um projeto só: é ele, sem escolha. Mais de um: o último escolhido, se ainda vale; vazio = todos.
-    const current = multi ? list.find((p) => p.id === (u && u.last_project_id)) || null : list[0] || null;
+    let current = multi ? list.find((p) => p.id === (u && u.last_project_id)) || null : list[0] || null;
+    // pela API o recorte é por pedido (cabeçalho X-Project: id, sigla ou slug; sem ele, todos) e não mexe no menu da pessoa
+    if (req.apiKey) {
+      const asked = String(req.get('x-project') || '').toLowerCase();
+      const found = list.find((p) => [p.id, p.sigla, p.slug].some((v) => String(v).toLowerCase() === asked));
+      if (asked && asked !== 'all' && !found) return res.status(400).json({ ok: false, error: 'X-Project: você não participa desse projeto.' });
+      current = found || (multi ? null : list[0] || null);
+    }
     // funções: a padrão e a de cada projeto (services/roles.js). `can(pessoa, permissão, projeto)` lê daqui.
     const access = require('./roles').forUser({ ...req.user, role_id: u && u.role_id }, list.map((p) => mine.get(p.id)));
     req.user.perms = access.perms;
     req.user.projectPerms = access.projectPerms;
     const { can } = require('../permissions');
     const scope = {
-      projects: list, ids: list.map((p) => p.id), current, multi, house: Boolean(u && u.house),
+      projects: list, ids: list.map((p) => p.id), current, multi, house: Boolean(u && u.house && !allowed),
       // o dinheiro de um projeto: quem tem, naquele projeto, uma função que vê o financeiro
       financeIds: list.filter((p) => can(req.user, 'finance.read', p.id)).map((p) => p.id),
     };

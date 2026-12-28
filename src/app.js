@@ -71,10 +71,12 @@ function createApp() {
   app.use((req, res, next) => { require('./services/catalog').refresh().then(() => next(), next); }); // categorias e tipos de vídeo (Gestão > Categorias), a cada 30 s
   app.use((req, res, next) => { require('./services/projects').refresh().then(() => next(), next); }); // projetos (Gestão > Projetos), a cada 30 s
   app.use((req, res, next) => { require('./services/roles').refresh().then(() => next(), next); }); // funções (Gestão > Funções), a cada 30 s
+  app.use(require('./services/apiAccess').limitScoped); // chave de API com permissões escolhidas: só rota que confere permissão
   app.use(require('./services/scope').attach); // de quais projetos a pessoa participa, qual está escolhido no menu e a função em cada um
   app.use(require('./services/scope').requireModule); // tela de módulo que nenhum projeto dela usa: 404
   app.use(require('./services/scope').guardItem); // item de outro projeto no endereço (GET ou POST): 404, em qualquer rota
   app.use(mw.navData);
+  app.use(require('./routes/api')); // API (chave): quem sou eu e a lista de rotas
   app.use(require('./routes/misc'));
   app.use(require('./routes/collab')); // comentários, responsável, notificações e busca global
   app.use(require('./routes/assistant')); // assistente de IA flutuante (texto e áudio, com histórico)
@@ -91,6 +93,7 @@ function createApp() {
   app.use(require('./routes/calendar')); // Calendário: tudo que tem data, com filtros e visualizações salvas
   app.use(require('./routes/gestao'));
   app.use(require('./routes/duplicates')); // duplicatas: comparar e juntar cadastros, Gestão > Duplicatas
+  app.use(require('./routes/apiKeys')); // Gestão > Sistema > Chaves de API
   app.use(require('./routes/trash')); // Lixeira: o que foi apagado fica 15 dias e pode voltar
   app.use(require('./routes/plans')); // Gestão > Planos de patrocínio
   app.use(require('./routes/natalAdmin')); // Natal que Pulsa: doações, cartinhas, linha de batimento, apoiadoras e a página

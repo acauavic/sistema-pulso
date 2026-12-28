@@ -21,6 +21,7 @@ const uploadError = (res, status, error) => res.status(status).json({ ok: false,
 const back = (id) => `/patrocinadores/${id}#material`;
 // As rotas da fila respondem em JSON (a fila mostra a frase); o editor só vê e baixa.
 const writer = (req, res, next) => (req.user && can(req.user, 'sponsors.write') ? next() : uploadError(res, 403, 'Sua função não envia material de patrocinador.'));
+writer.perm = true; // confere permissão (apiAccess.limitScoped)
 
 async function storageGuard(res, fn) {
   try { return await fn(); } catch (err) {

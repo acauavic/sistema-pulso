@@ -487,6 +487,10 @@ nada sai para as redes** (posts, edições, respostas e directs ficam como "simu
 - **Painel de gestão** (menu Gestão): usuários, **logs** (auditoria), notificações, rotinas de tarefas, busca global e integrações, com abas em comum.
 - **Busca global** (**Ctrl/⌘ + K** ou **/**): busca convidados, patrocinadores, episódios (inclusive "ep 12"), tarefas, cortes, comentários e pessoas, e executa atalhos (criar convidado, nova tarefa, enviar cortes, ir para…, alternar tema). Novos tipos de dados entram com um provedor em `src/services/search.js`; novos atalhos, em `ACTIONS` no mesmo arquivo.
 
+## API com chave
+
+Gestão > Sistema > Chaves de API: uma chave deixa um assistente ou outro sistema ler e fazer no painel o que a pessoa faria, com validade, projetos e permissões escolhidas, registro de uso e revogação. Guia: `docs/api.md`.
+
 ## Rodando localmente
 
 Requisitos: Node 22+, um Postgres e **FFmpeg** (`brew install ffmpeg`) para a parte de episódios.

@@ -634,6 +634,7 @@ async function loadOwnFile(req) {
 // e cada arquivo é conferido pelo tipo (fileAccess).
 const uploadAccess = (req, res, next) => (req.user && (can(req.user, 'production.upload') || can(req.user, 'production.edit'))
   ? next() : res.status(403).json({ ok: false, error: 'Sua função não envia arquivos.' }));
+uploadAccess.perm = true; // confere permissão (apiAccess.limitScoped)
 const fileAccess = (user, kind) => can(user, kind === 'editado' ? 'production.edit' : 'production.upload');
 
 router.post('/episodios/:id/arquivos/iniciar', uploadAccess, wrap(async (req, res) => {

@@ -1,6 +1,6 @@
 <%# Painel de gestão em dois níveis: grupos (linha de cima) e abas do grupo (linha de baixo). Variável: active (chave da aba). %>
 <%
-  var ANY = ['users.read', 'audit.read', 'notifications.manage', 'routines.manage', 'reminders.manage', 'integrations.manage', 'plans.manage', 'outreach.manage', 'contacts.manage', 'trash.manage', 'goals.manage', 'catalog.manage', 'projects.manage', 'roles.manage'];
+  var ANY = ['users.read', 'audit.read', 'notifications.manage', 'routines.manage', 'reminders.manage', 'integrations.manage', 'plans.manage', 'outreach.manage', 'contacts.manage', 'trash.manage', 'goals.manage', 'catalog.manage', 'projects.manage', 'roles.manage', 'api.manage'];
   var groups = [
     { label: 'Visão geral', tabs: [['geral', '/gestao', 'Visão geral', ANY]] },
     { label: 'Equipe', tabs: [
@@ -23,6 +23,7 @@
     { label: 'Sistema', tabs: [
       ['projetos', '/gestao/projetos', 'Projetos', ['projects.manage']],
       ['integracoes', '/integracoes', 'Integrações', ['integrations.manage']],
+      ['api', '/gestao/api', 'Chaves de API', ['api.manage']],
       ['categorias', '/gestao/categorias', 'Categorias', ['catalog.manage']],
       ['sistema', '/gestao/sistema', 'Saúde do sistema', ['integrations.manage']],
       ['desempenho', '/gestao/desempenho', 'Desempenho', ['integrations.manage']],

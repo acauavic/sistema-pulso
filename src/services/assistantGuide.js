@@ -60,6 +60,7 @@ const ACTIONS = {
   'duplicates.manage': { text: 'ver a lista de convidados e patrocinadores cadastrados em dobro, juntar ou marcar "não é duplicata"', where: 'Gestão > Sistema > Duplicatas' },
   'audit.read': { text: 'consultar os logs de auditoria', where: 'Gestão > Logs' },
   'trash.manage': { text: 'ver tudo o que a equipe apagou, restaurar qualquer item e apagar de vez antes dos 15 dias', where: 'Gestão > Sistema > Lixeira' },
+  'api.manage': { text: 'criar e revogar chaves de API e ver o que cada uma fez', where: 'Gestão > Sistema > Chaves de API' },
   'integrations.manage': { text: 'ver o status das integrações (e-mail, links curtos, armazenamento, IA, redes, Google Agenda), escolher o que vai para o Google Agenda e a duração de cada tipo, e ver a saúde do sistema', where: 'Gestão > Integrações e Sistema' },
 };
 

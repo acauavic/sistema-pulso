@@ -4,6 +4,12 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.23.0', date: '2026-12-28', title: 'API do painel',
+    items: [
+      { kind: 'novo', text: 'Chaves de API (Gestão > Sistema): um assistente ou outro sistema lê e faz pelo painel o que você faria. Cada chave tem nome, validade, projetos e permissões escolhidas (ou só leitura), mostra o que fez e pode ser revogada na hora.' },
+    ],
+  },
+  {
     version: '2.22.0', date: '2026-12-10', title: 'Roteiros',
     items: [
       { kind: 'novo', text: 'Roteiros (menu do projeto que usa o módulo; ligado no Projeto 100): a lista da gravação na ordem, o roteiro com o texto diagramado (quem fala em destaque, falas e números em negrito, cada ponto com o tempo) e a aba Produção com títulos, miniaturas, Shorts, números do telão, descrição e capítulos.' },

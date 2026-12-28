@@ -75,6 +75,7 @@ const PERMISSIONS = {
   'duplicates.manage': ['superadmin', 'gestao'], // lista de duplicatas (convidados e patrocinadores); o aviso no cadastro e o juntar seguem guests/sponsors.write
   'audit.read': ['superadmin', 'gestao'],
   'trash.manage': ['superadmin', 'gestao'], // ver e restaurar tudo da lixeira e apagar de vez (cada pessoa vê e restaura o que ela apagou)
+  'api.manage': ['superadmin'],                        // criar e revogar chaves de API e ver o que cada uma fez
   'integrations.manage': ['superadmin', 'gestao'], // ver status e testar Brevo/YOURLS
 };
 
@@ -83,7 +84,7 @@ const PERMISSIONS = {
 const HOUSE_PERMISSIONS = new Set([
   'users.read', 'users.write', 'users.delete', 'projects.manage', 'integrations.manage', 'catalog.manage',
   'routines.manage', 'notifications.manage', 'roles.manage', 'reminders.manage', 'contacts.manage',
-  'outreach.manage', 'stock.read', 'stock.write', 'audit.read', 'trash.manage',
+  'outreach.manage', 'stock.read', 'stock.write', 'audit.read', 'trash.manage', 'api.manage',
 ]);
 
 // `who` é a PESSOA (req.user). Com as funções (services/roles.js), a sessão traz `perms` (o que as funções dela dão, somando
@@ -100,6 +101,7 @@ function can(who, permission, projectId = null) {
     allowed = set.has(permission);
   } else allowed = PERMISSIONS[permission].includes(role);
   if (!allowed) return false;
+  if (who?.keyPerms && !who.keyPerms.has(permission)) return false; // chave de API com permissões escolhidas
   if (!HOUSE_PERMISSIONS.has(permission)) return true;
   return typeof who === 'string' ? true : who.house !== false;
 }
@@ -121,7 +123,7 @@ const AREAS = [
   { key: 'natal', label: 'Natal que Pulsa', read: [], edit: [], manage: ['natal.manage'] },
   { key: 'tarefas', label: 'Tarefas e calendário', read: ['tasks.read', 'calendar.read'], edit: ['tasks.write', 'comments.write'], manage: ['tasks.manage', 'calendar.share', 'goals.manage'] },
   { key: 'mensagens', label: 'Mensagens', read: ['chat.use'], edit: [], manage: [] },
-  { key: 'sistema', label: 'Sistema (só para a equipe da casa)', read: ['users.read', 'audit.read'], edit: ['users.write', 'notifications.manage', 'reminders.manage', 'contacts.manage', 'outreach.manage', 'routines.manage', 'catalog.manage'], manage: ['users.delete', 'roles.manage', 'projects.manage', 'integrations.manage', 'trash.manage'] },
+  { key: 'sistema', label: 'Sistema (só para a equipe da casa)', read: ['users.read', 'audit.read'], edit: ['users.write', 'notifications.manage', 'reminders.manage', 'contacts.manage', 'outreach.manage', 'routines.manage', 'catalog.manage'], manage: ['users.delete', 'roles.manage', 'projects.manage', 'integrations.manage', 'trash.manage', 'api.manage'] },
 ];
 const PERM_LABELS = {
   'guests.read': 'Ver convidados', 'guests.write': 'Cadastrar e mover convidados', 'guests.invite': 'Gerar e enviar convites', 'guests.delete': 'Apagar convidados', 'duplicates.manage': 'Lista de duplicatas',
@@ -141,7 +143,7 @@ const PERM_LABELS = {
   'chat.use': 'Usar as mensagens da equipe',
   'users.read': 'Ver usuários', 'audit.read': 'Ver a auditoria', 'users.write': 'Criar e editar usuários', 'notifications.manage': 'Configurar avisos', 'reminders.manage': 'Lembretes da gravação',
   'contacts.manage': 'WhatsApp dos convites', 'outreach.manage': 'Cadência de abordagem', 'routines.manage': 'Rotinas de tarefas', 'catalog.manage': 'Categorias',
-  'users.delete': 'Excluir usuários', 'roles.manage': 'Funções', 'projects.manage': 'Projetos', 'integrations.manage': 'Integrações', 'trash.manage': 'Lixeira completa',
+  'users.delete': 'Excluir usuários', 'roles.manage': 'Funções', 'projects.manage': 'Projetos', 'integrations.manage': 'Integrações', 'trash.manage': 'Lixeira completa', 'api.manage': 'Chaves de API',
 };
 
 // Quem pode criar/editar/desativar/excluir o usuário `target`?
