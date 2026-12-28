@@ -1729,6 +1729,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### GET /gestao/api/auditoria
 
 - Permissão: `api.manage` (Chaves de API)
+- Chamadas de todas as chaves, o que mudou e alertas. Filtros: chave, tipo (acoes|recusas), ip, pagina.
 - Parâmetros na URL: `chave`, `tipo`, `ip`
 
 ### GET /gestao/cadencia

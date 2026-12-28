@@ -20,9 +20,16 @@ async function alerts() {
              SELECT key_id, count(*) AS n, max(at) AS last FROM api_key_hits
               WHERE at > now() - interval '24 hours' AND key_id IS NOT NULL GROUP BY key_id, floor(extract(epoch FROM at) / 300)) b
            JOIN api_keys k ON k.id = b.key_id JOIN users u ON u.id = k.user_id WHERE b.n >= $1 GROUP BY k.id, u.name`, [LIMITS.burst]),
-    rows(`SELECT ${who}, count(*)::int AS n, max(h.at) AS last ${from}
-           WHERE h.method <> 'GET' AND h.status < 400 AND h.path ~* $1 AND h.at > now() - interval '24 hours' GROUP BY k.id, u.name HAVING count(*) >= $2`,
-    [DELETE_PATH, LIMITS.deletes]),
+    // pelo caminho da chamada ou, na exclusão em massa (a ação vai no corpo), pelo que a auditoria geral registrou
+    rows(`SELECT ${who}, d.n, d.last FROM (
+             SELECT key_id, max(n)::int AS n, max(last) AS last FROM (
+               SELECT key_id, count(*) AS n, max(at) AS last FROM api_key_hits
+                WHERE method <> 'GET' AND status < 400 AND path ~* $1 AND at > now() - interval '24 hours' GROUP BY key_id
+               UNION ALL
+               SELECT (meta->>'chave_id')::int, sum(CASE WHEN jsonb_typeof(meta->'ids') = 'array' THEN jsonb_array_length(meta->'ids') ELSE 1 END), max(created_at) FROM audit_log
+                WHERE meta ? 'chave_id' AND action ~* 'exclu|apag|delet|lixeira|remov' AND created_at > now() - interval '24 hours' GROUP BY 1) s
+             GROUP BY key_id) d
+           JOIN api_keys k ON k.id = d.key_id JOIN users u ON u.id = k.user_id WHERE d.n >= $2`, [DELETE_PATH, LIMITS.deletes]),
     // endereço que a chave nunca tinha usado (só vale para chave que já tinha história)
     rows(`SELECT ${who}, n.ip, n.n, n.last FROM (
              SELECT key_id, ip, count(*)::int AS n, min(at) AS first, max(at) AS last FROM api_key_hits
@@ -35,7 +42,7 @@ async function alerts() {
   return [
     ...make('grave', dead, (r) => `Chave fora de uso ainda sendo tentada: ${r.key_name}`, (r) => `${r.n} tentativas em 7 dias, do endereço ${r.ip}. Alguém ainda guarda essa chave.`),
     ...make('grave', deletes, (r) => `Muitas exclusões: ${r.key_name}`, (r) => `${r.n} exclusões em 24 horas (${r.owner}).`),
-    ...make('grave', newIp, (r) => `Endereço novo: ${r.key_name}`, (r) => `${r.n} chamadas de ${r.ip}, que essa chave nunca tinha usado (${r.owner}).`),
+    ...make('atencao', newIp, (r) => `Endereço novo: ${r.key_name}`, (r) => `${r.n} chamadas de ${r.ip}, que essa chave nunca tinha usado (${r.owner}).`),
     ...make('atencao', denied, (r) => `Tentando o que não pode: ${r.key_name}`, (r) => `${r.n} recusas em 24 horas (${r.owner}).`),
     ...make('atencao', burst, (r) => `Rajada de chamadas: ${r.key_name}`, (r) => `${r.n} chamadas em 5 minutos nas últimas 24 horas (${r.owner}).`),
     ...make('atencao', unknown, (r) => `Chave inexistente, endereço ${r.ip}`, (r) => `${r.n} tentativas em 7 dias.`),

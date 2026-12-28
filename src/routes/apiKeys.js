@@ -22,6 +22,7 @@ async function page(req, res, extra = {}) {
 
 router.get(PATH, manage, wrap((req, res) => page(req, res)));
 
+// Chamadas de todas as chaves, o que mudou e alertas. Filtros: chave, tipo (acoes|recusas), ip, pagina.
 router.get(`${PATH}/auditoria`, manage, wrap(async (req, res) => {
   const filter = { key: isIntId(req.query.chave) ? Number(req.query.chave) : null, kind: ['acoes', 'recusas'].includes(req.query.tipo) ? req.query.tipo : '', ip: String(req.query.ip || '').trim().slice(0, 60) };
   const at = pageOf(req, 100);

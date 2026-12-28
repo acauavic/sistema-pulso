@@ -157,5 +157,9 @@ describe('auditoria da API', () => {
     const page = await browser.get('/gestao/api/auditoria');
     assert.equal(page.status, 200);
     assert.match(page.text, /velha/);
+    assert.equal((await browser.get(`/gestao/api/auditoria?chave=${k.id}&tipo=recusas&ip=127.0.0.1`)).status, 200);
+    // exclusão em massa: o caminho não diz, a auditoria geral diz
+    await h.db.query("INSERT INTO audit_log (action, meta) VALUES ('clip.bulk_deleted', $1)", [{ chave_id: k.id, ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }]);
+    assert.match((await monitor.alerts()).map((a) => a.title).join(' | '), /Muitas exclusões: velha/);
   });
 });
