@@ -42,6 +42,71 @@ describe('limites da chave de API', () => {
     assert.equal((await q('SELECT count(*)::int AS n FROM comments'))[0].n, 0);
   });
 
+  it('o que é do próprio projeto continua; o resto do caminho por id também é barrado', async () => {
+    const comment = (type, id) => one("INSERT INTO comments (entity_type, entity_id, body, author_id) VALUES ($1, $2, 'c', $3) RETURNING id", [type, id, admin.id]);
+    const far = await comment('guest', ids.guest);
+    const attempt = await one("INSERT INTO outreach_attempts (subject_type, subject_id, channel) VALUES ('guest', $1, 'email') RETURNING id", [ids.guest]);
+    const file = await one("INSERT INTO attachments (entity_type, entity_id, kind, filename, content_type, size_bytes, storage_key, uploaded_by) VALUES ('comment', $1, 'file', 'a.pdf', 'application/pdf', 1, 'k2', $2) RETURNING id", [far, admin.id]);
+    const cover = await one("INSERT INTO episode_covers (clip_id, kind, position, spec, storage_key, mime, width, height, size_bytes) VALUES ($1, 'reel_cover', 0, '{}', 'k4', 'image/jpeg', 1, 1, 1) RETURNING id", [ids.clip]);
+    for (const argv of [['GET', `/anexos/${file}`], ['POST', `/abordagens/${attempt}/excluir`], ['POST', `/comentarios/${far}/editar`, 'texto=x'],
+      ['POST', '/reacoes', 'tipo=comment', `id=${far}`, 'emoji=x'], ['POST', '/conteudo/em-massa/publicar', `ids=${ids.clip}`, 'confirmar=1'],
+      ['POST', '/social/publicar', `cover_ids=${cover}`]]) {
+      assert.equal((await call(argv, 'hss_um')).status, 404, argv.join(' '));
+    }
+    const own = await call(['POST', '/comentarios', 'tipo=guest', `id=${ids.near}`, 'texto=oi'], 'hss_um');
+    assert.equal(own.status, 200, own.text);
+    assert.equal((await call(['POST', '/responsavel', 'tipo=guest', `id=${ids.near}`, `user_id=${admin.id}`], 'hss_um')).status, 200);
+    assert.equal((await call(['POST', '/comentarios', 'tipo=guest', `id=${ids.guest}`, 'texto=oi'], 'hss_full')).status, 200);
+    for (const path of ['/', '/lixeira']) assert.equal((await call(['GET', path], 'hss_um')).status, 200, path);
+  });
+
+  it('listas dentro de uma tela não trazem outro projeto', async () => {
+    await q("INSERT INTO episodes (title, project_id, status) VALUES ('SegredoDeFora', $1, 'gravado')", [other]);
+    const own = await one("INSERT INTO episode_clips (title, project_id, status, filename, storage_key, size_bytes) VALUES ('meu', $1, 'pronto', 'b.mp4', 'k3', 1) RETURNING id", [mine]);
+    const sponsor = await one("INSERT INTO sponsors (company, project_id) VALUES ('Empresa', $1) RETURNING id", [mine]);
+    for (const path of [`/cortes/${own}`, `/patrocinadores/${sponsor}`, '/social/novo']) {
+      const r = await call(['GET', path], 'hss_um');
+      assert.equal(r.status, 200, `${path} ${r.text.slice(0, 200)}`);
+      assert.doesNotMatch(r.text, /SegredoDeFora|"title":"fora"/, path);
+    }
+  });
+
+  it('edição incompleta não apaga o que está salvo', async () => {
+    await q("UPDATE guests SET email = 'fica@x.com' WHERE id = $1", [ids.near]);
+    const r = await call(['POST', `/convidados/${ids.near}`, 'name=Novo Nome'], 'hss_full');
+    assert.equal(r.status, 422, r.text);
+    assert.match(r.text, /email/);
+    assert.equal((await q('SELECT email FROM guests WHERE id = $1', [ids.near]))[0].email, 'fica@x.com');
+  });
+
+  it('o cliente envia em partes e baixa pelo endereço assinado, sem levar a chave', async () => {
+    const seen = [];
+    const stub = require('http').createServer((req, res) => {
+      let size = 0;
+      req.on('data', (c) => { size += c.length; });
+      req.on('end', () => {
+        seen.push({ method: req.method, url: req.url, auth: Boolean(req.headers.authorization), size });
+        if (req.url === '/arquivo') return res.end('conteudo');
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(req.url === '/cortes/iniciar' ? { ok: true, id: 7, partSize: 4, totalParts: 3 }
+          : req.url === '/baixar' ? { ok: true, location: `http://127.0.0.1:${stub.address().port}/arquivo` } : { ok: true }));
+      });
+    });
+    await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve));
+    const fs = require('fs'); const os = require('os'); const path = require('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-'));
+    fs.writeFileSync(path.join(dir, 'v.mp4'), '0123456789');
+    const run = (...argv) => require('util').promisify(require('child_process').execFile)(process.execPath,
+      [path.join(__dirname, '../src/scripts/studio.js'), ...argv], { env: { ...process.env, HSS_API_KEY: 'hss_x', HSS_API_URL: `http://127.0.0.1:${stub.address().port}` } });
+    await run('upload', '/cortes/iniciar', path.join(dir, 'v.mp4'));
+    assert.deepEqual(seen.map((s) => `${s.method} ${s.url} ${s.method === 'PUT' ? s.size : ''}`.trim()),
+      ['POST /cortes/iniciar', 'PUT /cortes/7/parte/1 4', 'PUT /cortes/7/parte/2 4', 'PUT /cortes/7/parte/3 2', 'POST /cortes/7/concluir']);
+    await run('GET', '/baixar', '--out', path.join(dir, 'saida'));
+    assert.equal(fs.readFileSync(path.join(dir, 'saida'), 'utf8'), 'conteudo');
+    assert.equal(seen.at(-1).auth, false);
+    fs.rmSync(dir, { recursive: true }); stub.close();
+  });
+
   it('chave limitada não recebe token de link público; a completa recebe', async () => {
     for (const argv of [['GET', `/convidados/${ids.guest}`], ['GET', `/convidados/${ids.guest}`, '--html']]) {
       assert.doesNotMatch((await call(argv, 'hss_ro')).text, /tokentokentoken1234567890/, argv.join(' '));

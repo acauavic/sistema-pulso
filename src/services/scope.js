@@ -166,6 +166,7 @@ const PROJECT_OF = {
   task: 'SELECT project_id FROM tasks WHERE id = ANY($1::int[])',
   pauta: 'SELECT project_id FROM pautas WHERE id = ANY($1::int[])',
   session: 'SELECT project_id FROM recording_sessions WHERE id = ANY($1::int[])',
+  review: 'SELECT e.project_id FROM episode_comments c JOIN episodes e ON e.id = c.episode_id WHERE c.id = ANY($1::int[])',
   cover: `SELECT coalesce((SELECT project_id FROM episodes WHERE id = c.episode_id), (SELECT project_id FROM episode_clips WHERE id = c.clip_id),
     (SELECT project_id FROM content_requests WHERE id = c.request_id)) AS project_id FROM episode_covers c WHERE c.id = ANY($1::int[])`,
 };
@@ -194,7 +195,10 @@ async function refs(req) {
   const COMMENT = 'SELECT entity_type AS type, entity_id AS id FROM comments WHERE id = $1';
   let m;
   if ((m = /^\/comentarios\/(\d+)\//.exec(path))) await owner(COMMENT, m[1]);
-  if (path === '/reacoes' && req.body?.kind === 'comment') await owner(COMMENT, req.body.id);
+  if (path === '/reacoes') {
+    if (req.body?.tipo === 'comment') await owner(COMMENT, req.body.id);
+    if (req.body?.tipo === 'review') add('review', req.body.id);
+  }
   if ((m = /^\/abordagens\/(\d+)\//.exec(path))) await owner('SELECT subject_type AS type, subject_id AS id FROM outreach_attempts WHERE id = $1', m[1]);
   if ((m = /^\/anexos\/(\d+)(?:\/|$)/.exec(path))) {
     await owner(`SELECT coalesce(c.entity_type, a.entity_type) AS type, coalesce(c.entity_id, a.entity_id) AS id FROM attachments a

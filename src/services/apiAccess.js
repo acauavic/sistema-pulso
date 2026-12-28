@@ -56,7 +56,14 @@ function adapt(req, res) {
 // Links públicos (convite, portal, aprovação…) valem sem login: chave limitada não os recebe, nem o token solto.
 const PUBLIC_LINK = /(["'>\s=]|https?:\/\/[^/"'\s]+)\/(convite|convidado|patrocinador|aprovar|acesso(?:\/roteiros)?|extrato|estudio|plateia\/com\/[\w-]+|natal\/doacao)\/[\w-]{16,}/g;
 const scrub = (text) => text.replace(PUBLIC_LINK, '$1/$2/(oculto)').replace(/"(\w*token|short_url)":"[^"]*"/gi, '"$1":"(oculto)"');
-const limited = (k) => Boolean(k.readOnly || k.denied || k.projectIds);
+const limited = (k) => Boolean(k.readOnly || k.denied); // presa a projetos vê os links dos próprios itens (o resto é 404)
+
+// Edição que grava o formulário inteiro: pela API, campo que não veio apagaria o que está salvo. Recusa e diz quais faltam.
+const fullForm = (fields) => (req, res, next) => {
+  if (!req.apiKey) return next();
+  const missing = fields.split(' ').filter((f) => req.body?.[f] === undefined);
+  return missing.length ? res.status(422).json({ ok: false, error: `Envio incompleto: mande também ${missing.join(', ')} (vazio limpa o campo).` }) : next();
+};
 
 // Devolve true se já respondeu (chave recusada). Toda chamada de uma chave conhecida fica registrada, até as recusadas.
 async function authenticate(req, res) {
@@ -88,7 +95,7 @@ async function authenticate(req, res) {
   // não pode deixar um login que sobreviva à revogação). /eventos fica aberto e só confere sessão: não serve para chave.
   const writes = !['GET', 'HEAD'].includes(req.method);
   // inclui o que deixaria acesso vivo depois da revogação (aparelho que recebe os avisos, link pessoal de revisão)
-  if (/^\/(perfil|gestao\/api|eventos)\b/i.test(req.path) || (writes && /^\/(usuarios|gestao\/(funcoes|projetos)|notificacoes\/push|roteiros\/links)\b/i.test(req.path))) {
+  if (/^\/(perfil|gestao\/api|eventos)\b/i.test(req.path) || (writes && /^\/(usuarios|gestao\/funcoes|gestao\/projetos\/\d+\/pessoas|notificacoes\/push|roteiros\/links)\b/i.test(req.path))) {
     return refuse(403, 'Isso só é feito na tela, não por chave.');
   }
   return false;
@@ -126,9 +133,11 @@ function catalog(app) {
   return [...list.values()];
 }
 
-// Chave com permissão desmarcada ou presa a projetos: fica fora das telas pessoais, que não conferem permissão nem projeto.
+// Chave com permissão desmarcada: fica fora das telas pessoais, que não conferem permissão. Presa a projetos: só perde os
+// avisos e o assistente, que são da pessoa e misturam os projetos.
 function limitScoped(req, res, next) {
-  if (!req.apiKey?.denied && !req.apiKey?.projectIds) return next();
+  if (req.apiKey?.projectIds && /^\/(assistente|notificacoes)(\/|$)/.test(req.path)) return res.status(403).json({ ok: false, error: 'Chave presa a projetos não lê avisos nem o assistente.' });
+  if (!req.apiKey?.denied) return next();
   if (req.method === 'POST' && /^\/anexos\/\d+\/excluir$/.test(req.path)) return res.status(403).json({ ok: false, error: 'Esta chave não apaga anexos.' });
   const method = req.method === 'HEAD' ? 'get' : req.method.toLowerCase();
   const find = (stack, path, prefix) => {
@@ -149,4 +158,4 @@ function limitScoped(req, res, next) {
 
 const routes = (app) => [...new Set(catalog(app).filter((r) => r.kind !== 'publica').map((r) => `${r.method} ${r.path}`))];
 
-module.exports = { hashKey, keyOf, authenticate, limitScoped, adapt, plain, routes, catalog };
+module.exports = { fullForm, hashKey, keyOf, authenticate, limitScoped, adapt, plain, routes, catalog };

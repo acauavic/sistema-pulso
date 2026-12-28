@@ -23,7 +23,7 @@ async function load(req) { return isIntId(req.params.id || req.params.pid) ? R.g
 
 // Quem pode receber um pedido (quem edita) e os episódios para ligar (os mais recentes primeiro).
 const people = () => db.query("SELECT id, name, role FROM users WHERE active AND role IN ('editor_video','gestao','superadmin') ORDER BY (role = 'editor_video') DESC, name").then((r) => r.rows);
-const episodeOptions = () => db.query("SELECT id, number, title FROM episodes ORDER BY number DESC NULLS LAST, id DESC LIMIT 80").then((r) => r.rows);
+const episodeOptions = (projectIds) => db.query("SELECT id, number, title FROM episodes WHERE project_id = ANY($1::int[]) ORDER BY number DESC NULLS LAST, id DESC LIMIT 80", [projectIds]).then((r) => r.rows);
 
 router.post('/conteudo/pedidos', requirePerm('episodes.read'), wrap(async (req, res) => {
   if (!R.canRequest(req.user)) return deny(req, res, 'Sua função não pede conteúdo.');
@@ -42,7 +42,7 @@ router.post('/conteudo/pedidos', requirePerm('episodes.read'), wrap(async (req, 
 router.get('/conteudo/pedidos/:id', requirePerm('episodes.read'), wrap(async (req, res) => {
   const r = await load(req); if (!r) return notFound(res);
   require('../services/scope').assert(req, r.project_id); // de outro projeto de que a pessoa não participa: 404
-  const [d, thread, files, ppl, eps] = await Promise.all([R.deliveries(r), require('../services/comments').list('content_request', r.id), attachments.forEntity('content_request', r.id), people(), episodeOptions()]);
+  const [d, thread, files, ppl, eps] = await Promise.all([R.deliveries(r), require('../services/comments').list('content_request', r.id), attachments.forEntity('content_request', r.id), people(), episodeOptions(req.scope.ids)]);
   const board = require('../services/contentBoard');
   const idx = r.status === 'aprovado' || R.KINDS[r.kind].continuous ? await board.publicationIndex() : null; // cortes: cada um sai assim que fica pronto
   const pubOf = (v) => (idx ? board.stateOf(idx.byClip.get(v.id)) : null);

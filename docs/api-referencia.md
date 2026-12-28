@@ -673,7 +673,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### POST /cortes/:id
 
 - Permissão: `episodes.read` (Ver vídeos e episódios), e a rota confere mais por dentro
-- Campos do envio: `title`, `post_title`, `caption`
+- Campos do envio: `title`, `post_title`, `caption` (e outros que a tela mandar: confira com --html)
 
 ### POST /cortes/:id/atribuir
 

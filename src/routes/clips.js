@@ -331,7 +331,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   const [covers, pubs, episodes, ep] = await Promise.all([
     db.query("SELECT id, kind, position, label, lint, approved, auto, updated_at, model, coalesce((spec->>'uploaded')::boolean, false) AS uploaded FROM episode_covers WHERE clip_id = $1 AND kind IN ('reel_cover', 'youtube_thumb') ORDER BY position, id", [c.id]),
     db.query('SELECT * FROM episode_publications WHERE clip_id = $1 ORDER BY created_at DESC, id DESC', [c.id]),
-    eligibleEpisodes(),
+    eligibleEpisodes(req.scope.ids),
     c.episode_id ? db.query('SELECT e.id, e.number, e.title, g.name AS guest_name, g.instagram AS guest_instagram FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id WHERE e.id = $1', [c.episode_id]) : { rows: [] },
   ]);
   // independentes entre si: saem juntas (antes, uma depois da outra)
@@ -364,7 +364,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   });
 }));
 
-router.post('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) => {
+router.post('/cortes/:id', requirePerm('episodes.read'), require('../services/apiAccess').fullForm('title post_title caption'), wrap(async (req, res) => {
   if (!canCut(req.user)) return deny(req, res);
   const c = await findClip(req); if (!c) return notFound(res);
   const title = fmt.clean(req.body.title, 80) || c.title;

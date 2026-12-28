@@ -39,7 +39,8 @@ Sem o script: qualquer cliente HTTP com `Authorization: Bearer hss_…`, corpo e
 - **Baixar arquivo:** `--out` segue o endereço assinado (sem a chave).
 
 > **Editar é mandar o formulário inteiro.** Vários envios de edição apagam o campo que não veio. Antes de editar, leia a
-> tela com `--html`, reenvie todos os campos com os valores atuais e troque só o que muda.
+> tela com `--html`, reenvie todos os campos com os valores atuais e troque só o que muda. Convidado, patrocinador e corte
+> recusam (422) o envio incompleto e dizem o que falta.
 
 ## Exemplos
 
@@ -80,14 +81,15 @@ Sempre o que **o dono pode agora**, menos o que foi desmarcado na chave.
 - **Funções** (Gestão > Funções) ajustadas valem na hora para a chave, como valem para a pessoa.
 - **Funcionalidade ou permissão nova** passa a valer para toda chave sem mexer nela (a chave guarda o que foi
   desmarcado, não o que foi marcado). Só leitura continua só lendo; chave limitada a projetos não ganha projeto novo.
-- **Chave com permissão desmarcada ou presa a projetos** fica fora das telas pessoais (início, avisos, assistente, lixeira,
+- **Chave com alguma permissão desmarcada** fica fora das telas pessoais (início, avisos, assistente, lixeira,
   preferências), que não conferem permissão.
 - **Só na tela, para qualquer chave:** senha do dono, criar ou revogar chaves, criar ou mudar usuários, funções e quem
   participa de cada projeto, ligar avisos num aparelho e criar ou revogar link pessoal de revisão.
 - **Presa a projetos:** item de outro projeto responde 404, no endereço ou no corpo (`services/scope.js`). Campo novo
   que aponte para um item entra em `FIELDS`/`BULK` de lá.
+- **Presa a projetos** também não lê avisos nem o assistente.
 - **Links públicos** (convite, portal, aprovação, extrato, estúdio) funcionam sem login e continuam valendo depois da
-  revogação. Chave só de leitura, com permissão desmarcada ou presa a projetos não os recebe; a chave completa recebe.
+  revogação. Chave só de leitura ou com permissão desmarcada não os recebe.
 - Chave não sobrevive ao dono: usuário desativado ou com acesso vencido derruba as chaves dele.
 
 ## Rastro

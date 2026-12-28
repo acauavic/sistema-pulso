@@ -211,7 +211,7 @@ router.get('/social/novo', requirePerm('social.read'), wrap(async (req, res) => 
   const tipo = MEDIA[req.query.tipo] ? req.query.tipo : 'video';
   const provider = await socialApi.active();
   const showUsed = req.query.publicados === '1';
-  const [clips, images, conn, ls] = await Promise.all([social.availableClips({ includeUsed: showUsed }), social.availableImages({ includeUsed: showUsed }), socialApi.connectedAll({ projectId: require('../services/scope').target(req, {}) }), socialApi.liveState()]);
+  const [clips, images, conn, ls] = await Promise.all([social.availableClips({ includeUsed: showUsed, projectIds: require('../services/scope').idsOf(req) }), social.availableImages({ includeUsed: showUsed, projectIds: require('../services/scope').idsOf(req) }), socialApi.connectedAll({ projectId: require('../services/scope').target(req, {}) }), socialApi.liveState()]);
   res.render('social/new', {
     netOff: await require('../services/networkSwitch').offOf(require('../services/scope').target(req, {})),
     defaultCtas: require('../services/socialCopy').forClip(null), autoDefaults: await require('../services/commentAutomation').formDefaults({}),
