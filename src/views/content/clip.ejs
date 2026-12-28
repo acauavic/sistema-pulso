@@ -6,6 +6,8 @@
   if (clip.status === 'pronto') {
     var stOf = function (s) { return publications.some(function (p) { return p.status === s; }); };
     ST = stOf('publicado') || stOf('parcial') ? ['b-st-publicado', 'publicado'] : stOf('agendado') || stOf('enviando') ? ['b-st-agendado', 'na fila'] : stOf('revisao') ? ['b-amber', 'em revisão'] : (clip.episode_id || clip.request_id ? ['b-st-pronto_publicar', 'pronto para postar'] : ['b-gray', 'sem episódio']);
+    if (review.state === 'ajustes') ST = ['b-st-em_revisao', 'em revisão'];
+    if (review.state === 'conferir') ST = ['b-st-em_revisao', 'voltou, falta conferir'];
   }
   var UP = uploadPost.PLATFORMS;
   var ready = clip.status === 'pronto';
@@ -114,6 +116,8 @@
     </section>
     <% } %>
 
+    <% if (review.state) { %><%- include('_review') %><% } %>
+
     <% if (perm.cut) { %>
     <section class="card">
       <div class="row spread"><h2>Textos</h2><button class="btn sm" type="button" data-modal-open="modal-textos"><%- icon('pencil') %> Editar textos</button></div>
@@ -160,6 +164,7 @@
       <h2>Publicar nas redes</h2>
       <% if (request && request.status !== 'aprovado') { %><p class="muted">Publica depois que a entrega do pedido for aprovada.</p>
       <% } else if (!episode && !request) { %><p class="muted">Atribua o corte a um episódio antes de publicar.</p>
+      <% } else if (review.state === 'ajustes' || review.state === 'conferir') { %><p class="muted">Este corte está em revisão. Publica depois de marcado como revisado.</p>
       <% } else { %>
       <p class="small muted">Escolha as redes, o texto e o horário na janela. <%= perm.direct ? '' : 'O post vai para a revisão da gestão antes de sair.' %></p>
       <button class="btn <%= publications.length ? '' : 'primary' %>" type="button" data-modal-open="modal-publicar"><%- icon('send') %> <%= perm.direct ? 'Publicar nas redes' : 'Pedir publicação' %></button>

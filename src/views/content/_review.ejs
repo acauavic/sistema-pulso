@@ -1,0 +1,40 @@
+<%# Revisão do corte, logo abaixo do vídeo: assistiu, decide. Variáveis: clip, review ({ state, by, to, why, queued, can, fix, people, defaultTo }), csrf.
+    Jornada: quem revisa assiste e marca como revisado ou manda para revisão com o comentário; o editor vê o pedido, sobe a versão nova (volta
+    sozinho) ou devolve pelo botão; quem revisa confere. O histórico fica nos comentários do corte. %>
+<% var R = review; var who = function (n) { return n ? n.split(' ')[0] : ''; }; var when = clip.review_at ? fmt.formatDateTime(clip.review_at) : '';
+   var CHIP = { a_revisar: ['b-gray', 'a revisar'], ajustes: ['b-st-em_revisao', 'em revisão'], conferir: ['b-st-em_revisao', 'voltou, falta conferir'], revisado: ['b-green', 'revisado'] }[R.state]; %>
+<section class="card review-card" id="revisao">
+  <div class="row spread"><h2>Revisão</h2><span class="badge <%= CHIP[0] %>"><%= CHIP[1] %></span></div>
+  <% if (R.state === 'a_revisar') { %>
+  <p class="small muted">Ninguém marcou este corte como revisado ainda. Se algo precisa mudar, mande para revisão com o seu comentário.</p>
+  <% } else if (R.state === 'ajustes') { %>
+  <p class="small"><%= R.to ? 'Com ' + who(R.to) : 'Com os editores' %><%= R.by ? ', a pedido de ' + who(R.by) : '' %> <span class="mono muted">· <%= when %></span></p>
+  <% if (clip.review_note) { %><p class="review-note"><%= clip.review_note %></p><% } %>
+  <p class="small muted"><a href="#comentarios">Ver a conversa</a>. Vídeo novo em "Trocar vídeo" volta sozinho para conferir.</p>
+  <% } else if (R.state === 'conferir') { %>
+  <p class="small">Ajustado<%= clip.version > 1 ? ', versão ' + clip.version : '' %> <span class="mono muted">· <%= when %></span></p>
+  <% if (clip.review_note) { %><p class="small muted m-0">O que foi pedido:</p><p class="review-note"><%= clip.review_note %></p><% } %>
+  <% } else { %>
+  <p class="small muted"><%= clip.review_state === 'revisado' ? 'Por ' + (who(R.by) || 'alguém da equipe') + ' em ' + when + '.' : 'A entrega foi aprovada no pedido.' %></p>
+  <% } %>
+  <% if (R.queued && (R.state === 'ajustes' || R.state === 'conferir')) { %><p class="notice small">Há uma publicação agendada<%= R.queued.scheduled_at ? ' para ' + fmt.formatDateTime(R.queued.scheduled_at) : '' %>. Ela espera até o corte ser marcado como revisado.</p><% } %>
+  <div class="row">
+    <% if (R.state === 'ajustes' && R.fix && (!R.can || String(clip.review_to) === String(currentUser.id))) { %><form method="post" action="/cortes/<%= clip.id %>/revisao/voltou" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%- icon('check', 14) %> Já ajustei</button></form><% } %>
+    <% if (R.can && R.state !== 'revisado') { %><form method="post" action="/cortes/<%= clip.id %>/revisao/revisado" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%- icon('check', 14) %> Marcar como revisado</button></form><% } %>
+    <% if (R.can && !R.why) { %><button class="btn sm<%= R.state === 'revisado' ? ' ghost' : '' %>" type="button" data-modal-open="modal-revisao"><%- icon('message-circle', 14) %> <%= R.state === 'ajustes' || R.state === 'conferir' ? 'Pedir outro ajuste' : 'Mandar para revisão' %></button><% } %>
+  </div>
+</section>
+<% if (R.can && !R.why) { %>
+<dialog class="modal modal-wide" id="modal-revisao" aria-labelledby="mrv-h">
+  <form method="post" action="/cortes/<%= clip.id %>/revisao/mandar" class="stack" data-busy="Mandando…">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="mrv-h">Mandar para revisão</h2>
+    <div class="field"><span class="field-label">O que precisa mudar</span>
+      <%- include('../partials/rich-editor', { name: 'texto_html', attach: 'anexos', html: '', placeholder: 'ex.: tirar a pausa em 0:12 e aumentar a legenda', label: 'O que precisa mudar', size: 'sm', audio: true, mentions: true, required: true, ctrlEnter: true }) %>
+    </div>
+    <%- include('_review-who', { people: R.people, chosen: R.defaultTo }) %>
+    <p class="small muted m-0">O comentário entra na conversa do corte e a pessoa recebe o aviso. Até voltar e ser marcado como revisado, o corte sai de "Prontos para postar".<%= R.queued ? ' A publicação agendada também espera.' : '' %></p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Mandar para revisão</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<% } %>

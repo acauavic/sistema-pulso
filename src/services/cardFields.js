@@ -63,6 +63,7 @@ const LISTS = {
   cortes: [
     { key: 'capa', label: 'Capa', default: true },
     { key: 'dados', label: 'Categoria, duração e tamanho', default: true },
+    { key: 'revisao', label: 'Revisão', default: true },
     { key: 'redes', label: 'Redes e views', default: true },
     { key: 'pedido', label: 'Pedido', default: true },
     { key: 'episodio', label: 'Episódio', default: true },

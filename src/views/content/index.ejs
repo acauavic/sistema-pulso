@@ -74,6 +74,7 @@
               <% if (k.type === 'pedido') { %><% if (k.priority) { %><span class="warn"<%- cardUi.attr('pedido') %>>prioridade</span><% } %><span class="who"<%- cardUi.attr('pedido') %>><%- icon('user', 12) %><%= k.who %></span><% if (k.due) { %><span class="<%= k.late ? 'late' : '' %>"<%- cardUi.attr('pedido') %>><%- icon('calendar', 12) %><%= dueShort(k.due) %><%= k.late ? ' · atrasado' : '' %></span><% } %><% if (k.rounds) { %><span<%- cardUi.attr('pedido') %>><%= k.rounds %>ª volta</span><% } %><% } %>
               <% if (k.chip) { %><span class="<%= k.chip === 'erro' ? 'late' : '' %>"<%- cardUi.attr('situacao') %>><%= k.chip %></span><% } %>
               <% if (k.warn) { %><span class="warn"<%- cardUi.attr('situacao') %>><%= k.warn %></span><% } %>
+              <% if (k.type !== 'pedido' && k.review === 'ajustes') { %><span class="warn"<%- cardUi.attr('situacao') %>><%= k.reviewWho ? 'com ' + k.reviewWho : 'com os editores' %></span><% } else if (k.type !== 'pedido' && k.review === 'conferir') { %><span class="warn"<%- cardUi.attr('situacao') %>>voltou, falta conferir</span><% } %>
               <% if (k.fail) { %><span class="<%= k.fail.state === 'acao' ? 'late' : 'warn' %>" title="<%= k.fail.state === 'acao' ? 'Falhou ao publicar e precisa de ação' : 'Falhou ao publicar; nova tentativa marcada' %>"<%- cardUi.attr('situacao') %>><%= k.fail.state === 'acao' ? 'falhou' : 'nova tentativa' %> · <%= k.fail.labels.join(' · ') %></span><% } %>
               <% if (k.slides) { %><span<%- cardUi.attr('situacao') %>><%= k.slides %> slides</span><% } %>
               <% if (k.views) { %><span class="views"<%- cardUi.attr('views') %>><%- icon('eye', 12) %><%= fmt.compact(k.views) %></span><% } %>
@@ -116,7 +117,7 @@
     <div class="cuts-bar">
       <div class="cuts-filter">
         <div class="seg" role="group" aria-label="Situação dos cortes">
-          <a class="<%= situacao ? '' : 'on' %>" href="<%= cutsHref('') %>">Todos</a><a class="<%= situacao === 'pronto' ? 'on' : '' %>" href="<%= cutsHref('pronto') %>">Prontos para postar <span class="mono"><%= readyCount %></span></a>
+          <a class="<%= situacao ? '' : 'on' %>" href="<%= cutsHref('') %>">Todos</a><a class="<%= situacao === 'pronto' ? 'on' : '' %>" href="<%= cutsHref('pronto') %>">Prontos para postar <span class="mono"><%= readyCount %></span></a><a class="<%= situacao === 'a_revisar' ? 'on' : '' %>" href="<%= cutsHref('a_revisar') %>">A revisar <span class="mono"><%= reviewCounts.a_revisar %></span></a><a class="<%= situacao === 'em_revisao' ? 'on' : '' %>" href="<%= cutsHref('em_revisao') %>">Em revisão <span class="mono"><%= reviewCounts.em_revisao %></span></a>
         </div>
         <form method="get" action="/conteudo" class="inline ep-filter"><input type="hidden" name="vista" value="cortes"><% if (situacao) { %><input type="hidden" name="situacao" value="<%= situacao %>"><% } %>
           <% if (fq) { new URLSearchParams(fq).forEach(function (v, k) { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }); } %>
@@ -148,6 +149,8 @@
         <% if (perm.cover) { %><button class="btn sm" type="button" data-dl-open="modal-capas-lote" disabled><%- icon('image', 14) %> Capas e textos</button><% } %>
         <button class="btn sm <%= perm.publish ? '' : 'primary' %>" type="button" data-dl-open="modal-massa-cortes" disabled>Atribuir ao episódio</button>
         <button class="btn sm" type="button" data-dl-open="modal-massa-categoria" disabled><%- icon('tag', 14) %> Categoria</button>
+        <% if (perm.approve) { %><button class="btn sm" type="button" data-dl-open="modal-massa-revisao" disabled><%- icon('message-circle', 14) %> Mandar para revisão</button>
+        <button class="link small" type="button" data-dl-do="revisado" disabled>marcar como revisado</button><% } %>
         <button class="btn sm" type="button" data-dl-do="reler" data-busy="Pondo na fila…" data-confirm="Reler {n} corte(s) com a IA? Ela lê cada vídeo de novo e refaz o título e as capas sugeridas. A legenda que já existe e as capas editadas ou aprovadas ficam." disabled><%- icon('sparkles', 14) %> Reler com IA</button>
         <button class="btn sm ghost" type="button" data-dl-go disabled><%- icon('download', 14) %> Baixar</button>
         <button class="link small danger-link" type="button" data-dl-do="excluir" data-confirm="Mandar {n} corte(s) para a lixeira? Ficam 15 dias lá e dá para restaurar." disabled>excluir</button>
@@ -209,7 +212,7 @@
         <span class="mono small" data-dl-count aria-live="polite">Nenhum item marcado</span>
         <span class="row dl-actions">
           <button class="btn sm ghost" type="button" data-dl-all>Selecionar todos</button>
-          <% if (perm.approve) { %><button class="btn sm" type="button" data-dl-do="aprovar" disabled>Aprovar</button><button class="link small" type="button" data-dl-do="desaprovar" disabled>tirar aprovação</button><% } %>
+          <% if (perm.approve) { %><button class="btn sm" type="button" data-dl-do="aprovar" disabled>Aprovar</button><button class="link small" type="button" data-dl-do="desaprovar" disabled>tirar aprovação</button><button class="btn sm" type="button" data-dl-open="modal-massa-revisao" disabled>Mandar para revisão</button><% } %>
           <button class="btn sm primary" type="button" data-dl-go disabled><%- icon('download', 14) %> Baixar selecionados</button>
           <% if (perm.cut) { %><button class="link small danger-link" type="button" data-dl-do="excluir" data-confirm="Mandar {n} post(s) para a lixeira? Ficam 15 dias lá e dá para restaurar." disabled>excluir</button><% } %>
           <button class="btn sm ghost" type="button" data-dl-cancel>Cancelar</button>
@@ -223,23 +226,26 @@
       <% if (ordered.length) { %>
       <div class="cover-grid">
         <% ordered.forEach(function (c) { var kind = c.kind; var l = c.lint || {}; var issues = (l.issues || []).length; var warns = (l.warnings || []).length; %>
-        <figure class="cover-card <%= c.approved ? 'approved' : '' %>"<% if (postCount > 1) { %> data-dl-item data-id="<%= c.id %>" data-zip="k<%= c.id %>" data-href="/capas/<%= c.id %>/imagem?baixar=1" data-name="<%= epTag + '-' + c.kind.replace(/_/g, '-') + '-' + (c.position + 1) + '.jpg' %>" data-bytes="<%= Number(c.size_bytes || 0) %>"<% } %>>
+        <figure class="cover-card <%= c.approved ? 'approved' : '' %>" id="post-<%= c.id %>"<% if (postCount > 1) { %> data-dl-item data-id="<%= c.id %>" data-zip="k<%= c.id %>" data-href="/capas/<%= c.id %>/imagem?baixar=1" data-name="<%= epTag + '-' + c.kind.replace(/_/g, '-') + '-' + (c.position + 1) + '.jpg' %>" data-bytes="<%= Number(c.size_bytes || 0) %>"<% } %>>
           <% if (postCount > 1) { %><input type="checkbox" class="dl-check" data-dl-check aria-label="Selecionar <%= c.label || KINDS[kind] %>"><% } %>
           <a href="/capas/<%= c.id %>/imagem" target="_blank" rel="noopener" data-dl-pick><img src="/capas/<%= c.id %>/imagem?v=<%= new Date(c.updated_at).getTime() %>&w=640" alt="<%= c.label || KINDS[kind] %>" loading="lazy" width="<%= c.width %>" height="<%= c.height %>"></a>
           <figcaption>
             <span class="mono small muted cover-kind"><%= KINDS[kind] %></span>
             <% if (c.label) { %><span class="small"><%= c.label %></span><% } %>
             <span class="row small">
-              <% if (c.approved) { %><span class="badge b-green">aprovada</span><% } %>
+              <% if (c.review === 'ajustes') { %><span class="badge b-st-em_revisao">em revisão</span><% } else if (c.review === 'conferir') { %><span class="badge b-st-em_revisao">falta conferir</span><% } else if (c.approved) { %><span class="badge b-green">aprovada</span><% } %>
               <% if (!c.auto) { %><span class="badge b-gray">editada</span><% } %>
               <% if (issues) { %><span class="badge b-red" title="<%= (l.issues || []).join(' ') %>"><%= fmt.plural(issues, 'problema', 'problemas') %></span><% } else if (warns) { %><span class="badge b-amber" title="<%= (l.warnings || []).join(' ') %>"><%= fmt.plural(warns, 'aviso', 'avisos') %></span><% } else { %><span class="badge b-gray">conferida</span><% } %>
               <span class="handle muted"><%= c.width %>×<%= c.height %> · <%= fmt.formatBytes(c.size_bytes) %></span>
             </span>
+            <% if (c.review === 'ajustes' || c.review === 'conferir') { %><span class="small clip-review"><span class="muted"><%= c.review === 'ajustes' ? (c.review_to_name ? 'Com ' + c.review_to_name.split(' ')[0] : 'Com os editores') : 'Voltou' %>:</span> <%= c.review_note %></span><% } %>
             <span class="row cover-actions">
+              <% if (c.review === 'ajustes' && (perm.approve ? String(c.review_to) === String(currentUser.id) : perm.cover || perm.cut)) { %><form method="post" action="/capas/<%= c.id %>/revisao/voltou" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="voltar" value="<%= currentUrl %>#post-<%= c.id %>"><button class="btn sm" type="submit">Já ajustei</button></form><% } %>
               <% if (perm.publish) { %>
               <form method="post" action="/capas/<%= c.id %>/aprovar" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="aprovar" value="<%= c.approved ? '0' : '1' %>"><button class="btn sm <%= c.approved ? 'ghost' : '' %>" type="submit"><%= c.approved ? 'Tirar aprovação' : 'Aprovar' %></button></form>
               <% } %>
               <% if (perm.cover) { %><a class="btn sm ghost" href="/capas/<%= c.id %>/editar">Editar</a><% } %>
+              <% if (perm.approve && (!c.pub || c.pub.stage !== 'publicado')) { %><button class="icon-btn" type="button" data-modal-open="modal-revisao-post" data-form-action="/capas/<%= c.id %>/revisao/mandar" data-form-back="#post-<%= c.id %>" data-form-title="<%= c.label || KINDS[kind] %>" title="Mandar para revisão" aria-label="Mandar para revisão: <%= c.label || KINDS[kind] %>"><%- icon('message-circle', 14) %></button><% } %>
               <a class="icon-btn" href="/capas/<%= c.id %>/imagem?baixar=1" title="Baixar" aria-label="Baixar <%= c.label || KINDS[kind] %>" data-no-skeleton><%- icon('download', 14) %></a>
               <% if (perm.cover) { %><form method="post" action="/capas/<%= c.id %>/excluir" class="inline push-right" data-confirm="Mandar esta imagem para a lixeira? Fica 15 dias lá e dá para restaurar."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="icon-btn row-del" type="submit" title="Mandar para a lixeira" aria-label="Mandar para a lixeira"><%- icon('trash-2', 14) %></button></form><% } %>
             </span>
@@ -318,6 +324,30 @@
   <% } %>
 </div>
 
+<% if (perm.approve && (vista === 'cortes' || vista === 'posts')) { var bulkAct = vista === 'cortes' ? 'cortes' : 'posts'; %>
+<dialog class="modal" id="modal-massa-revisao" aria-labelledby="mmrv-h">
+  <form method="post" action="/conteudo/em-massa/<%= bulkAct %>" class="stack" data-busy="Mandando…">
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="acao" value="revisao"><input type="hidden" name="episodio" value="<%= only || '' %>"><input type="hidden" name="voltar" value="<%= currentUrl %>"><span data-dl-ids></span>
+    <h2 id="mmrv-h">Mandar <span class="mono" data-dl-n>0</span> <span data-dl-word="<%= vista === 'cortes' ? 'corte|cortes' : 'post|posts' %>"><%= bulkAct %></span> para revisão</h2>
+    <label>O que precisa mudar<textarea name="texto" rows="4" maxlength="4000" required placeholder="ex.: aumentar a legenda em todos"></textarea></label>
+    <%- include('_review-who', { people: people, chosen: soleEditor }) %>
+    <p class="small muted m-0">O mesmo comentário vale para todos os marcados, e a pessoa recebe um aviso só.</p>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Mandar para revisão</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<% } %>
+<% if (perm.approve && vista === 'posts') { %>
+<dialog class="modal" id="modal-revisao-post" aria-labelledby="mrvp-h">
+  <form method="post" action="" class="stack" data-busy="Mandando…">
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="voltar" value="<%= currentUrl %>" data-back-base="<%= currentUrl %>">
+    <h2 id="mrvp-h">Mandar para revisão</h2>
+    <p class="small muted m-0" data-form-title-slot></p>
+    <label>O que precisa mudar<textarea name="texto" rows="4" maxlength="4000" required placeholder="ex.: trocar a foto e encurtar a frase"></textarea></label>
+    <%- include('_review-who', { people: people, chosen: soleEditor }) %>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Mandar para revisão</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<% } %>
 <% if (perm.request) { %><%- include('_request_form', { id: 'modal-pedido', r: null, preset: { kind: pedir, episode: only }, openOnLoad: Boolean(pedir) }) %><% } %>
 <% if (perm.cut && clips.length > 1) { %>
 <% if (vista === 'cortes' && perm.cut) { %>

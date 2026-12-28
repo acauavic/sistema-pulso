@@ -132,7 +132,9 @@ async function finishReplacement(clip, rep) {
       [clip.id, clip.version, clip.storage_key, clip.filename, clip.content_type, clip.size_bytes, clip.duration_ms, clip.width, clip.height, clip.video_by || clip.created_by]);
     ({ rows: [done] } = await client.query(
       `UPDATE episode_clips SET storage_key = $2, filename = $3, content_type = $4, size_bytes = $5, part_size = $6, version = version + 1, video_by = $7,
-         status = 'processando', error = NULL, note = NULL, updated_at = now() WHERE id = $1 RETURNING *`,
+         status = 'processando', error = NULL, note = NULL, updated_at = now(),
+         review_state = CASE WHEN review_state IS NULL THEN NULL ELSE 'conferir' END, review_at = CASE WHEN review_state IS NULL THEN review_at ELSE now() END
+       WHERE id = $1 RETURNING *`, // em revisão ou já revisado: vídeo novo volta para conferir
       [clip.id, rep.storage_key, rep.filename, rep.content_type, rep.size_bytes, rep.part_size, rep.created_by]));
     await client.query('DELETE FROM clip_upload_parts WHERE clip_id = $1', [clip.id]);
     await client.query('DELETE FROM clip_replacements WHERE id = $1', [rep.id]);
@@ -143,6 +145,7 @@ async function finishReplacement(clip, rep) {
   } finally {
     client.release();
   }
+  await require('./notify').clearTopics({ entity: { type: 'clip', id: clip.id }, topics: ['revisao'] }).catch((err) => console.error('[corte] aviso da revisão:', err.message));
   await jobs.enqueue('corte', { refId: clip.id, payload: { replaced: true } });
   return { clip: done };
 }
@@ -162,7 +165,7 @@ async function announceNewVersion(clip) {
     type: 'episodio', users: users.map((u) => u.id), actorId: clip.video_by,
     title: `Nova versão do corte: ${clip.title}`,
     body: `${info?.name ? `${info.name} subiu` : 'Subiu'} a versão ${clip.version}.${waiting ? ' A publicação já marcada sai com este vídeo.' : ' Confira antes de publicar.'}`,
-    url: `/cortes/${clip.id}`, entity: { type: 'clip', id: clip.id }, dedupe: `corte-versao-${clip.id}-${clip.version}`,
+    url: `/cortes/${clip.id}`, entity: { type: 'clip', id: clip.id }, topic: 'revisao-voltou', dedupe: `corte-versao-${clip.id}-${clip.version}`,
   });
 }
 

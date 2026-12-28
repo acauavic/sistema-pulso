@@ -4,6 +4,16 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.45.0', date: '2026-12-28', title: 'Revisão de cortes e posts',
+    items: [
+      { kind: 'novo', text: 'Mandar para revisão: na página do corte, logo abaixo do vídeo, escreva o que precisa mudar (com imagem, anexo ou áudio, se quiser) e escolha com quem fica. A pessoa recebe o aviso e o comentário entra na conversa do corte. Nos posts, o botão fica no cartão.' },
+      { kind: 'novo', text: 'Conteúdo > Cortes: "A revisar" mostra o que você ainda não viu, com o que voltou na frente, e "Em revisão" mostra o que está com o editor. O filtro "Revisão" também existe no Quadro e em Posts e carrosséis.' },
+      { kind: 'novo', text: 'O editor vê no Início o que está em revisão com ele. Subir o vídeo novo em "Trocar vídeo" devolve sozinho; se mudou só o texto ou a capa, "Já ajustei" devolve. Quem pediu é avisado para conferir.' },
+      { kind: 'novo', text: 'Na seleção de vários cortes ou posts: mandar todos para revisão com o mesmo comentário e um aviso só. Nos cortes, também dá para marcar vários como revisados.' },
+      { kind: 'ajuste', text: 'O que está em revisão sai de "Prontos para postar", da agenda da semana, do Novo post e do portal do convidado. Se já estava agendado, espera até ser marcado como revisado. O que ninguém mandou para revisão continua podendo ser publicado como antes.' },
+    ],
+  },
+  {
     version: '2.44.0', date: '2026-12-27', title: 'Newsletter do pulso.news',
     items: [
       { kind: 'novo', text: 'Blog > Newsletter: a edição da semana nasce montada com o episódio que estreia e as matérias do blog. Você arrasta os blocos, troca os textos e vê ao lado o e-mail como vai chegar, no celular e no computador.' },

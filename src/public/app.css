@@ -2898,3 +2898,8 @@ dl.kv.natal-kv dd { overflow-wrap: anywhere; }
   .nl-checks > li { grid-template-columns: auto minmax(0, 1fr); } .nl-checks > li > form { grid-column: 2; }
 }
 .nl-card { margin-bottom: 16px; } .nl-cols > .nl-card, .nl-edit-main > .nl-card { margin-bottom: 0; }
+
+/* Revisão de cortes e posts (services/contentReview.js): o que foi pedido, na página do corte e nos cartões */
+.review-card > .row:last-child { margin-top: 12px; }
+.review-note { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--line-strong); color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.clip-review { overflow-wrap: anywhere; }

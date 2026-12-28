@@ -109,6 +109,7 @@ function createApp() {
   app.use(require('./routes/covers')); // /episodios/:id/capas/*: antes das rotas genéricas do episódio
   app.use(require('./routes/contentBulk')); // Conteúdo: atribuir, aprovar, mudar responsável e excluir vários de uma vez
   app.use(require('./routes/requests')); // Conteúdo > pedidos para o editor (trailer, vídeo avulso, post, story…)
+  app.use(require('./routes/contentReview')); // revisão de cortes e posts: mandar com comentário, devolver, marcar como revisado
   app.use(require('./routes/clips')); // cortes e publicação nas redes
   app.use(require('./routes/images')); // janela Foto: buscar com licença ou gerar com IA (matéria, notícia e editor de capas)
   app.use(require('./routes/news')); // Social > Notícias (pulso.news): antes de /social/:… genéricas

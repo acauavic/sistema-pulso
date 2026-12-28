@@ -2,6 +2,8 @@
 <% var st = { enviando: ['b-amber', 'enviando'], processando: ['b-amber', 'lendo'], pronto: ['b-st-pronto_publicar', 'pronto para postar'], erro: ['b-red', 'erro'] }[c.status];
    if (c.status === 'pronto' && c.pub) st = c.pub.stage === 'publicado' ? ['b-st-publicado', 'publicado'] : ['b-st-agendado', c.pub.label];
    if (c.status === 'pronto' && !c.episode_id && !c.request_id) st = ['b-gray', 'sem episódio'];
+   if (c.review === 'ajustes') st = ['b-st-em_revisao', 'em revisão'];
+   if (c.review === 'conferir') st = ['b-st-em_revisao', 'falta conferir'];
    var chosen = c.covers.find(function (x) { return x.id === c.cover_id; }) || c.covers[0];
    var fileLabel = c.filename ? String(c.filename).replace(/\.[A-Za-z0-9]{2,4}$/, '') : ''; /* o nome que quem enviou deu ao arquivo */ %>
 <% var pick = typeof pick !== 'undefined' && pick;
@@ -19,6 +21,8 @@
       <% if (typeof K !== 'undefined' && K[c.video_type]) { %><span class="clip-cat"><%= K[c.video_type].label %></span><% if (c.video_type_by === 'sistema') { %> <a class="clip-cat-check" href="/cortes/<%= c.id %>#categoria" title="Categoria escolhida pelo sistema<%= c.video_type_reason ? ' (' + c.video_type_reason + ')' : '' %>. Confira na página do corte.">conferir</a><% } %> · <% } %><% if (c.post_title) { %><span class="clip-file" title="<%= c.filename || c.title %>"><%= fileLabel || c.title %></span> · <% } %><%= c.duration_ms ? fmt.formatClock(c.duration_ms) : '—' %><%= c.width ? ' · ' + c.width + '×' + c.height : '' %><%= c.size_bytes ? ' · ' + fmt.formatBytes(c.size_bytes) : '' %>
     </p>
     <% if (c.pub) { %><p class="handle muted"<%- cfa('redes') %>><%= c.pub.platforms.join(' · ') %><% if (c.views && c.views.views) { %> · <span class="clip-views" title="<%= c.views.likes %> curtidas · <%= c.views.comments %> comentários · <%= c.views.shares %> compartilhamentos"><%= fmt.compact(c.views.views) %> views</span><% } %></p><% } %>
+    <% if (c.review === 'ajustes' || c.review === 'conferir') { %><p class="small clip-review"<%- cfa('revisao') %>><span class="muted"><%= c.review === 'ajustes' ? (c.review_to_name ? 'Com ' + c.review_to_name.split(' ')[0] : 'Com os editores') : 'Voltou' %><%= c.review_at ? (c.review === 'ajustes' ? ' desde ' : ' em ') + fmt.shortDate(c.review_at) : '' %>:</span> <%= String(c.review_note || '').slice(0, 120) %><%= String(c.review_note || '').length > 120 ? '…' : '' %></p>
+    <% } else if (c.review === 'revisado' && !c.pub) { %><p class="handle muted"<%- cfa('revisao') %>>revisado</p><% } %>
     <% if (c.fail) { %><p class="small <%= c.fail.state === 'acao' ? 'err' : 'warn-text' %>"<%- cfa('redes') %>><%= c.fail.state === 'acao' ? 'Falhou em' : 'Nova tentativa em' %> <%= c.fail.labels.join(', ') %><% if (c.fail.retryAt) { %> · <span class="mono"><%= fmt.formatSoon(c.fail.retryAt) %></span><% } %> · <a href="/social/publicacoes/<%= c.fail.pubId %>">ver</a></p><% } %>
     <% if (c.aiIncomplete && c.status === 'pronto') { %><p class="small warn-text">A leitura da IA não terminou: use "Reler com IA".</p><% } %>
     <% if (c.caption) { %><p class="small muted clip-caption"<%- cfa('legenda') %>><%= String(c.caption).slice(0, 140) %><%= String(c.caption).length > 140 ? '…' : '' %></p><% } %>

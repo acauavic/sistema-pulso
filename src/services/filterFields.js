@@ -71,6 +71,8 @@ function failFields() {
     { key: 'falha_rede', label: 'Rede que falhou', type: 'enum', get: (x) => (x.fail ? x.fail.platforms : null), options: Object.keys(P).map((k) => [k, P[k].label]) },
   ];
 }
+// Revisão (services/contentReview.js): o que ainda falta revisar, o que está com o editor, o que voltou e o que já foi revisado.
+const reviewField = () => ({ key: 'revisao', label: 'Revisão', type: 'enum', get: (x) => x.review || null, options: require('./contentReview').OPTIONS });
 const aiField = () => ({ key: 'leitura', label: 'Leitura da IA incompleta', type: 'bool', get: (x) => Boolean(x.aiIncomplete) });
 
 // Tipos de vídeo de Gestão > Categorias: os ativos na ordem e, no fim, os desativados (vídeos antigos ainda podem ter).
@@ -90,6 +92,8 @@ async function clipFields(projectIds = null) {
   const DATE = 'Datas'; const LINK = 'Conexões';
   return [
     { key: 'categoria', label: 'Categoria', type: 'enum', get: (c) => c.video_type, options: videoTypeOptions() },
+    reviewField(),
+    { key: 'revisao_com', label: 'Em revisão com', type: 'user', get: (c) => (c.review === 'ajustes' && c.review_to ? String(c.review_to) : null), options: users },
     { key: 'social', label: 'Situação no Social', type: 'enum', get: pubOf, options: [['nao', 'Não publicado'], ['fila', 'Na fila (agendado ou em revisão)'], ['publicado', 'Publicado']] },
     { key: 'status', label: 'Vídeo', type: 'enum', get: (c) => c.status, options: [['pronto', 'Pronto'], ['enviando', 'Enviando'], ['processando', 'Processando'], ['erro', 'Com erro']] },
     ...failFields(), aiField(),
@@ -189,6 +193,7 @@ async function boardFields(projectIds = null) {
   return [
     { key: 'tipo', label: 'Tipo', type: 'enum', get: (k) => k.type, options: [['pedido', 'Pedido'], ['corte', 'Vídeo'], ['post', 'Post'], ['story', 'Story'], ['carrossel', 'Carrossel']] },
     { key: 'etapa', label: 'Etapa', type: 'enum', get: (k) => k.stage, options: opt(STAGES) },
+    reviewField(),
     ...failFields(), aiField(),
     { key: 'conteudo', label: 'Tipo de conteúdo', type: 'text', get: (k) => k.kind },
     { key: 'titulo', label: 'Título', type: 'text', get: (k) => k.title },
@@ -210,6 +215,7 @@ async function postFields(projectIds = null) {
   const DATE = 'Datas'; const LINK = 'Conexões';
   return [
     { key: 'tipo', label: 'Tipo', type: 'enum', get: (p) => p.kind, options: [['post_quote', 'Post de frase'], ['post_split', 'Tela dividida'], ['carousel', 'Carrossel']] },
+    reviewField(),
     { key: 'social', label: 'Situação no Social', type: 'enum', get: pubOf, options: [['nao', 'Não publicado'], ['fila', 'Na fila (agendado ou em revisão)'], ['publicado', 'Publicado']] },
     ...failFields(),
     { key: 'aprovado', label: 'Aprovado', type: 'bool', get: (p) => Boolean(p.approved) },

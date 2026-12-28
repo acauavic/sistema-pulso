@@ -263,7 +263,7 @@ async function generateForEpisode(episodeId, { kinds = ['youtube_thumb', 'post_q
   const group = `g${Date.now().toString(36)}`;
 
   // limpa o que o sistema gerou antes e ninguém aprovou nem editou
-  const { rows: old } = await db.query('DELETE FROM episode_covers WHERE episode_id = $1 AND clip_id IS NULL AND auto AND NOT approved AND kind = ANY($2) RETURNING storage_key', [episodeId, kinds]);
+  const { rows: old } = await db.query('DELETE FROM episode_covers WHERE episode_id = $1 AND clip_id IS NULL AND auto AND NOT approved AND review_state IS NULL AND kind = ANY($2) RETURNING storage_key', [episodeId, kinds]);
   for (const o of old) await b2.deleteObject(o.storage_key).catch(() => {});
 
   const save = async (kind, built, extra = {}) => {

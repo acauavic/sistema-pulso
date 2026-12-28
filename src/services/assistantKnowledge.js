@@ -55,6 +55,17 @@ const TOPICS = [
     ],
   },
   {
+    key: 'revisao_conteudo', title: 'Revisão de cortes e posts', words: ['mandar para revisão', 'corte em revisão', 'a revisar', 'pedir ajuste no corte', 'revisar corte', 'revisar post', 'marcar como revisado', 'já ajustei', 'voltou da revisão'],
+    where: 'Página do corte; Conteúdo > Cortes > A revisar e Em revisão; Conteúdo > Posts e carrosséis', perm: 'episodes.read',
+    steps: [
+      'Na página do corte, abaixo do vídeo, "Mandar para revisão": escreva o que precisa mudar e escolha com quem fica. A pessoa recebe o aviso e o comentário entra na conversa do corte. Nos posts, o botão é o balão no cartão.',
+      'Em Conteúdo > Cortes, "A revisar" mostra o que ninguém revisou e o que voltou (primeiro); "Em revisão" mostra o que está com o editor. O filtro "Revisão" também existe no Quadro e em Posts e carrosséis.',
+      'O editor vê no Início o que está com ele. Subir o vídeo novo em "Trocar vídeo" devolve sozinho; mudou só texto ou capa, use "Já ajustei".',
+      'Quem revisa confere e usa "Marcar como revisado" (nos posts, "Aprovar"). Até lá, o conteúdo não é publicado, nem se já estava agendado.',
+      'Dá para selecionar vários e mandar todos para revisão com o mesmo comentário.',
+    ],
+  },
+  {
     key: 'enviar_cortes', title: 'Enviar cortes: episódio e categoria', words: ['enviar cortes', 'subir cortes', 'categoria do corte', 'categoria errada', 'cortes de teste', 'corte longo', 'episódio do corte', 'atribuir episódio', 'entra sozinho'],
     where: 'Conteúdo > Enviar cortes; Gestão > Sistema > Categorias > Regras', perm: 'production.edit',
     steps: [

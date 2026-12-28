@@ -274,7 +274,10 @@ router.post(both('/aprovar'), requirePerm('episodes.read'), wrap(async (req, res
       [c.episode_id, main]);
   } else if (c.kind === 'spotify_cover') { // a capa do Spotify é uma só
     await db.query("UPDATE episode_covers SET approved = (id = $2 AND $3) WHERE episode_id = $1 AND kind = 'spotify_cover' AND clip_id IS NULL", [c.episode_id, c.id, approve]);
-  } else await db.query('UPDATE episode_covers SET approved = $2 WHERE id = $1', [c.id, approve]);
+  } else { // post: aprovar fecha a revisão; tirar a aprovação volta para "a revisar"
+    await db.query("UPDATE episode_covers SET approved = $2, review_state = CASE WHEN $2 THEN 'revisado' END WHERE id = $1", [c.id, approve]);
+    await require('../services/notify').clearTopics({ entity: { type: 'cover', id: c.id }, topics: ['revisao', 'revisao-voltou'] });
+  }
   await prod.addEvent(c.episode_id, req.user.id, 'capas', `${approve ? 'Aprovada' : 'Aprovação removida'}: ${c.label || KINDS[c.kind]}`);
   res.redirect(homeOf(c));
 }));

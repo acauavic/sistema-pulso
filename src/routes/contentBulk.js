@@ -45,9 +45,15 @@ async function toTrash(kind, ids, user, onEach = null) {
 
 // ---------------------------------------------------------------- cortes: atribuir ao episódio, lixeira
 router.post('/conteudo/em-massa/cortes', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return deny(res, 'Sua função não mexe nos cortes.');
   const ids = idsOf(req.body); const to = back(req, 'cortes');
+  const reviewing = ['revisao', 'revisado'].includes(req.body.acao); // a permissão de revisar é conferida no projeto de cada corte
+  if (!reviewing && !canCut(req.user.role)) return deny(res, 'Sua função não mexe nos cortes.');
   if (!ids.length) { await req.flash('error', 'Marque pelo menos um corte.'); return res.redirect(to); }
+  if (reviewing) {
+    const out = await require('./contentReview').bulk(req, 'clip', ids);
+    await req.flash(out.error ? 'error' : 'ok', out.error || out.ok);
+    return res.redirect(to);
+  }
   const { rows: list } = await db.query('SELECT id, title, status, episode_id FROM episode_clips WHERE id = ANY($1)', [ids]);
   if (req.body.acao === 'atribuir') {
     if (!isIntId(req.body.episode_id)) { await req.flash('error', 'Escolha o episódio.'); return res.redirect(to); }
@@ -95,11 +101,17 @@ router.post('/conteudo/em-massa/cortes', requirePerm('episodes.read'), wrap(asyn
 router.post('/conteudo/em-massa/posts', requirePerm('episodes.read'), wrap(async (req, res) => {
   const ids = idsOf(req.body); const to = back(req, 'posts');
   if (!ids.length) { await req.flash('error', 'Marque pelo menos um post.'); return res.redirect(to); }
+  if (req.body.acao === 'revisao') {
+    const out = await require('./contentReview').bulk(req, 'cover', ids);
+    await req.flash(out.error ? 'error' : 'ok', out.error || out.ok);
+    return res.redirect(to);
+  }
   const { rows: list } = await db.query('SELECT id, episode_id, kind, label FROM episode_covers WHERE id = ANY($1) AND kind = ANY($2) AND clip_id IS NULL', [ids, POST_KINDS]);
   if (['aprovar', 'desaprovar'].includes(req.body.acao)) {
     if (!canApprove(req.user.role)) return deny(res, 'Sua função não aprova posts.');
     const approve = req.body.acao === 'aprovar';
-    await db.query('UPDATE episode_covers SET approved = $2 WHERE id = ANY($1)', [list.map((c) => c.id), approve]);
+    await db.query("UPDATE episode_covers SET approved = $2, review_state = CASE WHEN $2 THEN 'revisado' END WHERE id = ANY($1)", [list.map((c) => c.id), approve]);
+    for (const c of list) await require('../services/notify').clearTopics({ entity: { type: 'cover', id: c.id }, topics: ['revisao', 'revisao-voltou'] });
     for (const epId of [...new Set(list.map((c) => c.episode_id).filter(Boolean))]) {
       const n = list.filter((c) => c.episode_id === epId).length;
       await prod.addEvent(epId, req.user.id, 'capas', `${approve ? 'Aprovados' : 'Aprovação removida de'} ${plural(n, 'post', 'posts')} de uma vez`);

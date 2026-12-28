@@ -17,6 +17,7 @@ const PROJECT_OF = `(CASE $7::text
   WHEN 'sponsor' THEN (SELECT project_id FROM sponsors WHERE id = $8::int)
   WHEN 'episode' THEN (SELECT project_id FROM episodes WHERE id = $8::int)
   WHEN 'clip' THEN (SELECT project_id FROM episode_clips WHERE id = $8::int)
+  WHEN 'cover' THEN (SELECT coalesce(e.project_id, r.project_id) FROM episode_covers c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN content_requests r ON r.id = c.request_id WHERE c.id = $8::int)
   WHEN 'content_request' THEN (SELECT project_id FROM content_requests WHERE id = $8::int)
   WHEN 'task' THEN (SELECT project_id FROM tasks WHERE id = $8::int)
   WHEN 'publication' THEN (SELECT coalesce((SELECT c.project_id FROM episode_clips c WHERE c.id = p.clip_id), (SELECT e.project_id FROM episodes e WHERE e.id = p.episode_id), p.project_id)

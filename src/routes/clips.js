@@ -60,8 +60,8 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   const clipFilter = `(c.request_id IS NULL OR r.status = 'aprovado' OR r.kind = 'cortes') AND c.project_id = ANY($1::int[]) ${only ? 'AND c.episode_id = $2' : ''}`;
   const [clipRows, episodes, postCountRow, idx, reqs, people, episodeList, fx] = await Promise.all([
     db.query(
-      `SELECT c.*, e.number AS ep_number, e.title AS ep_title, g.name AS guest_name, r.title AS request_title FROM episode_clips c
-         LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN guests g ON g.id = e.guest_id LEFT JOIN content_requests r ON r.id = c.request_id
+      `SELECT c.*, e.number AS ep_number, e.title AS ep_title, e.editor_id, g.name AS guest_name, r.title AS request_title, r.status AS request_status, r.kind AS request_kind, ru.name AS review_to_name FROM episode_clips c
+         LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN guests g ON g.id = e.guest_id LEFT JOIN content_requests r ON r.id = c.request_id LEFT JOIN users ru ON ru.id = c.review_to
         WHERE ${clipFilter} ORDER BY (c.episode_id IS NULL) DESC, c.created_at DESC, c.id DESC`, only ? [pids, only] : [pids]),
     eligibleEpisodes(pids),
     db.query(`SELECT count(*)::int AS n FROM episode_covers c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN content_requests r ON r.id = c.request_id
@@ -99,10 +99,15 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   }
 
   // Cortes: situação (só os prontos para postar), ordem e páginas de 60
-  const situacao = req.query.situacao === 'pronto' ? 'pronto' : '';
+  // A revisar = o que ninguém revisou e o que voltou; Em revisão = o que está com o editor (services/contentReview.js)
+  const REV = require('../services/contentReview');
+  const situacao = ['pronto', 'a_revisar', 'em_revisao'].includes(req.query.situacao) ? req.query.situacao : '';
   const ordem = ['antigos', 'episodio', 'duracao'].includes(req.query.ordem) ? req.query.ordem : 'recentes';
-  const allClips = clipRows.rows.map((c) => ({ ...c, pub: board.stateOf(idx.byClip.get(c.id)), fail: fx.ofClip(c.id), aiIncomplete: board.aiIncomplete(c) }));
-  const readyCount = allClips.filter((c) => c.status === 'pronto' && (c.episode_id || c.request_id) && !c.pub).length;
+  const allClips = clipRows.rows.map((c) => ({ ...c, pub: board.stateOf(idx.byClip.get(c.id)), fail: fx.ofClip(c.id), aiIncomplete: board.aiIncomplete(c) })).map((c) => ({ ...c, review: REV.stateOf(c) }));
+  const isReady = (c) => c.status === 'pronto' && !c.pub && Boolean(c.episode_id || c.request_id) && !REV.isPending(c);
+  const inSituation = { '': () => true, pronto: isReady, a_revisar: (c) => c.review === 'a_revisar' || c.review === 'conferir', em_revisao: (c) => c.review === 'ajustes' };
+  const reviewCounts = { a_revisar: allClips.filter(inSituation.a_revisar).length, em_revisao: allClips.filter(inSituation.em_revisao).length };
+  const readyCount = allClips.filter(isReady).length;
   let list = []; let clipPager = null; let clipTotals = null; let running = false;
   if (vista === 'cortes') {
     // categoria, situação no Social, formato, datas, conexões…
@@ -116,7 +121,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
       episodio: (a, b) => (a.ep_number ?? 9999) - (b.ep_number ?? 9999) || natural(a, b),
       duracao: (a, b) => (a.duration_ms || 0) - (b.duration_ms || 0) || natural(a, b),
     };
-    const filtered = allClips.filter((c) => (!situacao || (c.status === 'pronto' && !c.pub && (c.episode_id || c.request_id))) && passes(c)).sort(sorters[ordem]);
+    const filtered = allClips.filter((c) => inSituation[situacao](c) && passes(c)).sort((a, b) => (situacao === 'a_revisar' ? (b.review === 'conferir') - (a.review === 'conferir') : 0) || sorters[ordem](a, b)); // o que voltou vem antes
     const { pageOf, paginate } = require('../utils/pager');
     const pg = pageOf(req, req.query.todos === '1' ? 1000 : 60);
     const out = paginate(req, filtered.slice(pg.offset, pg.offset + pg.limit), pg);
@@ -136,15 +141,16 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   if (vista === 'posts') {
     const [posts, withFrames] = await Promise.all([
       db.query(
-        `SELECT c.id, c.episode_id, c.kind, c.group_key, c.position, c.label, c.lint, c.approved, c.auto, c.width, c.height, c.size_bytes, c.updated_at, c.created_at
-           FROM episode_covers c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN content_requests r ON r.id = c.request_id
+        `SELECT c.id, c.episode_id, c.kind, c.group_key, c.position, c.label, c.lint, c.approved, c.auto, c.width, c.height, c.size_bytes, c.updated_at, c.created_at,
+                c.review_state, c.review_note, c.review_to, c.review_at, ru.name AS review_to_name, rb.name AS review_by_name
+           FROM episode_covers c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN content_requests r ON r.id = c.request_id LEFT JOIN users ru ON ru.id = c.review_to LEFT JOIN users rb ON rb.id = c.review_by
           WHERE c.clip_id IS NULL AND c.kind = ANY($1) AND ${coverProject} = ANY($2::int[]) ${only ? 'AND c.episode_id = $3' : ''}
           ORDER BY c.episode_id DESC, c.kind, c.group_key, c.position, c.id`, only ? [POST_KINDS, pids, only] : [POST_KINDS, pids]),
       db.query('SELECT DISTINCT episode_id FROM episode_frames WHERE clip_id IS NULL AND episode_id IS NOT NULL'),
     ]);
     const f = await filterUiSvc.build(req, { entity: 'post', action: '/conteudo', fields: await fieldsDef.postFields(pids), keep: { vista: 'posts', episodio: only || '' } });
     filterUi = f.ui;
-    const shownPosts = posts.rows.map((p) => ({ ...p, pub: board.stateOf(idx.byCover.get(p.id)), fail: fx.ofCovers([p.id]) })).filter(f.passes);
+    const shownPosts = posts.rows.map((p) => ({ ...p, pub: board.stateOf(idx.byCover.get(p.id)), fail: fx.ofCovers([p.id]) })).map((p) => ({ ...p, review: REV.stateOf(p) })).filter(f.passes);
     const hasFrames = new Set(withFrames.rows.map((r) => r.episode_id));
     for (const e of episodes.rows) {
       const mine = shownPosts.filter((p) => p.episode_id === e.id);
@@ -171,7 +177,7 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
   res.render('content/index', {
     filterUi, videoTypes: require('../services/catalog').videoOptions(), catRules: require('../services/autoCategory').forClient(), cardUi: vista === 'quadro' || vista === 'cortes' ? require('../services/cardFields').forList(vista === 'quadro' ? 'conteudo' : 'cortes') : null,
     netOff: await require('../services/networkSwitch').offInAll(require('../services/scope').idsOf(req)),
-    uploadPost: up, autoDefaults: vista === 'cortes' ? await require('../services/commentAutomation').formDefaults({}) : null, situacao, ordem, readyCount, clipPager, clipTotals,
+    uploadPost: up, autoDefaults: vista === 'cortes' ? await require('../services/commentAutomation').formDefaults({}) : null, situacao, ordem, readyCount, reviewCounts, soleEditor: REV.defaultTo('clip', {}, people.rows), clipPager, clipTotals,
     tabCounts: { cortes: allClips.length, posts: postCountRow.rows[0].n, agenda: agendaCount }, agenda, statusLabel: require('../services/social').STATUS_LABEL,
     columns, hiddenOld, attention, tipo, vista,
     requests: shownRequests, openRequests: shownRequests.filter((r) => R.OPEN.includes(r.status)), people: people.rows, episodeList: episodeList.rows, K: R.KINDS, S: R.STATUSES, F: R.FORMATS,
@@ -369,7 +375,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
     db.query("SELECT id, kind, position, label, lint, approved, auto, updated_at, model, coalesce((spec->>'uploaded')::boolean, false) AS uploaded FROM episode_covers WHERE clip_id = $1 AND kind IN ('reel_cover', 'youtube_thumb') ORDER BY position, id", [c.id]),
     db.query('SELECT * FROM episode_publications WHERE clip_id = $1 ORDER BY created_at DESC, id DESC', [c.id]),
     eligibleEpisodes(),
-    c.episode_id ? db.query('SELECT e.id, e.number, e.title, g.name AS guest_name, g.instagram AS guest_instagram FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id WHERE e.id = $1', [c.episode_id]) : { rows: [] },
+    c.episode_id ? db.query('SELECT e.id, e.number, e.title, e.editor_id, g.name AS guest_name, g.instagram AS guest_instagram FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id WHERE e.id = $1', [c.episode_id]) : { rows: [] },
   ]);
   // independentes entre si: saem juntas (antes, uma depois da outra)
   const [provider, ls, social, thread, request, versions, replace] = await Promise.all([
@@ -379,6 +385,8 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
     c.request_id ? require('../services/contentRequests').get(c.request_id) : null,
     clips.versionsOf(c.id), clips.replaceState(c),
   ]);
+  const REV = require('../services/contentReview');
+  const [editorList, { rows: revPeople }] = await Promise.all([REV.editors(), db.query('SELECT id, name FROM users WHERE id = ANY($1::uuid[])', [[c.review_by, c.review_to].filter(Boolean)])]);
   const light = Boolean(await require('../services/videoViews').viewKeyFor(c.storage_key));
   const automation = require('../services/commentAutomation');
   const [autoDefaults, autoOf, nums] = await Promise.all([
@@ -394,6 +402,8 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
     formats, netOff: await require('../services/networkSwitch').offOf(c.project_id),
     videoTypes: require('../services/catalog').videoOptions(c.video_type), K: require('../services/contentRequests').KINDS,
     ctas: require('../services/socialCopy').forClip(c), autoDefaults, autoOf, nums,
+    review: { state: REV.stateOf({ ...c, pub: require('../services/contentBoard').stateOf(pubs.rows.filter((p) => require('../services/contentBoard').COUNTS.includes(p.status))), request_status: request?.status, request_kind: request?.kind }), by: revPeople.find((p) => p.id === c.review_by)?.name || null, to: revPeople.find((p) => p.id === c.review_to)?.name || null, why: REV.whyNot('clip', { ...c, request_status: request?.status, request_kind: request?.kind, out: pubs.rows.some((p) => ['publicado', 'parcial', 'enviando'].includes(p.status)) }), queued: pubs.rows.find((p) => p.status === 'agendado') || null,
+      can: REV.canReview(req.user, c.project_id), fix: REV.canFix(req.user, c.project_id), people: editorList, defaultTo: REV.defaultTo('clip', { ...c, editor_id: ep.rows[0]?.editor_id }, editorList) },
     comments: thread, request, versions, replace, light, coverModels: require('../public/design/models').MODELS,
     title: c.title, clip: c, covers: covers.rows, publications: pubs.rows, episodes: episodes.rows, episode: ep.rows[0] || null, social,
     uploadPost: up, uploadLive: ls.live, testAt: ls.testAt, provider, L, C, videoTags: await socialApi.videoTags(),

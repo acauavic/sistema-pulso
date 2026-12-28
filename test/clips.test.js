@@ -514,9 +514,11 @@ describe('cortes enviados pelo editor', { skip: !hasFfmpeg && 'precisa de ffmpeg
 
     it('concluir vira a versão 2: textos, episódio e comentários ficam; a versão 1 fica guardada para baixar; quem revisa é avisado', async () => {
       const before = await clipRow(id);
+      await h.db.query("UPDATE episode_clips SET review_state = 'ajustes', review_note = 'Ajustar o começo' WHERE id = $1", [id]);
       const r = await replaceClip(as.editor, id, 'novo.mp4', horizontal);
       assert.equal(r.done.status, 200, r.done.text);
       assert.equal((await clipRow(id)).status, 'processando');
+      assert.equal((await clipRow(id)).review_state, 'conferir', 'vídeo novo de um corte em revisão volta sozinho para conferir');
       await runAll();
       const now = await clipRow(id);
       assert.equal(now.status, 'pronto'); assert.equal(now.version, 2); assert.equal(now.filename, 'novo.mp4');

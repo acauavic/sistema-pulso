@@ -1,0 +1,7 @@
+<%# Com quem fica a revisão. Variáveis: people (quem edita), chosen (id já escolhido ou null). %>
+<label>Com quem
+  <select name="com" data-native>
+    <option value="">Todos os editores</option>
+    <% people.forEach(function (p) { %><option value="<%= p.id %>" <%= String(chosen || '') === String(p.id) ? 'selected' : '' %>><%= p.name %></option><% }) %>
+  </select>
+</label>

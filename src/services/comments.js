@@ -69,7 +69,8 @@ async function insertOnce({ type, entityId, author, text, html, mentions, ids })
 }
 
 // html: comentário do editor rico (limpo aqui); attachmentIds: áudios e documentos enviados antes (imagens do texto entram sozinhas).
-async function add({ type, id, author, body, html = null, attachmentIds = [] }) {
+// quiet: quem chamou avisa do jeito dele (ex.: mandar o corte para revisão); as menções voltam em comment.mentions.
+async function add({ type, id, author, body, html = null, attachmentIds = [], quiet = false }) {
   if (!isEntity(type)) return { error: 'Tipo de item desconhecido.' };
   if (!canSee(author.role, type)) return { error: 'Sem acesso a este item.', status: 403 };
   const rich = html != null && String(html).trim() ? richText.sanitize(html) : null;
@@ -81,6 +82,7 @@ async function add({ type, id, author, body, html = null, attachmentIds = [] }) 
   const mentions = await findMentions(text);
   const { comment, linked, repeated } = await insertOnce({ type, entityId: entity.id, author, text, html: rich ? rich.html || null : null, mentions, ids });
   if (repeated) return { comment: { ...comment, author_name: author.name }, repeated: true }; // o primeiro já avisou todo mundo
+  if (quiet) return { comment: { ...comment, author_name: author.name } };
   const { rows: [audio] } = linked ? await db.query("SELECT transcript FROM attachments WHERE entity_type = 'comment' AND entity_id = $1 AND kind = 'audio' ORDER BY id LIMIT 1", [comment.id]) : { rows: [] };
   const said = text || (audio ? `Áudio: ${audio.transcript || '(sem transcrição)'}` : 'Enviou um anexo.');
   const { rows: before } = await db.query('SELECT DISTINCT author_id FROM comments WHERE entity_type = $1 AND entity_id = $2 AND id <> $3 AND author_id IS NOT NULL', [type, entity.id, comment.id]);

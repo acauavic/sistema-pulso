@@ -86,6 +86,17 @@
   </section>
 </div>
 
+<% if (toFix.length) { %>
+<section class="card top-gap" id="em-revisao">
+  <div class="today-head"><h2>Em revisão com você <span class="mono small muted"><%= toFix.length %></span></h2><a class="small" href="/conteudo?vista=cortes&situacao=em_revisao">Ver todos</a></div>
+  <ul class="plain today-list two-col">
+    <% toFix.slice(0, 8).forEach(function (x) { %>
+    <li><span><a href="<%= x.url %>"><strong><%= x.title %></strong></a><br><span class="small"><%= String(x.review_note || '').slice(0, 140) %><%= String(x.review_note || '').length > 140 ? '…' : '' %></span><br><span class="mono small muted"><%= x.kind === 'clip' ? 'CORTE' : 'POST' %><%= x.number ? ' · ' + videoNo(x.number, x.project_id) : '' %><%= x.by_name ? ' · ' + x.by_name.split(' ')[0].toUpperCase() : '' %></span></span><span class="badge b-red">ajustes pedidos</span></li>
+    <% }) %>
+  </ul>
+</section>
+<% } %>
+
 <section class="card top-gap">
   <div class="today-head"><h2>Pedidos de conteúdo</h2><a class="small" href="/conteudo?vista=pedidos">Ver todos</a></div>
   <% if (!requests.length) { %><p class="small muted">Nenhum pedido com você. Trailers, vídeos avulsos e posts pedidos pela gestão aparecem aqui.</p><% } else { %>

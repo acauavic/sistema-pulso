@@ -353,6 +353,11 @@
     if (!btn) return;
     const dlg = document.getElementById(btn.dataset.modalOpen);
     if (dlg && btn.dataset.tab) dlg.querySelector(`[data-tab-btn="${btn.dataset.tab}"]`)?.click(); // abre já na aba pedida
+    if (dlg && btn.dataset.formAction) { // uma janela só para vários itens da lista: o botão diz para qual deles é
+      const form = dlg.querySelector('form'); form.action = btn.dataset.formAction;
+      const slot = form.querySelector('[data-form-title-slot]'); if (slot) slot.textContent = btn.dataset.formTitle || '';
+      const back = form.querySelector('[data-back-base]'); if (back) back.value = back.dataset.backBase + (btn.dataset.formBack || '');
+    }
     if (dlg && !dlg.open) dlg.showModal();
   });
   document.querySelectorAll('dialog.modal').forEach((dlg) => {

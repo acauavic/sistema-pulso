@@ -121,7 +121,7 @@ async function content(g) {
   const { rows: clips } = !g.episode_id ? { rows: [] } : await db.query(
     `SELECT c.id, c.title, c.post_title, c.caption, c.cover_id, c.duration_ms, c.size_bytes, c.for_guest
        FROM episode_clips c
-      WHERE c.episode_id = $1 AND c.status = 'pronto' AND c.storage_key IS NOT NULL
+      WHERE c.episode_id = $1 AND c.status = 'pronto' AND c.storage_key IS NOT NULL AND (c.review_state IS NULL OR c.review_state = 'revisado') -- em revisão: o convidado só vê depois
         AND NOT EXISTS (SELECT 1 FROM episode_publications p WHERE p.clip_id = c.id)
       ORDER BY c.created_at, c.id`, [g.episode_id]);
   const { rows: files } = !g.episode_id ? { rows: [] } : await db.query(

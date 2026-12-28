@@ -30,7 +30,7 @@ async function editorHome(req, res) {
   const me = req.user.id;
   const pids = require('../services/scope').idsOf(req); // o recorte de projeto da pessoa
   const goalsSvc = require('../services/goals');
-  const [order, { rows: mine }, { rows: tasks }, rhythm, myGoals] = await Promise.all([
+  const [order, { rows: mine }, { rows: tasks }, rhythm, myGoals, toFix] = await Promise.all([
     require('../services/editOrder').list(pids),
     db.query(`SELECT id, number, title, status, review_round, project_id FROM episodes WHERE editor_id = $1 AND status IN ('em_revisao', 'em_finalizacao', 'pronto_publicar')
                 AND project_id = ANY($2::int[])
@@ -38,6 +38,7 @@ async function editorHome(req, res) {
     db.query("SELECT id, title, status, due_on, to_char(due_time, 'HH24:MI') AS due_time, project_id FROM tasks WHERE assignee_id = $1 AND status <> 'feito' AND (project_id IS NULL OR project_id = ANY($2::int[])) ORDER BY due_on NULLS LAST, due_time NULLS LAST, id LIMIT 8", [me, pids]),
     goalsSvc.rhythmFor(me), // Seu ritmo: cortes e revisões de hoje e da semana, entregas da semana, próxima entrega
     goalsSvc.progressFor(me), // Minhas metas (Gestão > Metas)
+    require('../services/contentReview').waitingFor(me, pids), // cortes e posts que voltaram com comentário
   ]);
   const queue = order.filter((e) => e.status === 'disponivel_edicao');
   const inEdit = order.filter((e) => e.status === 'em_edicao' && e.editor_id === me);
@@ -48,7 +49,7 @@ async function editorHome(req, res) {
       WHERE status IN ('pedido','producao','revisao') AND (assignee_id = $1 OR (assignee_id IS NULL AND status = 'pedido'))
         AND project_id = ANY($2::int[])
       ORDER BY CASE WHEN status = 'producao' AND rounds > 0 THEN 0 WHEN status = 'producao' THEN 1 WHEN status = 'pedido' THEN 2 ELSE 3 END, due_on NULLS LAST, id`, [me, pids]);
-  res.render('dashboard-editor', { requests, requestKinds: require('../services/contentRequests').KINDS, title: 'Início', order, queue, inEditCount: inEdit.length, mine, rhythm, myGoals, tasks: tasks.map((t) => ({ ...t, late: require('../services/tasks').isLate(t) })), adjustCount: adjust.length, today: require('../services/calendar').todayISO(), EPISODE_STATUSES: require('../constants').EPISODE_STATUSES });
+  res.render('dashboard-editor', { toFix, requests, requestKinds: require('../services/contentRequests').KINDS, title: 'Início', order, queue, inEditCount: inEdit.length, mine, rhythm, myGoals, tasks: tasks.map((t) => ({ ...t, late: require('../services/tasks').isLate(t) })), adjustCount: adjust.length, today: require('../services/calendar').todayISO(), EPISODE_STATUSES: require('../constants').EPISODE_STATUSES });
 }
 
 router.get('/', wrap(async (req, res) => {

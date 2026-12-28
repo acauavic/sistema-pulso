@@ -73,7 +73,7 @@ function plan(clipIds, { start, from, to, perDay, trialPerDay }, now = new Date(
 async function eligible(ids, platforms = null) {
   const vf = require('./videoFormats'); await vf.ready();
   const { rows } = await db.query(
-    `SELECT c.id, c.title, c.post_title, c.caption, c.ctas, c.status, c.episode_id, c.request_id, c.cover_id, c.duration_ms, c.project_id, c.video_type, c.width, c.height, e.number AS ep_number, g.name AS guest_name,
+    `SELECT c.id, c.title, c.post_title, c.caption, c.ctas, c.status, c.episode_id, c.request_id, c.cover_id, c.duration_ms, c.project_id, c.video_type, c.width, c.height, c.review_state, e.number AS ep_number, g.name AS guest_name,
             (SELECT p.status FROM episode_publications p WHERE p.clip_id = c.id AND p.status = ANY($2) ORDER BY p.id DESC LIMIT 1) AS queued
        FROM episode_clips c LEFT JOIN episodes e ON e.id = c.episode_id LEFT JOIN guests g ON g.id = e.guest_id WHERE c.id = ANY($1)`, [ids, QUEUED]);
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -83,6 +83,7 @@ async function eligible(ids, platforms = null) {
     if (!c) continue;
     if (c.status !== 'pronto') skipped.push({ clip: c, why: 'ainda não está pronto' });
     else if (!c.episode_id && !c.request_id) skipped.push({ clip: c, why: 'sem episódio' });
+    else if (require('./contentReview').isPending(c)) skipped.push({ clip: c, why: c.review_state === 'ajustes' ? 'em revisão com o editor' : 'voltou da revisão e falta conferir' });
     else if (c.queued) skipped.push({ clip: c, why: c.queued === 'publicado' || c.queued === 'parcial' ? 'já publicado' : 'já está na fila' });
     else if (platforms && !vf.allowedOf(c, platforms).length) skipped.push({ clip: c, why: `a categoria ${require('./contentRequests').KINDS[c.video_type]?.label || c.video_type} não sai em nenhuma das redes escolhidas` });
     else if (platforms) { // e só nas redes ativas do projeto do corte (Integrações > Contas das redes)
@@ -148,7 +149,7 @@ async function weekPicks(limit, pids = null) {
   const { rows } = await db.query(
     `SELECT c.id, c.episode_id, (c.cover_id IS NOT NULL) AS has_cover, c.created_at, e.number, e.aired_on
        FROM episode_clips c JOIN episodes e ON e.id = c.episode_id
-      WHERE c.status = 'pronto'${pids ? ' AND c.project_id = ANY($2::int[])' : ''} AND NOT EXISTS (SELECT 1 FROM episode_publications p WHERE p.clip_id = c.id AND p.status = ANY($1))
+      WHERE c.status = 'pronto' AND (c.review_state IS NULL OR c.review_state = 'revisado')${pids ? ' AND c.project_id = ANY($2::int[])' : ''} AND NOT EXISTS (SELECT 1 FROM episode_publications p WHERE p.clip_id = c.id AND p.status = ANY($1))
       ORDER BY e.aired_on DESC NULLS LAST, e.number DESC NULLS LAST, (c.cover_id IS NOT NULL) DESC, c.created_at, c.id`, pids ? [QUEUED, pids] : [QUEUED]);
   const byEp = new Map();
   for (const r of rows) { if (!byEp.has(r.episode_id)) byEp.set(r.episode_id, []); byEp.get(r.episode_id).push(r.id); }

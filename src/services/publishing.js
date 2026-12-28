@@ -99,6 +99,8 @@ const isWide = (target) => target?.kind === 'clip' && require('./videoFormats').
 
 async function create({ episodeId, clipId = null, media = 'video', coverIds = [], platforms, title, description = '', scheduledAt = null, tags = [], userId = null, review = false, instagram = null, ctas = null }) {
   const target = await loadTarget({ episodeId, clipId, media, coverIds });
+  const inReview = [target.clip, ...(target.covers || [])].filter(Boolean).some((x) => require('./contentReview').isPending(x));
+  if (inReview) { const err = new Error('Este conteúdo está em revisão. Marque como revisado antes de publicar.'); err.issues = [err.message]; throw err; }
   const list = [...new Set(platforms || [])];
   const sw = require('./networkSwitch'); // rede desativada em Integrações > Contas das redes não recebe publicação nova
   const offNow = (await sw.offOf(projectOf(target))).filter((p) => list.includes(p));
@@ -598,10 +600,11 @@ async function forgetHostedOf(pub) {
 // encerra o que ficou sem resposta; e confere antes o material dos agendados das próximas horas (avisa cedo se o arquivo estiver ruim).
 // A reserva é atômica (com SKIP LOCKED): o mesmo agendamento ou nova tentativa nunca sai duas vezes.
 async function tick() {
+  const { HOLD_SQL } = require('./contentReview'); // mandado para revisão depois de agendado: espera alguém marcar como revisado
   await social.syncLive(); // o worker também respeita a chave de Integrações
   const { rows: due } = await db.query(
     `UPDATE episode_publications SET status = 'enviando', updated_at = now()
-      WHERE id IN (SELECT id FROM episode_publications WHERE status = 'agendado' AND scheduled_at <= now() ORDER BY scheduled_at LIMIT 10 FOR UPDATE SKIP LOCKED)
+      WHERE id IN (SELECT id FROM episode_publications p WHERE status = 'agendado' AND scheduled_at <= now() AND NOT ${HOLD_SQL} ORDER BY scheduled_at LIMIT 10 FOR UPDATE SKIP LOCKED)
       RETURNING id`);
   for (const p of due) await dispatch(p.id, { trigger: 'agendado' });
   await retryDue();
@@ -711,7 +714,7 @@ async function resumeAfterOutage({ now = Date.now(), force = false } = {}) {
 // Novas tentativas marcadas que venceram: reenvia só as redes cuja hora chegou (as outras seguem esperando a delas).
 async function retryDue({ limit = 3 } = {}) {
   const { rows } = await db.query(
-    `WITH picked AS (SELECT id, status FROM episode_publications WHERE status IN ('erro','parcial') AND retry_at <= now() ORDER BY retry_at LIMIT $1 FOR UPDATE SKIP LOCKED)
+    `WITH picked AS (SELECT id, status FROM episode_publications p WHERE status IN ('erro','parcial') AND retry_at <= now() AND NOT ${require('./contentReview').HOLD_SQL} ORDER BY retry_at LIMIT $1 FOR UPDATE SKIP LOCKED)
      UPDATE episode_publications p SET status = 'enviando', retry_at = NULL, updated_at = now() FROM picked WHERE p.id = picked.id RETURNING p.*, picked.status AS prev_status`, [limit]);
   const out = [];
   for (const pub of rows) {
@@ -946,8 +949,9 @@ async function askReview(pub, userId) {
 
 // Aprovar: se o horário pedido ainda está no futuro, vira agendado; senão sai agora. A reserva é atômica (dois cliques não publicam duas vezes).
 async function approve(pubId, reviewer) {
+  const { HOLD_SQL } = require('./contentReview'); // o conteúdo ainda está em revisão: fica agendado e sai quando for revisado
   const { rows: [pub] } = await db.query(
-    `UPDATE episode_publications SET status = CASE WHEN scheduled_at > now() + interval '1 minute' THEN 'agendado' ELSE 'enviando' END,
+    `UPDATE episode_publications p SET status = CASE WHEN scheduled_at > now() + interval '1 minute' OR ${HOLD_SQL} THEN 'agendado' ELSE 'enviando' END, scheduled_at = CASE WHEN ${HOLD_SQL} THEN coalesce(scheduled_at, now()) ELSE scheduled_at END,
             reviewed_by = $2, reviewed_at = now(), review_note = NULL, updated_at = now()
       WHERE id = $1 AND status = 'revisao' RETURNING *`, [pubId, reviewer.id]);
   if (!pub) return null;
