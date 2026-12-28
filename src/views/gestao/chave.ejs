@@ -5,7 +5,7 @@
 </div>
 <%- include('../partials/gestao-nav', { active: 'api' }) %>
 <p class="mono small muted"><%= key.prefix %>… · <%= key.state.toUpperCase() %> · DE <%= key.owner %> · CRIADA <%= fmt.formatDateTime(key.created_at) %> · VALE ATÉ <%= key.expires_at ? fmt.formatDateTime(key.expires_at) : 'SEM FIM' %><% if (key.last_used_at) { %> · ÚLTIMO USO <%= fmt.formatDateTime(key.last_used_at) %> DE <%= key.last_ip %><% } %></p>
-<p class="small"><%= key.read_only ? 'Só leitura.' : key.denied ? 'Não pode: ' + key.denied.filter(function (p) { return p !== 'api.manage'; }).map(function (p) { return PERM_LABELS[p] || p; }).join(', ') + '. Funcionalidade nova entra sozinha.' : 'Faz tudo o que o dono faz.' %>
+<p class="small"><%= key.read_only ? 'Só leitura.' : key.denied ? 'Pode, até onde o dono alcança: ' + Object.keys(PERM_LABELS).filter(function (p) { return p !== 'api.manage' && !key.denied.includes(p); }).map(function (p) { return PERM_LABELS[p]; }).join(', ') + '. Funcionalidade nova entra sozinha.' : 'Faz tudo o que o dono faz.' %>
   <%= key.project_ids ? 'Projetos: ' + projects.filter(function (p) { return key.project_ids.includes(p.id); }).map(function (p) { return p.name; }).join(', ') + '.' : 'Todos os projetos do dono.' %></p>
 
 <section class="stat-grid" aria-label="Uso em 30 dias">

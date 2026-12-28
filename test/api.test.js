@@ -77,6 +77,8 @@ describe('API do painel com chave', () => {
     const scoped = await create('convidados', 'escolher', ['perm', 'guests.read']);
     assert.equal((await call(['GET', '/convidados'], scoped)).status, 200);
     assert.equal((await call(['GET', '/usuarios'], scoped)).status, 403);
+    const viewer = await create('so ver videos', 'escolher', ['perm', 'episodes.read']); // a rota pede só ver; quem envia corte é quem edita
+    assert.equal((await call(['POST', '/cortes/iniciar', 'nome=a.mp4', 'tamanho=10'], viewer)).status, 403);
     await q('INSERT INTO sponsors (company, project_id) VALUES ($1, $2)', ['Zeta Saude', pid]);
     assert.match((await call(['GET', '/busca?q=zeta'])).text, /Zeta Saude/);
     const found = await call(['GET', '/busca?q=zeta'], scoped);

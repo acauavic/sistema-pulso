@@ -18,6 +18,10 @@ describe('toda funcionalidade sai com API', () => {
     assert.deepEqual(loose, [], 'Rota nova: use requirePerm, ou classifique em services/apiAccess.js (docs/api.md, "Rota nova")');
   });
 
+  it('rota com permissão nunca fica fora da referência', () => {
+    assert.deepEqual(catalog(app).filter((r) => r.kind === 'publica' && r.route.stack.some((l) => l.handle.perm)), []);
+  });
+
   it('a referência está em dia', () => {
     assert.ok(fs.readFileSync(OUT, 'utf8') === render(app), 'docs/api-referencia.md desatualizada: rode npm run docs:api');
   });

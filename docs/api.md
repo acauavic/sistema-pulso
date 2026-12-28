@@ -38,6 +38,20 @@ Sem o script: qualquer cliente HTTP com `Authorization: Bearer hss_…`, corpo e
   com `--file` e a rota que conclui. O JS correspondente em `src/public/` mostra a ordem.
 - **Endereço assinado** (`location` de arquivo): baixe direto, sem a chave.
 
+## Exemplos
+
+```bash
+npm run studio -- POST /convidados name="Ana Souza" instagram=@anasouza profile=medico --project pulso
+npm run studio -- GET /convidados q=ana                      # achar o id
+npm run studio -- GET /tarefas escopo=todas
+npm run studio -- POST /tarefas title="Mandar o convite" due_on=2027-01-15 --project pulso
+npm run studio -- GET /conteudo vista=cortes
+npm run studio -- GET /cortes/34 --html                      # antes de publicar: redes, título e legenda da tela
+```
+
+Para qualquer outra ação: ache a rota em `api-referencia.md`, abra a tela com `--html`, mande os mesmos campos e
+leia de novo para confirmar. Onde a referência não lista campos, o formulário da tela é a fonte.
+
 ## Respostas
 
 - **Tela (GET):** `{ ok, view, flash, data }`. `data` é o que a tela recebe; campos com nome de segredo saem.

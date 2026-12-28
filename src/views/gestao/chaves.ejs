@@ -55,7 +55,7 @@
       <% projects.forEach(function (p) { %><label class="check-row"><input type="checkbox" name="project_id" value="<%= p.id %>" checked> <%= p.name %></label><% }) %>
     </fieldset>
     <% } %>
-    <p class="field-help" data-when="mode=escolher">Desmarque o que a chave não pode. Funcionalidade nova do sistema entra sozinha, até onde o dono alcança.</p>
+    <p class="field-help" data-when="mode=escolher">O que ficar sem marcar fica de fora. Funcionalidade nova do sistema entra sozinha, até onde o dono alcança.</p>
     <div class="role-areas" data-when="mode=escolher">
       <% AREAS.forEach(function (a) { var list = [].concat(a.read, a.edit, a.manage).filter(function (p) { return p !== 'api.manage' && can(p); }); if (!list.length) return; %>
       <fieldset class="role-area" data-role-area data-read="<%= a.read.join(' ') %>" data-edit="<%= a.edit.join(' ') %>" data-manage="<%= a.manage.join(' ') %>">

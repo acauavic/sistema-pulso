@@ -101,7 +101,7 @@ function catalog(app) {
       const perm = layer.route.stack.map((l) => l.handle.perm).find(Boolean);
       for (const own of [].concat(layer.route.path)) {
         const path = prefix && own === '/' ? prefix : prefix + own;
-        const kind = PUBLIC.test(path) ? 'publica' : perm ? 'permissao' : CHECKS_INSIDE.test(path) ? 'codigo' : PERSONAL.test(path) ? 'pessoal' : 'sem-regra';
+        const kind = perm ? 'permissao' : PUBLIC.test(path) ? 'publica' : CHECKS_INSIDE.test(path) ? 'codigo' : PERSONAL.test(path) ? 'pessoal' : 'sem-regra';
         for (const m of Object.keys(layer.route.methods)) {
           const id = `${m.toUpperCase()} ${path}`;
           if (!list.has(id)) list.set(id, { method: m.toUpperCase(), path, perm: typeof perm === 'string' ? perm : null, kind, route: layer.route });

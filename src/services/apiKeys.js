@@ -19,7 +19,8 @@ async function create(user, body, ownerProjectIds) {
   const projects = [].concat(body.project_id || []).map(Number).filter((id) => ownerProjectIds.includes(id));
   if (ownerProjectIds.length && !projects.length) return { error: 'Marque ao menos um projeto.' };
   // guarda o que ficou de fora, não o que entrou: funcionalidade nova passa a valer para toda chave sem mexer nela
-  const denied = mode === 'escolher' ? Object.keys(P.PERMISSIONS).filter((p) => !chosen.includes(p)) : null;
+  const off = mode === 'escolher' ? Object.keys(P.PERMISSIONS).filter((p) => p !== 'api.manage' && !chosen.includes(p)) : [];
+  const denied = off.length ? off : null; // tudo marcado = chave sem restrição
   const key = `hss_${crypto.randomBytes(32).toString('base64url')}`;
   const { rows: [row] } = await db.query(
     `INSERT INTO api_keys (user_id, name, prefix, token_hash, denied, project_ids, read_only, expires_at)
