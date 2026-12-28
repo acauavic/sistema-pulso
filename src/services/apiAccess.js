@@ -136,9 +136,9 @@ function catalog(app) {
 // Chave com permissão desmarcada: fica fora das telas pessoais, que não conferem permissão. Presa a projetos: só perde os
 // avisos e o assistente, que são da pessoa e misturam os projetos.
 function limitScoped(req, res, next) {
-  if (req.apiKey?.projectIds && /^\/(assistente|notificacoes)(\/|$)/.test(req.path)) return res.status(403).json({ ok: false, error: 'Chave presa a projetos não lê avisos nem o assistente.' });
+  if (req.apiKey?.projectIds && /^\/(assistente|notificacoes)(\/|$)/i.test(req.path)) return res.status(403).json({ ok: false, error: 'Chave presa a projetos não lê avisos nem o assistente.' });
   if (!req.apiKey?.denied) return next();
-  if (req.method === 'POST' && /^\/anexos\/\d+\/excluir$/.test(req.path)) return res.status(403).json({ ok: false, error: 'Esta chave não apaga anexos.' });
+  if (req.method === 'POST' && /^\/anexos\/\d+\/excluir\/?$/i.test(req.path)) return res.status(403).json({ ok: false, error: 'Esta chave não apaga anexos.' });
   const method = req.method === 'HEAD' ? 'get' : req.method.toLowerCase();
   const find = (stack, path, prefix) => {
     for (const layer of stack) {

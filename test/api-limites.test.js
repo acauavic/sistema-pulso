@@ -50,21 +50,26 @@ describe('limites da chave de API', () => {
     const cover = await one("INSERT INTO episode_covers (clip_id, kind, position, spec, storage_key, mime, width, height, size_bytes) VALUES ($1, 'reel_cover', 0, '{}', 'k4', 'image/jpeg', 1, 1, 1) RETURNING id", [ids.clip]);
     for (const argv of [['GET', `/anexos/${file}`], ['POST', `/abordagens/${attempt}/excluir`], ['POST', `/comentarios/${far}/editar`, 'texto=x'],
       ['POST', '/reacoes', 'tipo=comment', `id=${far}`, 'emoji=x'], ['POST', '/conteudo/em-massa/publicar', `ids=${ids.clip}`, 'confirmar=1'],
-      ['POST', '/social/publicar', `cover_ids=${cover}`]]) {
+      ['POST', '/social/publicar', `cover_ids=${cover}`], ['POST', '/social/publicar', `cover_ids=0x${cover.toString(16)}`],
+      ['POST', '/Comentarios/', 'tipo=guest', `id=${ids.guest}`, 'texto=oi'], ['GET', `/Convidados/${ids.guest}/`]]) {
       assert.equal((await call(argv, 'hss_um')).status, 404, argv.join(' '));
     }
     const own = await call(['POST', '/comentarios', 'tipo=guest', `id=${ids.near}`, 'texto=oi'], 'hss_um');
     assert.equal(own.status, 200, own.text);
     assert.equal((await call(['POST', '/responsavel', 'tipo=guest', `id=${ids.near}`, `user_id=${admin.id}`], 'hss_um')).status, 200);
     assert.equal((await call(['POST', '/comentarios', 'tipo=guest', `id=${ids.guest}`, 'texto=oi'], 'hss_full')).status, 200);
+    assert.equal((await call(['GET', '/Assistente/conversas'], 'hss_um')).status, 403);
     for (const path of ['/', '/lixeira']) assert.equal((await call(['GET', path], 'hss_um')).status, 200, path);
   });
 
   it('listas dentro de uma tela não trazem outro projeto', async () => {
-    await q("INSERT INTO episodes (title, project_id, status) VALUES ('SegredoDeFora', $1, 'gravado')", [other]);
+    const far = await one("INSERT INTO episodes (title, project_id, status) VALUES ('SegredoDeFora', $1, 'gravado') RETURNING id", [other]);
+    await q("INSERT INTO episode_clips (title, project_id, episode_id, status, filename, storage_key, size_bytes) VALUES ('SegredoDeFora', $1, $2, 'pronto', 'c.mp4', 'k5', 1)", [other, far]);
+    const request = await one("INSERT INTO content_requests (title, project_id, kind) VALUES ('pedido', $1, 'post') RETURNING id", [mine]);
     const own = await one("INSERT INTO episode_clips (title, project_id, status, filename, storage_key, size_bytes) VALUES ('meu', $1, 'pronto', 'b.mp4', 'k3', 1) RETURNING id", [mine]);
     const sponsor = await one("INSERT INTO sponsors (company, project_id) VALUES ('Empresa', $1) RETURNING id", [mine]);
-    for (const path of [`/cortes/${own}`, `/patrocinadores/${sponsor}`, '/social/novo']) {
+    for (const path of [`/cortes/${own}`, `/patrocinadores/${sponsor}`, '/social/novo', `/conteudo/pedidos/${request}`]) {
+      assert.match((await call(['GET', path], 'hss_full')).text, /SegredoDeFora/, `controle ${path}`);
       const r = await call(['GET', path], 'hss_um');
       assert.equal(r.status, 200, `${path} ${r.text.slice(0, 200)}`);
       assert.doesNotMatch(r.text, /SegredoDeFora|"title":"fora"/, path);

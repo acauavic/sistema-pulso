@@ -144,7 +144,7 @@ async function itemProject(req) {
   if (Object.prototype.hasOwnProperty.call(req, 'itemProject')) return req.itemProject;
   let out = null;
   for (const [re, sql] of ITEMS) {
-    const m = String(req.path || '').match(re);
+    const m = pathOf(req).match(re);
     if (!m) continue;
     const id = Number(m[1]);
     if (!Number.isSafeInteger(id) || id > 2147483647) break;
@@ -175,12 +175,16 @@ const FIELDS = { // nome do campo que aponta para um item
   clip_id: 'clip', corte: 'clip', pedido: 'content_request', cover_id: 'cover', cover_ids: 'cover', pauta_id: 'pauta',
 };
 const BULK = [[/^\/conteudo\/(?:em-massa\/(?:cortes|publicar)|capas-em-lote|semana)(?:\/|$)/, 'clip'], [/^\/conteudo\/em-massa\/posts$/, 'cover'], [/^\/conteudo\/em-massa\/pedidos$/, 'content_request']];
-const idList = (v) => [].concat(v ?? []).flatMap((x) => String(x).split(',')).map((x) => x.trim()).filter((x) => /^\d{1,9}$/.test(x)).map(Number);
+// o caminho como o Express casa as rotas: sem distinguir maiúscula nem barra no fim
+const pathOf = (req) => String(req.path || '').toLowerCase().replace(/(?<=.)\/+$/, '');
+// todo número que a rota ou o Postgres leriam do texto (5, 0x1A, 5.0, 1_000): guardar a mais é inofensivo, a menos não
+const idList = (v) => [].concat(v ?? []).flatMap((x) => String(x).split(',')).flatMap((x) => [Number(x.replace(/_/g, '')), Number.parseInt(x, 10)])
+  .filter((n) => Number.isInteger(n) && n > 0 && n <= 2147483647);
 
 async function refs(req) {
   const want = {};
   const add = (type, v) => { if (PROJECT_OF[type]) for (const id of idList(v)) (want[type] ||= new Set()).add(id); };
-  const path = String(req.path || '');
+  const path = pathOf(req);
   const bulk = BULK.find(([re]) => re.test(path))?.[1];
   for (const src of [req.query, req.body]) {
     if (!src || Buffer.isBuffer(src) || typeof src !== 'object') continue;
@@ -233,4 +237,4 @@ async function guardNarrowed(req) {
 
 const localPath = (value) => (typeof value === 'string' && /^\/(?![/\\])/.test(value) && !/[\\\r\n]/.test(value) ? value.slice(0, 2000) : '/');
 
-module.exports = { attach, where, idsOf, narrow, guardItem, guardNarrowed, itemProject, ITEMS, financeIdsOf, target, assert, canSee, localPath, moduleOfPath, requireModule };
+module.exports = { pathOf, attach, where, idsOf, narrow, guardItem, guardNarrowed, itemProject, ITEMS, financeIdsOf, target, assert, canSee, localPath, moduleOfPath, requireModule };
