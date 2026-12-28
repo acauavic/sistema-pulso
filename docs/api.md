@@ -13,8 +13,9 @@ irreversível ou que chega a gente de fora (publicar, enviar e-mail ou convite, 
 3. Conferir: `npm run studio -- GET /api/studio/eu`.
 
 Revogar e ver o que cada chave fez: mesma tela. Cada chamada fica 90 dias (inclusive as recusadas); as ações ficam na
-Auditoria com o nome da chave. Nenhuma chave troca a senha do dono nem cria ou revoga chaves. Chave com permissões
-escolhidas só alcança rotas que conferem permissão: avisos pessoais, assistente, anexos soltos e lixeira pedem chave de
+Auditoria com o nome da chave. Só na tela, nunca por chave: senha do dono, criar ou
+revogar chaves, criar ou mudar usuários e funções. Chave com permissões
+escolhidas só alcança rotas que conferem permissão: busca, avisos pessoais, assistente, anexos soltos e lixeira pedem chave de
 "tudo".
 
 ## Usar
@@ -32,6 +33,7 @@ npm run studio -- GET "/baixar.zip?..." --out arquivos.zip
   `src/routes/`. Os envios são formulário (`campo=valor`; repita o campo para lista). `_csrf` não é preciso.
 - **Resposta de um envio:** `{ ok, type, message, location }`. `message` é o aviso que a pessoa veria; erro de
   validação vem com `ok: false`. Confira sempre o `ok`, e leia `location` para achar o que foi criado.
+  Redirecionamento sem aviso (id que não existe, ação que não mudou nada) também vem `ok: true`: confirme lendo de novo.
 - **Projeto:** sem `--project`, vale "Todos os projetos" (ao criar, mande `project_id`). Não mexe no menu do dono.
 - **Envio em partes** (vídeos, material): os mesmos passos do navegador: a rota que abre o envio, `PUT …/parte/:n`
   com `--file` e a rota que conclui. Veja o JS correspondente em `src/public/`.

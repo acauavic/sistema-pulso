@@ -79,7 +79,10 @@ describe('API do painel com chave', () => {
     assert.equal((await call(['GET', '/usuarios'], scoped)).status, 403);
     assert.equal((await call(['POST', '/convidados', 'name=Nao', `project_id=${pid}`], scoped)).status, 403);
     assert.equal((await call(['POST', '/assistente/mensagem', 'texto=oi'], scoped)).status, 403);
-    assert.equal((await call(['GET', '/gestao/api'])).status, 403, 'chave não gerencia chaves');
+    assert.equal((await call(['GET', '/busca?q=carla'], scoped)).status, 403);
+    for (const argv of [['GET', '/gestao/api'], ['GET', '/eventos'], ['POST', '/usuarios', 'name=X'], ['POST', '/gestao/funcoes', 'name=X']]) {
+      assert.equal((await call(argv)).status, 403, argv.join(' '));
+    }
     assert.equal((await q("SELECT count(*)::int AS n FROM guests WHERE name = 'Nao'"))[0].n, 0);
 
     const [row] = await q("SELECT id, token_hash FROM api_keys WHERE name = 'convidados'");

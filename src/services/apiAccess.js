@@ -39,7 +39,7 @@ function adapt(req, res) {
   const render = res.render.bind(res);
   res.render = (view, options, callback) => {
     if (typeof options === 'function' || callback || /text\/html/.test(req.get('accept') || '')) return render(view, options, callback);
-    return res.json({ ok: res.statusCode < 400, view, ...(flash && { flash }), data: plain(options || {}) });
+    return res.json({ ok: res.statusCode < 400 && !options?.error, view, ...(flash && { flash }), data: plain(options || {}) });
   };
 
   res.redirect = (a, b) => {
@@ -72,13 +72,17 @@ async function authenticate(req, res) {
   // keyPerms: can() (permissions.js) só libera o que o dono tem E a chave tem
   req.user = { ...user, prefs: user.prefs || {}, ...(scopes && { keyPerms: new Set(scopes) }), ...(projectIds && { house: false }) };
   if (readOnly && !['GET', 'HEAD'].includes(req.method)) return refuse(403, 'Esta chave é só de leitura.');
-  // a chave não troca a senha do dono nem mexe em chaves
-  if (/^\/(perfil|gestao\/api)\b/i.test(req.path)) return refuse(403, 'Isso só é feito na tela, não por chave.');
+  // Só na tela, para qualquer chave: senha do dono, as próprias chaves e criar ou mudar acesso de gente (uma chave vazada
+  // não pode deixar um login que sobreviva à revogação). /eventos fica aberto e só confere sessão: não serve para chave.
+  const writes = !['GET', 'HEAD'].includes(req.method);
+  if (/^\/(perfil|gestao\/api|eventos)\b/i.test(req.path) || (writes && /^\/(usuarios|gestao\/funcoes)\b/i.test(req.path))) {
+    return refuse(403, 'Isso só é feito na tela, não por chave.');
+  }
   return false;
 }
 
 // Chave com permissões escolhidas: só chega em rota que confere permissão. Rota aberta a qualquer pessoa logada fica de fora.
-const OPEN_TO_SCOPED = /^\/(api\/studio\/|busca$)/;
+const OPEN_TO_SCOPED = /^\/api\/studio\//;
 function limitScoped(req, res, next) {
   if (!req.apiKey?.scopes || OPEN_TO_SCOPED.test(req.path)) return next();
   const method = req.method === 'HEAD' ? 'get' : req.method.toLowerCase();
