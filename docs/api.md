@@ -23,8 +23,9 @@ npm run studio -- routes convidados                         # que rotas existem
 npm run studio -- GET /convidados                           # dados que a tela usa (view + data)
 npm run studio -- GET /convidados/12 --html                 # a tela em HTML: formulários, campos e opções
 npm run studio -- POST /convidados name="Ana" email=ana@x.com --project pulso
-npm run studio -- POST /anexos --file ./foto.png            # rota de envio: o arquivo é o corpo
-npm run studio -- GET "/baixar.zip?..." --out arquivos.zip
+npm run studio -- POST /anexos --file ./nota.pdf            # rota de envio: o arquivo é o corpo
+npm run studio -- upload /episodios/12/arquivos/iniciar ./bruto.mp4 kind=bruto_video   # envio em partes
+npm run studio -- GET "/baixar.zip?itens=c12,c13" --out arquivos.zip
 ```
 
 Sem o script: qualquer cliente HTTP com `Authorization: Bearer hss_…`, corpo em
@@ -34,9 +35,11 @@ Sem o script: qualquer cliente HTTP com `Authorization: Bearer hss_…`, corpo e
 - **Descobrir os campos:** a referência, ou a tela com `--html` (leia o `<form action method>`). Repita o campo para
   mandar uma lista.
 - **Projeto:** ao criar algo em "todos os projetos", mande `project_id`. A escolha não mexe no menu do dono.
-- **Envio em partes** (vídeos, material): os mesmos passos do navegador: a rota que abre o envio, `PUT …/parte/:n`
-  com `--file` e a rota que conclui. O JS correspondente em `src/public/` mostra a ordem.
-- **Endereço assinado** (`location` de arquivo): baixe direto, sem a chave.
+- **Envio em partes** (vídeos, material, cortes): `studio upload <rota …/iniciar> <arquivo>` faz os três passos.
+- **Baixar arquivo:** `--out` segue o endereço assinado (sem a chave).
+
+> **Editar é mandar o formulário inteiro.** Vários envios de edição apagam o campo que não veio. Antes de editar, leia a
+> tela com `--html`, reenvie todos os campos com os valores atuais e troque só o que muda.
 
 ## Exemplos
 
@@ -68,7 +71,7 @@ leia de novo para confirmar. Onde a referência não lista campos, o formulário
 | 403 | sem permissão, chave só de leitura, ou ação que só existe na tela |
 | 404 | não existe, ou é de outro projeto |
 | 422 | a tela recusaria: `message` diz por quê |
-| 429 | 20 chaves erradas em 15 minutos pelo mesmo endereço |
+| 429 | chave errada depois de 20 erradas em 15 minutos no mesmo endereço (a certa continua entrando) |
 
 ## O que a chave pode
 
@@ -77,9 +80,14 @@ Sempre o que **o dono pode agora**, menos o que foi desmarcado na chave.
 - **Funções** (Gestão > Funções) ajustadas valem na hora para a chave, como valem para a pessoa.
 - **Funcionalidade ou permissão nova** passa a valer para toda chave sem mexer nela (a chave guarda o que foi
   desmarcado, não o que foi marcado). Só leitura continua só lendo; chave limitada a projetos não ganha projeto novo.
-- **Chave com alguma permissão desmarcada** fica fora das telas pessoais (início, avisos, assistente, lixeira,
+- **Chave com permissão desmarcada ou presa a projetos** fica fora das telas pessoais (início, avisos, assistente, lixeira,
   preferências), que não conferem permissão.
-- **Só na tela, para qualquer chave:** senha do dono, criar ou revogar chaves, criar ou mudar usuários e funções.
+- **Só na tela, para qualquer chave:** senha do dono, criar ou revogar chaves, criar ou mudar usuários, funções e quem
+  participa de cada projeto, ligar avisos num aparelho e criar ou revogar link pessoal de revisão.
+- **Presa a projetos:** item de outro projeto responde 404, no endereço ou no corpo (`services/scope.js`). Campo novo
+  que aponte para um item entra em `FIELDS`/`BULK` de lá.
+- **Links públicos** (convite, portal, aprovação, extrato, estúdio) funcionam sem login e continuam valendo depois da
+  revogação. Chave só de leitura, com permissão desmarcada ou presa a projetos não os recebe; a chave completa recebe.
 - Chave não sobrevive ao dono: usuário desativado ou com acesso vencido derruba as chaves dele.
 
 ## Rastro

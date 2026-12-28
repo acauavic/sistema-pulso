@@ -16,7 +16,7 @@ async function create(user, body, ownerProjectIds) {
   if (mode === 'escolher' && !chosen.length) return { error: 'Marque ao menos uma permissão.' };
   const days = Number(body.days);
   if (!EXPIRY_DAYS.includes(days)) return { error: 'Escolha a validade.' };
-  const projects = [].concat(body.project_id || []).map(Number).filter((id) => ownerProjectIds.includes(id));
+  const projects = [...new Set([].concat(body.project_id || []).map(Number))].filter((id) => ownerProjectIds.includes(id));
   if (ownerProjectIds.length && !projects.length) return { error: 'Marque ao menos um projeto.' };
   // guarda o que ficou de fora, não o que entrou: funcionalidade nova passa a valer para toda chave sem mexer nela
   const off = mode === 'escolher' ? Object.keys(P.PERMISSIONS).filter((p) => p !== 'api.manage' && !chosen.includes(p)) : [];

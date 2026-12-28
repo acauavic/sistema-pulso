@@ -155,6 +155,62 @@ async function itemProject(req) {
   req.itemProject = out;
   return out;
 }
+// ---------------------------------------------------------------- guarda do item citado no envio
+// O mesmo do endereço, para o id que vem no corpo ou na consulta (e para as rotas que o ITEMS não descreve).
+const PROJECT_OF = {
+  guest: 'SELECT project_id FROM guests WHERE id = ANY($1::int[])',
+  sponsor: 'SELECT project_id FROM sponsors WHERE id = ANY($1::int[])',
+  episode: 'SELECT project_id FROM episodes WHERE id = ANY($1::int[])',
+  clip: 'SELECT project_id FROM episode_clips WHERE id = ANY($1::int[])',
+  content_request: 'SELECT project_id FROM content_requests WHERE id = ANY($1::int[])',
+  task: 'SELECT project_id FROM tasks WHERE id = ANY($1::int[])',
+  pauta: 'SELECT project_id FROM pautas WHERE id = ANY($1::int[])',
+  session: 'SELECT project_id FROM recording_sessions WHERE id = ANY($1::int[])',
+  cover: `SELECT coalesce((SELECT project_id FROM episodes WHERE id = c.episode_id), (SELECT project_id FROM episode_clips WHERE id = c.clip_id),
+    (SELECT project_id FROM content_requests WHERE id = c.request_id)) AS project_id FROM episode_covers c WHERE c.id = ANY($1::int[])`,
+};
+const FIELDS = { // nome do campo que aponta para um item
+  guest_id: 'guest', convidado: 'guest', sponsor_id: 'sponsor', patrocinador: 'sponsor', episode_id: 'episode', episodio: 'episode', start_episode_id: 'episode',
+  clip_id: 'clip', corte: 'clip', pedido: 'content_request', cover_id: 'cover', cover_ids: 'cover', pauta_id: 'pauta',
+};
+const BULK = [[/^\/conteudo\/(?:em-massa\/(?:cortes|publicar)|capas-em-lote|semana)(?:\/|$)/, 'clip'], [/^\/conteudo\/em-massa\/posts$/, 'cover'], [/^\/conteudo\/em-massa\/pedidos$/, 'content_request']];
+const idList = (v) => [].concat(v ?? []).flatMap((x) => String(x).split(',')).map((x) => x.trim()).filter((x) => /^\d{1,9}$/.test(x)).map(Number);
+
+async function refs(req) {
+  const want = {};
+  const add = (type, v) => { if (PROJECT_OF[type]) for (const id of idList(v)) (want[type] ||= new Set()).add(id); };
+  const path = String(req.path || '');
+  const bulk = BULK.find(([re]) => re.test(path))?.[1];
+  for (const src of [req.query, req.body]) {
+    if (!src || Buffer.isBuffer(src) || typeof src !== 'object') continue;
+    for (const [field, type] of Object.entries(FIELDS)) add(type, src[field]);
+    if (bulk) add(bulk, src.ids);
+  }
+  if (req.method === 'POST' && ['/comentarios', '/responsavel'].includes(path)) add(String(req.body?.tipo), req.body?.id);
+  const dup = /^\/duplicatas\/(convidados|patrocinadores)\/(\d+)\/(\d+)/.exec(path);
+  if (dup) add(dup[1] === 'convidados' ? 'guest' : 'sponsor', [dup[2], dup[3]]);
+  // comentário, reação, abordagem e anexo: o projeto é o do item a que pertencem
+  const owner = async (sql, id) => { for (const i of idList(id)) { const { rows: [r] } = await db.query(sql, [i]); if (r) add(r.type, r.id); } };
+  const COMMENT = 'SELECT entity_type AS type, entity_id AS id FROM comments WHERE id = $1';
+  let m;
+  if ((m = /^\/comentarios\/(\d+)\//.exec(path))) await owner(COMMENT, m[1]);
+  if (path === '/reacoes' && req.body?.kind === 'comment') await owner(COMMENT, req.body.id);
+  if ((m = /^\/abordagens\/(\d+)\//.exec(path))) await owner('SELECT subject_type AS type, subject_id AS id FROM outreach_attempts WHERE id = $1', m[1]);
+  if ((m = /^\/anexos\/(\d+)(?:\/|$)/.exec(path))) {
+    await owner(`SELECT coalesce(c.entity_type, a.entity_type) AS type, coalesce(c.entity_id, a.entity_id) AS id FROM attachments a
+      LEFT JOIN comments c ON a.entity_type = 'comment' AND c.id = a.entity_id WHERE a.id = $1`, m[1]);
+  }
+  return want;
+}
+
+async function outsideRefs(req) {
+  for (const [type, set] of Object.entries(await refs(req))) {
+    const { rows } = await db.query(PROJECT_OF[type], [[...set]]);
+    if (rows.some((r) => r.project_id != null && !req.scope.ids.includes(Number(r.project_id)))) return true;
+  }
+  return false;
+}
+
 const outside = (req, it) => Boolean(it && it.found && it.projectId != null && !req.scope.ids.includes(Number(it.projectId)));
 const notHere = () => Object.assign(new Error('Item de projeto fora do recorte da pessoa'), { status: 404 });
 
@@ -162,13 +218,13 @@ const notHere = () => Object.assign(new Error('Item de projeto fora do recorte d
 async function guardItem(req, res, next) {
   try {
     if (!req.scope) return next();
-    return next(outside(req, await itemProject(req)) ? notHere() : undefined);
+    return next(outside(req, await itemProject(req)) || await outsideRefs(req) ? notHere() : undefined);
   } catch (err) { return next(err); }
 }
 // Depois do `requirePerm`: o item precisa ser de um projeto em que a função dela dá a permissão da rota.
 async function guardNarrowed(req) {
   if (!req.scope) return true;
-  return !outside(req, await itemProject(req));
+  return !outside(req, await itemProject(req)) && !(await outsideRefs(req));
 }
 
 const localPath = (value) => (typeof value === 'string' && /^\/(?![/\\])/.test(value) && !/[\\\r\n]/.test(value) ? value.slice(0, 2000) : '/');

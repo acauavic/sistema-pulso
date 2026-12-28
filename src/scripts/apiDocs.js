@@ -34,7 +34,7 @@ function about(route, sources) {
 // Formulários das telas: [{ action, names }]. Serve para nomear os campos quando a rota entrega o envio inteiro a um serviço.
 const forms = (views) => views.flatMap((v) => [...v.matchAll(/<form\b([\s\S]*?)<\/form>/g)].filter(([, f]) => /\bmethod="post"/i.test(f)).map(([, f]) => ({
   action: (/\baction="((?:<%[\s\S]*?%>|[^"])+)"/.exec(f)?.[1] || '').replace(/<%[\s\S]*?%>/g, '*').split(/[?#]/)[0],
-  names: [...f.matchAll(/\bname="([\w-]+)(?:\[\])?"/g)].map((m) => m[1]),
+  names: [...f.matchAll(/\bname="([\w-]+(?:<%[\s\S]*?%>)?)(?:\[\])?"/g)].map((m) => m[1].replace(/<%[\s\S]*?%>/, '<id>')),
 }))).filter((f) => f.action);
 function formFields(r, all) {
   if (r.method !== 'POST') return [];
@@ -56,7 +56,7 @@ function render(app) {
   const groups = {};
   for (const r of catalog(app).filter((x) => x.kind !== 'publica')) (groups[r.path.split('/')[1] || 'inicio'] ||= []).push(r);
   const code = (list) => list.map((f) => `\`${f}\``).join(', ');
-  const who = (r) => (r.perm ? `\`${r.perm}\` (${PERM_LABELS[r.perm] || r.perm})` : r.kind === 'codigo' ? 'conferida dentro da rota' : 'pessoal: só chave sem permissão desmarcada');
+  const who = (r) => (r.perm ? `\`${r.perm}\` (${PERM_LABELS[r.perm] || r.perm})` : r.kind !== 'pessoal' ? 'conferida dentro da rota' : 'pessoal: só chave sem permissão desmarcada');
   const lines = ['# Referência da API', '', 'Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autenticar, responder e criar rota nova: [api.md](api.md).', ''];
   for (const name of Object.keys(groups).sort()) {
     lines.push(`## ${name}`, '');

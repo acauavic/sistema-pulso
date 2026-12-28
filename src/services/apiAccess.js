@@ -33,6 +33,10 @@ function plain(value, seen = new Set()) {
 
 // Troca render e redirect desta resposta. Com "Accept: text/html" a tela vem em HTML (para ler formulários e campos).
 function adapt(req, res) {
+  if (limited(req.apiKey)) { // JSON e HTML passam por aqui
+    const send = res.send.bind(res);
+    res.send = (body) => send(typeof body === 'string' ? scrub(body) : body);
+  }
   let flash = null;
   req.flash = async (type, message) => { flash = { type, message }; };
 
@@ -49,12 +53,16 @@ function adapt(req, res) {
   };
 }
 
+// Links públicos (convite, portal, aprovação…) valem sem login: chave limitada não os recebe, nem o token solto.
+const PUBLIC_LINK = /(["'>\s=]|https?:\/\/[^/"'\s]+)\/(convite|convidado|patrocinador|aprovar|acesso(?:\/roteiros)?|extrato|estudio|plateia\/com\/[\w-]+|natal\/doacao)\/[\w-]{16,}/g;
+const scrub = (text) => text.replace(PUBLIC_LINK, '$1/$2/(oculto)').replace(/"(\w*token|short_url)":"[^"]*"/gi, '"$1":"(oculto)"');
+const limited = (k) => Boolean(k.readOnly || k.denied || k.projectIds);
+
 // Devolve true se já respondeu (chave recusada). Toda chamada de uma chave conhecida fica registrada, até as recusadas.
 async function authenticate(req, res) {
   const key = keyOf(req);
   const started = Date.now();
   const refuse = (status, error) => { res.status(status).json({ ok: false, error }); return true; };
-  if (await failures.blocked(req.ip)) return refuse(429, 'Muitas chaves recusadas. Espere alguns minutos.');
   const { rows: [u] } = await db.query(
     `SELECT k.id AS key_id, k.name AS key_name, k.denied, k.project_ids, k.read_only,
             (k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now()) AND u.active
@@ -65,7 +73,11 @@ async function authenticate(req, res) {
     res.on('finish', () => db.query('INSERT INTO api_key_hits (key_id, method, path, status, ms, ip) VALUES ($1, $2, $3, $4, $5, $6)',
       [u.key_id, req.method, req.path.slice(0, 300), res.statusCode, Date.now() - started, req.ip]).catch((err) => console.error('api hit:', err.message)));
   }
-  if (!u || !u.valid) { await failures.hit(req.ip); return refuse(401, 'Chave de API inválida, revogada ou vencida.'); }
+  if (!u || !u.valid) { // só chave errada é freada: a certa, do mesmo endereço, continua entrando
+    if (await failures.blocked(req.ip)) return refuse(429, 'Muitas chaves recusadas. Espere alguns minutos.');
+    await failures.hit(req.ip);
+    return refuse(401, 'Chave de API inválida, revogada ou vencida.');
+  }
   await db.query('UPDATE api_keys SET last_used_at = now(), last_ip = $2 WHERE id = $1', [u.key_id, req.ip]);
   const { key_id: id, key_name: name, denied, project_ids: projectIds, read_only: readOnly, valid, ...user } = u;
   req.apiKey = { id, name, denied, projectIds, readOnly };
@@ -75,7 +87,8 @@ async function authenticate(req, res) {
   // Só na tela, para qualquer chave: senha do dono, as próprias chaves e criar ou mudar acesso de gente (uma chave vazada
   // não pode deixar um login que sobreviva à revogação). /eventos fica aberto e só confere sessão: não serve para chave.
   const writes = !['GET', 'HEAD'].includes(req.method);
-  if (/^\/(perfil|gestao\/api|eventos)\b/i.test(req.path) || (writes && /^\/(usuarios|gestao\/funcoes)\b/i.test(req.path))) {
+  // inclui o que deixaria acesso vivo depois da revogação (aparelho que recebe os avisos, link pessoal de revisão)
+  if (/^\/(perfil|gestao\/api|eventos)\b/i.test(req.path) || (writes && /^\/(usuarios|gestao\/(funcoes|projetos)|notificacoes\/push|roteiros\/links)\b/i.test(req.path))) {
     return refuse(403, 'Isso só é feito na tela, não por chave.');
   }
   return false;
@@ -85,9 +98,9 @@ async function authenticate(req, res) {
 // e para docs/api-referencia.md. Rota nova com requirePerm (ou num destes grupos) já vale para toda chave. O teste
 // test/api-rotas.test.js recusa rota que não se encaixa em nenhum caso.
 // Conferem a permissão dentro do código (can(req.user, …)), sem requirePerm na rota:
-const CHECKS_INSIDE = /^\/(api\/studio|roteiros|duplicatas|abordagens|anexos|busca|ia\/texto)(\/|$)/;
+const CHECKS_INSIDE = /^\/(api\/studio|roteiros|duplicatas|abordagens|anexos|busca|responsavel|ia\/texto)(\/|$)/;
 // Pessoais de quem está na tela (avisos, assistente, lixeira, preferências): só chave sem permissão desmarcada.
-const PERSONAL = /^\/($|perfil|notificacoes|assistente|eventos|filtros|novidades|lixeira|projeto|responsavel|metricas|previa-link|gestao$)/;
+const PERSONAL = /^\/($|perfil|notificacoes|assistente|eventos|filtros|novidades|lixeira|projeto|metricas|previa-link|gestao$)/;
 // Sem login (páginas de fora, webhooks, entrada): não fazem parte da API do painel.
 const PUBLIC = /^\/(favicon\.ico|sw\.js|manifest\.webmanifest|apple-touch-icon\.png|healthz|webhooks|convite|plateia(?!\/painel)|patrocinador\/|agenda\/foto|convidado\/|pos-gravacao|extrato|aprovar|acesso|estudio\/|natal|api\/site|login|logout|esqueci-senha|senha)/;
 
@@ -113,9 +126,10 @@ function catalog(app) {
   return [...list.values()];
 }
 
-// Chave com alguma permissão desmarcada: fica fora das telas pessoais, que não conferem permissão.
+// Chave com permissão desmarcada ou presa a projetos: fica fora das telas pessoais, que não conferem permissão nem projeto.
 function limitScoped(req, res, next) {
-  if (!req.apiKey?.denied) return next();
+  if (!req.apiKey?.denied && !req.apiKey?.projectIds) return next();
+  if (req.method === 'POST' && /^\/anexos\/\d+\/excluir$/.test(req.path)) return res.status(403).json({ ok: false, error: 'Esta chave não apaga anexos.' });
   const method = req.method === 'HEAD' ? 'get' : req.method.toLowerCase();
   const find = (stack, path, prefix) => {
     for (const layer of stack) {

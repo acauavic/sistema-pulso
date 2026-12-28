@@ -296,7 +296,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### POST /conteudo/capas-em-lote
 
 - Permissão: `episodes.read` (Ver vídeos e episódios), e a rota confere mais por dentro
-- Campos do envio: `episodio`, `ids` (e outros que a tela mandar: confira com --html)
+- Campos do envio: `episodio`, `ids`, `capa_<id>`, `antes_<id>`, `texto_<id>` (e outros que a tela mandar: confira com --html)
 
 ### POST /conteudo/capas-em-lote/sugerir
 
@@ -325,7 +325,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 - Permissão: `episodes.read` (Ver vídeos e episódios), e a rota confere mais por dentro
 - 2) Confirmado: uma publicação agendada por corte (a produtora manda para a revisão da gestão).
-- Campos do envio: `confirmar`, `teste_modo`, `episodio`, `platforms`, `auto_on`, `auto_palavra`, `auto_mensagem`, `auto_resposta`, `auto_dias`, `ids` (e outros que a tela mandar: confira com --html)
+- Campos do envio: `confirmar`, `teste_modo`, `episodio`, `platforms`, `auto_on`, `auto_palavra`, `auto_mensagem`, `auto_resposta`, `auto_dias`, `ids`, `at_<id>`, `teste_<id>` (e outros que a tela mandar: confira com --html)
 
 ### POST /conteudo/em-massa/publicar/previa
 
@@ -864,15 +864,15 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 ### POST /episodios/:id/arquivos/:fid/cancelar
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 
 ### POST /episodios/:id/arquivos/:fid/concluir
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 
 ### POST /episodios/:id/arquivos/:fid/excluir
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 
 ### POST /episodios/:id/arquivos/:fid/organizar
 
@@ -882,17 +882,17 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 ### PUT /episodios/:id/arquivos/:fid/parte/:n
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Campos do envio: `length` (e outros que a tela mandar: confira com --html)
 
 ### POST /episodios/:id/arquivos/:fid/parte/:n/ok
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Campos do envio: ver o formulário na tela (--html) ou o arquivo em src/routes
 
 ### GET /episodios/:id/arquivos/:fid/partes
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 
 ### GET /episodios/:id/arquivos/:fid/previa
 
@@ -902,14 +902,14 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 ### POST /episodios/:id/arquivos/:fid/previa
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Miniatura feita pelo navegador logo depois do envio (sai do arquivo que a pessoa já tem: nada é baixado do Backblaze).
 - Parâmetros na URL: `t`
 - Campos do envio: ver o formulário na tela (--html) ou o arquivo em src/routes
 
 ### GET /episodios/:id/arquivos/:fid/urls
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Envio direto ao Backblaze: o navegador pede o link assinado de cada parte e confirma a parte depois de enviá-la.
 - Parâmetros na URL: `partes`
 
@@ -925,12 +925,12 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 ### GET /episodios/:id/arquivos/existentes
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - O que já existe no material bruto (para a janela de envio reconhecer arquivos repetidos e envios que pararam no meio).
 
 ### POST /episodios/:id/arquivos/iniciar
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Campos do envio: `kind`, `nome`, `tamanho`, `substituir`, `rotulo`, `tipo`
 
 ### POST /episodios/:id/capas/:cid
@@ -1138,7 +1138,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 - Permissão: `production.manage` (Tocar a produção (gravado, liberar, tarefas))
 - observações para o editor e links de publicação Patrocínio do episódio, direto da Visão geral: cada patrocinador com papel (inserção, exclusivo) ou fora.
-- Campos do envio: ver o formulário na tela (--html) ou o arquivo em src/routes
+- Campos do envio: `role_<id>` (e outros que a tela mandar: confira com --html)
 
 ### POST /episodios/:id/publicacoes/:pid/atualizar
 
@@ -1255,13 +1255,13 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### POST /financeiro/banco/compras
 
 - Permissão: `finance.write` (Lançar, pagar, acertar e fechar o mês)
-- Campos do envio: `bought_on`, `hours`, `amount`, `note` (e outros que a tela mandar: confira com --html)
+- Campos do envio: `bought_on`, `hours`, `amount`, `note`, `cota_<id>` (e outros que a tela mandar: confira com --html)
 
 ### POST /financeiro/banco/cotas
 
 - Permissão: `finance.write` (Lançar, pagar, acertar e fechar o mês)
 - Ajustar cotas: orçamento e aviso por projeto numa compra de horas. Não mexe em dinheiro (a divisão da despesa segue o uso).
-- Campos do envio: `pack_id`
+- Campos do envio: `pack_id`, `cota_<id>`
 
 ### POST /financeiro/banco/ligar
 
@@ -1552,7 +1552,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### POST /gestao/metas/:userId
 
 - Permissão: `goals.manage` (Definir metas da equipe)
-- Campos do envio: ver o formulário na tela (--html) ou o arquivo em src/routes
+- Campos do envio: `metric_<id>`, `param_<id>`, `period_<id>`, `target_<id>`, `display_<id>` (e outros que a tela mandar: confira com --html)
 
 ### GET /gestao/notificacoes
 
@@ -1652,7 +1652,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### POST /gestao/whatsapp
 
 - Permissão: `contacts.manage` (WhatsApp dos convites)
-- Campos do envio: `grupo`, `numero` (e outros que a tela mandar: confira com --html)
+- Campos do envio: `grupo`, `numero`, `msg_<id>` (e outros que a tela mandar: confira com --html)
 
 ## ia
 
@@ -1693,7 +1693,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### POST /integracoes/google/tipos
 
 - Permissão: `integrations.manage` (Integrações)
-- Campos do envio: `invite` (e outros que a tela mandar: confira com --html)
+- Campos do envio: `invite`, `on_<id>`, `min_<id>` (e outros que a tela mandar: confira com --html)
 
 ### POST /integracoes/infinitepay
 
@@ -1741,6 +1741,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 - Permissão: `integrations.manage` (Integrações)
 - Cada rede por um provedor: o padrão é o provedor em uso; aqui a gestão manda redes específicas por outro (ex.: X pela Zernio).
+- Campos do envio: `rota_<id>`
 
 ### POST /integracoes/redes/testar
 
@@ -2079,7 +2080,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 - Permissão: `sponsors.write` (Cadastrar, mover e cuidar dos patrocinadores)
 - episódios contemplados
-- Campos do envio: ver o formulário na tela (--html) ou o arquivo em src/routes
+- Campos do envio: `booking_<id>`, `role_<id>` (e outros que a tela mandar: confira com --html)
 
 ### POST /patrocinadores/:id/etapa
 
@@ -2105,29 +2106,29 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 ### POST /patrocinadores/:id/material/:fid/cancelar
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 
 ### POST /patrocinadores/:id/material/:fid/concluir
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 
 ### PUT /patrocinadores/:id/material/:fid/parte/:n
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Campos do envio: `length` (e outros que a tela mandar: confira com --html)
 
 ### POST /patrocinadores/:id/material/:fid/parte/:n/ok
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Campos do envio: ver o formulário na tela (--html) ou o arquivo em src/routes
 
 ### GET /patrocinadores/:id/material/:fid/partes
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 
 ### GET /patrocinadores/:id/material/:fid/urls
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Envio direto ao Backblaze: o navegador pede o link assinado de cada parte e confirma a parte depois de enviá-la.
 - Parâmetros na URL: `partes`
 
@@ -2138,12 +2139,12 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 ### GET /patrocinadores/:id/material/existentes
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - O que já está nas pastas (para a janela de envio reconhecer repetidos e envios que pararam no meio).
 
 ### POST /patrocinadores/:id/material/iniciar
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - Campos do envio: `kind`, `tamanho`, `substituir`, `nome`, `tipo`
 
 ### POST /patrocinadores/:id/material/trazer
@@ -2368,7 +2369,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 ### POST /responsavel
 
-- Permissão: pessoal: só chave sem permissão desmarcada
+- Permissão: conferida dentro da rota
 - responsável (bolinha)
 - Campos do envio: `tipo`, `id`, `user_id`
 
@@ -2502,6 +2503,7 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 ### POST /sessoes/:id/arquivos
 
 - Permissão: `production.manage` (Tocar a produção (gravado, liberar, tarefas))
+- Campos do envio: `arquivo_<id>`
 
 ### POST /sessoes/:id/cancelar
 
