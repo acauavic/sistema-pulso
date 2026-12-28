@@ -83,7 +83,7 @@ router.get(both('/imagem'), requirePerm('episodes.read'), wrap(async (req, res) 
 }));
 
 router.post('/episodios/:id/capas/gerar', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canGenerate(req.user.role)) return deny(res);
+  if (!canGenerate(req.user)) return deny(res);
   if (!isIntId(req.params.id)) return notFound(res);
   const kinds = [].concat(req.body.kinds || ['youtube_thumb', 'post_quote', 'post_split', 'carousel']).filter((k) => KINDS[k]);
   if (req.body.pecas === '1') { // capas pelo guia: a ficha, 3 thumbnails (uma por ângulo) e a capa do Spotify
@@ -109,7 +109,7 @@ router.post('/episodios/:id/capas/gerar', requirePerm('episodes.read'), wrap(asy
 }));
 
 router.get(both('/editar'), requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canDesign(req.user.role)) return deny(res);
+  if (!canDesign(req.user)) return deny(res);
   const c = await findCover(req);
   if (!c) return notFound(res);
   if (c.kind === 'entrega') return res.redirect(`/conteudo/pedidos/${c.request_id}`); // imagem pronta do editor: não passa pelo editor de capa
@@ -136,7 +136,7 @@ router.get(both('/editar'), requirePerm('episodes.read'), wrap(async (req, res) 
 
 // Imagem própria como fundo (no lugar de um quadro do vídeo). Vira um "quadro" do episódio (ou do corte), marcado como enviado.
 router.post(['/episodios/:id/capas/imagem', '/capas/imagem'], requirePerm('episodes.read'), express.raw({ type: () => true, limit: MAX_IMAGE }), wrap(async (req, res) => {
-  if (!canDesign(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
+  if (!canDesign(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
   const clipId = isIntId(req.query.corte) ? Number(req.query.corte) : null;
   const episodeId = req.params.id ?? (isIntId(req.query.episodio) ? req.query.episodio : null);
   if (clipId) {
@@ -157,7 +157,7 @@ router.post(['/episodios/:id/capas/imagem', '/capas/imagem'], requirePerm('episo
 
 // Capa pronta, feita fora do sistema, no episódio (abas YouTube e Spotify). Nasce como as outras: aprovar é o passo de sempre.
 router.post('/episodios/:id/capas/enviar', requirePerm('episodes.read'), express.raw({ type: () => true, limit: MAX_IMAGE }), wrap(async (req, res) => {
-  if (!canDesign(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
+  if (!canDesign(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
   if (!isIntId(req.params.id)) return res.status(404).json({ ok: false });
   const kind = EP_PIECES.includes(req.query.tipo) ? req.query.tipo : 'youtube_thumb';
   const { rows: [ep] } = await db.query('SELECT 1 FROM episodes WHERE id = $1', [req.params.id]);
@@ -174,7 +174,7 @@ router.post('/episodios/:id/capas/enviar', requirePerm('episodes.read'), express
 // Fotografia do episódio (material bruto) como fundo: vira um "quadro" da capa (em pé, rostos conferidos pela IA).
 // A mesma foto usada de novo é reaproveitada, sem baixar e analisar outra vez.
 router.post(both('/foto'), requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canDesign(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
+  if (!canDesign(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
   const c = await findCover(req);
   if (!c) return res.status(404).json({ ok: false, error: 'Capa não encontrada.' });
   const episodeId = await episodeOfCover(c);
@@ -202,7 +202,7 @@ router.post(both('/foto'), requirePerm('episodes.read'), wrap(async (req, res) =
 // Os rostos de uma imagem que entrou no editor sem esperar a IA (fotografia ou imagem enviada). A foto já está na tela; quando a
 // leitura chega, o editor acerta as zonas de rosto. { ok: false } = a IA não leu agora (a foto segue "não conferida").
 router.post(['/episodios/:id/quadros/:fid/rostos', '/quadros/:fid/rostos'], requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canDesign(req.user.role) && !canGenerate(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
+  if (!canDesign(req.user) && !canGenerate(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
   if (!isIntId(req.params.fid) || (req.params.id !== undefined && !isIntId(req.params.id))) return res.status(404).json({ ok: false });
   const { rows: [f] } = req.params.id === undefined
     ? await db.query('SELECT id FROM episode_frames WHERE id = $1', [req.params.fid])
@@ -214,7 +214,7 @@ router.post(['/episodios/:id/quadros/:fid/rostos', '/quadros/:fid/rostos'], requ
 }));
 
 router.post(both(), requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canDesign(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
+  if (!canDesign(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não edita capas.' });
   const c = await findCover(req);
   if (!c) return res.status(404).json({ ok: false });
   const frames = await store.loadFrames(c.episode_id, { clipId: c.clip_id ?? null, custom: true });
@@ -279,7 +279,7 @@ router.post(both('/principal'), requirePerm('episodes.read'), wrap(async (req, r
 // ---------------------------------------------------------------- peças do guia: ficha e a janela "Ajustar capa"
 // Nome, credencial e eixo (a base da ficha). As peças que usam esses campos são refeitas; a aprovada fica "desatualizada".
 router.post('/episodios/:id/ficha-das-capas', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canGenerate(req.user.role) && !canDesign(req.user.role)) return deny(res);
+  if (!canGenerate(req.user) && !canDesign(req.user)) return deny(res);
   if (!isIntId(req.params.id)) return notFound(res);
   const tag = sheets.clean(req.body.tag);
   const bad = M.fieldError('tag', tag) || M.fieldError('guest', sheets.clean(req.body.guest));
@@ -304,7 +304,7 @@ const adjustTarget = (req) => (req.params.angle ? angleCover(req) : findCover(re
 
 // O que a janela precisa: os campos da ficha desta peça, os quadros e as fotografias que podem virar foto.
 router.get(ADJUST, requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canDesign(req.user.role) && !canGenerate(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não ajusta capas.' });
+  if (!canDesign(req.user) && !canGenerate(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não ajusta capas.' });
   const c = await adjustTarget(req);
   if (!c || !c.model) return res.status(404).json({ ok: false, error: 'Capa não encontrada.' });
   if (c.clip_id) { // capa de corte: os campos vêm da própria capa; os quadros são os do corte
@@ -335,7 +335,7 @@ router.get(ADJUST, requirePerm('episodes.read'), wrap(async (req, res) => {
 }));
 
 router.post(ADJUST, requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canDesign(req.user.role) && !canGenerate(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não ajusta capas.' });
+  if (!canDesign(req.user) && !canGenerate(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não ajusta capas.' });
   const c = await adjustTarget(req);
   if (!c || !c.model) return res.status(404).json({ ok: false, error: 'Capa não encontrada.' });
   const b = req.body || {};
@@ -357,7 +357,7 @@ router.post(ADJUST, requirePerm('episodes.read'), wrap(async (req, res) => {
 
 // A ficha mudou depois da aprovação: refaz esta capa com os textos de agora.
 router.post(both('/atualizar'), requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canDesign(req.user.role) && !canGenerate(req.user.role)) return deny(res);
+  if (!canDesign(req.user) && !canGenerate(req.user)) return deny(res);
   const c = await findCover(req);
   if (!c || !c.model || c.clip_id) return notFound(res);
   const r = await pieces.refresh(c.episode_id, { only: c.id, userId: req.user.id });
@@ -368,7 +368,7 @@ router.post(both('/atualizar'), requirePerm('episodes.read'), wrap(async (req, r
 // ---------------------------------------------------------------- vídeos do convidado (story de lançamento e teaser)
 const videos = require('../services/guestVideos');
 router.post('/episodios/:id/videos/:kind/gerar', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canGenerate(req.user.role) && !canDesign(req.user.role)) return deny(res);
+  if (!canGenerate(req.user) && !canDesign(req.user)) return deny(res);
   if (!isIntId(req.params.id) || !videos.KINDS[req.params.kind]) return notFound(res);
   const out = await videos.request(req.params.id, req.params.kind, req.user.id);
   if (out.error) await req.flash('error', out.error);
@@ -406,7 +406,7 @@ router.get('/episodios/:id/capas/teste.zip', requirePerm('episodes.read'), wrap(
 }));
 
 router.post(both('/excluir'), requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canDesign(req.user.role)) return deny(res);
+  if (!canDesign(req.user)) return deny(res);
   const c = await findCover(req);
   if (!c) return notFound(res);
   const t = await require('../services/trash').remove('cover', c.id, { user: req.user });

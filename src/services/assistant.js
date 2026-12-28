@@ -67,7 +67,7 @@ const TOOLS = [
           [numero ? Number(numero) : null, texto ? like(texto) : null]);
         if (!ep) return { erro: 'Episódio não encontrado.' };
         const [moves, tasks, clips, material, review] = await Promise.all([
-          prod.availableMoves(ep, user.role),
+          prod.availableMoves(ep, user),
           db.query("SELECT title, status, due_on, due_time FROM tasks WHERE episode_id = $1 AND status <> 'feito' ORDER BY due_on NULLS LAST, due_time NULLS LAST", [ep.id]),
           db.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE status = 'pronto')::int AS prontos FROM episode_clips WHERE episode_id = $1", [ep.id]),
           db.query("SELECT kind, count(*)::int AS n FROM episode_files WHERE episode_id = $1 AND status = 'pronto' GROUP BY kind", [ep.id]),
@@ -314,7 +314,7 @@ function systemPrompt(user, page) {
     'O QUE VOCÊ FAZ (só quando a pessoa pedir claramente): criar_tarefa, atualizar_tarefa, comentar, registrar_abordagem, definir_responsavel, criar_convidado, mudar_etapa_convidado, avancar_episodio, plateia_adicionar, plateia_situacao e plateia_selecionar. Tudo sai em nome da pessoa e fica registrado como feito pelo assistente.',
     'Como agir: (1) ache o item pela ferramenta de consulta ou pelo próprio nome; se a ferramenta devolver "opcoes" (mais de um item), pergunte qual. (2) Faltou dado obrigatório (nome, Instagram e perfil de convidado; valor ou isenção para selecionar na plateia; destino da etapa), pergunte antes de chamar. (3) Se a ferramenta devolver precisa_confirmar, mostre o resumo à pessoa, pergunte "confirma?" e só chame de novo com confirmado=true depois do sim dela; nunca confirme por conta própria. (4) Se devolver erro, explique com as palavras da ferramenta e diga o próximo passo; não diga que fez. (5) Depois de agir, confirme em uma frase o que mudou e dê o link.',
     'Você NÃO: publica posts, lança ou paga contas, apaga nada, muda etapa de patrocinador, envia arquivos nem mexe em configurações. Para isso, explique onde a pessoa faz no painel (como_fazer), pelo perfil dela.',
-    guide.promptSection(user.role),
+    guide.promptSection(user),
     'Calendário: para "o que tenho hoje, esta semana ou neste mês", use calendario e cite /calendario. "Só os meus" inclui o que é do perfil da pessoa (gestão e superadmin: gravações, contas a pagar e a receber; produtora: lembretes da gravação e cobranças da plateia).',
     'Números: para "quantos", "quanto está parado", "como está o funil", use numeros (e lista_convidados para dizer quem são). Cite o número exato, com o link. Se o assunto aparecer em sem_acesso_para_o_seu_perfil, diga que o perfil não vê isso e quem vê.',
     'Follow-up e cadência: "quem eu preciso abordar", "o que está atrasado na cadência" = follow_ups. Depois que a pessoa disser que abordou alguém, use registrar_abordagem.',

@@ -136,7 +136,7 @@ const PROVIDERS = [
   { key: 'comments', label: 'Comentários', tables: ['comments'], perm: null, async search(q, user) {
     const rows = await find('comments c LEFT JOIN users u ON u.id = c.author_id', ['c.body'], q, 'c.id, c.entity_type, c.entity_id, c.body, u.name AS author', 'c.created_at DESC', 12);
     const { ENTITIES, canSee } = require('./comments');
-    return rows.filter((r) => canSee(user.role, r.entity_type)).slice(0, 5).map((r) => ({ title: r.body.length > 80 ? `${r.body.slice(0, 77)}…` : r.body, sub: `${r.author || '—'} · ${ENTITIES[r.entity_type].label}`, url: ENTITIES[r.entity_type].url(r.entity_id) }));
+    return rows.filter((r) => canSee(user, r.entity_type)).slice(0, 5).map((r) => ({ title: r.body.length > 80 ? `${r.body.slice(0, 77)}…` : r.body, sub: `${r.author || '—'} · ${ENTITIES[r.entity_type].label}`, url: ENTITIES[r.entity_type].url(r.entity_id) }));
   } },
   { key: 'finance', label: 'Financeiro', tables: ['fin_entries'], perm: 'finance.read', async search(q, user, pids) {
     const own = pids ? ` AND ${require('./finOwner').where('e', `'{${(pids || []).map(Number).filter(Number.isInteger).join(',')}}'::int[]`)}` : '';

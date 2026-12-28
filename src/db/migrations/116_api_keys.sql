@@ -5,7 +5,7 @@ CREATE TABLE api_keys (
   name         text NOT NULL,
   prefix       text NOT NULL DEFAULT '',      -- começo da chave, para reconhecer qual é
   token_hash   text NOT NULL UNIQUE,
-  scopes       text[],                        -- permissões liberadas; NULL = todas as do dono
+  denied       text[],                        -- permissões desmarcadas; NULL = nada bloqueado. Permissão nova não está aqui: entra sozinha
   project_ids  integer[],                     -- projetos liberados; NULL = todos os do dono
   read_only    boolean NOT NULL DEFAULT false,
   created_at   timestamptz NOT NULL DEFAULT now(),

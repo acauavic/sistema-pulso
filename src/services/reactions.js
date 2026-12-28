@@ -44,7 +44,7 @@ async function toggle({ kind, id, emoji, user }) {
   if (!COLUMN[kind] || !EMOJIS.includes(emoji)) return { error: 'Reação inválida.', status: 400 };
   const t = await target(kind, id);
   if (!t) return { error: 'Comentário não encontrado.', status: 404 };
-  if (!comments.canSee(user.role, t.type)) return { error: 'Sem acesso a este item.', status: 403 };
+  if (!comments.canSee(user, t.type)) return { error: 'Sem acesso a este item.', status: 403 };
   const col = COLUMN[kind];
   const key = dedupeKey(kind, t.id, user.id, emoji);
   const { rowCount: removed } = await db.query(`DELETE FROM comment_reactions WHERE ${col} = $1 AND user_id = $2 AND emoji = $3`, [t.id, user.id, emoji]);

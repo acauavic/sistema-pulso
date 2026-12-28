@@ -101,7 +101,7 @@ function can(who, permission, projectId = null) {
     allowed = set.has(permission);
   } else allowed = PERMISSIONS[permission].includes(role);
   if (!allowed) return false;
-  if (who?.keyPerms && !who.keyPerms.has(permission)) return false; // chave de API com permissões escolhidas
+  if (who?.keyDenied?.has(permission)) return false; // desmarcada na chave de API (o resto, inclusive o que for novo, segue o dono)
   if (!HOUSE_PERMISSIONS.has(permission)) return true;
   return typeof who === 'string' ? true : who.house !== false;
 }

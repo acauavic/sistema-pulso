@@ -77,9 +77,13 @@ describe('API do painel com chave', () => {
     const scoped = await create('convidados', 'escolher', ['perm', 'guests.read']);
     assert.equal((await call(['GET', '/convidados'], scoped)).status, 200);
     assert.equal((await call(['GET', '/usuarios'], scoped)).status, 403);
+    await q('INSERT INTO sponsors (company, project_id) VALUES ($1, $2)', ['Zeta Saude', pid]);
+    assert.match((await call(['GET', '/busca?q=zeta'])).text, /Zeta Saude/);
+    const found = await call(['GET', '/busca?q=zeta'], scoped);
+    assert.equal(found.status, 200);
+    assert.doesNotMatch(found.text, /Zeta Saude/);
     assert.equal((await call(['POST', '/convidados', 'name=Nao', `project_id=${pid}`], scoped)).status, 403);
     assert.equal((await call(['POST', '/assistente/mensagem', 'texto=oi'], scoped)).status, 403);
-    assert.equal((await call(['GET', '/busca?q=carla'], scoped)).status, 403);
     for (const argv of [['GET', '/gestao/api'], ['GET', '/eventos'], ['POST', '/usuarios', 'name=X'], ['POST', '/gestao/funcoes', 'name=X']]) {
       assert.equal((await call(argv)).status, 403, argv.join(' '));
     }

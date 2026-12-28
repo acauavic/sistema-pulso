@@ -23,7 +23,7 @@
     <li class="cat-row">
       <div class="plan-list-main">
         <strong><a href="/gestao/api/<%= k.id %>"><%= k.name %></a></strong>
-        <span class="mono small muted"><%= k.prefix %>… · <%= k.owner %> · <%= k.read_only ? 'SÓ LEITURA' : k.scopes ? k.scopes.length + (k.scopes.length === 1 ? ' PERMISSÃO' : ' PERMISSÕES') : 'TUDO DO DONO' %> · <%= k.calls %> CHAMADAS EM 30 DIAS · <%= k.last_used_at ? 'USADA ' + fmt.formatDateTime(k.last_used_at) : 'NUNCA USADA' %></span>
+        <span class="mono small muted"><%= k.prefix %>… · <%= k.owner %> · <%= k.read_only ? 'SÓ LEITURA' : k.denied ? 'COM RESTRIÇÕES' : 'TUDO DO DONO' %> · <%= k.calls %> CHAMADAS EM 30 DIAS · <%= k.last_used_at ? 'USADA ' + fmt.formatDateTime(k.last_used_at) : 'NUNCA USADA' %></span>
       </div>
       <span class="row">
         <span class="badge <%= k.state === 'ativa' ? 'b-gray' : 'b-red' %>"><%= k.state %></span>
@@ -55,6 +55,7 @@
       <% projects.forEach(function (p) { %><label class="check-row"><input type="checkbox" name="project_id" value="<%= p.id %>" checked> <%= p.name %></label><% }) %>
     </fieldset>
     <% } %>
+    <p class="field-help" data-when="mode=escolher">Desmarque o que a chave não pode. Funcionalidade nova do sistema entra sozinha, até onde o dono alcança.</p>
     <div class="role-areas" data-when="mode=escolher">
       <% AREAS.forEach(function (a) { var list = [].concat(a.read, a.edit, a.manage).filter(function (p) { return p !== 'api.manage' && can(p); }); if (!list.length) return; %>
       <fieldset class="role-area" data-role-area data-read="<%= a.read.join(' ') %>" data-edit="<%= a.edit.join(' ') %>" data-manage="<%= a.manage.join(' ') %>">

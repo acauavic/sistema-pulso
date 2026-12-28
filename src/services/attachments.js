@@ -126,7 +126,7 @@ async function canView(user, att) {
   if (att.entity_type === 'review' || att.entity_type === 'content_request') return can(user, 'episodes.read');
   if (att.entity_type === 'fin_entry') return canSeeEntry(user, att.entity_id);
   const { rows: [c] } = await db.query('SELECT entity_type FROM comments WHERE id = $1', [att.entity_id]);
-  return Boolean(c) && require('./comments').canSee(user.role, c.entity_type);
+  return Boolean(c) && require('./comments').canSee(user, c.entity_type);
 }
 
 // Quem enviou sempre apaga. Anexo de conversa (mensagens privadas) só quem enviou; nos demais, a gestão das tarefas também.

@@ -173,7 +173,7 @@ const TOOLS = [
       const ep = r.row;
       const wanted = lookup.norm(para);
       const stage = C.EPISODE_STAGES.find((s) => lookup.norm(s.key) === wanted || lookup.norm(s.label) === wanted);
-      const moves = await prod.availableMoves(ep, user.role);
+      const moves = await prod.availableMoves(ep, user);
       const move = moves.find((m) => (stage && m.to === stage.key) || lookup.norm(m.label) === wanted);
       if (!move) return { erro: `Daqui (${C.EPISODE_STATUSES[ep.status]}) o episódio só pode ir para: ${moves.map((m) => `${m.label} (${C.EPISODE_STATUSES[m.to]})`).join('; ') || 'nenhuma etapa'}.` };
       if (!move.allowed) return { erro: `O perfil de quem pediu não faz "${move.label}"${move.who ? `; quem faz: ${move.who}` : ''}.` };

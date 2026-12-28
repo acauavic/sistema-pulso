@@ -164,7 +164,7 @@ const TOOLS = [
         if (r.erro) return r;
         type = entityType; row = r.row; title = nameOf(row);
       } else return { erro: 'Tipo inválido.' };
-      if (!comments.canSee(user.role, type)) return { erro: 'O seu perfil não vê esse item.' };
+      if (!comments.canSee(user, type)) return { erro: 'O seu perfil não vê esse item.' };
       const list = (await comments.list(type, row.id)).slice(-cap(limite, 8, 20));
       const out = {
         item: title,

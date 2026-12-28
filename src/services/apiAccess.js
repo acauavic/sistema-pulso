@@ -56,7 +56,7 @@ async function authenticate(req, res) {
   const refuse = (status, error) => { res.status(status).json({ ok: false, error }); return true; };
   if (await failures.blocked(req.ip)) return refuse(429, 'Muitas chaves recusadas. Espere alguns minutos.');
   const { rows: [u] } = await db.query(
-    `SELECT k.id AS key_id, k.name AS key_name, k.scopes, k.project_ids, k.read_only,
+    `SELECT k.id AS key_id, k.name AS key_name, k.denied, k.project_ids, k.read_only,
             (k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now()) AND u.active
               AND (u.access_until IS NULL OR u.access_until >= (now() AT TIME ZONE 'America/Sao_Paulo')::date)) AS valid,
             u.id, u.name, u.email, u.role, u.role_id, u.house, u.prefs
@@ -67,10 +67,10 @@ async function authenticate(req, res) {
   }
   if (!u || !u.valid) { await failures.hit(req.ip); return refuse(401, 'Chave de API inválida, revogada ou vencida.'); }
   await db.query('UPDATE api_keys SET last_used_at = now(), last_ip = $2 WHERE id = $1', [u.key_id, req.ip]);
-  const { key_id: id, key_name: name, scopes, project_ids: projectIds, read_only: readOnly, valid, ...user } = u;
-  req.apiKey = { id, name, scopes, projectIds, readOnly };
-  // keyPerms: can() (permissions.js) só libera o que o dono tem E a chave tem
-  req.user = { ...user, prefs: user.prefs || {}, ...(scopes && { keyPerms: new Set(scopes) }), ...(projectIds && { house: false }) };
+  const { key_id: id, key_name: name, denied, project_ids: projectIds, read_only: readOnly, valid, ...user } = u;
+  req.apiKey = { id, name, denied, projectIds, readOnly };
+  // keyDenied: can() (permissions.js) tira do dono o que foi desmarcado na chave
+  req.user = { ...user, prefs: user.prefs || {}, ...(denied && { keyDenied: new Set(denied) }), ...(projectIds && { house: false }) };
   if (readOnly && !['GET', 'HEAD'].includes(req.method)) return refuse(403, 'Esta chave é só de leitura.');
   // Só na tela, para qualquer chave: senha do dono, as próprias chaves e criar ou mudar acesso de gente (uma chave vazada
   // não pode deixar um login que sobreviva à revogação). /eventos fica aberto e só confere sessão: não serve para chave.
@@ -81,34 +81,58 @@ async function authenticate(req, res) {
   return false;
 }
 
-// Chave com permissões escolhidas: só chega em rota que confere permissão. Rota aberta a qualquer pessoa logada fica de fora.
-const OPEN_TO_SCOPED = /^\/api\/studio\//;
+// Rotas e API. Toda rota do painel é alcançada por chave; a classificação abaixo vale para o bloqueio, para /api/studio/rotas
+// e para docs/api-referencia.md. Rota nova com requirePerm (ou num destes grupos) já vale para toda chave. O teste
+// test/api-rotas.test.js recusa rota que não se encaixa em nenhum caso.
+// Conferem a permissão dentro do código (can(req.user, …)), sem requirePerm na rota:
+const CHECKS_INSIDE = /^\/(api\/studio|roteiros|duplicatas|abordagens|anexos|busca|ia\/texto)(\/|$)/;
+// Pessoais de quem está na tela (avisos, assistente, lixeira, preferências): só chave sem permissão desmarcada.
+const PERSONAL = /^\/($|perfil|notificacoes|assistente|eventos|filtros|novidades|lixeira|projeto|responsavel|metricas|previa-link|gestao$)/;
+// Sem login (páginas de fora, webhooks, entrada): não fazem parte da API do painel.
+const PUBLIC = /^\/(favicon\.ico|sw\.js|manifest\.webmanifest|apple-touch-icon\.png|healthz|webhooks|convite|plateia(?!\/painel)|patrocinador\/|agenda\/foto|convidado\/|pos-gravacao|extrato|aprovar|acesso|estudio\/|natal|api\/site|login|logout|esqueci-senha|senha)/;
+
+const mountOf = (layer) => (/^\^((?:\\\/[\w-]+)+)\\\/\?\(\?=/.exec(layer.regexp.source)?.[1] || '').replace(/\\\//g, '/');
+
+// Todas as rotas montadas no app: [{ method, path, perm, kind, route }]. kind: permissao | codigo | pessoal | publica | sem-regra
+function catalog(app) {
+  const list = new Map();
+  const walk = (stack, prefix) => stack.forEach((layer) => {
+    if (layer.route) {
+      const perm = layer.route.stack.map((l) => l.handle.perm).find(Boolean);
+      for (const own of [].concat(layer.route.path)) {
+        const path = prefix && own === '/' ? prefix : prefix + own;
+        const kind = PUBLIC.test(path) ? 'publica' : perm ? 'permissao' : CHECKS_INSIDE.test(path) ? 'codigo' : PERSONAL.test(path) ? 'pessoal' : 'sem-regra';
+        for (const m of Object.keys(layer.route.methods)) {
+          const id = `${m.toUpperCase()} ${path}`;
+          if (!list.has(id)) list.set(id, { method: m.toUpperCase(), path, perm: typeof perm === 'string' ? perm : null, kind, route: layer.route });
+        }
+      }
+    } else if (layer.handle?.stack) walk(layer.handle.stack, prefix + mountOf(layer));
+  });
+  walk(app._router.stack, '');
+  return [...list.values()];
+}
+
+// Chave com alguma permissão desmarcada: fica fora das telas pessoais, que não conferem permissão.
 function limitScoped(req, res, next) {
-  if (!req.apiKey?.scopes || OPEN_TO_SCOPED.test(req.path)) return next();
+  if (!req.apiKey?.denied) return next();
   const method = req.method === 'HEAD' ? 'get' : req.method.toLowerCase();
-  const find = (stack) => {
+  const find = (stack, path, prefix) => {
     for (const layer of stack) {
-      if (layer.route) { if (layer.route.methods[method] && layer.match(req.path)) return layer.route; }
-      else if (layer.handle?.stack && layer.match(req.path)) { const r = find(layer.handle.stack); if (r) return r; }
+      if (layer.route) { if (layer.route.methods[method] && layer.match(path)) return { route: layer.route, path: prefix + path }; }
+      else if (layer.handle?.stack && layer.match(path)) {
+        const at = layer.path || '';
+        const r = find(layer.handle.stack, path.slice(at.length) || '/', prefix + at);
+        if (r) return r;
+      }
     }
     return null;
   };
-  const route = find(req.app._router.stack);
-  if (!route || route.stack.some((l) => l.handle.perm)) return next();
+  const hit = find(req.app._router.stack, req.path, '');
+  if (!hit || CHECKS_INSIDE.test(hit.path) || hit.route.stack.some((l) => l.handle.perm)) return next();
   return res.status(403).json({ ok: false, error: 'Esta chave não tem permissão para isso.' });
 }
 
-// Todas as rotas montadas no app, para quem usa a API descobrir o que existe.
-function routes(app) {
-  const list = [];
-  const walk = (stack) => stack.forEach((layer) => {
-    if (layer.route) {
-      const methods = Object.keys(layer.route.methods).map((m) => m.toUpperCase());
-      [].concat(layer.route.path).forEach((path) => methods.forEach((method) => list.push(`${method} ${path}`)));
-    } else if (layer.handle?.stack) walk(layer.handle.stack);
-  });
-  walk(app._router.stack);
-  return [...new Set(list)];
-}
+const routes = (app) => [...new Set(catalog(app).filter((r) => r.kind !== 'publica').map((r) => `${r.method} ${r.path}`))];
 
-module.exports = { hashKey, keyOf, authenticate, limitScoped, adapt, plain, routes };
+module.exports = { hashKey, keyOf, authenticate, limitScoped, adapt, plain, routes, catalog };

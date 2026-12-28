@@ -67,19 +67,20 @@ const ACTIONS = {
 const roleLabels = (roles) => roles.map((r) => ROLES[r].label);
 
 // { role, label, can: [{ perm, text, where }], cannot: [{ perm, text, where, whoCan: [rótulos] }] }
-function guide(role) {
+function guide(who) { // a pessoa (vale a função ajustada dela) ou o "trabalha como" em texto
+  const role = typeof who === 'string' ? who : who.role;
   const mine = []; const notMine = [];
   for (const perm of Object.keys(PERMISSIONS)) {
     const a = ACTIONS[perm]; if (!a) continue;
-    if (can(role, perm)) mine.push({ perm, ...a });
+    if (can(who, perm)) mine.push({ perm, ...a });
     else notMine.push({ perm, ...a, whoCan: roleLabels(PERMISSIONS[perm]) });
   }
   return { role, label: ROLES[role]?.label || role, can: mine, cannot: notMine };
 }
 
 // Texto para o prompt: o que o perfil faz e, do que não faz, quem faz.
-function promptSection(role) {
-  const g = guide(role);
+function promptSection(who) {
+  const g = guide(who);
   const lines = [`Perfil de quem pergunta: ${g.label}. O painel esconde ou recusa o que o perfil não permite; instrua sempre pelo que ESTE perfil consegue fazer.`,
     `O perfil ${g.label} pode: ${g.can.map((a) => a.text).join('; ')}.`];
   if (g.cannot.length) {

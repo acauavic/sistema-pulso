@@ -18,11 +18,13 @@ async function create(user, body, ownerProjectIds) {
   if (!EXPIRY_DAYS.includes(days)) return { error: 'Escolha a validade.' };
   const projects = [].concat(body.project_id || []).map(Number).filter((id) => ownerProjectIds.includes(id));
   if (ownerProjectIds.length && !projects.length) return { error: 'Marque ao menos um projeto.' };
+  // guarda o que ficou de fora, não o que entrou: funcionalidade nova passa a valer para toda chave sem mexer nela
+  const denied = mode === 'escolher' ? Object.keys(P.PERMISSIONS).filter((p) => !chosen.includes(p)) : null;
   const key = `hss_${crypto.randomBytes(32).toString('base64url')}`;
   const { rows: [row] } = await db.query(
-    `INSERT INTO api_keys (user_id, name, prefix, token_hash, scopes, project_ids, read_only, expires_at)
+    `INSERT INTO api_keys (user_id, name, prefix, token_hash, denied, project_ids, read_only, expires_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, now() + ($8 || ' days')::interval) RETURNING id`,
-    [user.id, name, key.slice(0, 10), hashKey(key), mode === 'escolher' ? chosen : null,
+    [user.id, name, key.slice(0, 10), hashKey(key), denied,
       projects.length === ownerProjectIds.length ? null : projects, mode === 'leitura', String(days)]);
   return { id: row.id, key, name };
 }

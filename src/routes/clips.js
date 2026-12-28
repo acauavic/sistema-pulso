@@ -173,13 +173,13 @@ router.get('/conteudo', requirePerm('episodes.read'), wrap(async (req, res) => {
     pedir, today: new Date().toISOString().slice(0, 10), isLate: R.isLate, stageLabel: board.STAGE_LABEL,
     title: 'Conteúdo', clips: list, episodes: episodes.rows, postGroups, only, onlyEpisode: only ? byEpisode[only] || null : null,
     moments, running, storageReady: config.storageConfigured, aiReady: config.groqConfigured && config.geminiConfigured && config.storageConfigured,
-    perm: { cut: canCut(req.user.role), publish: canPublish(req.user.role) || can(req.user, 'social.request'), direct: canPublish(req.user.role), request: R.canRequest(req.user.role), review: R.canReview(req.user.role), approve: can(req.user, 'production.review') || can(req.user, 'production.manage'), cover: canCover(req.user.role) }, C,
+    perm: { cut: canCut(req.user), publish: canPublish(req.user) || can(req.user, 'social.request'), direct: canPublish(req.user), request: R.canRequest(req.user), review: R.canReview(req.user), approve: can(req.user, 'production.review') || can(req.user, 'production.manage'), cover: canCover(req.user) }, C,
   });
 }));
 
 // ---------------------------------------------------------------- envio dos cortes (vários vídeos de uma vez)
 router.post('/cortes/iniciar', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return uploadError(res, 403, 'Só o editor e a gestão enviam cortes.');
+  if (!canCut(req.user)) return uploadError(res, 403, 'Só o editor e a gestão enviam cortes.');
   if (!config.storageConfigured) return uploadError(res, 503, 'Armazenamento (Backblaze) não configurado.');
   const filename = String(req.body.nome || '');
   const size = Number(req.body.tamanho);
@@ -196,7 +196,7 @@ async function uploadingClip(req) {
   return c && c.status === 'enviando' ? c : null;
 }
 router.put(['/cortes/:id/parte/:n', '/conteudo/pedidos/:pid/cortes/:id/parte/:n'], requirePerm('episodes.read'), express.raw({ type: () => true, limit: MAX_PART }), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return uploadError(res, 403, 'Sem permissão.');
+  if (!canCut(req.user)) return uploadError(res, 403, 'Sem permissão.');
   const clip = await uploadingClip(req);
   if (!clip) return uploadError(res, 404, 'Envio não encontrado ou já concluído.');
   const n = Number.parseInt(req.params.n, 10);
@@ -209,13 +209,13 @@ router.put(['/cortes/:id/parte/:n', '/conteudo/pedidos/:pid/cortes/:id/parte/:n'
 }));
 // Envio direto ao Backblaze (ver services/directUpload.js)
 router.get(['/cortes/:id/urls', '/conteudo/pedidos/:pid/cortes/:id/urls'], requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return uploadError(res, 403, 'Sem permissão.');
+  if (!canCut(req.user)) return uploadError(res, 403, 'Sem permissão.');
   const clip = await uploadingClip(req);
   if (!clip) return uploadError(res, 404, 'Envio não encontrado ou já concluído.');
   res.set('Cache-Control', 'no-store').json(await require('../services/directUpload').urls({ key: clip.storage_key, uploadId: clip.upload_id, size: clip.size_bytes, partSize: clip.part_size, query: req.query.partes }));
 }));
 router.post(['/cortes/:id/parte/:n/ok', '/conteudo/pedidos/:pid/cortes/:id/parte/:n/ok'], requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return uploadError(res, 403, 'Sem permissão.');
+  if (!canCut(req.user)) return uploadError(res, 403, 'Sem permissão.');
   const clip = await uploadingClip(req);
   if (!clip) return uploadError(res, 404, 'Envio não encontrado ou já concluído.');
   const c = require('../services/directUpload').confirm({ size: clip.size_bytes, partSize: clip.part_size, number: req.params.n, body: req.body });
@@ -224,7 +224,7 @@ router.post(['/cortes/:id/parte/:n/ok', '/conteudo/pedidos/:pid/cortes/:id/parte
   res.json({ ok: true });
 }));
 router.post(['/cortes/:id/concluir', '/conteudo/pedidos/:pid/cortes/:id/concluir'], requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return uploadError(res, 403, 'Sem permissão.');
+  if (!canCut(req.user)) return uploadError(res, 403, 'Sem permissão.');
   const clip = await findClip(req);
   if (!clip) return uploadError(res, 404, 'Corte não encontrado.');
   if (clip.status !== 'enviando') return res.json({ ok: true, id: clip.id });
@@ -234,7 +234,7 @@ router.post(['/cortes/:id/concluir', '/conteudo/pedidos/:pid/cortes/:id/concluir
   res.json({ ok: true, id: clip.id });
 }));
 router.post(['/cortes/:id/cancelar', '/conteudo/pedidos/:pid/cortes/:id/cancelar'], requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return uploadError(res, 403, 'Sem permissão.');
+  if (!canCut(req.user)) return uploadError(res, 403, 'Sem permissão.');
   const clip = await uploadingClip(req);
   if (!clip) return uploadError(res, 404, 'Envio não encontrado.');
   await clips.cancelUpload(clip);
@@ -244,7 +244,7 @@ router.post(['/cortes/:id/cancelar', '/conteudo/pedidos/:pid/cortes/:id/cancelar
 // ---------------------------------------------------------------- trocar o vídeo (corte ainda não publicado)
 // Mesmo caminho do envio de um corte novo (iniciar, partes, concluir), para a fila de envios do navegador funcionar igual.
 async function replacingClip(req, res) {
-  if (!canCut(req.user.role)) { uploadError(res, 403, 'Só o editor e a gestão trocam o vídeo do corte.'); return null; }
+  if (!canCut(req.user)) { uploadError(res, 403, 'Só o editor e a gestão trocam o vídeo do corte.'); return null; }
   const clip = await findClip(req);
   if (!clip) { uploadError(res, 404, 'Corte não encontrado.'); return null; }
   return clip;
@@ -337,7 +337,7 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
   // independentes entre si: saem juntas (antes, uma depois da outra)
   const [provider, ls, social, thread, request, versions, replace] = await Promise.all([
     socialApi.active(), socialApi.liveState(),
-    canPublish(req.user.role) ? socialApi.connectedAll({ projectId: c.project_id }) : null, // cada rede com a conta do projeto, no provedor dela
+    canPublish(req.user) ? socialApi.connectedAll({ projectId: c.project_id }) : null, // cada rede com a conta do projeto, no provedor dela
     require('../services/comments').list('clip', c.id),
     c.request_id ? require('../services/contentRequests').get(c.request_id) : null,
     clips.versionsOf(c.id), clips.replaceState(c),
@@ -360,12 +360,12 @@ router.get('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =>
     title: c.title, clip: c, covers: covers.rows, publications: pubs.rows, episodes: episodes.rows, episode: ep.rows[0] || null, social,
     uploadPost: up, uploadLive: ls.live, testAt: ls.testAt, provider, L, C, videoTags: await socialApi.videoTags(),
     running: ['enviando', 'processando'].includes(c.status) || pubs.rows.some((p) => p.status === 'enviando'),
-    perm: { cut: canCut(req.user.role), publish: canPublish(req.user.role) || can(req.user, 'social.request'), direct: canPublish(req.user.role), guest: can(req.user, 'guests.write'), cover: canCover(req.user.role) },
+    perm: { cut: canCut(req.user), publish: canPublish(req.user) || can(req.user, 'social.request'), direct: canPublish(req.user), guest: can(req.user, 'guests.write'), cover: canCover(req.user) },
   });
 }));
 
 router.post('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return deny(req, res);
+  if (!canCut(req.user)) return deny(req, res);
   const c = await findClip(req); if (!c) return notFound(res);
   const title = fmt.clean(req.body.title, 80) || c.title;
   const postTitle = fmt.clean(req.body.post_title, 100) || null;
@@ -379,7 +379,7 @@ router.post('/cortes/:id', requirePerm('episodes.read'), wrap(async (req, res) =
 
 // Categoria do vídeo (tipos de Gestão > Categorias): um corte que era bastidor, um vídeo longo horizontal…
 router.post('/cortes/:id/categoria', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return deny(req, res);
+  if (!canCut(req.user)) return deny(req, res);
   const c = await findClip(req); if (!c) return notFound(res);
   const out = await clips.setCategory([c.id], req.body.video_type, req.user);
   if (out.error) await req.flash('error', out.error);
@@ -388,7 +388,7 @@ router.post('/cortes/:id/categoria', requirePerm('episodes.read'), wrap(async (r
 }));
 
 router.post('/cortes/:id/atribuir', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return deny(req, res);
+  if (!canCut(req.user)) return deny(req, res);
   const c = await findClip(req); if (!c) return notFound(res);
   const back = req.body.voltar === 'lista' ? '/conteudo' : `/cortes/${c.id}`;
   const result = await clips.assign(c.id, req.body.episode_id, req.user.id);
@@ -421,7 +421,7 @@ router.post('/cortes/:id/por-fora', requirePerm('social.publish'), wrap(async (r
 }));
 
 router.post('/cortes/:id/reprocessar', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return deny(req, res);
+  if (!canCut(req.user)) return deny(req, res);
   const c = await findClip(req); if (!c) return notFound(res);
   if (!['pronto', 'erro'].includes(c.status) || !c.storage_key) { await req.flash('error', 'Este corte ainda não pode ser lido de novo.'); return res.redirect(`/cortes/${c.id}`); }
   await db.query("UPDATE episode_clips SET status = 'processando', error = NULL, updated_at = now() WHERE id = $1", [c.id]);
@@ -431,7 +431,7 @@ router.post('/cortes/:id/reprocessar', requirePerm('episodes.read'), wrap(async 
 }));
 
 router.post('/cortes/:id/excluir', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCut(req.user.role)) return deny(req, res);
+  if (!canCut(req.user)) return deny(req, res);
   const c = await findClip(req); if (!c) return notFound(res);
   const gone = await recordChanges.snapshot('clip', c.id);
   let t = null;
@@ -453,7 +453,7 @@ router.get('/cortes/:id/video', requirePerm('episodes.read'), wrap(async (req, r
 }));
 
 router.post('/cortes/:id/capa', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCover(req.user.role)) return deny(req, res);
+  if (!canCover(req.user)) return deny(req, res);
   const c = await findClip(req); if (!c) return notFound(res);
   if (!isIntId(req.body.cover_id)) return notFound(res);
   if (!(await clips.chooseCover(c.id, Number(req.body.cover_id)))) return notFound(res);
@@ -462,7 +462,7 @@ router.post('/cortes/:id/capa', requirePerm('episodes.read'), wrap(async (req, r
 
 // Capa pronta, feita fora do sistema: nasce escolhida no tamanho dela (em pé 9:16 ou deitada 16:9). Corpo = a imagem.
 router.post('/cortes/:id/capa/enviar', requirePerm('episodes.read'), express.raw({ type: () => true, limit: 12 * 1024 * 1024 }), wrap(async (req, res) => {
-  if (!canCover(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não mexe nas capas.' });
+  if (!canCover(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não mexe nas capas.' });
   const c = await findClip(req); if (!c) return res.status(404).json({ ok: false, error: 'Corte não encontrado.' });
   const vf = require('../services/videoFormats');
   const size = vf.SIZES.includes(req.query.tamanho) ? req.query.tamanho : vf.naturalSize(c);
@@ -489,8 +489,8 @@ function readPublishForm(req) {
 async function publish(req, res, { episodeId, clipId }) {
   const home = clipId ? `/cortes/${clipId}` : `/episodios/${episodeId}#publicacao`;
   // corte: a produtora pode pedir (vai para a revisão da gestão); o episódio inteiro só a gestão publica
-  const review = !canPublish(req.user.role) && Boolean(clipId) && can(req.user, 'social.request');
-  if (!canPublish(req.user.role) && !review) return deny(req, res, 'Só a gestão publica nas redes.');
+  const review = !canPublish(req.user) && Boolean(clipId) && can(req.user, 'social.request');
+  if (!canPublish(req.user) && !review) return deny(req, res, 'Só a gestão publica nas redes.');
   const form = readPublishForm(req);
   const fail = async (msg) => { if (wantsJson(req)) return res.status(422).json({ ok: false, error: msg }); await req.flash('error', msg); return res.redirect(home); };
   if (form.scheduledAt === 'invalid') return fail('Data de agendamento inválida.');
@@ -532,13 +532,13 @@ router.post('/episodios/:id/publicacoes/:pid/atualizar', requirePerm('episodes.r
   res.redirect(pubHome(p));
 }));
 router.post('/episodios/:id/publicacoes/:pid/repetir', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canPublish(req.user.role)) return deny(req, res, 'Só a gestão publica nas redes.');
+  if (!canPublish(req.user)) return deny(req, res, 'Só a gestão publica nas redes.');
   const p = await findPub(req); if (!p) return notFound(res);
   await publishing.retry(p.id);
   res.redirect(pubHome(p));
 }));
 router.post('/episodios/:id/publicacoes/:pid/cancelar', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canPublish(req.user.role)) return deny(req, res, 'Só a gestão publica nas redes.');
+  if (!canPublish(req.user)) return deny(req, res, 'Só a gestão publica nas redes.');
   const p = await findPub(req); if (!p) return notFound(res);
   await publishing.cancel(p.id);
   res.redirect(pubHome(p));

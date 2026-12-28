@@ -45,7 +45,7 @@ async function list(type, id) {
 // html: comentário do editor rico (limpo aqui); attachmentIds: áudios e documentos enviados antes (imagens do texto entram sozinhas).
 async function add({ type, id, author, body, html = null, attachmentIds = [] }) {
   if (!isEntity(type)) return { error: 'Tipo de item desconhecido.' };
-  if (!canSee(author.role, type)) return { error: 'Sem acesso a este item.', status: 403 };
+  if (!canSee(author, type)) return { error: 'Sem acesso a este item.', status: 403 };
   const rich = html != null && String(html).trim() ? richText.sanitize(html) : null;
   const text = rich ? rich.text.slice(0, 4000) : String(body || '').replace(/\r/g, '').trim().slice(0, 4000);
   const ids = [...(rich ? rich.attachmentIds : []), ...[].concat(attachmentIds || [])];
@@ -99,7 +99,7 @@ async function update(commentId, user, { body, html = null, attachmentIds = [], 
   const { rows: [c] } = await db.query('SELECT * FROM comments WHERE id = $1', [commentId]);
   if (!c) return { error: 'Comentário não encontrado.', status: 404 };
   if (String(c.author_id) !== String(user.id)) return { error: 'Só quem escreveu pode editar.', status: 403 };
-  if (!canSee(user.role, c.entity_type)) return { error: 'Sem acesso a este item.', status: 403 };
+  if (!canSee(user, c.entity_type)) return { error: 'Sem acesso a este item.', status: 403 };
   const edit = await prepareEdit({ attType: 'comment', commentId: c.id, user, body, html, attachmentIds, removeIds });
   if (edit.error) return edit;
   const mentions = await findMentions(edit.text);
