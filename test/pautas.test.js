@@ -25,15 +25,15 @@ describe('pauta e roteiro', () => {
 
   const docOf = async (kind = 'pauta') => one('SELECT * FROM pautas WHERE episode_id = $1 AND kind = $2', [video.id, kind]);
 
-  it('o vídeo em pré-produção abre na aba Pauta, com os dois documentos "A fazer"', async () => {
+  it('o vídeo em pré-produção abre na aba Pauta, com os dois documentos "Ideia"', async () => {
     const page = (await gestao.get(`/episodios/${video.id}`)).text;
     assert.match(page, /data-tabs data-default="pauta"/);
-    assert.match(page, /<h3 class="m-0">Pauta <span class="badge b-st-pre_producao">A fazer<\/span>/);
-    assert.match(page, /<h3 class="m-0">Roteiro <span class="badge b-st-pre_producao">A fazer<\/span>/);
+    assert.match(page, /<h3 class="m-0">Pauta <span class="badge b-st-pre_producao">Ideia<\/span>/);
+    assert.match(page, /<h3 class="m-0">Roteiro <span class="badge b-st-pre_producao">Ideia<\/span>/);
     assert.match(page, /Escreva a pauta, mande para o grupo do WhatsApp/);
   });
 
-  it('escrever leva para Em elaboração e guarda o projeto do vídeo', async () => {
+  it('escrever leva para Em escrita e guarda o projeto do vídeo', async () => {
     const r = await gestao.act('/pautas', { episode_id: video.id, kind: 'pauta', body_html: '<p>Bloco 1: o problema</p><ul><li>Quanto custa</li></ul>', owner_id: gil.id, due_on: '2026-12-01' }, { from: `/episodios/${video.id}` });
     assert.equal(r.status, 302);
     const d = await docOf();
@@ -41,7 +41,7 @@ describe('pauta e roteiro', () => {
     assert.match(d.body, /Bloco 1: o problema/); assert.match(d.body_html, /<li>Quanto custa<\/li>/);
     assert.equal(String(d.owner_id), String(gil.id));
     const page = (await gestao.get(`/episodios/${video.id}`)).text;
-    assert.match(page, /Em elaboração/); assert.match(page, /Gerar link de aprovação/); assert.match(page, /mandar só o texto, sem link/);
+    assert.match(page, /Em escrita/); assert.match(page, /Gerar link de aprovação/); assert.match(page, /mandar só o texto, sem link/);
     assert.match(page, /Gil Gestão/);
   });
 
@@ -75,7 +75,7 @@ describe('pauta e roteiro', () => {
     const sent = await docOf();
     assert.equal(sent.state, 'aprovacao'); assert.equal(sent.sent_to, 'Grupo Projeto 100'); assert.ok(sent.sent_at);
     const page = (await gestao.get(`/episodios/${video.id}`)).text;
-    assert.match(page, /Enviada para aprovação/);
+    assert.match(page, /Para revisar/);
     assert.match(page, /enviada \d{2}\/\d{2} para Grupo Projeto 100/);
     assert.match(page, /Registrar aprovação<\/button>/); assert.match(page, /Registrar ajustes<\/button>/);
     assert.doesNotMatch(page.slice(page.indexOf('pane-pauta'), page.indexOf('pane-material')), /mandar só o texto, sem link/, 'já foi: o envio manual sai de cena');
@@ -94,7 +94,7 @@ describe('pauta e roteiro', () => {
     assert.match(page, /Gerar link de aprovação/, 'volta a poder mandar de novo');
   });
 
-  it('reescrever volta para Em elaboração e depois a aprovação fica registrada', async () => {
+  it('reescrever volta para Em escrita e depois a aprovação fica registrada', async () => {
     const d = await docOf();
     await gestao.act('/pautas', { episode_id: video.id, kind: 'pauta', body_html: '<p>Bloco 1 revisado</p>' }, { from: `/episodios/${video.id}` });
     assert.equal((await docOf()).state, 'elaboracao');

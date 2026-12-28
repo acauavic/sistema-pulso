@@ -16,6 +16,7 @@
     <div class="row spread pauta-head">
       <div>
         <h3 class="m-0"><%= P.KINDS[d.kind].label %> <span class="badge <%= st.badge %>"><%= st.label %></span></h3>
+        <% if (d.kind === 'roteiro' && d.id && typeof hasModule === 'function' && hasModule('roteiros')) { %><p class="m-0 small"><a href="/roteiros/<%= d.id %>"><%- icon('file-text', 14) %> Abrir em Roteiros</a> · <a href="/roteiros/<%= d.id %>/teleprompter"><%- icon('monitor-play', 14) %> Teleprompter</a></p><% } %>
         <p class="handle muted m-0">
           <%= d.owner_name ? d.owner_name : 'sem responsável' %>
           <% if (d.due_on) { %> · <span class="<%= late ? 'err' : '' %>">prazo <%= fmt.formatDayShort(d.due_on) %><%= late ? ' · atrasada' : '' %></span><% } %>

@@ -75,9 +75,13 @@ async function navData(req, res, next) {
 // Carrega sessão (se houver) e injeta helpers de renderização.
 async function attachSession(req, res, next) {
   try {
-    const session = await sessions.loadSession(req, res);
+    // chave de API (services/apiAccess.js): sem cookie, sem sessão e portanto sem CSRF
+    const api = require('./services/apiAccess');
+    const viaKey = Boolean(api.keyOf(req));
+    if (viaKey && await api.authenticate(req, res)) return undefined;
+    const session = viaKey ? null : await sessions.loadSession(req, res);
     req.session = session;
-    req.user = session ? session.user : null;
+    if (!viaKey) req.user = session ? session.user : null;
     const flash = session && session.flash;
     if (flash) await sessions.clearFlash(session.tokenHash);
 
@@ -115,6 +119,7 @@ async function attachSession(req, res, next) {
     req.flash = async (type, message, extra = null) => { // extra: { undo: lote da lixeira } mostra o botão "Desfazer"
       if (req.session) await sessions.setFlash(req.session.tokenHash, type, message, extra);
     };
+    if (viaKey) api.adapt(req, res); // depois do req.flash acima: a API guarda o aviso para devolver na resposta
     next();
   } catch (err) {
     next(err);
@@ -134,7 +139,7 @@ async function requireAuth(req, res, next) {
 }
 
 function requirePerm(permission) {
-  return (req, res, next) => {
+  const guard = (req, res, next) => {
     if (!req.user) return requireAuth(req, res, next);
     if (can(req.user, permission)) {
       const scope = require('./services/scope');
@@ -143,6 +148,8 @@ function requirePerm(permission) {
     }
     return res.status(403).render('error', { title: 'Sem permissão', message: 'Sua função não dá acesso a esta área. Se precisar, peça acesso à gestão.' });
   };
+  guard.perm = permission; // apiAccess.limitScoped reconhece a rota que confere permissão
+  return guard;
 }
 
 // CSRF para ações autenticadas (campo _csrf no form, ou header x-csrf-token no fetch).

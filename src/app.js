@@ -57,6 +57,7 @@ function createApp() {
   app.use(require('./routes/postRecording')); // página pós-gravação (QR Code do cartão do convidado): pública, a mesma para todos, fora dos buscadores
   app.use(require('./routes/partnershipPublic')); // extrato da parceria por link (só leitura, para o parceiro)
   app.use(require('./routes/approvalPublic')); // aprovação por link: pauta, roteiro, vídeo e capas para quem está fora do sistema
+  app.use(require('./routes/roteirosAcesso')); // Roteiros pelo link pessoal de quem revisa (sem senha, cookie só em /acesso)
   app.use(require('./routes/studioUpload')); // link do estúdio: envio do material da gravação (token na URL, sem login)
   app.use(require('./routes/natal')); // Natal que Pulsa (podcastpulso.com/natal): página da campanha, cartinhas e PIX (sem login)
   app.use(require('./routes/siteApi')); // API pública do site (podcastpulso.com): imagens assinadas; dados e formulários entram aqui
@@ -72,10 +73,12 @@ function createApp() {
   app.use((req, res, next) => { require('./services/catalog').refresh().then(() => next(), next); }); // categorias e tipos de vídeo (Gestão > Categorias), a cada 30 s
   app.use((req, res, next) => { require('./services/projects').refresh().then(() => next(), next); }); // projetos (Gestão > Projetos), a cada 30 s
   app.use((req, res, next) => { require('./services/roles').refresh().then(() => next(), next); }); // funções (Gestão > Funções), a cada 30 s
+  app.use(require('./services/apiAccess').limitScoped); // chave de API com permissões escolhidas: só rota que confere permissão
   app.use(require('./services/scope').attach); // de quais projetos a pessoa participa, qual está escolhido no menu e a função em cada um
   app.use(require('./services/scope').requireModule); // tela de módulo que nenhum projeto dela usa: 404
   app.use(require('./services/scope').guardItem); // item de outro projeto no endereço (GET ou POST): 404, em qualquer rota
   app.use(mw.navData);
+  app.use(require('./routes/api')); // API (chave): quem sou eu e a lista de rotas
   app.use(require('./routes/misc'));
   app.use(require('./routes/collab')); // comentários, responsável, notificações e busca global
   app.use(require('./routes/assistant')); // assistente de IA flutuante (texto e áudio, com histórico)
@@ -94,6 +97,7 @@ function createApp() {
   app.use(require('./routes/calendar')); // Calendário: tudo que tem data, com filtros e visualizações salvas
   app.use(require('./routes/gestao'));
   app.use(require('./routes/duplicates')); // duplicatas: comparar e juntar cadastros, Gestão > Duplicatas
+  app.use(require('./routes/apiKeys')); // Gestão > Sistema > Chaves de API
   app.use(require('./routes/trash')); // Lixeira: o que foi apagado fica 15 dias e pode voltar
   app.use(require('./routes/plans')); // Gestão > Planos de patrocínio
   app.use(require('./routes/natalAdmin')); // Natal que Pulsa: doações, cartinhas, linha de batimento, apoiadoras e a página
@@ -117,6 +121,7 @@ function createApp() {
   app.use(require('./routes/blog')); // Blog: as matérias do pulso.news (a página pública é routes/blogPublic.js)
   app.use(require('./routes/social')); // Social: publicações, novo post, ideias, insights e automações
   app.use(require('./routes/pautas')); // pauta e roteiro do vídeo (antes da gravação)
+  app.use(require('./routes/roteiros')); // Roteiros: texto, revisão, gravação, Shorts e teleprompter (o link pessoal fica em roteirosAcesso)
   app.use(require('./routes/approvals')); // links de aprovação (pauta, vídeo, capas): gerar e cancelar
   app.use(require('./routes/sessions')); // sessão de gravação: vários vídeos numa ida ao estúdio
   app.use(require('./routes/episodes'));

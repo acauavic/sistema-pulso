@@ -45,15 +45,15 @@ describe('pautas: quadro e Seu dia', () => {
   it('o quadro mostra cada pauta na coluna do estado', async () => {
     const html = (await gestao.get('/episodios?view=pautas')).text;
     assert.match(html, /<a class="on" href="\/episodios\?view=pautas"/, 'a visualização fica marcada');
-    assert.match(col(html, 'Em elaboração'), /Pauta nova do Cem/);
-    assert.match(col(html, 'Enviada para aprovação'), /Esperando o grupo/);
-    assert.match(col(html, 'Ajustes pedidos'), /Voltou com ajustes/);
-    assert.match(col(html, 'Ajustes pedidos'), /tirar a pergunta 4/);
-    assert.match(col(html, 'Aprovada'), /Pauta aprovada/);
-    assert.match(col(html, 'A fazer'), /Nenhuma nesta etapa\./);
+    assert.match(col(html, 'Em escrita'), /Pauta nova do Cem/);
+    assert.match(col(html, 'Para revisar'), /Esperando o grupo/);
+    assert.match(col(html, 'Ajuste pedido'), /Voltou com ajustes/);
+    assert.match(col(html, 'Ajuste pedido'), /tirar a pergunta 4/);
+    assert.match(col(html, 'Aprovado'), /Pauta aprovada/);
+    assert.match(col(html, 'Ideia'), /Nenhuma nesta etapa\./);
     assert.match(html, /PAUTA · V\.\d{3}/, 'o prefixo é o do projeto');
     assert.match(html, /class="project-tag mono"/, 'quem vê os dois projetos vê a sigla');
-    const elab = col(html, 'Em elaboração');
+    const elab = col(html, 'Em escrita');
     const i = elab.indexOf('Pauta atrasada');
     assert.match(elab.slice(i, elab.indexOf('</a>', i)), /· atrasada/, 'a atrasada aparece marcada no cartão');
   });

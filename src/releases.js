@@ -4,6 +4,26 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.47.0', date: '2026-12-28', title: 'API do painel',
+    items: [
+      { kind: 'novo', text: 'Chaves de API (Gestão > Sistema): um assistente ou outro sistema lê e faz pelo painel o que você faria. Cada chave tem nome, validade, projetos e permissões escolhidas (ou só leitura), mostra o que fez e pode ser revogada na hora. Segue a função do dono, e funcionalidade nova entra em toda chave.' },
+      { kind: 'correcao', text: 'Funções ajustadas passam a valer também nos cortes, capas, comentários, checklists e publicação (antes essas telas seguiam o perfil de fábrica).' },
+    ],
+  },
+  {
+    version: '2.46.0', date: '2026-12-28', title: 'Roteiros',
+    items: [
+      { kind: 'novo', text: 'Roteiros (menu do projeto que usa o módulo; ligado no Projeto 100): a lista da gravação na ordem, o roteiro com o texto diagramado (quem fala em destaque, falas e números em negrito, cada ponto com o tempo) e a aba Produção com títulos, miniaturas, Shorts, números do telão, descrição e capítulos.' },
+      { kind: 'novo', text: 'Teleprompter em tela cheia, para qualquer vídeo da gravação: iniciar e pausar, voltar e avançar um pouco, velocidade, tamanho da letra, espelho e teclado.' },
+      { kind: 'novo', text: 'Link pessoal sem senha para quem revisa: a pessoa lê, edita o texto, comenta, aprova ou pede ajuste, e a equipe recebe o aviso. Quem só acompanha lê. Em Roteiros > Links pessoais.' },
+      { kind: 'novo', text: 'Roteiro novo pelo "…" da lista (o vídeo ganha o próximo número e entra na gravação), "Enviar para revisão" quando o texto fica pronto, Short novo na produção e quadro e duração acima do título.' },
+      { kind: 'novo', text: 'Roteiros ligado ao resto do Studio: o Short gravado vira pedido de corte ao editor (Conteúdo > Pedidos); a 1ª opção de título e o texto da 1ª miniatura começam preenchidos na Finalização; a página do vídeo e a fila da sessão têm "Abrir em Roteiros" e "Teleprompter".' },
+      { kind: 'novo', text: 'Roteiros abre como app próprio: "Voltar ao Studio" leva para a tela de onde a pessoa veio; o Início mostra a próxima gravação com quantos roteiros estão aprovados e gravados; a busca (Ctrl K) acha roteiros pelo título, pelo número e pelo texto.' },
+      { kind: 'ajuste', text: 'Pauta e roteiro com os mesmos nomes de estado em todo o sistema: Ideia, Em escrita, Para revisar, Ajuste pedido, Aprovado e Descartado.' },
+      { kind: 'novo', text: 'Shorts como vídeos curtos: cada um com roteiro, título e descrição; o de corte fica gravado junto com o vídeo, o gravado à parte tem o próprio check.' },
+    ],
+  },
+  {
     version: '2.45.0', date: '2026-12-28', title: 'Revisão de cortes e posts',
     items: [
       { kind: 'novo', text: 'Mandar para revisão: na página do corte, logo abaixo do vídeo, escreva o que precisa mudar (com imagem, anexo ou áudio, se quiser) e escolha com quem fica. A pessoa recebe o aviso e o comentário entra na conversa do corte. Nos posts, o botão fica no cartão.' },

@@ -1,0 +1,68 @@
+<%- include('_topo') %>
+<%#
+  Roteiro de um vídeo. Jornada: o médico lê o texto (o centro da tela), aprova pela pílula do topo ou pede ajuste pelo "…".
+  Títulos, miniaturas, Shorts, telão e descrição ficam na aba Produção, para não disputar com o texto.
+%>
+<%
+  var s = item.status; var num = String(item.number).padStart(2, '0'); var base = rt.base + '/' + item.id;
+  var f = function (action, extra) { return '<form method="post" action="' + base + action + '"' + (action === '/gravado' ? ' data-check' : '') + '><input type="hidden" name="_csrf" value="' + csrf + '">' + (extra || ''); };
+  var acao = '';
+  if (pode('answer') && (s === 'revisar' || s === 'ajustar')) acao = f('/resposta', '<input type="hidden" name="resposta" value="aprovar">') + '<button class="pilula" type="submit">' + icon('check', 18) + 'Aprovar</button></form>';
+  else if (!rt.link && (s === 'ideia' || s === 'escrita') && pode('state')) acao = f('/estado', '<input type="hidden" name="mover" value="enviar">') + '<button class="pilula" type="submit">Enviar para revisão</button></form>';
+  else if (s === 'descartado' && pode('state')) acao = f('/estado', '<input type="hidden" name="mover" value="revisar">') + '<button class="pilula" type="submit">Recuperar</button></form>';
+  var m = '';
+  if (pode('comment')) m += '<li><a class="item" href="#comentar">' + icon('message-circle', 22) + 'Comentar</a></li>';
+  if (pode('answer') && ['revisar', 'ajustar', 'aprovado'].indexOf(s) >= 0) m += '<li><a class="item" href="#ajuste">' + icon('triangle-alert', 22) + 'Pedir ajuste</a></li>';
+  if (pode('write') && s !== 'gravado') m += '<li><a class="item" href="' + base + '?editar=1">' + icon('pencil', 22) + 'Editar o texto</a></li>';
+  if (pode('gravado') && s === 'aprovado') m += '<li>' + f('/gravado', '<input type="hidden" name="voltar" value="' + base + '">') + '<button class="item" type="submit">' + icon('check', 22) + 'Marcar como gravado</button></form></li>';
+  if (pode('revisar') && (s === 'aprovado' || s === 'ajustar')) m += '<li>' + f('/estado', '<input type="hidden" name="mover" value="revisar">') + '<button class="item" type="submit">' + icon('clock', 22) + 'Voltar para revisar</button></form></li>';
+  if (pode('state') && s !== 'descartado' && s !== 'gravado') m += '<li class="sep" role="separator"></li><li>' + f('/estado', '<input type="hidden" name="mover" value="descartar">') + '<button class="item perigo" type="submit">' + icon('trash-2', 22) + 'Descartar roteiro</button></form></li>';
+%>
+<%- include('_nav-item', { voltarUrl: rt.base, voltarTx: 'Roteiros', meio: item.title, acaoHtml: acao, tpUrl: s !== 'descartado' ? base + '/teleprompter' : '', menuHtml: m, cancelarUrl: base }) %>
+<main>
+  <% if (!rt.link) { %><nav class="abas" aria-label="Partes do roteiro">
+    <a href="<%= base %>" <%= aba === 'roteiro' ? 'aria-current=page' : '' %>>Roteiro</a>
+    <a href="<%= base %>?aba=producao" <%= aba === 'producao' ? 'aria-current=page' : '' %>>Produção</a>
+  </nav><% } %>
+  <p class="meta"><%= projeto.video_label || 'Vídeo' %> <%= num %><% if (item.meta && item.meta.formato) { %> · <%= item.meta.formato %><% } %></p>
+  <h1 class="grande"><%= item.title %></h1>
+  <div class="linhaest"><%- include('_status', { s: s, por: item.answered_by }) %>
+    <% if (item.comments.length) { %><a class="bt" href="#comentarios"><%= item.comments.length %> <%= item.comments.length > 1 ? 'comentários' : 'comentário' %></a><% } %></div>
+  <% if (item.review_note && (s === 'ajustar' || s === 'revisar')) { %><p class="recado"><%- icon('triangle-alert', 18) %><%= item.review_note %></p><% } %>
+
+  <% if (aba === 'producao') { %>
+    <% var meta = item.meta || {}; var cort = item.shorts.filter(function (x) { return x.status === 'gravado'; }).length;
+       var conta = { titulos: (meta.title_options || []).length + ' opções', miniaturas: (meta.thumb_briefs || []).length + ' versões', shorts: item.shorts.length ? cort + ' de ' + item.shorts.length + ' gravados' : 'nenhum', telao: '', descricao: '' };
+       var ic = { titulos: 'type', miniaturas: 'image', shorts: 'smartphone', telao: 'hash', descricao: 'list' }; %>
+    <ul class="lista"><% Object.keys(PARTES).filter(function (k) { return k !== 'telao'; }).forEach(function (k) { %>
+      <li><a href="<%= base %>/producao/<%= k %>"><span class="ic"><%- icon(ic[k], 20) %></span><span class="tx"><%= PARTES[k] %></span><span class="vl"><%= conta[k] %></span><%- icon('chevron-right', 20) %></a></li>
+    <% }); %></ul>
+    <p class="dica2">Material da equipe para publicar.</p>
+  <% } else if (editar) { %>
+    <% if (typeof conflito !== 'undefined' && conflito) { %><p class="recado"><%- icon('triangle-alert', 18) %>Alguém salvou antes de você. O texto abaixo é o seu rascunho; confira a versão nova antes de salvar de novo.</p><% } %>
+    <form id="form-texto" method="post" action="<%= base %>/texto" data-editor-form>
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="base" value="<%= new Date(item.updated_at).toISOString() %>">
+      <div class="barra-ed" role="toolbar" aria-label="Formatação"><button type="button" class="bt" data-cmd="bold"><b>N</b> Negrito</button><button type="button" class="bt" data-cmd="insertUnorderedList"><%- icon('list', 18) %> Lista</button></div>
+      <div class="texto editavel" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto do roteiro" data-editor><%- typeof rascunho !== 'undefined' ? rascunho : item.body_html %></div>
+      <noscript><textarea name="body_html" rows="20" class="cru"><%= item.body_html %></textarea></noscript>
+      <input type="hidden" name="body_html" data-editor-out disabled>
+    </form>
+  <% } else { %>
+    <article class="texto" id="texto"><%- texto(partes.roteiro) %></article>
+    <% if (partes.colega) { %><details class="mais"><summary>Para o colega (opcional)<%- icon('chevron-right', 20) %></summary><div class="dentro texto"><%- texto(partes.colega) %></div></details><% } %>
+    <% if (pode('answer') && ['revisar', 'ajustar', 'aprovado'].indexOf(s) >= 0) { %>
+    <details class="mais" id="ajuste"><summary>Pedir ajuste<%- icon('chevron-right', 20) %></summary><form class="dentro form" method="post" action="<%= base %>/resposta">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="resposta" value="ajuste">
+      <label for="recado">O que precisa mudar?</label><textarea id="recado" name="recado" rows="4" required></textarea>
+      <button class="pilula" type="submit">Pedir ajuste</button></form></details>
+    <% } %>
+    <section class="mais aberta" id="comentarios"><h2 class="sec-t">Comentários</h2><div class="dentro">
+      <% if (!item.comments.length) { %><p class="vazio">Nenhum comentário ainda.</p><% } %>
+      <% item.comments.forEach(function (c) { %><div class="coment"><div class="q"><%= c.who || 'Alguém' %> · <%= new Date(c.created_at).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) %></div><%- c.body_html %></div><% }); %>
+      <% if (pode('comment')) { %><form class="form" method="post" action="<%= base %>/comentario" id="comentar"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label for="texto-c">Seu comentário</label><textarea id="texto-c" name="texto" rows="3" required></textarea><button class="bt sec" type="submit">Enviar comentário</button></form><% } %>
+    </div></section>
+    <% if (item.events.length) { %><details class="mais"><summary>Histórico<%- icon('chevron-right', 20) %></summary><div class="dentro"><% item.events.forEach(function (e) { %><div class="coment"><div class="q"><%= new Date(e.created_at).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) %></div><%= e.message %></div><% }); %></div></details><% } %>
+  <% } %>
+</main>
+<%- include('_fim') %>

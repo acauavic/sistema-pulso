@@ -18,7 +18,7 @@ const POST_KINDS = ['post_quote', 'post_split', 'carousel'];
 const MAX = 200;
 const canCut = (role) => can(role, 'production.review') || can(role, 'production.edit');
 const canApprove = (role) => can(role, 'production.review') || can(role, 'production.manage');
-const canEditRequest = (user, r) => R.canReview(user.role) || String(r.created_by || '') === String(user.id);
+const canEditRequest = (user, r) => R.canReview(user) || String(r.created_by || '') === String(user.id);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const idsOf = (body) => [...new Set([].concat(body.ids || []).map(String).filter(isIntId))].slice(0, MAX).map(Number);
@@ -47,7 +47,7 @@ async function toTrash(kind, ids, user, onEach = null) {
 router.post('/conteudo/em-massa/cortes', requirePerm('episodes.read'), wrap(async (req, res) => {
   const ids = idsOf(req.body); const to = back(req, 'cortes');
   const reviewing = ['revisao', 'revisado'].includes(req.body.acao); // a permissão de revisar é conferida no projeto de cada corte
-  if (!reviewing && !canCut(req.user.role)) return deny(res, 'Sua função não mexe nos cortes.');
+  if (!reviewing && !canCut(req.user)) return deny(res, 'Sua função não mexe nos cortes.');
   if (!ids.length) { await req.flash('error', 'Marque pelo menos um corte.'); return res.redirect(to); }
   if (reviewing) {
     const out = await require('./contentReview').bulk(req, 'clip', ids);
@@ -108,7 +108,7 @@ router.post('/conteudo/em-massa/posts', requirePerm('episodes.read'), wrap(async
   }
   const { rows: list } = await db.query('SELECT id, episode_id, kind, label FROM episode_covers WHERE id = ANY($1) AND kind = ANY($2) AND clip_id IS NULL', [ids, POST_KINDS]);
   if (['aprovar', 'desaprovar'].includes(req.body.acao)) {
-    if (!canApprove(req.user.role)) return deny(res, 'Sua função não aprova posts.');
+    if (!canApprove(req.user)) return deny(res, 'Sua função não aprova posts.');
     const approve = req.body.acao === 'aprovar';
     await db.query("UPDATE episode_covers SET approved = $2, review_state = CASE WHEN $2 THEN 'revisado' END WHERE id = ANY($1)", [list.map((c) => c.id), approve]);
     for (const c of list) await require('../services/notify').clearTopics({ entity: { type: 'cover', id: c.id }, topics: ['revisao', 'revisao-voltou'] });
@@ -120,7 +120,7 @@ router.post('/conteudo/em-massa/posts', requirePerm('episodes.read'), wrap(async
     return res.redirect(to);
   }
   if (req.body.acao === 'excluir') {
-    if (!canCut(req.user.role)) return deny(res, 'Sua função não apaga posts.');
+    if (!canCut(req.user)) return deny(res, 'Sua função não apaga posts.');
     const { batch, n } = await toTrash('cover', list.map((c) => c.id), req.user);
     await req.flash('ok', `${plural(n, 'post foi', 'posts foram')} para a lixeira.`, n ? { undo: batch } : null);
     return res.redirect(to);
@@ -285,7 +285,7 @@ router.post('/conteudo/semana/ajustes', requirePerm('episodes.read'), wrap(async
 
 // Capas em lote: escolher a capa de cada corte e reescrever o texto (a IA sugere). Uma linha por corte.
 router.get('/conteudo/capas-em-lote', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCover(req.user.role)) return deny(res, 'Sua função não mexe nas capas.');
+  if (!canCover(req.user)) return deny(res, 'Sua função não mexe nas capas.');
   const ids = idsOf({ ids: req.query.ids });
   if (!ids.length) return res.redirect('/conteudo?vista=cortes');
   const { rows: list } = await db.query(
@@ -307,7 +307,7 @@ router.get('/conteudo/capas-em-lote', requirePerm('episodes.read'), wrap(async (
 // IA para todos de uma vez: 3 textos de capa por corte, 5 cortes em paralelo (um pedido só conta no limite de uso da IA).
 const coverAiLimiter = require('../auth/rateLimit').createLimiter({ name: 'ia-capas-lote', max: 10, windowMs: 10 * 60_000 });
 router.post('/conteudo/capas-em-lote/sugerir', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCover(req.user.role)) return res.status(403).json({ ok: false, error: 'Sua função não mexe nas capas.' });
+  if (!canCover(req.user)) return res.status(403).json({ ok: false, error: 'Sua função não mexe nas capas.' });
   if (!await coverAiLimiter.hit(req.user.id)) return res.status(429).json({ ok: false, error: 'Muitos pedidos seguidos. Espere alguns minutos.' });
   const ids = idsOf(req.body).slice(0, 60);
   const aiText = require('../services/aiText');
@@ -323,7 +323,7 @@ router.post('/conteudo/capas-em-lote/sugerir', requirePerm('episodes.read'), wra
 }));
 
 router.post('/conteudo/capas-em-lote', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!canCover(req.user.role)) return deny(res, 'Sua função não mexe nas capas.');
+  if (!canCover(req.user)) return deny(res, 'Sua função não mexe nas capas.');
   const ids = idsOf(req.body);
   const covers = await coverList(ids);
   let chosen = 0; let made = 0; const errors = [];

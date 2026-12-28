@@ -10,11 +10,12 @@ const KINDS = {
 };
 // O chip de cada estado segue as cores que já existem: nada de verde, que é a cor de ação.
 const STATES = {
-  a_fazer: { label: 'A fazer', badge: 'b-st-pre_producao' },
-  elaboracao: { label: 'Em elaboração', badge: 'b-st-gravado' },
-  aprovacao: { label: 'Enviada para aprovação', badge: 'b-st-agendado' }, // plum: está com gente de fora
-  ajustes: { label: 'Ajustes pedidos', badge: 'b-amber' },
-  aprovada: { label: 'Aprovada', badge: 'b-green' },
+  a_fazer: { label: 'Ideia', badge: 'b-st-pre_producao' },
+  elaboracao: { label: 'Em escrita', badge: 'b-st-gravado' },
+  aprovacao: { label: 'Para revisar', badge: 'b-st-agendado' }, // plum: está com gente de fora
+  ajustes: { label: 'Ajuste pedido', badge: 'b-amber' },
+  aprovada: { label: 'Aprovado', badge: 'b-green' },
+  descartada: { label: 'Descartado', badge: 'b-gray' }, // roteiro descartado no módulo Roteiros (guardado, fora do fluxo)
 };
 const ORDER = Object.keys(STATES);
 const isKind = (k) => Object.prototype.hasOwnProperty.call(KINDS, k);

@@ -1,0 +1,13 @@
+<%- include('_topo') %>
+<%# Roteiro novo: só o essencial. O vídeo ganha o próximo número do projeto e entra no fim da gravação mostrada. %>
+<header class="nav" data-nav><a class="bt" href="<%= rt.base %>"><%- icon('chevron-left', 22) %>Roteiros</a><span class="meio">Novo roteiro</span></header>
+<main>
+  <h1 class="grande">Novo roteiro</h1>
+  <form class="cartao form" method="post" action="<%= rt.base %>/novo"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="projeto" value="<%= projeto.id %>">
+    <label for="titulo">Título do vídeo</label><input id="titulo" name="titulo" required maxlength="200">
+    <label for="formato">Quadro e duração (opcional)</label><input id="formato" name="formato" placeholder="Tem estudo? · 11 min" maxlength="120">
+    <% if (session) { %><label class="marca"><input type="checkbox" name="sessao" value="<%= session.id %>" checked> Entra na gravação de <%= new Date(session.starts_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }) %></label><% } %>
+    <div class="acoes"><a class="bt" href="<%= rt.base %>">Cancelar</a><button class="pilula" type="submit">Criar e escrever</button></div>
+  </form>
+</main>
+<%- include('_fim') %>

@@ -107,7 +107,12 @@ router.get('/', wrap(async (req, res) => {
   const pautasTravadas = visao === 'meu' && can(req.user, 'pautas.write')
     ? await pautaSvc.stuck({ projectIds: pids }).catch((err) => { console.error('Pautas (Início):', err.message); return []; })
     : [];
+  // Roteiros: a próxima gravação (só com o módulo ligado e para quem lê roteiro); se falhar, o cartão só não aparece
+  const gravacao = can(req.user, 'pautas.read')
+    ? await require('../services/roteiros').proximaGravacao(pids).catch((err) => { console.error('Roteiros (Início):', err.message); return null; })
+    : null;
   res.render('dashboard', {
+    gravacao,
     pautaSvc, pautasTravadas,
     money, outToday, CHANNELS: outreach.CHANNELS, outBase: (k) => outreach.KINDS[k].base,
     title: 'Início', day, ds: await pDay, mineDay: await pMine, mineNow: await pNow, myGoals, isProducer, visao, cmtDay: await pCmt,

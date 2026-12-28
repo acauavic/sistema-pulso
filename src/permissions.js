@@ -24,6 +24,7 @@ const PERMISSIONS = {
   'sponsors.delete': ['superadmin', 'gestao'],
   'pautas.read': ALL,                                   // o editor lê o roteiro aprovado
   'pautas.write': ['superadmin', 'gestao', 'produtora'], // escrever, mandar para o WhatsApp e registrar a resposta
+  'roteiros.links': ['superadmin', 'gestao'],             // criar e revogar o link pessoal de quem revisa roteiro (fora do sistema)
   'episodes.read': ALL,
   'episodes.write': ['superadmin', 'gestao', 'produtora'],
   'episodes.delete': ['superadmin', 'gestao'],
@@ -79,6 +80,7 @@ const PERMISSIONS = {
   'duplicates.manage': ['superadmin', 'gestao'], // lista de duplicatas (convidados e patrocinadores); o aviso no cadastro e o juntar seguem guests/sponsors.write
   'audit.read': ['superadmin', 'gestao'],
   'trash.manage': ['superadmin', 'gestao'], // ver e restaurar tudo da lixeira e apagar de vez (cada pessoa vê e restaura o que ela apagou)
+  'api.manage': ['superadmin'],                        // criar e revogar chaves de API e ver o que cada uma fez
   'integrations.manage': ['superadmin', 'gestao'], // ver status e testar Brevo/YOURLS
 };
 
@@ -87,7 +89,7 @@ const PERMISSIONS = {
 const HOUSE_PERMISSIONS = new Set([
   'users.read', 'users.write', 'users.delete', 'projects.manage', 'integrations.manage', 'catalog.manage',
   'routines.manage', 'notifications.manage', 'roles.manage', 'reminders.manage', 'contacts.manage',
-  'outreach.manage', 'stock.read', 'stock.write', 'audit.read', 'trash.manage',
+  'outreach.manage', 'stock.read', 'stock.write', 'audit.read', 'trash.manage', 'api.manage',
 ]);
 
 // `who` é a PESSOA (req.user). Com as funções (services/roles.js), a sessão traz `perms` (o que as funções dela dão, somando
@@ -104,6 +106,7 @@ function can(who, permission, projectId = null) {
     allowed = set.has(permission);
   } else allowed = PERMISSIONS[permission].includes(role);
   if (!allowed) return false;
+  if (who?.keyDenied?.has(permission)) return false; // desmarcada na chave de API (o resto, inclusive o que for novo, segue o dono)
   if (!HOUSE_PERMISSIONS.has(permission)) return true;
   return typeof who === 'string' ? true : who.house !== false;
 }
@@ -116,7 +119,7 @@ const permsOfBase = (base) => Object.keys(PERMISSIONS).filter((p) => PERMISSIONS
 const AREAS = [
   { key: 'convidados', label: 'Convidados', read: ['guests.read'], edit: ['guests.write', 'guests.invite'], manage: ['guests.delete', 'duplicates.manage'] },
   { key: 'patrocinio', label: 'Patrocinadores', read: ['sponsors.read'], edit: ['sponsors.write'], manage: ['sponsors.delete', 'plans.manage'] },
-  { key: 'pautas', label: 'Pautas e roteiros', read: ['pautas.read'], edit: ['pautas.write'], manage: [] },
+  { key: 'pautas', label: 'Pautas e roteiros', read: ['pautas.read'], edit: ['pautas.write'], manage: ['roteiros.links'] },
   { key: 'producao', label: 'Vídeos e produção', read: ['episodes.read'], edit: ['episodes.write', 'production.manage', 'production.upload', 'production.edit', 'covers.edit', 'production.checklists'], manage: ['production.review', 'episodes.delete'] },
   { key: 'redes', label: 'Redes', read: ['social.read'], edit: ['social.ideas', 'social.request', 'social.comments'], manage: ['social.publish', 'social.automate'] },
   { key: 'newsletter', label: 'Newsletter', read: ['newsletter.read'], edit: ['newsletter.write', 'newsletter.approve'], manage: ['newsletter.subscribers', 'newsletter.manage'] },
@@ -126,12 +129,12 @@ const AREAS = [
   { key: 'natal', label: 'Natal que Pulsa', read: [], edit: [], manage: ['natal.manage'] },
   { key: 'tarefas', label: 'Tarefas e calendário', read: ['tasks.read', 'calendar.read'], edit: ['tasks.write', 'comments.write'], manage: ['tasks.manage', 'calendar.share', 'goals.manage'] },
   { key: 'mensagens', label: 'Mensagens', read: ['chat.use'], edit: [], manage: [] },
-  { key: 'sistema', label: 'Sistema (só para a equipe da casa)', read: ['users.read', 'audit.read'], edit: ['users.write', 'notifications.manage', 'reminders.manage', 'contacts.manage', 'outreach.manage', 'routines.manage', 'catalog.manage'], manage: ['users.delete', 'roles.manage', 'projects.manage', 'integrations.manage', 'trash.manage'] },
+  { key: 'sistema', label: 'Sistema (só para a equipe da casa)', read: ['users.read', 'audit.read'], edit: ['users.write', 'notifications.manage', 'reminders.manage', 'contacts.manage', 'outreach.manage', 'routines.manage', 'catalog.manage'], manage: ['users.delete', 'roles.manage', 'projects.manage', 'integrations.manage', 'trash.manage', 'api.manage'] },
 ];
 const PERM_LABELS = {
   'guests.read': 'Ver convidados', 'guests.write': 'Cadastrar e mover convidados', 'guests.invite': 'Gerar e enviar convites', 'guests.delete': 'Apagar convidados', 'duplicates.manage': 'Lista de duplicatas',
   'sponsors.read': 'Ver patrocinadores', 'sponsors.write': 'Cadastrar, mover e cuidar dos patrocinadores', 'sponsors.delete': 'Apagar patrocinadores', 'plans.manage': 'Planos de patrocínio',
-  'pautas.read': 'Ler pautas e roteiros', 'pautas.write': 'Escrever, mandar para aprovação e registrar a resposta',
+  'pautas.read': 'Ler pautas e roteiros', 'pautas.write': 'Escrever, mandar para aprovação e registrar a resposta', 'roteiros.links': 'Criar e revogar links pessoais de revisão de roteiro',
   'episodes.read': 'Ver vídeos e episódios', 'episodes.write': 'Criar e editar vídeos', 'production.manage': 'Tocar a produção (gravado, liberar, tarefas)', 'production.upload': 'Subir material bruto e fotos',
   'production.edit': 'Editar o vídeo (assumir, subir o editado, mandar para revisão)', 'covers.edit': 'Editar capas e posts de imagem', 'production.checklists': 'Modelos de checklist',
   'production.review': 'Revisar, aprovar e publicar', 'episodes.delete': 'Apagar vídeos',
@@ -148,7 +151,7 @@ const PERM_LABELS = {
   'chat.use': 'Usar as mensagens da equipe',
   'users.read': 'Ver usuários', 'audit.read': 'Ver a auditoria', 'users.write': 'Criar e editar usuários', 'notifications.manage': 'Configurar avisos', 'reminders.manage': 'Lembretes da gravação',
   'contacts.manage': 'WhatsApp dos convites', 'outreach.manage': 'Cadência de abordagem', 'routines.manage': 'Rotinas de tarefas', 'catalog.manage': 'Categorias',
-  'users.delete': 'Excluir usuários', 'roles.manage': 'Funções', 'projects.manage': 'Projetos', 'integrations.manage': 'Integrações', 'trash.manage': 'Lixeira completa',
+  'users.delete': 'Excluir usuários', 'roles.manage': 'Funções', 'projects.manage': 'Projetos', 'integrations.manage': 'Integrações', 'trash.manage': 'Lixeira completa', 'api.manage': 'Chaves de API',
 };
 
 // Quem pode criar/editar/desativar/excluir o usuário `target`?

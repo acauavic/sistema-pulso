@@ -376,7 +376,8 @@ router.get('/convidados/:id/editar', requirePerm('guests.write'), wrap(async (re
   formView(res, 200, { title: `Editar ${guest.name}`, guest, error: null, notice, values: { ...guest, status: target }, ...(await formOptions(req)) });
 }));
 
-router.post('/convidados/:id', requirePerm('guests.write'), wrap(async (req, res) => {
+router.post('/convidados/:id', requirePerm('guests.write'), require('../services/apiAccess').fullForm(
+  'name email phone instagram profile invite_reason reach company job_title positioning topic bio notes proposed_at premiere_on owner_id status gender is_plural scheduled_studio scheduled_hosts scheduled_guest sponsor_id sponsor_relation'), wrap(async (req, res) => {
   const guest = await findGuest(req.params.id);
   if (!guest) return notFound(res);
   const { values, error, pendingStage } = await parseGuestForm(req.body, guest);

@@ -162,6 +162,16 @@ do projeto). O que muda:
   chega por ele fica `session_pending` até a equipe dizer de qual vídeo é. Aviso de estúdio ocupado (outra sessão ou
   convidado agendado, de qualquer projeto; de outro projeto aparece só "Estúdio ocupado por outro projeto").
 
+## Roteiros (módulo por projeto)
+
+Ligado em Gestão > Projetos (módulo "Roteiros"; o Projeto 100 já vem ligado). Menu **Roteiros**:
+
+- **Lista**: os vídeos da próxima gravação, na ordem da sessão, com o status escrito (Para revisar, Ajuste pedido, Aprovado, Gravado, Descartado) e o círculo de gravado (só a equipe com permissão de produção; o pedido sai 6 s depois, dá para desfazer). Aba **Shorts**: os Shorts de cada vídeo.
+- **Roteiro**: o texto no centro, diagramado na exibição (selo de quem fala, falas e números em negrito, cabeçalho de cada ponto). Aprovar fica no topo; comentar, pedir ajuste, editar, voltar para revisar e descartar ficam no "…". A aba **Produção** abre títulos, miniaturas, Shorts, números do telão e descrição com capítulos, cada um em tela própria com Copiar.
+- **Teleprompter**: tela cheia, escolhe o vídeo pelo título; iniciar e pausar, voltar, avançar, velocidade, letra, espelho; espaço, setas, Home e Esc.
+- **Links pessoais** (`/roteiros/links`, permissão "Criar e revogar links pessoais"): um link por pessoa, sem senha. Quem **revisa** lê, edita, comenta, aprova e pede ajuste (a equipe recebe aviso); quem **acompanha** só lê. Revogar encerra o acesso na hora.
+- Importar roteiros em markdown: `node src/scripts/importRoteiros.js --dir <pasta> --project projeto-100 --session-date 2026-12-14 --dry-run` (sem `--dry-run` grava; rodar de novo não duplica).
+
 ## Perfis e permissões
 
 Quatro perfis: **Superadmin**, **Gestão**, **Produtora**, **Editor de Vídeo**.
@@ -511,6 +521,10 @@ nada sai para as redes** (posts, edições, respostas e directs ficam como "simu
 - **Notificações** (sino no menu, com contador que se atualiza sozinho): só o que pede uma pessoa (2.23): **tarefas** (atribuída a você, bloqueada, concluída, vence hoje, atrasada uma vez e depois um lembrete por semana), **comentários**, **agendamentos concluídos** (convidado agendado) e **rotinas do sistema** (análise por IA pronta ou com erro, falha de publicação que precisa de ação, um aviso por post, que sai do sino sozinho quando se resolve; cortes novos num resumo por dia; patrocinador respondeu o formulário). O que é resultado do que a própria pessoa fez (corte pronto, post publicado) é **aviso na tela** (`notify.toast`): X para fechar, some em 10 s, pausa com o mouse em cima, não vai para o sino nem para o celular. Cada pessoa silencia o que não quer; a gestão define, por tipo, se vai para o painel, se vai por e-mail e quais perfis recebem os avisos gerais. Ninguém é avisado da própria ação.
 - **Painel de gestão** (menu Gestão): usuários, **logs** (auditoria), notificações, rotinas de tarefas, busca global e integrações, com abas em comum.
 - **Busca global** (**Ctrl/⌘ + K** ou **/**): busca convidados, patrocinadores, episódios (inclusive "ep 12"), tarefas, cortes, comentários e pessoas, e executa atalhos (criar convidado, nova tarefa, enviar cortes, ir para…, alternar tema). Novos tipos de dados entram com um provedor em `src/services/search.js`; novos atalhos, em `ACTIONS` no mesmo arquivo.
+
+## API com chave
+
+Gestão > Sistema > Chaves de API: uma chave deixa um assistente ou outro sistema ler e fazer no painel o que a pessoa faria, com validade, projetos e permissões escolhidas, registro de uso e revogação. Guia: `docs/api.md`.
 
 ## Rodando localmente
 

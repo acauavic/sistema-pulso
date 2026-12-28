@@ -57,6 +57,7 @@ const ACTIONS = {
   'outreach.manage': { text: 'configurar a cadência de follow-up (intervalos entre abordagens) e acompanhar o painel de abordagens por canal e por pessoa', where: 'Gestão > Cadência' },
   'pautas.read': { text: 'ler a pauta e o roteiro do vídeo (o editor lê o roteiro aprovado)', where: 'Vídeo > aba Pauta' },
   'pautas.write': { text: 'escrever a pauta e o roteiro, copiar para o grupo do WhatsApp e registrar a resposta de quem aprova', where: 'Vídeo > aba Pauta' },
+  'roteiros.links': { text: 'criar e revogar o link pessoal (sem senha) de quem revisa ou acompanha os roteiros', where: 'Roteiros > Links pessoais' },
   'roles.manage': { text: 'criar funções e escolher o que cada uma acessa, por área (e dar a cada pessoa uma função em cada projeto, na janela do usuário)', where: 'Gestão > Equipe > Funções' },
   'projects.manage': { text: 'ajustar o nome, a sigla e como cada projeto chama os seus vídeos, e marcar quem participa de cada projeto', where: 'Gestão > Sistema > Projetos' },
   'catalog.manage': { text: 'criar, renomear e desativar os tipos de vídeo (Pedir conteúdo, rotinas e a meta Vídeos entregues) e as categorias de tarefa', where: 'Gestão > Sistema > Categorias' },
@@ -64,25 +65,27 @@ const ACTIONS = {
   'duplicates.manage': { text: 'ver a lista de convidados e patrocinadores cadastrados em dobro, juntar ou marcar "não é duplicata"', where: 'Gestão > Sistema > Duplicatas' },
   'audit.read': { text: 'consultar os logs de auditoria', where: 'Gestão > Logs' },
   'trash.manage': { text: 'ver tudo o que a equipe apagou, restaurar qualquer item e apagar de vez antes dos 15 dias', where: 'Gestão > Sistema > Lixeira' },
+  'api.manage': { text: 'criar e revogar chaves de API e ver o que cada uma fez', where: 'Gestão > Sistema > Chaves de API' },
   'integrations.manage': { text: 'ver o status das integrações (e-mail, links curtos, armazenamento, IA, redes, Google Agenda), escolher o que vai para o Google Agenda e a duração de cada tipo, e ver a saúde do sistema', where: 'Gestão > Integrações e Sistema' },
 };
 
 const roleLabels = (roles) => roles.map((r) => ROLES[r].label);
 
 // { role, label, can: [{ perm, text, where }], cannot: [{ perm, text, where, whoCan: [rótulos] }] }
-function guide(role) {
+function guide(who) { // a pessoa (vale a função ajustada dela) ou o "trabalha como" em texto
+  const role = typeof who === 'string' ? who : who.role;
   const mine = []; const notMine = [];
   for (const perm of Object.keys(PERMISSIONS)) {
     const a = ACTIONS[perm]; if (!a) continue;
-    if (can(role, perm)) mine.push({ perm, ...a });
+    if (can(who, perm)) mine.push({ perm, ...a });
     else notMine.push({ perm, ...a, whoCan: roleLabels(PERMISSIONS[perm]) });
   }
   return { role, label: ROLES[role]?.label || role, can: mine, cannot: notMine };
 }
 
 // Texto para o prompt: o que o perfil faz e, do que não faz, quem faz.
-function promptSection(role) {
-  const g = guide(role);
+function promptSection(who) {
+  const g = guide(who);
   const lines = [`Perfil de quem pergunta: ${g.label}. O painel esconde ou recusa o que o perfil não permite; instrua sempre pelo que ESTE perfil consegue fazer.`,
     `O perfil ${g.label} pode: ${g.can.map((a) => a.text).join('; ')}.`];
   if (g.cannot.length) {

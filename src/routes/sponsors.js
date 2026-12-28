@@ -166,15 +166,15 @@ router.get('/patrocinadores/:id', requirePerm('sponsors.read'), wrap(async (req,
     db.query('SELECT * FROM sponsor_files WHERE sponsor_id = $1 ORDER BY created_at DESC, id DESC', [sponsor.id]),
     require('../services/plans').deliverablesOf(sponsor.id),
     db.query('SELECT episode_id, role FROM sponsor_episodes WHERE sponsor_id = $1', [sponsor.id]),
-    db.query('SELECT e.id, e.number, e.title, e.aired_on, e.recorded_on, e.status, g.name AS guest_name FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id ORDER BY e.number DESC NULLS LAST, e.id DESC LIMIT 200'),
+    db.query('SELECT e.id, e.number, e.title, e.aired_on, e.recorded_on, e.status, g.name AS guest_name FROM episodes e LEFT JOIN guests g ON g.id = e.guest_id WHERE e.project_id = ANY($1::int[]) ORDER BY e.number DESC NULLS LAST, e.id DESC LIMIT 200', [req.scope.ids]),
     sponsorsSvc.clickStats(sponsor.id),
   ]);
   // os blocos abaixo não dependem um do outro: começam juntos e a página espera todos de uma vez (antes, um bloco por vez)
   const pAgenda = Promise.all([ // gravações marcadas (ainda sem episódio) que dá para reservar
     db.query(`SELECT g.id, g.name, g.status, g.proposed_at, g.sponsor_id, b.role FROM guests g
                 LEFT JOIN sponsor_bookings b ON b.guest_id = g.id AND b.sponsor_id = $1
-               WHERE g.status IN ('em_agendamento', 'agendado') AND NOT EXISTS (SELECT 1 FROM episodes e WHERE e.guest_id = g.id)
-               ORDER BY g.proposed_at NULLS LAST, lower(g.name)`, [sponsor.id]),
+               WHERE g.status IN ('em_agendamento', 'agendado') AND g.project_id = ANY($2::int[]) AND NOT EXISTS (SELECT 1 FROM episodes e WHERE e.guest_id = g.id)
+               ORDER BY g.proposed_at NULLS LAST, lower(g.name)`, [sponsor.id, req.scope.ids]),
     db.query('SELECT id, name, status, sponsor_relation FROM guests WHERE sponsor_id = $1 ORDER BY lower(name)', [sponsor.id]),
   ]);
   const pThread = Promise.all([
@@ -232,7 +232,8 @@ router.get('/patrocinadores/:id/editar', requirePerm('sponsors.write'), wrap(asy
   res.render('sponsors/form', { title: `Editar ${sponsor.company}`, sponsor, error: null, notice, ...(await formOptions(req)), values: { ...sponsor, stage: target } });
 }));
 
-router.post('/patrocinadores/:id', requirePerm('sponsors.write'), wrap(async (req, res) => {
+router.post('/patrocinadores/:id', requirePerm('sponsors.write'), require('../services/apiAccess').fullForm(
+  'company website kind tier value contact_name contact_email contact_phone stage owner_id paid_at starts_on ends_on notes'), wrap(async (req, res) => {
   const sponsor = await findSponsor(req.params.id);
   if (!sponsor) return notFound(res);
   const { values, error } = await parseSponsorForm(req.body);

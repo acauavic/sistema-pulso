@@ -1,0 +1,16 @@
+<%# Barra fina do topo de um roteiro ou Short: voltar, lista (PC), ação principal pequena, teleprompter e o menu "…". %>
+<header class="nav" data-nav>
+  <button class="bt redondo so-largo" type="button" data-lado aria-label="Mostrar a lista" title="Lista" aria-expanded="false" aria-controls="lado"><%- icon('panel-left', 20) %></button>
+  <a class="bt" href="<%= voltarUrl %>"><%- icon('chevron-left', 22) %><%= voltarTx %></a>
+  <span class="meio"><%= meio %></span>
+  <% if (editar) { %>
+    <a class="bt" href="<%= cancelarUrl %>">Cancelar</a><button class="pilula" type="submit" form="form-texto">Salvar</button>
+  <% } else { %>
+    <%- typeof acaoHtml !== 'undefined' ? acaoHtml : '' %>
+    <% if (typeof tpUrl !== 'undefined' && tpUrl) { %><a class="bt redondo" href="<%= tpUrl %>" aria-label="Abrir no teleprompter" title="Teleprompter"><%- icon('monitor-play', 20) %></a><% } %>
+    <details class="menu"><summary class="bt redondo" aria-label="Mais opções" title="Mais opções"><%- icon('ellipsis', 22) %></summary>
+      <div class="folha"><div class="topo"><strong><%= meio %></strong></div><ul class="itens"><%- menuHtml %>
+        <li><button class="item" type="button" data-tema><%- icon('moon', 22) %>Trocar tema claro e escuro</button></li></ul></div></details>
+  <% } %>
+</header>
+<aside id="lado" class="lado" aria-label="Lista de roteiros" hidden data-lista="<%= rt.base %>/lista-lateral"></aside>

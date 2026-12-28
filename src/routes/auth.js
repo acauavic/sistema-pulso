@@ -145,7 +145,7 @@ router.post('/perfil/senha', requireAuth, wrap(async (req, res) => {
   }
   await db.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [req.user.id, await hashPassword(password)]);
   await revokeAuthTokens(req.user.id); // link de redefinição pedido antes não vale mais
-  await sessions.destroyUserSessions(req.user.id, req.session.tokenHash); // mantém só esta sessão
+  await sessions.destroyUserSessions(req.user.id, req.session?.tokenHash || null); // mantém só esta sessão
   await audit(req, 'senha.alterada', 'user', req.user.id);
   await req.flash('ok', 'Senha alterada. Outras sessões foram encerradas.');
   return res.redirect('/perfil');

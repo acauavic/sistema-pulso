@@ -17,16 +17,16 @@ const wantsJson = (req) => /json/.test(req.get('accept') || '');
 const notFound = (res) => res.status(404).render('error', { title: 'Não encontrado', message: 'Pedido não encontrado.' });
 const deny = (req, res, msg = 'Sua função não faz isso neste pedido.') => (wantsJson(req) ? res.status(403).json({ ok: false, error: msg }) : res.status(403).render('error', { title: 'Sem permissão', message: msg }));
 const extOf = (name) => String(name).match(/\.([A-Za-z0-9]{1,6})$/)?.[1]?.toLowerCase() || '';
-const canEdit = (user, r) => R.canReview(user.role) || String(r.created_by || '') === String(user.id);
+const canEdit = (user, r) => R.canReview(user) || String(r.created_by || '') === String(user.id);
 
 async function load(req) { return isIntId(req.params.id || req.params.pid) ? R.get(req.params.id || req.params.pid) : null; }
 
 // Quem pode receber um pedido (quem edita) e os episódios para ligar (os mais recentes primeiro).
 const people = () => db.query("SELECT id, name, role FROM users WHERE active AND role IN ('editor_video','gestao','superadmin') ORDER BY (role = 'editor_video') DESC, name").then((r) => r.rows);
-const episodeOptions = () => db.query("SELECT id, number, title FROM episodes ORDER BY number DESC NULLS LAST, id DESC LIMIT 80").then((r) => r.rows);
+const episodeOptions = (projectIds) => db.query("SELECT id, number, title FROM episodes WHERE project_id = ANY($1::int[]) ORDER BY number DESC NULLS LAST, id DESC LIMIT 80", [projectIds]).then((r) => r.rows);
 
 router.post('/conteudo/pedidos', requirePerm('episodes.read'), wrap(async (req, res) => {
-  if (!R.canRequest(req.user.role)) return deny(req, res, 'Sua função não pede conteúdo.');
+  if (!R.canRequest(req.user)) return deny(req, res, 'Sua função não pede conteúdo.');
   const parsed = R.parse(req.body);
   const { values } = parsed;
   values.project_id = require('../services/scope').target(req, req.body); // pedido sem episódio: o projeto do menu ou do campo Projeto
@@ -42,7 +42,7 @@ router.post('/conteudo/pedidos', requirePerm('episodes.read'), wrap(async (req, 
 router.get('/conteudo/pedidos/:id', requirePerm('episodes.read'), wrap(async (req, res) => {
   const r = await load(req); if (!r) return notFound(res);
   require('../services/scope').assert(req, r.project_id); // de outro projeto de que a pessoa não participa: 404
-  const [d, thread, files, ppl, eps] = await Promise.all([R.deliveries(r), require('../services/comments').list('content_request', r.id), attachments.forEntity('content_request', r.id), people(), episodeOptions()]);
+  const [d, thread, files, ppl, eps] = await Promise.all([R.deliveries(r), require('../services/comments').list('content_request', r.id), attachments.forEntity('content_request', r.id), people(), episodeOptions(req.scope.ids)]);
   const board = require('../services/contentBoard');
   const idx = r.status === 'aprovado' || R.KINDS[r.kind].continuous ? await board.publicationIndex() : null; // cortes: cada um sai assim que fica pronto
   const pubOf = (v) => (idx ? board.stateOf(idx.byClip.get(v.id)) : null);
@@ -54,7 +54,7 @@ router.get('/conteudo/pedidos/:id', requirePerm('episodes.read'), wrap(async (re
     title: r.title, r, videos: d.videos.map((v) => ({ ...v, pub: pubOf(v) })), images: d.images.map((i) => ({ ...i, pub: idx && !imagesPub ? board.stateOf(idx.byCover.get(i.id)) : imagesPub })),
     comments: thread, docs: files.filter((a) => a.kind === 'file'), people: ppl, episodeList: eps, K: R.KINDS, S: R.STATUSES, F: R.FORMATS,
     today: new Date().toISOString().slice(0, 10), storageReady: config.storageConfigured,
-    perm: { edit: canEdit(req.user, r), work: R.canWork(req.user, r), mine: R.isMine(req.user, r), review: R.canReview(req.user.role), publish: can(req.user, 'social.request') },
+    perm: { edit: canEdit(req.user, r), work: R.canWork(req.user, r), mine: R.isMine(req.user, r), review: R.canReview(req.user), publish: can(req.user, 'social.request') },
     running: d.videos.some((v) => ['enviando', 'processando'].includes(v.status)),
   });
 }));
@@ -84,7 +84,7 @@ const ACTIONS = {
 router.post('/conteudo/pedidos/:id/:acao(comecar|entregar|aprovar|ajustes|cancelar|reabrir|concluir|retomar)', requirePerm('episodes.read'), wrap(async (req, res) => {
   const r = await load(req); if (!r) return notFound(res);
   const a = ACTIONS[req.params.acao];
-  const allowed = { work: R.canWork(req.user, r), review: R.canReview(req.user.role), edit: canEdit(req.user, r) }[a.who];
+  const allowed = { work: R.canWork(req.user, r), review: R.canReview(req.user), edit: canEdit(req.user, r) }[a.who];
   if (!allowed) return deny(req, res);
   const out = await a.run(r, req.user, req.body);
   if (out.error) { await req.flash('error', out.error); return res.redirect(R.url(r.id)); }

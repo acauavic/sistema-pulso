@@ -13,17 +13,25 @@ async function attach(req, res, next) {
               (SELECT coalesce(json_agg(json_build_object('id', pm.project_id, 'finance', pm.finance, 'role_id', pm.role_id)), '[]'::json) FROM project_members pm WHERE pm.user_id = u.id) AS memberships
          FROM users u WHERE u.id = $1`, [req.user.id]);
     const mine = new Map(((u && u.memberships) || []).map((m) => [m.id, m]));
-    const list = projects.all().filter((p) => mine.has(p.id));
+    const allowed = req.apiKey?.projectIds; // chave de API limitada a alguns projetos
+    const list = projects.all().filter((p) => mine.has(p.id) && (!allowed || allowed.includes(p.id)));
     const multi = list.length > 1;
     // um projeto só: é ele, sem escolha. Mais de um: o último escolhido, se ainda vale; vazio = todos.
-    const current = multi ? list.find((p) => p.id === (u && u.last_project_id)) || null : list[0] || null;
+    let current = multi ? list.find((p) => p.id === (u && u.last_project_id)) || null : list[0] || null;
+    // pela API o recorte é por pedido (cabeçalho X-Project: id, sigla ou slug; sem ele, todos) e não mexe no menu da pessoa
+    if (req.apiKey) {
+      const asked = String(req.get('x-project') || '').toLowerCase();
+      const found = list.find((p) => [p.id, p.sigla, p.slug].some((v) => String(v).toLowerCase() === asked));
+      if (asked && asked !== 'all' && !found) return res.status(400).json({ ok: false, error: 'X-Project: você não participa desse projeto.' });
+      current = found || (multi ? null : list[0] || null);
+    }
     // funções: a padrão e a de cada projeto (services/roles.js). `can(pessoa, permissão, projeto)` lê daqui.
     const access = require('./roles').forUser({ ...req.user, role_id: u && u.role_id }, list.map((p) => mine.get(p.id)));
     req.user.perms = access.perms;
     req.user.projectPerms = access.projectPerms;
     const { can } = require('../permissions');
     const scope = {
-      projects: list, ids: list.map((p) => p.id), current, multi, house: Boolean(u && u.house),
+      projects: list, ids: list.map((p) => p.id), current, multi, house: Boolean(u && u.house && !allowed),
       // o dinheiro de um projeto: quem tem, naquele projeto, uma função que vê o financeiro
       financeIds: list.filter((p) => can(req.user, 'finance.read', p.id)).map((p) => p.id),
     };
@@ -89,7 +97,7 @@ function assert(req, projectId) {
 
 // De que módulo é uma tela (projects.modules): ao trocar para um projeto que não usa o módulo da tela aberta, a pessoa vai para o Início.
 const PATH_MODULES = [[/^\/convidados/, 'convidados'], [/^\/patrocinadores/, 'patrocinio'], [/^\/(episodios|conteudo|cortes|capas|sessoes)/, 'producao'],
-  [/^\/social/, 'redes'], [/^\/plateia/, 'plateia'], [/^\/financeiro/, 'financeiro'], [/^\/pautas/, 'producao'], [/^\/duplicatas/, 'convidados'], [/^\/blog/, 'blog']];
+  [/^\/social/, 'redes'], [/^\/plateia/, 'plateia'], [/^\/financeiro/, 'financeiro'], [/^\/pautas/, 'producao'], [/^\/duplicatas/, 'convidados'], [/^\/blog/, 'blog'], [/^\/roteiros/, 'roteiros']];
 const moduleOfPath = (p) => (PATH_MODULES.find(([re]) => re.test(String(p || ''))) || [])[1] || null;
 
 // Tela de um módulo que NENHUM projeto da pessoa usa não existe para ela (404): o menu já não mostra, e isto fecha o
@@ -120,6 +128,8 @@ const ITEMS = [
       (SELECT project_id FROM content_requests WHERE id = c.request_id)) AS project_id FROM episode_covers c WHERE c.id = $1`],
   [/^\/tarefas\/(\d+)(?:\/|$)/, 'SELECT project_id FROM tasks WHERE id = $1'],
   [/^\/pautas\/(\d+)(?:\/|$)/, 'SELECT project_id FROM pautas WHERE id = $1'],
+  [/^\/roteiros\/shorts\/(\d+)(?:\/|$)/, 'SELECT project_id FROM roteiro_shorts WHERE id = $1'],
+  [/^\/roteiros\/(\d+)(?:\/|$)/, 'SELECT project_id FROM pautas WHERE id = $1'],
   [/^\/sessoes\/(\d+)(?:\/|$)/, 'SELECT project_id FROM recording_sessions WHERE id = $1'],
   [/^\/aprovacoes\/(\d+)(?:\/|$)/, 'SELECT project_id FROM approval_links WHERE id = $1'],
   [/^\/social\/publicacoes\/(\d+)(?:\/|$)/, `${PUB_PROJECT} WHERE p.id = $1`],
@@ -135,7 +145,7 @@ async function itemProject(req) {
   if (Object.prototype.hasOwnProperty.call(req, 'itemProject')) return req.itemProject;
   let out = null;
   for (const [re, sql] of ITEMS) {
-    const m = String(req.path || '').match(re);
+    const m = pathOf(req).match(re);
     if (!m) continue;
     const id = Number(m[1]);
     if (!Number.isSafeInteger(id) || id > 2147483647) break;
@@ -146,6 +156,72 @@ async function itemProject(req) {
   req.itemProject = out;
   return out;
 }
+// ---------------------------------------------------------------- guarda do item citado no envio
+// O mesmo do endereço, para o id que vem no corpo ou na consulta (e para as rotas que o ITEMS não descreve).
+const PROJECT_OF = {
+  guest: 'SELECT project_id FROM guests WHERE id = ANY($1::int[])',
+  sponsor: 'SELECT project_id FROM sponsors WHERE id = ANY($1::int[])',
+  episode: 'SELECT project_id FROM episodes WHERE id = ANY($1::int[])',
+  clip: 'SELECT project_id FROM episode_clips WHERE id = ANY($1::int[])',
+  content_request: 'SELECT project_id FROM content_requests WHERE id = ANY($1::int[])',
+  task: 'SELECT project_id FROM tasks WHERE id = ANY($1::int[])',
+  pauta: 'SELECT project_id FROM pautas WHERE id = ANY($1::int[])',
+  session: 'SELECT project_id FROM recording_sessions WHERE id = ANY($1::int[])',
+  newsletter: 'SELECT project_id FROM newsletter_issues WHERE id = ANY($1::int[])',
+  roteiro_short: 'SELECT project_id FROM roteiro_shorts WHERE id = ANY($1::int[])',
+  review: 'SELECT e.project_id FROM episode_comments c JOIN episodes e ON e.id = c.episode_id WHERE c.id = ANY($1::int[])',
+  cover: `SELECT coalesce((SELECT project_id FROM episodes WHERE id = c.episode_id), (SELECT project_id FROM episode_clips WHERE id = c.clip_id),
+    (SELECT project_id FROM content_requests WHERE id = c.request_id)) AS project_id FROM episode_covers c WHERE c.id = ANY($1::int[])`,
+};
+const FIELDS = { // nome do campo que aponta para um item
+  guest_id: 'guest', convidado: 'guest', sponsor_id: 'sponsor', patrocinador: 'sponsor', episode_id: 'episode', episodio: 'episode', start_episode_id: 'episode',
+  clip_id: 'clip', corte: 'clip', pedido: 'content_request', cover_id: 'cover', cover_ids: 'cover', pauta_id: 'pauta',
+};
+const BULK = [[/^\/conteudo\/(?:em-massa\/(?:cortes|publicar)|capas-em-lote|semana)(?:\/|$)/, 'clip'], [/^\/conteudo\/em-massa\/posts$/, 'cover'], [/^\/conteudo\/em-massa\/pedidos$/, 'content_request']];
+// o caminho como o Express casa as rotas: sem distinguir maiúscula nem barra no fim
+const pathOf = (req) => String(req.path || '').toLowerCase().replace(/(?<=.)\/+$/, '');
+// todo número que a rota ou o Postgres leriam do texto (5, 0x1A, 5.0, 1_000): guardar a mais é inofensivo, a menos não
+const idList = (v) => [].concat(v ?? []).flatMap((x) => String(x).split(',')).flatMap((x) => [Number(x.replace(/_/g, '')), Number.parseInt(x, 10)])
+  .filter((n) => Number.isInteger(n) && n > 0 && n <= 2147483647);
+
+async function refs(req) {
+  const want = {};
+  const add = (type, v) => { if (PROJECT_OF[type]) for (const id of idList(v)) (want[type] ||= new Set()).add(id); };
+  const path = pathOf(req);
+  const bulk = BULK.find(([re]) => re.test(path))?.[1];
+  for (const src of [req.query, req.body]) {
+    if (!src || Buffer.isBuffer(src) || typeof src !== 'object') continue;
+    for (const [field, type] of Object.entries(FIELDS)) add(type, src[field]);
+    if (bulk) add(bulk, src.ids);
+  }
+  if (req.method === 'POST' && ['/comentarios', '/responsavel'].includes(path)) add(String(req.body?.tipo), req.body?.id);
+  const dup = /^\/duplicatas\/(convidados|patrocinadores)\/(\d+)\/(\d+)/.exec(path);
+  if (dup) add(dup[1] === 'convidados' ? 'guest' : 'sponsor', [dup[2], dup[3]]);
+  // comentário, reação, abordagem e anexo: o projeto é o do item a que pertencem
+  const owner = async (sql, id) => { for (const i of idList(id)) { const { rows: [r] } = await db.query(sql, [i]); if (r) add(r.type, r.id); } };
+  const COMMENT = 'SELECT entity_type AS type, entity_id AS id FROM comments WHERE id = $1';
+  let m;
+  if ((m = /^\/comentarios\/(\d+)\//.exec(path))) await owner(COMMENT, m[1]);
+  if (path === '/reacoes') {
+    if (req.body?.tipo === 'comment') await owner(COMMENT, req.body.id);
+    if (req.body?.tipo === 'review') add('review', req.body.id);
+  }
+  if ((m = /^\/abordagens\/(\d+)\//.exec(path))) await owner('SELECT subject_type AS type, subject_id AS id FROM outreach_attempts WHERE id = $1', m[1]);
+  if ((m = /^\/anexos\/(\d+)(?:\/|$)/.exec(path))) {
+    await owner(`SELECT coalesce(c.entity_type, a.entity_type) AS type, coalesce(c.entity_id, a.entity_id) AS id FROM attachments a
+      LEFT JOIN comments c ON a.entity_type = 'comment' AND c.id = a.entity_id WHERE a.id = $1`, m[1]);
+  }
+  return want;
+}
+
+async function outsideRefs(req) {
+  for (const [type, set] of Object.entries(await refs(req))) {
+    const { rows } = await db.query(PROJECT_OF[type], [[...set]]);
+    if (rows.some((r) => r.project_id != null && !req.scope.ids.includes(Number(r.project_id)))) return true;
+  }
+  return false;
+}
+
 const outside = (req, it) => Boolean(it && it.found && it.projectId != null && !req.scope.ids.includes(Number(it.projectId)));
 const notHere = () => Object.assign(new Error('Item de projeto fora do recorte da pessoa'), { status: 404 });
 
@@ -153,15 +229,15 @@ const notHere = () => Object.assign(new Error('Item de projeto fora do recorte d
 async function guardItem(req, res, next) {
   try {
     if (!req.scope) return next();
-    return next(outside(req, await itemProject(req)) ? notHere() : undefined);
+    return next(outside(req, await itemProject(req)) || await outsideRefs(req) ? notHere() : undefined);
   } catch (err) { return next(err); }
 }
 // Depois do `requirePerm`: o item precisa ser de um projeto em que a função dela dá a permissão da rota.
 async function guardNarrowed(req) {
   if (!req.scope) return true;
-  return !outside(req, await itemProject(req));
+  return !outside(req, await itemProject(req)) && !(await outsideRefs(req));
 }
 
 const localPath = (value) => (typeof value === 'string' && /^\/(?![/\\])/.test(value) && !/[\\\r\n]/.test(value) ? value.slice(0, 2000) : '/');
 
-module.exports = { attach, where, idsOf, narrow, guardItem, guardNarrowed, itemProject, ITEMS, financeIdsOf, target, assert, canSee, localPath, moduleOfPath, requireModule };
+module.exports = { pathOf, attach, where, idsOf, narrow, guardItem, guardNarrowed, itemProject, ITEMS, financeIdsOf, target, assert, canSee, localPath, moduleOfPath, requireModule };

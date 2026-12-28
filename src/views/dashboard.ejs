@@ -12,6 +12,15 @@
 </header>
 <%- include('partials/conn-alerts') %>
 <%- include('partials/app-card') %>
+<% if (typeof gravacao !== 'undefined' && gravacao) { %>
+<%# Roteiros: a próxima gravação, com o andamento; abre o app na lista dela %>
+<a class="card money-strip" href="/roteiros?sessao=<%= gravacao.id %>&amp;projeto=<%= gravacao.project_id %>">
+  <span><%- icon('monitor-play', 16) %> <strong>Próxima gravação</strong> · <%= new Date(gravacao.starts_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }) %><%= gravacao.projeto ? ' · ' + gravacao.projeto.name : '' %></span>
+  <span><%= gravacao.aprovados %> de <%= gravacao.total %> roteiros aprovados</span>
+  <span><%= gravacao.gravados %> gravados</span>
+  <% if (gravacao.ajustes) { %><span class="warn"><%= gravacao.ajustes %> com ajuste pedido</span><% } %>
+</a>
+<% } %>
 
 <% if (isProducer) { %>
 <%# a produtora: o Seu dia (ou o resumo da equipe, em "Equipe"), depois o Hoje dela %>

@@ -39,8 +39,8 @@ describe('projetos: migração', () => {
       [2, 'projeto-100', 'Projeto 100', 'P100', 'Vídeo', 'Vídeos', 'V.', 'video', 2],
     ]);
     assert.ok(projects[0].modules.producao && projects[0].modules.plateia && projects[0].modules.redes);
-    // a 093 cria o Projeto 100 só com tarefas; a 096 (vídeo) liga produção e convidados; a 102 (redes) liga o financeiro
-    assert.deepEqual(projects[1].modules, { tarefas: true, producao: true, convidados: true, financeiro: true });
+    // a 093 cria o Projeto 100 só com tarefas; a 096 (vídeo) liga produção e convidados; a 102 (redes) liga o financeiro; a 113, roteiros
+    assert.deepEqual(projects[1].modules, { tarefas: true, producao: true, convidados: true, financeiro: true, roteiros: true });
     assert.ok(!projects[1].modules.redes, 'redes espera as contas dele no provedor');
     for (const t of [...ROOTS, ...OPTIONAL]) {
       const { rows: [r] } = await h.db.query(`SELECT count(*)::int AS n, count(*) FILTER (WHERE project_id = 1)::int AS pulso FROM ${t}`);
