@@ -45,7 +45,7 @@
     <h2 id="key-new-h">Nova chave</h2>
     <div class="grid-2">
       <label>Nome *<input type="text" name="name" maxlength="60" required placeholder="ex.: assistente no meu Mac"></label>
-      <label>Validade *<select name="days" data-native><% EXPIRY_DAYS.forEach(function (d) { %><option value="<%= d %>" <%= d === 90 ? 'selected' : '' %>><%= d %> dias</option><% }) %></select></label>
+      <label>Validade *<select name="days" data-native><% EXPIRY_DAYS.forEach(function (d) { %><option value="<%= d %>" <%= d === 90 ? 'selected' : '' %>><%= d %> dias</option><% }) %><option value="sem">Sem validade (até revogar)</option></select></label>
     </div>
     <label>O que pode fazer *
       <select name="mode" data-native>

@@ -14,8 +14,8 @@ async function create(user, body, ownerProjectIds) {
   if (!mode) return { error: 'Escolha o que a chave pode fazer.' };
   const chosen = [].concat(body.perm || []).filter((p) => Object.hasOwn(P.PERMISSIONS, p) && p !== 'api.manage');
   if (mode === 'escolher' && !chosen.length) return { error: 'Marque ao menos uma permissão.' };
-  const days = Number(body.days);
-  if (!EXPIRY_DAYS.includes(days)) return { error: 'Escolha a validade.' };
+  const days = body.days === 'sem' ? null : Number(body.days); // null: sem validade (só com essa escolha explícita)
+  if (days !== null && !EXPIRY_DAYS.includes(days)) return { error: 'Escolha a validade.' };
   const projects = [...new Set([].concat(body.project_id || []).map(Number))].filter((id) => ownerProjectIds.includes(id));
   if (ownerProjectIds.length && !projects.length) return { error: 'Marque ao menos um projeto.' };
   // guarda o que ficou de fora, não o que entrou: funcionalidade nova passa a valer para toda chave sem mexer nela
@@ -26,7 +26,7 @@ async function create(user, body, ownerProjectIds) {
     `INSERT INTO api_keys (user_id, name, prefix, token_hash, denied, project_ids, read_only, expires_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, now() + ($8 || ' days')::interval) RETURNING id`,
     [user.id, name, key.slice(0, 10), hashKey(key), denied,
-      projects.length === ownerProjectIds.length ? null : projects, mode === 'leitura', String(days)]);
+      projects.length === ownerProjectIds.length ? null : projects, mode === 'leitura', days]);
   return { id: row.id, key, name };
 }
 

@@ -4,6 +4,12 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.48.1', date: '2026-12-28', title: 'Chave sem validade',
+    items: [
+      { kind: 'ajuste', text: 'A chave de API pode ser criada sem validade: ela vale até ser revogada.' },
+    ],
+  },
+  {
     version: '2.48.0', date: '2026-12-28', title: 'Chave de API para todos',
     items: [
       { kind: 'novo', text: 'Cada pessoa cria a própria chave de API em Meu perfil > Chaves de API. A chave faz só o que a pessoa já pode fazer; a gestão continua vendo, auditando e revogando as de todos.' },
