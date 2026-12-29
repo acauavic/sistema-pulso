@@ -159,49 +159,87 @@
     c.strokeStyle = '#FAFAFA'; c.lineWidth = 2; c.setLineDash([6, 4]);
     c.beginPath(); c.ellipse(face.x * source.width, face.y * source.height, ew / 2, eh / 2, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
   }
-  function renderFrames() {
-    const box = $('[data-aj-frames]'); box.textContent = '';
-    const photosTab = st.srcTab === 'fotos';
-    const list = st.frames.filter((f) => (photosTab ? f.photo : !f.photo));
-    for (const f of list) {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = `adjust-frame${f.ref === st.frame ? ' on' : ''}`;
-      const img = document.createElement('img'); img.src = `${f.url}?w=320`; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; // miniatura leve; a grande vem ao escolher
-      btn.append(img);
-      if (!f.face) { const tag = document.createElement('span'); tag.className = 'mono small adjust-frame-tag'; tag.textContent = 'SEM ROSTO'; btn.append(tag); }
-      btn.addEventListener('click', async () => { st.frame = f.ref; await loadImage(f); renderFrames(); draw(); });
-      box.append(btn);
-    }
-    if (photosTab) { // fotografias da gravação que ainda não viraram foto de capa: um toque traz (e a IA marca o rosto)
-      const used = new Set(st.frames.filter((f) => f.fileId).map((f) => f.fileId));
-      for (const p of st.photos.filter((x) => !used.has(x.id))) {
-        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'adjust-frame';
-        const img = document.createElement('img'); img.src = p.thumb; img.alt = p.name; img.loading = 'lazy'; img.decoding = 'async';
-        btn.append(img);
-        btn.addEventListener('click', async () => {
-          btn.classList.add('is-busy'); btn.disabled = true;
-          try {
-            const res = await fetch(st.photoUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'x-csrf-token': csrf }, body: new URLSearchParams({ arquivo: String(p.id) }) });
-            const json = await res.json();
-            if (!json.ok) throw new Error(json.error || 'Não consegui usar esta foto.');
-            const r = (json.frame.analysis?.rostos || []).slice().sort((a, b) => b.w * b.h - a.w * a.h)[0];
-            const fr = { ref: json.frame.ref, url: `/quadros/${json.frame.id}`, w: json.frame.width, h: json.frame.height, face: r ? { x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h } : null, photo: true, fileId: p.id };
-            if (!st.frames.some((x) => x.ref === fr.ref)) st.frames.push(fr);
-            st.frame = fr.ref; await loadImage(fr); renderFrames(); draw();
-            if (json.frame.analysis?.unchecked) { // a foto já está na tela; o rosto chega em seguida (a IA lê sem segurar a imagem)
-              fetch(`/quadros/${json.frame.id}/rostos`, { method: 'POST', headers: { Accept: 'application/json', 'x-csrf-token': csrf } }).then((x) => x.json()).then((a) => {
-                const r2 = a && a.ok ? (a.analysis.rostos || []).slice().sort((p1, p2) => p2.w * p2.h - p1.w * p1.h)[0] : null;
-                if (!r2) return;
-                fr.face = { x: r2.x + r2.w / 2, y: r2.y + r2.h / 2, h: r2.h };
-                renderFrames(); draw();
-              }).catch(() => {});
-            }
-          } catch (err) { $('[data-aj-error]').textContent = err.message; btn.classList.remove('is-busy'); btn.disabled = false; }
-        });
-        box.append(btn);
-      }
-    }
-    if (!box.children.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = photosTab ? 'Nenhuma fotografia da gravação neste episódio. Envie em Material > Fotografias.' : 'Nenhum quadro do vídeo.'; box.append(p); }
+  // Galeria em páginas (4 colunas), com cada foto inteira: em pé, 3 linhas; deitada, 4. Só a página à vista é montada, e a seguinte
+  // já vem carregando. A foto da gravação que vira foto de capa continua no mesmo lugar (a galeria não pula).
+  const phone = window.matchMedia('(max-width: 760px)');
+  const isPhotos = () => st.srcTab === 'fotos';
+  function items() { // [{ frame }] ou [{ photo }] (fotografia que ainda não virou foto de capa)
+    if (!isPhotos()) return st.frames.filter((f) => !f.photo).map((frame) => ({ frame }));
+    const byFile = new Map(st.frames.filter((f) => f.fileId).map((f) => [f.fileId, f]));
+    const ids = new Set(st.photos.map((p) => p.id));
+    return [...st.frames.filter((f) => f.photo && !ids.has(f.fileId)).map((frame) => ({ frame })), ...st.photos.map((photo) => (byFile.has(photo.id) ? { frame: byFile.get(photo.id), photo } : { photo }))];
   }
+  const thumbOf = (it) => (it.frame ? `${it.frame.url}?w=320` : it.photo.thumb);
+  const isTall = (list) => !isPhotos() && list.filter((it) => it.frame.h > it.frame.w).length * 2 > list.length;
+  function markChosen() {
+    $('[data-aj-frames]').querySelectorAll('[data-ref]').forEach((b) => { const on = b.dataset.ref === st.frame; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  }
+  async function choose(fr) { st.frame = fr.ref; markChosen(); await loadImage(fr); draw(); }
+  // Fotografia da gravação: um toque traz para as capas, e a IA marca o rosto.
+  async function bringPhoto(photo, btn) {
+    btn.classList.add('is-busy'); btn.disabled = true; $('[data-aj-error]').textContent = '';
+    const mine = st; // a janela pode ter sido aberta em outra capa enquanto a foto vinha
+    try {
+      const res = await fetch(st.photoUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'x-csrf-token': csrf }, body: new URLSearchParams({ arquivo: String(photo.id) }) });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Não consegui usar esta foto.');
+      if (st !== mine) return;
+      const r = (json.frame.analysis?.rostos || []).slice().sort((a, b) => b.w * b.h - a.w * a.h)[0];
+      const fr = { ref: json.frame.ref, url: `/quadros/${json.frame.id}`, w: json.frame.width, h: json.frame.height, face: r ? { x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h } : null, photo: true, fileId: photo.id };
+      if (!st.frames.some((x) => x.ref === fr.ref)) st.frames.push(fr);
+      st.frame = fr.ref; await loadImage(fr); if (st !== mine) return;
+      renderFrames(); draw();
+      if (json.frame.analysis?.unchecked) { // a foto já está na tela; o rosto chega em seguida (a IA lê sem segurar a imagem)
+        fetch(`/quadros/${json.frame.id}/rostos`, { method: 'POST', headers: { Accept: 'application/json', 'x-csrf-token': csrf } }).then((x) => x.json()).then((a) => {
+          const r2 = a && a.ok ? (a.analysis.rostos || []).slice().sort((p1, p2) => p2.w * p2.h - p1.w * p1.h)[0] : null;
+          if (!r2 || st !== mine) return;
+          fr.face = { x: r2.x + r2.w / 2, y: r2.y + r2.h / 2, h: r2.h };
+          renderFrames(); draw();
+        }).catch(() => {});
+      }
+    } catch (err) { if (st === mine) $('[data-aj-error]').textContent = err.message; btn.classList.remove('is-busy'); btn.disabled = false; }
+  }
+  function renderFrames({ toChosen = false } = {}) {
+    const box = $('[data-aj-frames]'); const pager = $('[data-aj-pager]'); box.textContent = '';
+    const list = items(); const tall = isTall(list);
+    const per = tall || phone.matches ? 12 : 16; const pages = Math.max(1, Math.ceil(list.length / per));
+    if (toChosen) st.page = Math.floor(Math.max(0, list.findIndex((it) => it.frame && it.frame.ref === st.frame)) / per);
+    st.page = Math.min(pages - 1, Math.max(0, st.page || 0));
+    box.classList.toggle('is-tall', tall); pager.hidden = pages < 2;
+    $('[data-aj-page-pos]').textContent = `${st.page + 1} de ${pages}`;
+    dlg.querySelectorAll('[data-aj-page]').forEach((b) => { b.disabled = b.dataset.ajPage === '-1' ? st.page === 0 : st.page === pages - 1; });
+    if (!list.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = isPhotos() ? 'Nenhuma fotografia da gravação neste episódio. Envie em Material > Fotografias.' : 'Nenhum quadro do vídeo.'; box.append(p); return; }
+    const from = st.page * per;
+    list.slice(from, from + per).forEach((it, i) => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'adjust-frame';
+      const img = document.createElement('img'); img.src = thumbOf(it); img.alt = `${isPhotos() ? 'Foto' : 'Quadro'} ${from + i + 1} de ${list.length}`; img.decoding = 'async'; // miniatura leve; a grande vem ao escolher
+      btn.append(img);
+      if (it.frame) {
+        btn.dataset.ref = it.frame.ref;
+        if (!it.frame.face) { const tag = document.createElement('span'); tag.className = 'mono small adjust-frame-tag'; tag.textContent = 'SEM ROSTO'; btn.append(tag); }
+        btn.addEventListener('click', () => choose(it.frame));
+      } else btn.addEventListener('click', () => bringPhoto(it.photo, btn));
+      box.append(btn);
+    });
+    if (pages > 1) for (let n = list.slice(from, from + per).length; n < per; n += 1) { const gap = document.createElement('span'); gap.setAttribute('aria-hidden', 'true'); box.append(gap); } // a última página tem a altura das outras
+    markChosen();
+    list.slice(from + per, from + 2 * per).forEach((it) => { new Image().src = thumbOf(it); });
+  }
+  const turn = (step) => { const before = st.page; st.page += step; renderFrames(); return st.page !== before; };
+  dlg.querySelectorAll('[data-aj-page]').forEach((b) => b.addEventListener('click', () => {
+    turn(Number(b.dataset.ajPage));
+    if (b.disabled) dlg.querySelector('[data-aj-page]:not(:disabled)')?.focus(); // chegou na ponta: o foco não se perde
+  }));
+  { // no celular, passar o dedo troca de página
+    const box = $('[data-aj-frames]'); let at = null;
+    box.addEventListener('touchstart', (e) => { at = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+    box.addEventListener('touchend', (e) => {
+      if (!at) return;
+      const dx = e.changedTouches[0].clientX - at.x; const dy = e.changedTouches[0].clientY - at.y; at = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5 && turn(dx < 0 ? 1 : -1)) e.preventDefault(); // e não escolhe a foto debaixo do dedo
+    });
+  }
+  phone.addEventListener('change', () => { if (st && dlg.open && !$('[data-aj-pane="foto"]').hidden) renderFrames({ toChosen: true }); });
   source.addEventListener('click', (e) => { // marcar o rosto: um toque no rosto
     const f = frameNow(); if (!f) return;
     const r = source.getBoundingClientRect();
@@ -218,7 +256,7 @@
   }));
   $('[data-aj-flip]').addEventListener('click', () => { st.flip = !st.flip; draw(); });
   dlg.querySelectorAll('[data-aj-src]').forEach((b) => b.addEventListener('click', () => {
-    st.srcTab = b.dataset.ajSrc; dlg.querySelectorAll('[data-aj-src]').forEach((x) => x.classList.toggle('on', x === b)); renderFrames();
+    st.srcTab = b.dataset.ajSrc; dlg.querySelectorAll('[data-aj-src]').forEach((x) => x.classList.toggle('on', x === b)); renderFrames({ toChosen: true });
   }));
 
   // ---------------------------------------------------------------- abas, abrir e salvar
@@ -226,7 +264,8 @@
     dlg.querySelectorAll('[data-aj-tab]').forEach((b) => { const on = b.dataset.ajTab === key; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     dlg.querySelectorAll('[data-aj-pane]').forEach((p) => { p.hidden = p.dataset.ajPane !== key; });
     if (key === 'modelo') drawModels();
-    if (key === 'foto') { renderFrames(); drawSource(); }
+    dlg.dataset.tab = key; // na aba Foto a galeria ganha mais largura
+    if (key === 'foto') { renderFrames({ toChosen: true }); drawSource(); }
   }
   dlg.querySelectorAll('[data-aj-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.ajTab)));
 

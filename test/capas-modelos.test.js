@@ -245,6 +245,9 @@ describe('Ficha do episódio e as peças na Finalização', () => {
     const lote = (await as.prod.get(`/conteudo/capas-em-lote?ids=${clip.id}`)).text;
     assert.match(lote, new RegExp(`data-ajustar-open="/capas/${made[0].id}/ajustar" data-ajustar-tab="foto" data-ajustar-stay="${clip.id}"`));
     assert.match(lote, /Trocar a imagem/); assert.match(lote, /id="modal-ajustar"/); assert.match(lote, /Fotos da gravação/);
+    assert.match(lote, /data-aj-pager[\s\S]*aria-label="Próximas fotos"/, 'as fotos vêm em páginas');
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/public/app.css'), 'utf8');
+    assert.match(css, /\.adjust-frames \{[^}]*grid-auto-rows/, 'linha com altura própria: com muitas fotos elas não se espremem'); assert.match(css, /\.adjust-frame img \{[^}]*object-fit: contain/, 'a foto aparece inteira');
     res = await post({ model: 'RL-C', fields: { pre: 'A burocracia pode', hl: 'fechar', post: 'sua clínica' }, frame: info.frames[2].ref, stay: true });
     assert.equal(res.status, 200);
     const stay = await res.json();

@@ -6,6 +6,7 @@
 
 ## Estado Atual
 
+- **Galeria na janela Ajustar capa (2.48.3)**: `public/capas.js` `renderFrames` monta **uma página** por vez (`items()`; em pé 4×3, deitada 4×4, celular 12) e já carrega a seguinte; `.adjust-frames` tem `grid-auto-rows` fixo e `contain`. Antes, `max-height` com itens `overflow: hidden` espremia as linhas (91 fotos = 4 px cada).
 - **Collab no Publicar em massa (2.48.2)**: `bulkPublish.eligible` devolve `collab` (o @ do convidado do episódio, limpo) e `schedule` manda em `options.instagram.collaborators` de todo corte que sai no Instagram, menos no Reel de teste. A agenda mostra o @ (`.agenda-collab`, some com o Reel de teste marcado) ou avisa que falta.
 - **Chave para todos e docs (2.48.0)**: `/perfil/api` (cada um, só as próprias) e `/gestao/api` (`api.manage`, todas + auditoria), mesmas views com `base`. Documentação em `/api/docs` (tela), `/api/docs.md` e `/api/docs/referencia.md` (lidas de `docs/`, copiadas no Dockerfile).
 - **Auditoria da API (2.47.0)**: `/gestao/api/auditoria` (`services/apiAudit.js`, permissão `api.manage`): chamadas de todas as chaves, o que mudou e alertas calculados na hora (limites fixos, sem aviso no sino). Migração 133: chave inexistente também é registrada (`key_id` nulo).

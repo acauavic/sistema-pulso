@@ -4,6 +4,13 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.48.3', date: '2026-12-28', title: 'Galeria de fotos na janela Ajustar capa',
+    items: [
+      { kind: 'correcao', text: 'Ajustar capa > Foto: com muitas fotos, as miniaturas ficavam espremidas ou nem apareciam, e os quadros em pé vinham cortados. Agora cada foto aparece inteira, em 4 colunas, e as setas passam de página (no celular, também com o dedo).' },
+      { kind: 'ajuste', text: 'A galeria abre na página da foto em uso, e a foto escolhida continua no mesmo lugar. Marcar o rosto, aproximar e espelhar ficam logo abaixo dela.' },
+    ],
+  },
+  {
     version: '2.48.2', date: '2026-12-28', title: 'Collab no Publicar em massa',
     items: [
       { kind: 'correcao', text: 'Publicar em massa e Agenda da semana agora convidam o convidado do episódio como collab no Instagram. Antes, os posts agendados assim saíam sem a marcação. O Reel de teste continua sem collab, porque o Instagram não aceita.' },
