@@ -6,7 +6,7 @@
   var agendados = guests.filter(function (g) { return g.status === 'agendado'; });
   var outros = guests.filter(function (g) { return g.status !== 'agendado'; });
 %>
-<div class="page-head"><div><span class="kicker">Episódios</span><h1>Registrar episódio gravado</h1></div></div>
+<div class="page-head"><div><h1>Registrar episódio gravado</h1></div></div>
 <div class="card form-card wide">
   <% if (error) { %><div class="flash flash-error"><%= error %></div><% } %>
   <p class="muted">O episódio nasce quando a conversa é gravada. Gravações marcadas ficam na agenda do convidado; aqui você registra o que já foi gravado.</p>

@@ -3,7 +3,6 @@
 <% var left = people.filter(function (p) { return !p.sent; }).length; var aired = ep.status === 'publicado' && ep.youtube_url; %>
 <div class="page-head">
   <div>
-    <span class="kicker">Social · Automação</span>
     <h1>Quem espera o link</h1>
     <p class="muted top-gap"><a href="/episodios/<%= ep.id %>"><%= videoNo(ep.number, ep.project_id) %> · <%= ep.title %></a><% if (people.length) { %> · <%= left ? (left === 1 ? 'falta ' : 'faltam ') + left + ' de ' + people.length : 'todos receberam' %><% } %></p>
   </div>

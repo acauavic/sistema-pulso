@@ -76,7 +76,7 @@ describe('Formato do vídeo, capa enviada à mão e regras por categoria', () =>
     const r = await gestao.act('/gestao/categorias/video/qa/regras', { formatos: ['vertical'], redes: ['instagram', 'tiktok'] }, { from: '/gestao/categorias' });
     assert.equal(r.status, 302);
     const page = (await gestao.get('/gestao/categorias')).text;
-    assert.match(page, /VERTICAL 9:16 · CAPA DO FORMATO DO VÍDEO · INSTAGRAM, TIKTOK/);
+    assert.match(page, /Vertical 9:16 · capa do formato do vídeo · Instagram, TikTok/);
     assert.match(page, /id="cat-regras-qa"/);
   });
 
@@ -110,7 +110,7 @@ describe('Formato do vídeo, capa enviada à mão e regras por categoria', () =>
     const [now] = await q('SELECT c.cover_id, c.cover_alt_id, a.kind AS main, b.kind AS alt FROM episode_clips c LEFT JOIN episode_covers a ON a.id = c.cover_id LEFT JOIN episode_covers b ON b.id = c.cover_alt_id WHERE c.id = $1', [c.id]);
     assert.deepEqual([now.main, now.alt], ['youtube_thumb', 'reel_cover']);
     const page = (await gestao.get(`/cortes/${c.id}`)).text;
-    assert.match(page, /HORIZONTAL 16:9/);
+    assert.match(page, /Horizontal 16:9/);
     assert.match(page, /data-cover-group="horizontal"/); assert.match(page, /data-cover-group="vertical"/);
     assert.match(page, /\/cortes\/\d+\/capa\/enviar\?tamanho=vertical/);
     // Ajustar uma capa 16:9 do corte: continua 16:9, com os modelos do YouTube

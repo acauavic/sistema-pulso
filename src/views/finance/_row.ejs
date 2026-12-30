@@ -36,7 +36,7 @@
         <% rc.forEach(function (a) { %>
         <div class="receipt-row">
           <a href="/anexos/<%= a.id %>" target="_blank" rel="noopener"><%= a.filename %></a>
-          <span class="mono small muted"><%= a.purpose === 'pagamento' ? 'PAGAMENTO' : 'CONTA' %></span>
+          <span class="mono small muted"><%= a.purpose === 'pagamento' ? 'Pagamento' : 'Conta' %></span>
           <% if (can('finance.write')) { %><form method="post" action="/financeiro/lancamentos/<%= e.id %>/comprovantes/<%= a.id %>/excluir" class="inline" data-confirm="Tirar este comprovante do lançamento?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="voltar" value="<%= here %>"><button class="icon-btn row-del" type="submit" aria-label="Tirar <%= a.filename %>"><%- icon('trash-2', 14) %></button></form><% } %>
         </div>
         <% }) %>

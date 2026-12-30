@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<div class="page-head"><div><span class="kicker">Configurações e acompanhamento</span><h1>Painel de gestão</h1></div></div>
+<div class="page-head"><div><h1>Painel de gestão</h1></div></div>
 <%- include('../partials/gestao-nav', { active: 'geral' }) %>
 <div class="gestao-grid">
   <% if (can('users.read')) { %><a class="card gestao-card" href="/usuarios"><%- icon('users', 20) %><h2>Usuários</h2><p class="stat-line"><span class="mono"><%= stats.users.active %></span> ativos<%= stats.users.pending ? ' · ' + stats.users.pending + ' aguardando senha' : '' %></p><p class="small muted">Quem acessa o painel e com qual perfil.</p></a><% } %>

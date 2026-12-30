@@ -51,7 +51,7 @@ describe('pautas: quadro e Seu dia', () => {
     assert.match(col(html, 'Ajuste pedido'), /tirar a pergunta 4/);
     assert.match(col(html, 'Aprovado'), /Pauta aprovada/);
     assert.match(col(html, 'Ideia'), /Nenhuma nesta etapa\./);
-    assert.match(html, /PAUTA · V\.\d{3}/, 'o prefixo é o do projeto');
+    assert.match(html, /Pauta · V\.\d{3}/, 'o prefixo é o do projeto');
     assert.match(html, /class="project-tag mono"/, 'quem vê os dois projetos vê a sigla');
     const elab = col(html, 'Em escrita');
     const i = elab.indexOf('Pauta atrasada');

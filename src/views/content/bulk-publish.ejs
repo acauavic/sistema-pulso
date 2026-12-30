@@ -9,10 +9,10 @@
 %>
 <div class="page-head">
   <% if (isWeek) { %>
-  <div><span class="kicker">Conteúdo · agenda da semana</span><h1>Semana de <span class="mono"><%= br(opts.start) %></span> a <span class="mono"><%= br(weekEnd) %></span></h1></div>
+  <div><h1>Semana de <span class="mono"><%= br(opts.start) %></span> a <span class="mono"><%= br(weekEnd) %></span></h1></div>
   <div class="row"><button class="btn" type="button" data-modal-open="modal-semana"><%- icon('sliders-horizontal') %> Ajustar</button><a class="btn ghost" href="<%= backHref %>"><%- icon('arrow-left') %> Voltar aos cortes</a></div>
   <% } else { %>
-  <div><span class="kicker">Conteúdo · publicar em massa</span><h1>Agenda de <span class="mono"><%= rows.length %></span> <%= rows.length === 1 ? 'corte' : 'cortes' %></h1></div>
+  <div><h1>Agenda de <span class="mono"><%= rows.length %></span> <%= rows.length === 1 ? 'corte' : 'cortes' %></h1></div>
   <div class="row"><a class="btn ghost" href="<%= backHref %>"><%- icon('arrow-left') %> Voltar aos cortes</a></div>
   <% } %>
 </div>

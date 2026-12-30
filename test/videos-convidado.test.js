@@ -114,7 +114,7 @@ describe('Vídeos do convidado na Finalização', { skip: !hasFfmpeg && 'precisa
     assert.ok(info.streams.some((s) => s.codec_type === 'audio'), 'leva uma faixa de áudio (em silêncio), para as redes aceitarem');
     assert.ok(h.b2Store.get(row.poster_key).body.length > 5000, 'com a capa do vídeo');
     page = (await as.prod.get(`/episodios/${ep.id}?capas=videos`)).text;
-    for (const t of ['Story de lançamento', 'STORY · 11 S', 'Baixar', 'Refazer', 'Sai sem som: a trilha entra na hora de postar', 'Falta o vídeo editado do episódio']) assert.ok(page.includes(t), t);
+    for (const t of ['Story de lançamento', 'Story · 11 s', 'Baixar', 'Refazer', 'Sai sem som: a trilha entra na hora de postar', 'Falta o vídeo editado do episódio']) assert.ok(page.includes(t), t);
     const dl = await as.prod.get(`/episodios/${ep.id}/videos/story/arquivo?baixar=1`);
     assert.equal(dl.status, 302); assert.match(decodeURIComponent(dl.location), /pulso_ep018_story\.mp4/);
     assert.equal((await as.prod.get(`/episodios/${ep.id}/videos/teaser/arquivo`)).status, 404, 'o teaser ainda não existe');
@@ -142,6 +142,6 @@ describe('Vídeos do convidado na Finalização', { skip: !hasFfmpeg && 'precisa
     const level = (ss, t) => { const out = spawnSync('ffmpeg', ['-v', 'info', '-ss', String(ss), '-t', String(t), '-i', file, '-af', 'volumedetect', '-vn', '-f', 'null', '-']).stderr.toString(); return Number((/mean_volume: (-?[\d.]+|-inf) dB/.exec(out) || [])[1] === '-inf' ? -200 : (/mean_volume: (-?[\d.]+) dB/.exec(out) || [])[1]); };
     assert.ok(level(2, 4) > -40, 'tem voz no meio'); assert.ok(level(12, 2.5) < -60, 'o fim é silêncio');
     const page = (await as.gestao.get(`/episodios/${ep.id}?capas=videos`)).text;
-    assert.match(page, /ritmo fixo/); assert.match(page, /Vai com a voz do convidado/); assert.match(page, /FRASE<\/span> “Reforma não salva imóvel errado\.”/);
+    assert.match(page, /ritmo fixo/); assert.match(page, /Vai com a voz do convidado/); assert.match(page, /Frase<\/span> “Reforma não salva imóvel errado\.”/);
   });
 });

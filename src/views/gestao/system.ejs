@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<div class="page-head"><div><span class="kicker">Gestão</span><h1>Saúde do sistema</h1></div></div>
+<div class="page-head"><div><h1>Saúde do sistema</h1></div></div>
 <%- include('../partials/gestao-nav', { active: 'sistema' }) %>
 <%
   var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
@@ -78,7 +78,7 @@
         <% failed.forEach(function (j) { %>
         <tr>
           <td class="mono nowrap"><%= fmt.formatDateTime(j.finished_at) %></td>
-          <td><strong><%= jobLabel[j.kind] || j.kind %></strong><div class="small muted mono"><%= j.episode_id ? 'EPISÓDIO ' + j.episode_id : '' %><%= j.ref_id ? ' REF ' + j.ref_id : '' %> · <%= j.attempts %>/<%= j.max_attempts %></div></td>
+          <td><strong><%= jobLabel[j.kind] || j.kind %></strong><div class="small muted mono"><%= j.episode_id ? 'Episódio ' + j.episode_id : '' %><%= j.ref_id ? ' REF ' + j.ref_id : '' %> · <%= j.attempts %>/<%= j.max_attempts %></div></td>
           <td class="small"><%= j.error %></td>
           <td class="actions"><form method="post" action="/gestao/sistema/trabalhos/<%= j.id %>/repetir" class="inline"><%- csrfField %><button class="btn sm" type="submit"><%- icon('refresh-cw') %> Tentar de novo</button></form></td>
         </tr>

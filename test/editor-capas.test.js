@@ -145,7 +145,7 @@ describe('Editor completo nas rotas (episódio e corte)', () => {
     assert.match(page, new RegExp(`data-ajustar-open="/capas/${c.id}/ajustar"><b>Ajustar pelo modelo</b>`));
     const ed = await as.prod.get(`/episodios/${ep.id}/capas/${c.id}/editar`);
     assert.equal(ed.status, 200);
-    for (const s of ['/static/design/engine.js', '/static/design/models.js', '/static/editor.js', '/static/capas.js', 'id="modal-ajustar"', 'Ajustar pelo modelo', 'Tarja lime', 'YT-B', 'CURIOSIDADE', 'Foto e fundo']) assert.ok(ed.text.includes(s), s);
+    for (const s of ['/static/design/engine.js', '/static/design/models.js', '/static/editor.js', '/static/capas.js', 'id="modal-ajustar"', 'Ajustar pelo modelo', 'Tarja lime', 'YT-B', 'Curiosidade', 'Foto e fundo']) assert.ok(ed.text.includes(s), s);
     assert.match(ed.text, new RegExp(`data-ajustar-back="/capas/${c.id}/editar"`));
     assert.doesNotMatch(ed.text, /style="/);
     const data = JSON.parse(ed.text.match(/<script type="application\/json" id="editor-data">([\s\S]*?)<\/script>/)[1]);

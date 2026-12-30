@@ -10,7 +10,7 @@
   var aboutFields = [values.company, values.job_title, values.invite_reason, values.positioning, values.topic, values.bio, values.notes];
   var aboutFilled = aboutFields.filter(function (v) { return v && String(v).trim(); }).length;
 %>
-<div class="page-head"><div><span class="kicker">Convidados · CRM</span><h1><%= guest ? 'Editar ' + guest.name : 'Novo convidado' %></h1></div></div>
+<div class="page-head"><div><h1><%= guest ? 'Editar ' + guest.name : 'Novo convidado' %></h1></div></div>
 <div class="card form-card wide">
   <% if (error) { %><div class="flash flash-error"><%= error %></div><% } %>
   <% if (typeof notice !== 'undefined' && notice) { %><div class="flash flash-error"><%= notice %> Complete abaixo e salve.</div><% } %>

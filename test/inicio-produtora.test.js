@@ -153,7 +153,7 @@ describe('Início da produtora (Seu dia)', () => {
 
     const page = (await as.prod.get('/')).text;
     assert.match(page, /class="voz">(Faltam|Follow-ups em dia)/);
-    assert.match(page, /Quentes agora/); assert.match(page, /ABRIU O CONVITE · /); assert.match(page, /PEDIU UMA CONVERSA · /);
+    assert.match(page, /Quentes agora/); assert.match(page, /Abriu o convite · /); assert.match(page, /Pediu uma conversa · /);
     assert.match(page, /<b>2 aceitos sem data<\/b> de gravação/);
     assert.match(page, /Próximas gravações e reuniões/); assert.match(page, /Reunião com Marca saiu/); assert.match(page, /badge b-st-agendado">gravação/);
     assert.match(page, /Suas tarefas/); assert.match(page, /outreach-chip bad small">atrasada/);

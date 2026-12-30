@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <% var backHref = '/conteudo?vista=cortes' + (episodio ? '&episodio=' + episodio : ''); %>
 <div class="page-head">
-  <div><span class="kicker">Conteúdo · capas em lote</span><h1>Capas de <span class="mono"><%= rows.length %></span> <%= rows.length === 1 ? 'corte' : 'cortes' %></h1></div>
+  <div><h1>Capas de <span class="mono"><%= rows.length %></span> <%= rows.length === 1 ? 'corte' : 'cortes' %></h1></div>
   <div class="row">
     <a class="btn ghost" href="<%= backHref %>"><%- icon('arrow-left') %> Voltar aos cortes</a>
     <% if (aiOn) { %><button class="btn" type="button" data-cover-ai-all><%- icon('sparkles', 16) %> Sugerir textos para todos</button><% } %>

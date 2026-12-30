@@ -410,7 +410,7 @@ describe('colaboração: comentários, notificações, responsável, tarefas, ro
       for (const s of ['a_fazer', 'fazendo', 'feito', 'bloqueada']) assert.match(board, new RegExp(`data-status-col="${s}"`));
       assert.match(board, new RegExp(`data-task="${t.id}"`));
       const cal = (await as.editor.get(`/tarefas?visao=calendario&mes=${tasksSvc.todayISO().slice(0, 7)}`)).text;
-      assert.match(cal, /class="calendar"/);
+      assert.match(cal, /class="calendar cal-tasks"/);
       assert.match(cal, /cal-day [^"]*today[\s\S]*Revisar roteiro/);
       assert.equal((await as.editor.get('/tarefas?visao=calendario&mes=2027-02')).status, 200);
     });

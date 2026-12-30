@@ -15,7 +15,7 @@
 <section class="card">
   <% var single = (MODELS[item.model] || {}).single; %>
   <div class="news-main news-top">
-  <p class="mono small muted m-0"><%= LINES[item.line].label %> · <%= (MODELS[item.model] || {}).label %> · <% if (single) { %>POST ÚNICO<% } else { %><%= (VERSIONS[item.version] || {}).label %> · <span class="mono"><%= slides.length %></span> SLIDES<% } %> · <%= item.source %></p>
+  <p class="mono small muted m-0"><%= LINES[item.line].label %> · <%= (MODELS[item.model] || {}).label %> · <% if (single) { %>Post único<% } else { %><%= (VERSIONS[item.version] || {}).label %> · <span class="mono"><%= slides.length %></span> slides<% } %> · <%= item.source %></p>
   <h2 class="news-title news-title-lg"><%= item.title %></h2>
   <div class="row news-links"><a class="small" href="<%= item.url %>" target="_blank" rel="noopener noreferrer">abrir a matéria <%- icon('external-link', 12) %></a><% if (canWork) { %><button class="link small" type="button" data-modal-open="modal-refazer"><%= single ? 'refazer o post' : 'refazer o carrossel' %></button><% } %></div>
   </div>

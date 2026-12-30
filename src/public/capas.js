@@ -84,7 +84,7 @@
       mini.width = 96; mini.height = 128;
       mini.getContext('2d').drawImage(tmp, 0, Math.round(240 * (96 / 1080)), 96, 128, 0, 0, 96, 128);
     } else paint(mini, built, square ? 64 : 168);
-    $('[data-aj-mini-label]').textContent = square ? '64 PX · LISTA DO APP' : reel ? 'GRID DO PERFIL · 3:4' : '168 PX · CELULAR';
+    $('[data-aj-mini-label]').textContent = square ? '64 px · lista do app' : reel ? 'Grid do perfil · 3:4' : '168 px · celular';
     const lint = E.lint(ctx, built.spec, built.ctxData);
     const reads = M.reads(built.spec);
     if (lint.issues.length) setStatus(lint.issues[0], 'bad');
@@ -216,7 +216,7 @@
       btn.append(img);
       if (it.frame) {
         btn.dataset.ref = it.frame.ref;
-        if (!it.frame.face) { const tag = document.createElement('span'); tag.className = 'mono small adjust-frame-tag'; tag.textContent = 'SEM ROSTO'; btn.append(tag); }
+        if (!it.frame.face) { const tag = document.createElement('span'); tag.className = 'mono small adjust-frame-tag'; tag.textContent = 'sem rosto'; btn.append(tag); }
         btn.addEventListener('click', () => choose(it.frame));
       } else btn.addEventListener('click', () => bringPhoto(it.photo, btn));
       box.append(btn);
@@ -290,7 +290,7 @@
       const cur = frameNow();
       if (cur && cur.photo) st.srcTab = 'fotos';
       dlg.querySelectorAll('[data-aj-src]').forEach((x) => x.classList.toggle('on', x.dataset.ajSrc === st.srcTab));
-      $('[data-aj-kicker]').textContent = json.cover.angle ? M.ANGLES[json.cover.angle].toUpperCase() : json.cover.kind === 'spotify_cover' ? 'SPOTIFY' : 'CORTE';
+      $('[data-aj-kicker]').textContent = json.cover.angle ? M.ANGLES[json.cover.angle] : json.cover.kind === 'spotify_cover' ? 'Spotify' : 'Corte';
       await Promise.all([...FONTS.map((f) => document.fonts.load(f)), loadImage(cur)]);
       renderFields(); showTab(['texto', 'modelo', 'foto'].includes(opener?.dataset.ajustarTab) ? opener.dataset.ajustarTab : 'texto');
       if (!dlg.open) dlg.showModal();

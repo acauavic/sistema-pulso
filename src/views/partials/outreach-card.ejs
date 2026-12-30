@@ -7,7 +7,7 @@
   <% if (sm) { %>
     <% if (sm.state === 'possivel_perdido' || sm.state === 'respondeu') { %><p class="small <%= d.tone === 'bad' ? 'err' : 'muted' %>"><%= d.text %></p><% } %>
     <% if (sm.attempts) { %>
-    <p class="mono-line muted"><% Object.keys(CHANNELS).forEach(function (ch) { if (sm.byChannel[ch]) { %><span><%= CHANNELS[ch].toUpperCase() %> <%= sm.byChannel[ch] %></span><% } }) %></p>
+    <p class="mono-line muted"><% Object.keys(CHANNELS).forEach(function (ch) { if (sm.byChannel[ch]) { %><span><%= CHANNELS[ch] %> <%= sm.byChannel[ch] %></span><% } }) %></p>
     <% } %>
     <% if (sm.state === 'possivel_perdido' && canWrite) { %>
     <div class="next-actions">

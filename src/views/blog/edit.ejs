@@ -5,7 +5,7 @@
 %>
 <% var live = post.status === 'no_ar', writing = post.gen_status === 'gerando', edit = canWork && (!writing || typed); %>
 <div class="toolbar"><a class="btn ghost sm" href="/blog"><%- icon('arrow-left', 14) %> Matérias</a></div>
-<div class="page-head blog-head"><div><span class="kicker">Matéria do blog</span><h1><%= post.title %></h1></div>
+<div class="page-head blog-head"><div><h1><%= post.title %></h1></div>
   <div class="row"><span class="badge <%= sit.cls %>"><%= sit.label %></span><% if (edit && post.news_id && post.status === 'rascunho') { %><form method="post" action="/blog/<%= post.id %>/escrever" class="inline" data-busy="Pedindo…" data-confirm="Escrever de novo? O texto de agora é trocado pelo novo."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost sm" type="submit"><%- icon('sparkles', 14) %> Escrever de novo</button></form><% } %></div></div>
 <% if (post.news_id) { %><%- include('_tabs', { rid: post.request_id, postId: post.id, on: 'materia', review: null, newsId: post.news_id, canWork: canWork }) %><% } %>
 <%- include('_dates', { dates: dates, compact: false }) %>
@@ -81,7 +81,7 @@
     <label>Palavras do link<input name="palavras" maxlength="200" required placeholder="ex.: piso dos farmacêuticos"></label>
     <label>Endereço<input name="endereco" maxlength="500" required placeholder="https://… ou escolha abaixo"></label>
     <% if (pages.length) { %><label>Matérias e episódios<input type="search" data-list-filter="#link-lista" data-list-item="li" placeholder="Buscar pelo título"></label>
-    <ul class="plain blog-links" id="link-lista"><% pages.forEach(function (p) { %><li><button type="button" data-link-pick="<%= p.url %>"><span class="mono small muted"><%= p.kind === 'episodio' ? 'EPISÓDIO' : 'MATÉRIA' %></span> <%= p.title %></button></li><% }) %></ul><% } %>
+    <ul class="plain blog-links" id="link-lista"><% pages.forEach(function (p) { %><li><button type="button" data-link-pick="<%= p.url %>"><span class="mono small muted"><%= p.kind === 'episodio' ? 'Episódio' : 'Matéria' %></span> <%= p.title %></button></li><% }) %></ul><% } %>
     <p class="small bad-text m-0" role="alert" data-link-error hidden></p>
     <div class="row modal-actions"><button class="btn primary" type="submit">Inserir</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
   </form>

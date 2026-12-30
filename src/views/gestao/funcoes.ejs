@@ -18,9 +18,9 @@
           <select name="base" data-native <%= r && r.builtin ? 'disabled' : '' %>>
             <% ['gestao', 'produtora', 'editor_video'].forEach(function (b) { %><option value="<%= b %>" <%= r && r.base === b ? 'selected' : '' %>><%= B[b] %></option><% }) %>
           </select>
-          <small class="muted">Decide o Início, os avisos que chegam e as tarefas do calendário.</small>
         </label>
       </div>
+      <p class="field-help m-0">Trabalha como decide o Início, os avisos que chegam e as tarefas do calendário.</p>
       <p class="label-text m-0">O que acessa</p>
       <div class="role-areas">
         <% AREAS.forEach(function (a) { var level = R.levelOf(perms, a); var list = [].concat(a.read, a.edit, a.manage); %>
@@ -42,7 +42,7 @@
 <% }; %>
 
 <div class="page-head">
-  <div><span class="kicker">Gestão · Equipe</span><h1>Funções</h1></div>
+  <div><h1>Funções</h1></div>
   <button class="btn primary" type="button" data-modal-open="role-nova"><%- icon('plus') %> Nova função</button>
 </div>
 <%- include('../partials/gestao-nav', { active: 'funcoes' }) %>
@@ -54,7 +54,7 @@
     <li class="cat-row">
       <div class="plan-list-main">
         <strong><%= r.name %></strong>
-        <span class="mono small muted">TRABALHA COMO <%= B[r.base].toUpperCase() %> · <%= R.permsOf(r).length %> DE <%= R.ALL.length %> PERMISSÕES · <%= u.people %> PESSOA<%= u.people === 1 ? '' : 'S' %><%= u.in_projects ? ' · ' + u.in_projects + ' EM PROJETO' : '' %></span>
+        <span class="mono small muted">Trabalha como <%= B[r.base] %> · <%= R.permsOf(r).length %> de <%= R.ALL.length %> permissões · <%= u.people %> pessoa<%= u.people === 1 ? '' : 's' %><%= u.in_projects ? ' · ' + u.in_projects + ' em projeto' : '' %></span>
       </div>
       <span class="row">
         <% if (r.locked) { %><span class="badge b-gray">travada</span><% } else if (r.builtin) { %><span class="badge b-gray"><%= edited ? 'de fábrica · editada' : 'de fábrica' %></span><% } %>

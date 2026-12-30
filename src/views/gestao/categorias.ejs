@@ -13,13 +13,13 @@
       <ul class="plain cat-list">
         <% list.forEach(function (c) { var n = use[c.key] || 0; %>
         <li class="cat-row <%= c.active ? '' : 'off' %>">
-          <span class="cat-name"><strong><%= c.label %></strong><% if (c.builtin) { %> <span class="badge b-gray">padrão</span><% } %><% if (!c.active) { %> <span class="badge b-gray">desativado</span><% } %><% if (type === 'video') { var sm = rules.summary(c.key); %><span class="cat-rules mono small muted"><%= sm ? sm.toUpperCase() : 'SEM REGRA · TODOS OS FORMATOS · REDES DE SEMPRE' %></span><% } %></span>
+          <span class="cat-name"><strong><%= c.label %></strong><% if (c.builtin) { %> <span class="badge b-gray">padrão</span><% } %><% if (!c.active) { %> <span class="badge b-gray">desativado</span><% } %><% if (type === 'video') { var sm = rules.summary(c.key); %><span class="cat-rules mono small muted"><%= sm ? sm : 'Sem regra · todos os formatos · redes de sempre' %></span><% } %></span>
           <span class="mono small muted"><%= n %> <%= n === 1 ? cfg.one : cfg.many %></span>
           <span class="row cat-actions">
             <% if (type === 'video') { %><button class="btn sm ghost" type="button" data-modal-open="cat-regras-<%= c.key %>"><%- icon('sliders-horizontal', 14) %> Regras</button><% } %>
             <button class="btn sm ghost" type="button" data-fill-modal="cat-renomear" data-fill-action="/gestao/categorias/<%= cfg.slug %>/<%= c.key %>" data-fill="<%= JSON.stringify({ label: c.label }) %>"><%- icon('pencil', 14) %> Renomear</button>
             <form method="post" action="/gestao/categorias/<%= cfg.slug %>/<%= c.key %>" class="inline"><%- csrfField %><input type="hidden" name="ativo" value="<%= c.active ? '0' : '1' %>">
-              <label class="switch" title="<%= c.active ? 'Desativar: some das listas de escolha; o que já existe continua com o nome' : 'Ativar de novo' %>"><input type="checkbox" role="switch" <%= c.active ? 'checked' : '' %> data-autosubmit aria-label="<%= c.label %> ativo"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= c.active ? 'ATIVO' : 'DESATIVADO' %></span></label>
+              <label class="switch" title="<%= c.active ? 'Desativar: some das listas de escolha; o que já existe continua com o nome' : 'Ativar de novo' %>"><input type="checkbox" role="switch" <%= c.active ? 'checked' : '' %> data-autosubmit aria-label="<%= c.label %> ativo"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= c.active ? 'Ativo' : 'Desativado' %></span></label>
             </form>
           </span>
         </li>
@@ -34,7 +34,7 @@
           <label>O nome do arquivo tem
             <input type="text" name="auto_palavras" value="<%= (r.auto.words || []).join(', ') %>" maxlength="300" placeholder="ex.: teste, rascunho" autocomplete="off">
           </label>
-          <p class="field-help">Basta uma das palavras aparecer inteira no nome do arquivo, sem diferença de maiúscula e acento ("teste" acha "TESTE VIRAL", mas não "intestino"). Separe por vírgula.</p>
+          <p class="field-help">Basta uma das palavras aparecer inteira no nome do arquivo, sem diferença de maiúscula e acento ("teste" acha "Teste viral", mas não "intestino"). Separe por vírgula.</p>
           <div class="rules-list" role="group" aria-label="O formato é"><% rules.FORMATS.forEach(function (f) { %><label class="chip-radio"><input type="checkbox" name="auto_formatos" value="<%= f %>" <%= (r.auto.formats || []).indexOf(f) >= 0 ? 'checked' : '' %>><span><%= rules.LABELS[f] %></span></label><% }) %></div>
           <label class="auto-min">Dura mais de
             <input type="number" name="auto_minimo" value="<%= r.auto.minSeconds || '' %>" min="1" max="86400" step="1" inputmode="numeric" placeholder="ex.: 60">
@@ -72,7 +72,7 @@
     </dialog>
   </div>
 <% }; %>
-<div class="page-head"><div><span class="kicker">Gestão · Sistema</span><h1>Categorias</h1></div></div>
+<div class="page-head"><div><h1>Categorias</h1></div></div>
 <%- include('../partials/gestao-nav', { active: 'categorias' }) %>
 <p class="lead">Os tipos de vídeo que o editor faz e as categorias das tarefas. Crie os seus, renomeie e desative o que não usa mais: o que já existe continua com o nome.</p>
 

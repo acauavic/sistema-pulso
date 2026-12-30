@@ -72,7 +72,7 @@ describe('Categoria dos vídeos e filtros combináveis', () => {
     assert.equal((await q('SELECT video_type FROM episode_clips WHERE id = $1', [c.longo]))[0].video_type, 'extra');
     res = await as.editor.act(`/cortes/${c.longo}/categoria`, { video_type: 'inventada' }, { from: `/cortes/${c.longo}` });
     assert.equal((await q('SELECT video_type FROM episode_clips WHERE id = $1', [c.longo]))[0].video_type, 'extra', 'categoria fora da lista não entra');
-    assert.match((await as.editor.get(`/cortes/${c.longo}`)).text, /CATEGORIA<\/span> <span class="badge b-gray">/);
+    assert.match((await as.editor.get(`/cortes/${c.longo}`)).text, /Categoria<\/span> <span class="badge b-gray">/);
 
     // vários: o corte vertical e o longo viram bastidor, e a lista volta com os filtros
     const voltar = '/conteudo?vista=cortes&f=categoria~em~bastidores';

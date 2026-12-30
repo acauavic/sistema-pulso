@@ -1,6 +1,6 @@
 <%- include('../partials/head') %>
 <div class="page-head">
-  <div><span class="kicker">Gestão · Acesso</span><h1>Usuários</h1></div>
+  <div><h1>Usuários</h1></div>
   <% if (can('users.write')) { %><a class="btn primary" href="/usuarios/novo"><%- icon('user-plus') %> Novo usuário</a><% } %>
 </div>
 <%- include('../partials/gestao-nav', { active: 'usuarios' }) %>

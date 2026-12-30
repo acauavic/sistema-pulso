@@ -8,7 +8,7 @@
   var empty = { minhas: 'Nenhuma tarefa sua em aberto.', hoje: 'Nada vence hoje para você.', todas: 'Nenhuma tarefa ainda.' };
 %>
 <div class="page-head">
-  <div><span class="kicker">Gestão de tarefas</span><h1><%= { minhas: 'Minhas tarefas', hoje: 'Para hoje', todas: 'Todas as tarefas' }[scope] || scopes[scope] %></h1></div>
+  <div><h1><%= { minhas: 'Minhas tarefas', hoje: 'Para hoje', todas: 'Todas as tarefas' }[scope] || scopes[scope] %></h1></div>
   <div class="row">
     <div class="seg" role="tablist" aria-label="Visualização">
       <a class="<%= view === 'lista' ? 'on' : '' %>" href="<%= url({ visao: 'lista', mes: '' }) %>"><%- icon('list') %> Lista</a>
@@ -84,11 +84,11 @@
     <a class="btn sm" href="<%= url({ mes: cal.next }) %>" aria-label="Próximo mês"><%- icon('chevron-right') %></a>
     <a class="btn sm ghost" href="<%= url({ mes: today.slice(0, 7) }) %>">Hoje</a>
   </div>
-  <div class="calendar" role="grid" aria-label="Tarefas por dia de vencimento">
+  <div class="calendar cal-tasks" role="grid" aria-label="Tarefas por dia de vencimento">
     <% ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].forEach(function (d) { %><div class="cal-dow" role="columnheader"><%= d %></div><% }) %>
     <% cal.weeks.forEach(function (w) { w.forEach(function (d) { var list = items.filter(function (t) { return isoOf(t.due_on) === d.iso; }); %>
-    <div class="cal-day <%= d.inMonth ? '' : 'out' %> <%= d.iso === today ? 'today' : '' %>" role="gridcell">
-      <span class="cal-n mono"><%= d.day %></span>
+    <div class="cal-day <%= d.inMonth ? '' : 'out' %> <%= d.iso === today ? 'today' : '' %><%= list.length ? ' has-ev' : '' %>" role="gridcell">
+      <span class="cal-n mono"><%= d.day %></span><span class="cal-dl"><%= ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(d.iso + 'T12:00:00Z').getUTCDay()] %>, <%= d.iso.slice(8) %>/<%= d.iso.slice(5, 7) %></span>
       <% list.slice(0, 4).forEach(function (t) { %><a class="cal-task st-<%= t.status %> <%= d.iso < today && t.status !== 'feito' ? 'late' : '' %>" href="/tarefas/<%= t.id %>" title="<%= t.title %><%= t.assignee_name ? ' · ' + t.assignee_name : '' %>"><%= t.title %></a><% }) %>
       <% if (list.length > 4) { %><span class="small muted">+<%= list.length - 4 %></span><% } %>
     </div>

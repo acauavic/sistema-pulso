@@ -4,7 +4,7 @@
   var TABS = [['convidados', 'Convidados', data.guest], ['patrocinadores', 'Patrocinadores', data.sponsor]];
   var first = data.guest.pairs.length || !data.sponsor.pairs.length ? 'convidados' : 'patrocinadores';
 %>
-<div class="page-head"><div><span class="kicker">Gestão · Cadastros</span><h1>Duplicatas</h1></div></div>
+<div class="page-head"><div><h1>Duplicatas</h1></div></div>
 <%- include('../partials/gestao-nav', { active: 'duplicatas' }) %>
 <p class="lead">Convidados e patrocinadores que parecem cadastrados em dobro. <strong>Duplicata</strong>: mesmo @, e-mail ou telefone (convidado), mesma empresa ou site (patrocinador). <strong>Possível</strong>: nome parecido, ou o mesmo e-mail ou telefone de contato no patrocinador.</p>
 

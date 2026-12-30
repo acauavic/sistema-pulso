@@ -176,8 +176,8 @@ describe('Social', () => {
       ({ rows } = await h.db.query('SELECT kind, title FROM social_ideas ORDER BY id'));
       assert.equal(rows.length, 3, 'só o story é novo');
       const page = (await as.prod.get('/social/ideias')).text;
-      assert.match(page, /<span class="badge b-gray">CARROSSEL<\/span>/);
-      assert.match(page, /TRECHO 2:00 – 2:55/);
+      assert.match(page, /<span class="badge b-gray">Carrossel<\/span>/);
+      assert.match(page, /Trecho 2:00 – 2:55/);
       assert.match(page, /Gestão é cuidado\./);
     });
 

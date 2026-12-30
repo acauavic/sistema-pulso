@@ -1,17 +1,22 @@
 <%- include('../partials/head') %>
-<div class="page-head"><div><span class="kicker">Sistema · versão <%= appVersion %></span><h1>Novidades</h1></div></div>
-<% releases.forEach(function (r, i) { %>
-<section class="card release <%= i === 0 ? 'release-now' : '' %>">
+<div class="page-head"><div><h1>Novidades</h1><p class="page-meta">Você está na versão <%= appVersion %></p></div></div>
+<div class="releases">
+<% releases.forEach(function (r) { %>
+<section class="release <%= r.version === appVersion ? 'release-now' : '' %>">
   <header class="release-head">
-    <span class="mono release-v">v<%= r.version %></span>
-    <h2><%= r.title %></h2>
-    <span class="mono small muted"><%= r.date.split('-').reverse().join('/') %></span>
+    <span class="release-v">v<%= r.version %></span>
+    <span class="small muted"><%= r.date.split('-').reverse().join('/') %></span>
   </header>
-  <ul class="plain release-items">
-    <% r.items.forEach(function (it) { %>
-    <li><span class="badge <%= it.kind === 'novo' ? 'b-green' : it.kind === 'correcao' ? 'b-amber' : 'b-gray' %>"><%= kinds[it.kind] %></span><span><%= it.text %></span></li>
-    <% }) %>
-  </ul>
+  <div class="release-body">
+    <h2><%= r.title %></h2>
+    <ul class="plain release-items">
+      <% r.items.forEach(function (it) { %>
+      <li><span class="release-kind"><%= kinds[it.kind] %></span><span><%= it.text %></span></li>
+      <% }) %>
+    </ul>
+  </div>
 </section>
 <% }) %>
+</div>
+<%- include('../partials/pager') %>
 <%- include('../partials/foot') %>

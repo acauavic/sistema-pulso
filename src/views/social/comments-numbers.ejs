@@ -29,7 +29,7 @@
 
 <section class="day-sum cmt-nums" aria-labelledby="nums-h">
   <div class="day-sum-head">
-    <h2 id="nums-h">Números do dia <span class="day-when"><% if (day.isToday) { %><span class="day-live" aria-hidden="true"></span>HOJE, ATÉ AGORA<% } else { %><%= day.weekday.toUpperCase() %><% } %></span></h2>
+    <h2 id="nums-h">Números do dia <span class="day-when"><% if (day.isToday) { %><span class="day-live" aria-hidden="true"></span>Hoje, até agora<% } else { %><%= day.weekday %><% } %></span></h2>
     <%- include('../partials/day-nav') %>
   </div>
 
@@ -42,7 +42,6 @@
       <div class="day-flow">
         <% flow.forEach(function (x) { %>
         <a class="day-node <%= x.v ? '' : 'is-zero' %>" href="<%= x.href %>"<% if (x.title) { %> title="<%= x.title %>"<% } %>>
-          <span class="day-dot" aria-hidden="true"></span>
           <span class="day-l"><%= x.l %></span>
           <span class="day-n"><%= n(x.v) %></span>
           <% sub(x.s) %>

@@ -27,7 +27,7 @@ function addMonths(isoDate, n) {
 const monthOf = (isoDate) => isoDate.slice(0, 7);
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const monthLabel = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS[m - 1]} de ${y}`; };
-const monthShortLabel = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS[m - 1].slice(0, 3).toUpperCase()}/${String(y).slice(2)}`; };
+const monthShortLabel = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS[m - 1].slice(0, 3)}/${String(y).slice(2)}`; };
 const shiftMonth = (ym, n) => addMonths(`${ym}-01`, n).slice(0, 7);
 
 // ---------------------------------------------------------------- ajustes

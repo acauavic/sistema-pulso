@@ -4,7 +4,7 @@
   var firstRun = !ov.attention.length && !ov.forecast.some(function (r) { return r.in || r.out; }) && !ov.perEpisode.list.some(function (r) { return r.total; });
 %>
 <div class="page-head">
-  <div><span class="kicker">Financeiro · <%= ov.month.label %></span><h1>Caixa e contas</h1></div>
+  <div><h1>Caixa e contas</h1><p class="page-meta">Financeiro · <%= ov.month.label %></p></div>
   <% if (can('finance.write')) { %><button class="btn primary" type="button" data-modal-open="modal-novo"><%- icon('plus') %> Novo lançamento</button><% } %>
 </div>
 <%- include('_nav', { active: 'resumo', counts: counts }) %>
@@ -23,7 +23,7 @@
   <ul class="plain plan-list">
     <% ov.byProject.forEach(function (p) { %>
     <li>
-      <div class="plan-list-main"><strong><%= p.name %></strong><span class="mono small muted">ENTROU <%= money(p.in_paid) %> · SAIU <%= money(p.out_paid) %><%= p.shared_out ? ' · COMPARTILHADO ' + money(p.shared_out) : '' %></span></div>
+      <div class="plan-list-main"><strong><%= p.name %></strong><span class="mono small muted">Entrou <%= money(p.in_paid) %> · saiu <%= money(p.out_paid) %><%= p.shared_out ? ' · compartilhado ' + money(p.shared_out) : '' %></span></div>
       <span class="mono <%= p.result < 0 ? 'err' : '' %>"><%= money(p.result) %></span><span></span>
     </li>
     <% }) %>

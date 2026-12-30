@@ -210,7 +210,7 @@ const TOPICS = [
       'O caminho "Da prospecção ao patrocínio" mostra os patrocinadores que entraram em prospecção, os abordados pela primeira vez (e quantos ainda estão a abordar), os follow-ups do dia (e quantos estão para hoje ou atrasados na cadência; num dia que passou, quantos ficaram atrasados), os interessados (foram para Em negociação), os fechados (entraram em Ganho; embaixo, os patrocínios ativos) e os perdidos no dia.',
       'Abordagem e follow-up vêm do Registrar abordagem: a primeira abordagem do ciclo (desde que o patrocinador entrou em Prospecção) é "abordado"; contato de novo num dia seguinte é follow-up, um por patrocinador no dia, mesmo por mais de um canal.',
       'Logo abaixo do caminho dos convidados, "Por que os convidados foram perdidos": os motivos marcados nos convidados perdidos nos últimos 30 dias até o dia escolhido, do mais comum para o menos, com a quantidade e a porcentagem.',
-      'Os três caminhos (do convite ao episódio, da prospecção ao patrocínio e o do conteúdo) têm um ponto em cada passo: aceso quando algo aconteceu naquele passo no dia.',
+      'Quando nada aconteceu num dos caminhos (do convite ao episódio, da prospecção ao patrocínio, conteúdo ou comentários), ele vira uma linha só, com o que está em aberto.',
       'O número grande é o do dia; embaixo, como estava no fim daquele dia (hoje: até agora). Mudança de etapa desfeita no mesmo dia não conta.',
       'As setas mudam o dia, o calendário escolhe qualquer dia desde o primeiro convidado e "Hoje" volta. O dia fica no endereço, então dá para mandar o link de um dia.',
       'Cada número leva à lista dele: convidados da etapa, cortes, publicações, Insights ou tarefas.',

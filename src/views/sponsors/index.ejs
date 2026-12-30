@@ -1,6 +1,6 @@
 <%- include('../partials/head') %>
 <div class="page-head">
-  <div><span class="kicker">CRM · Funil de patrocinadores</span><h1>Patrocinadores</h1></div>
+  <div><h1>Patrocinadores</h1></div>
   <div class="row">
     <div class="seg">
       <% var fq = filterUi.query ? '&' + filterUi.query : ''; /* os filtros combináveis seguem entre Quadro e Lista */ %>
@@ -11,6 +11,7 @@
   </div>
 </div>
 
+<div class="list-bar">
 <form method="get" action="/patrocinadores" class="filters">
   <input type="hidden" name="view" value="<%= view %>">
   <input type="search" name="q" value="<%= q %>" placeholder="Buscar empresa, responsável ou e-mail" aria-label="Buscar patrocinador" enterkeyhint="search">
@@ -29,6 +30,7 @@
   <% if (q || ownerFilter || stage || filterUi.count) { %><a class="link small" href="/patrocinadores?view=<%= view %>">Limpar filtros</a><% } %>
 </form>
 <div class="board-tools"><%- include('../partials/filter-builder') %><% if (view === 'quadro') { %><%- include('../partials/card-fields') %><% } %></div>
+</div>
 
 <% if (view === 'quadro') { %>
 <div class="board" data-board data-base="/patrocinadores" data-status-path="etapa" data-can-move="<%= can('sponsors.write') ? '1' : '0' %>">

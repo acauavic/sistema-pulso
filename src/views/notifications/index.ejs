@@ -8,7 +8,7 @@
    var link = function (t, f) { var q = []; if (t) q.push('tipo=' + t); if (f) q.push('filtro=' + f); return '/notificacoes' + (q.length ? '?' + q.join('&') : ''); };
    var back = link(type, unread ? 'nao-lidas' : ''); %>
 <div class="page-head">
-  <div><span class="kicker">Avisos para você</span><h1>Notificações</h1></div>
+  <div><h1>Notificações</h1></div>
   <div class="row notif-head-actions">
     <% if (totalUnread) { %>
     <form method="post" action="/notificacoes/lidas" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (type) { %><input type="hidden" name="tipo" value="<%= type %>"><% } %><input type="hidden" name="voltar" value="<%= back %>"><button class="btn sm" type="submit"><%- icon('check') %> Marcar <%= type ? 'estas' : 'todas' %> como lidas</button></form>

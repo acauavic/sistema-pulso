@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <%# Um assinante: de onde veio, o que aceitou e o que fez com cada edição. Também é aqui que se atende um pedido de dados ou de exclusão (LGPD). %>
 <% var st = STATUS[sub.status]; var erased = sub.email.indexOf('apagado-') === 0; %>
-<div class="page-head"><div><span class="kicker">Blog · assinantes</span><h1 class="nl-email"><%= erased ? 'Dados apagados' : sub.email %></h1><p class="row"><span class="badge <%= st[1] %>"><%= st[0] %></span></p></div>
+<div class="page-head"><div><h1 class="nl-email"><%= erased ? 'Dados apagados' : sub.email %></h1><p class="row"><span class="badge <%= st[1] %>"><%= st[0] %></span></p></div>
   <div class="row"><a class="btn ghost" href="/blog/newsletter/assinantes"><%- icon('arrow-left') %> <span class="lbl-desk">Assinantes</span></a></div>
 </div>
 <%- include('_nav', { tab: 'assinantes' }) %>

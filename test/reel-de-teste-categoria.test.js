@@ -39,12 +39,12 @@ describe('Reel de teste pela categoria do corte', () => {
     assert.equal(vf.igTrial({ video_type: 't_cortes_de_teste' }), true);
     assert.equal(vf.igTrial({ video_type: 'cortes' }), false, 'as outras categorias continuam sem');
     let page = (await gestao.get('/gestao/categorias')).text;
-    assert.match(page, /REEL DE TESTE NO INSTAGRAM/);
+    assert.match(page, /Reel de teste no Instagram/);
     assert.match(page, /name="reel_teste" value="1" checked/);
     r = await gestao.act('/gestao/categorias/video/t_cortes_de_teste/regras', {}, { from: '/gestao/categorias' });
     assert.equal(vf.rulesOf('t_cortes_de_teste').igTrial, false, 'desmarcada, sai a regra');
     page = (await gestao.get('/gestao/categorias')).text;
-    assert.doesNotMatch(page, /REEL DE TESTE NO INSTAGRAM/);
+    assert.doesNotMatch(page, /Reel de teste no Instagram/);
     await catalog.setRules('t_cortes_de_teste', { igTrial: true });
     assert.equal(vf.rulesOf('t_cortes_de_teste').igTrial, true);
   });

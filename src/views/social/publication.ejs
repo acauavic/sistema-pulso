@@ -11,8 +11,7 @@
 %>
 <div class="page-head">
   <div>
-    <span class="kicker">Social · <%= MEDIA[pub.media] %></span>
-    <h1><%= pub.title %> <span class="badge <%= badge[pub.status] %>"><%= statusLabel[pub.status] %></span></h1>
+    <h1><%= pub.title %> <span class="badge <%= badge[pub.status] %>"><%= statusLabel[pub.status] %></span></h1><p class="page-meta">Social · <%= MEDIA[pub.media] %></p>
     <p class="muted top-gap"><% if (pub.episode_id) { %><a href="/episodios/<%= pub.episode_id %>"><%= pub.episode_number ? 'EP.' + String(pub.episode_number).padStart(3, '0') + ' · ' : '' %><%= pub.episode_title %></a><% } else { %>Conteúdo avulso<% } %><% if (pub.clip_id) { %> · <a href="/cortes/<%= pub.clip_id %>"><%= pub.clip_title || 'corte' %></a><% } %></p>
   </div>
   <div class="row"><a class="btn ghost" href="/social/publicacoes" data-back-memory><%- icon('arrow-left') %> <span data-back-label>Publicações</span></a></div>
@@ -128,7 +127,7 @@
     <section class="card">
       <div class="row spread"><h2>Automação no Instagram</h2><span class="badge <%= auto.active && !autoOver ? 'b-green' : 'b-gray' %>"><%= autoOver ? 'encerrada' : auto.active ? 'ativa' : 'pausada' %></span></div>
       <p class="small">Quem comentar <span class="mono"><%= auto.keywords.join(', ') %></span> <%= auto.action === 'resposta' ? 'recebe uma resposta no comentário' : 'recebe o link no direct' %><%= auto.expires_at ? ' até ' + fmt.formatDateTime(auto.expires_at) : '' %>.</p>
-      <p class="mono small muted"><%= auto.answered %> <%= auto.answered === 1 ? 'RESPOSTA' : 'RESPOSTAS' %><%= auto.errors ? ' · ' + auto.errors + ' COM ERRO' : '' %></p>
+      <p class="mono small muted"><%= auto.answered %> <%= auto.answered === 1 ? 'Resposta' : 'Respostas' %><%= auto.errors ? ' · ' + auto.errors + ' com erro' : '' %></p>
       <p class="small m-0"><a href="/social/automacoes/<%= auto.id %>">ver mensagem e respostas</a></p>
     </section>
     <% } %>
@@ -138,12 +137,12 @@
         <h2>Respostas por IA</h2>
         <% if (canAutomate) { %>
         <form method="post" action="/social/publicacoes/<%= pub.id %>/respostas-ia" class="inline"><%- csrfField %><input type="hidden" name="on" value="<%= aiReplies.on ? '0' : '1' %>">
-          <label class="switch" title="<%= aiReplies.on ? 'Desligar: a IA para de responder os comentários deste post' : 'Ligar: a IA volta a cuidar dos comentários deste post' %>"><input type="checkbox" role="switch" <%= aiReplies.on ? 'checked' : '' %> data-autosubmit aria-label="Respostas por IA neste post"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= aiReplies.on ? 'LIGADA' : 'DESLIGADA' %></span></label>
+          <label class="switch" title="<%= aiReplies.on ? 'Desligar: a IA para de responder os comentários deste post' : 'Ligar: a IA volta a cuidar dos comentários deste post' %>"><input type="checkbox" role="switch" <%= aiReplies.on ? 'checked' : '' %> data-autosubmit aria-label="Respostas por IA neste post"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= aiReplies.on ? 'Ligada' : 'Desligada' %></span></label>
         </form>
         <% } else { %><span class="badge b-gray"><%= aiReplies.on ? 'ligada' : 'desligada' %></span><% } %>
       </div>
       <% if (aiReplies.total) { %>
-      <p class="mono small muted"><%= ac.enviadas %> RESPONDIDA<%= ac.enviadas === 1 ? '' : 'S' %><%= ac.aprovar ? ' · ' + ac.aprovar + ' PARA APROVAR' : '' %><%= ac.equipe ? ' · ' + ac.equipe + ' PRECISA' + (ac.equipe === 1 ? '' : 'M') + ' DE VOCÊ' : '' %><%= ac.fila ? ' · ' + ac.fila + ' NA FILA' : '' %></p>
+      <p class="mono small muted"><%= ac.enviadas %> respondida<%= ac.enviadas === 1 ? '' : 's' %><%= ac.aprovar ? ' · ' + ac.aprovar + ' para aprovar' : '' %><%= ac.equipe ? ' · ' + ac.equipe + ' precisa' + (ac.equipe === 1 ? '' : 'M') + ' de você' : '' %><%= ac.fila ? ' · ' + ac.fila + ' na fila' : '' %></p>
       <p class="small m-0"><a href="/social/comentarios?pub=<%= pub.id %>">ver comentários</a></p>
       <% } else { %>
       <p class="small muted m-0"><%= aiReplies.on ? 'Os comentários deste post aparecem em Social > Comentários com a resposta da IA.' : 'A IA não responde os comentários deste post.' %></p>

@@ -5,7 +5,7 @@
 %>
 <% var br = function (d) { return d ? d.split('-').reverse().slice(0, 2).join('/') : ''; }; var TABS = [['montar', 'Montar'], ['revisar', 'Revisar'], ['enviar', 'Enviar'], ['resultado', 'Resultado']]; %>
 <div class="page-head">
-  <div><span class="kicker">Blog · newsletter</span><h1><%= titleOf(issue) %></h1>
+  <div><h1><%= titleOf(issue) %></h1>
     <p class="row"><span class="badge <%= ISSUE_STATUS[issue.status][1] %>" data-nl-status><%= ISSUE_STATUS[issue.status][0] %></span><span class="small muted"><%= issue.ep_number ? 'Episódio ' + issue.ep_number + (issue.ep_guest ? ', com ' + issue.ep_guest : '') + (issue.ep_day ? ' · estreia ' + br(issue.ep_day) : '') : 'Sem episódio: só notícias' %></span></p></div>
   <div class="row"><a class="btn ghost" href="/blog/newsletter"><%- icon('arrow-left') %> <span class="lbl-desk">Newsletter</span></a></div>
 </div>

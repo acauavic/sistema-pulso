@@ -1,7 +1,7 @@
 <%- include('partials/head') %>
 <%# Jornada: alguém da gestão abre a Auditoria para entender quem mexeu em quê (um cadastro que mudou, um corte que sumiu).
     Filtra por área e por pessoa; cada linha diz a ação em português e leva ao que foi mexido quando dá. %>
-<div class="page-head"><div><span class="kicker">Gestão · Registro</span><h1>Auditoria</h1></div></div>
+<div class="page-head"><div><h1>Auditoria</h1></div></div>
 <%- include('partials/gestao-nav', { active: 'logs' }) %>
 <form method="get" action="/auditoria" class="filters">
   <select name="area" aria-label="Área" data-autosubmit>

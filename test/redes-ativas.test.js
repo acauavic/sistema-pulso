@@ -34,7 +34,7 @@ describe('Redes ativas e desativadas (Integrações > Contas das redes)', () => 
   it('o painel mostra o interruptor; desativar some com o aviso de conta caída e volta a aparecer ao ativar', async () => {
     let page = (await gestao.get('/integracoes')).text;
     assert.match(page, /aria-label="Threads ativa para publicar"/);
-    assert.match(page, /DESATIVADA/);
+    assert.match(page, />Desativada</);
     assert.doesNotMatch(page, /Threads \(@podcastpulso\) está desconectad/, 'rede desativada não é problema');
     const health = require('../src/services/socialHealth');
     assert.equal((await health.problems()).length, 0);

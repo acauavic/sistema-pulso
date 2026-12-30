@@ -41,7 +41,7 @@
 <% var subLine = function (parts) { %><span class="day-sub"><% parts.forEach(function (p, i) { %><%= i ? ' · ' : '' %><%= p.pre ? p.pre + ' ' : '' %><% if (p.n !== undefined && p.n !== null) { %><b class="<%= p.bad ? 'bad' : '' %>"><%= typeof p.n === 'number' ? num(p.n) : p.n %></b> <% } %><%= p.t || '' %><% }) %></span><% }; %>
 <section class="day-sum" id="resumo" aria-labelledby="resumo-h">
   <div class="day-sum-head">
-    <h2 id="resumo-h">Seu dia <span class="day-when"><% if (day.isToday) { %><span class="day-live" aria-hidden="true"></span>HOJE, ATÉ AGORA<% } else { %><%= day.weekday.toUpperCase() %><% } %></span></h2>
+    <h2 id="resumo-h">Seu dia <span class="day-when"><% if (day.isToday) { %><span class="day-live" aria-hidden="true"></span>Hoje, até agora<% } else { %><%= day.weekday %><% } %></span></h2>
     <%- include('day-nav') %>
   </div>
 

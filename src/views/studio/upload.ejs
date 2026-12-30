@@ -1,7 +1,6 @@
 <%- include('_top') %>
   <section class="studio-card" data-studio data-base="<%= base %>" data-files="<%= JSON.stringify(files) %>">
-    <span class="kicker mono"><%= tag %><%= link.guest_name ? ' · ' + link.guest_name.toUpperCase() : '' %></span>
-    <h1>Material da gravação</h1>
+    <h1>Material da gravação</h1><p class="page-meta"><%= tag %><%= link.guest_name ? ' · ' + link.guest_name : '' %></p>
     <p class="muted">Envie aqui os arquivos da gravação: vídeos das câmeras, áudio e fotos. Pode arrastar as pastas inteiras ou os arquivos soltos, tudo de uma vez.</p>
 
     <% if (!storageReady) { %>

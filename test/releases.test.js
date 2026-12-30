@@ -41,7 +41,9 @@ describe('versões e novidades', () => {
     assert.match(t, new RegExp(`class="version-link[^>]*>v${v.replace(/\./g, '\\.')}`), 'versão no menu');
 
     const page = await c.get('/novidades');
-    assert.equal(page.status, 200); assert.match(page.text, /Novidades/); assert.match(page.text, /Primeira versão numerada/);
+    assert.equal(page.status, 200); assert.match(page.text, /Novidades/); assert.match(page.text, new RegExp(`v${v.replace(/\./g, '\\.')}`));
+    const last = await c.get(`/novidades?pagina=${Math.ceil(list.length / 10)}`); // 10 versões por página
+    assert.match(last.text, /Primeira versão numerada/);
     assert.doesNotMatch(page.text, /release-toast/, 'na própria página o aviso não aparece');
     assert.doesNotMatch((await c.get('/')).text, /release-toast/, 'já viu');
 

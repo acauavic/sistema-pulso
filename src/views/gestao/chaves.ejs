@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <%# Jornada: dar a um assistente acesso ao painel. Cria a chave (o que pode, onde, até quando), copia uma vez, acompanha o uso e revoga. %>
 <div class="page-head">
-  <div><span class="kicker"><%= base === '/gestao/api' ? 'Gestão · Sistema' : 'Conta' %></span><h1>Chaves de API</h1></div>
+  <div><h1>Chaves de API</h1><p class="page-meta"><%= base === '/gestao/api' ? 'Gestão · Sistema' : 'Conta' %></p></div>
   <span class="row"><a class="btn" href="/api/docs">Documentação</a>
   <button class="btn primary" type="button" data-modal-open="key-new"><%- icon('plus') %> Nova chave</button></span>
 </div>
@@ -27,7 +27,7 @@
     <li class="cat-row">
       <div class="plan-list-main">
         <strong><a href="<%= base %>/<%= k.id %>"><%= k.name %></a></strong>
-        <span class="mono small muted"><%= k.prefix %>… · <%= k.owner %> · <%= k.read_only ? 'SÓ LEITURA' : k.denied ? 'COM RESTRIÇÕES' : 'TUDO DO DONO' %> · <%= k.calls %> CHAMADAS EM 30 DIAS · <%= k.last_used_at ? 'USADA ' + fmt.formatDateTime(k.last_used_at) : 'NUNCA USADA' %></span>
+        <span class="mono small muted"><%= k.prefix %>… · <%= k.owner %> · <%= k.read_only ? 'Só leitura' : k.denied ? 'Com restrições' : 'Tudo do dono' %> · <%= k.calls %> chamadas em 30 dias · <%= k.last_used_at ? 'Usada ' + fmt.formatDateTime(k.last_used_at) : 'Nunca usada' %></span>
       </div>
       <span class="row">
         <span class="badge <%= k.state === 'ativa' ? 'b-gray' : 'b-red' %>"><%= k.state %></span>

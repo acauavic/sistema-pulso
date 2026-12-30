@@ -6,7 +6,7 @@
 <% var br = function (d) { return d ? d.split('-').reverse().slice(0, 2).join('/') : ''; };
    var step = !open ? null : { montagem: ['espera a revisão', 'Confira os blocos, mande um teste e aprove.'], aprovada: ['está aprovada', 'Falta escolher quando ela sai.'],
      pronta: ['está pronta para sair', open.trigger === 'episodio' ? 'Sai quando o episódio for finalizado, com os links.' : 'Sai na hora marcada.'], enviando: ['está saindo', 'Acompanhe o envio.'], pausada: ['teve o envio pausado', open.pause_reason || 'Confira antes de retomar.'] }[open.status]; %>
-<div class="page-head"><div><span class="kicker">Blog</span><h1>Newsletter</h1></div>
+<div class="page-head"><div><h1>Newsletter</h1></div>
   <div class="row"><% if (open) { %><a class="btn primary" href="/blog/newsletter/<%= open.id %>">Abrir a <%= titleOf(open).toLowerCase() %></a><% } else if (nlPerms.write) { %><button class="btn primary" type="button" data-modal-open="modal-nova-edicao"><%- icon('plus') %> Nova edição</button><% } %></div>
 </div>
 <%- include('_nav', { tab: 'newsletter' }) %>

@@ -4,6 +4,17 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.49.0', date: '2026-12-30', title: 'Painel mais leve',
+    items: [
+      { kind: 'ajuste', text: 'Visual novo em todas as telas e janelas: menos contornos, textos sem caixa alta, avisos com fundo suave e o dado de apoio sempre embaixo do nome. Nada mudou de lugar no menu, e nenhuma função saiu.' },
+      { kind: 'ajuste', text: 'Janelas iguais no sistema todo: X no canto, explicação curta e o botão de salvar sempre à vista no pé, mesmo nas compridas.' },
+      { kind: 'ajuste', text: 'Convidados, Patrocinadores, Episódios e Cortes: busca, filtros e campos do cartão numa linha só. No topo ficam a troca de vista e o botão de criar; "Sessões de gravação" foi para o menu "…" de Episódios.' },
+      { kind: 'ajuste', text: 'Resumo do dia: a parte em que nada aconteceu vira uma linha, no lugar de uma fileira de zeros.' },
+      { kind: 'ajuste', text: 'Gestão > Notificações virou uma tabela (sino, e-mail e funções lado a lado), Integrações ganhou abas e Novidades vem em páginas.' },
+      { kind: 'correcao', text: 'No celular: tabelas com as colunas inteiras (rolam de lado), aba ativa sempre à vista, botões maiores para o toque e o calendário de tarefas como lista dos dias com tarefa. A página da Plateia não alarga mais.' },
+    ],
+  },
+  {
     version: '2.48.3', date: '2026-12-28', title: 'Galeria de fotos na janela Ajustar capa',
     items: [
       { kind: 'correcao', text: 'Ajustar capa > Foto: com muitas fotos, as miniaturas ficavam espremidas ou nem apareciam, e os quadros em pé vinham cortados. Agora cada foto aparece inteira, em 4 colunas, e as setas passam de página (no celular, também com o dedo).' },

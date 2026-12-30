@@ -40,7 +40,7 @@ describe('Conteúdo > Agendados', () => {
     assert.doesNotMatch(html, /Simulado fica fora/, 'simulado não sai nas redes');
     assert.ok(html.indexOf('>09:00<') < html.indexOf('>12:00<') && html.indexOf('>12:00<') < html.indexOf('>18:30<'), 'em ordem de horário');
     assert.match(html, /badge b-trial[^>]*>Reel de teste/);
-    assert.match(html, /4 POSTS · 1 REEL DE TESTE · DAS 09:00 ÀS 20:00/, 'em "Todos os projetos", o do Projeto 100 entra');
+    assert.match(html, /4 posts · 1 Reel de teste · das 09:00 às 20:00/, 'em "Todos os projetos", o do Projeto 100 entra');
     assert.equal((html.match(/class="amap-mark/g) || []).length, 4);
     assert.match(html, /amap-mark trial/);
     assert.match(html, /<span>0h<\/span>[\s\S]*<span>24h<\/span>/, 'a régua vai de 0h a 24h');

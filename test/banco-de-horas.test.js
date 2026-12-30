@@ -232,7 +232,7 @@ describe('banco de horas do estúdio', () => {
     assert.match(page, /<section class="card bank-card" id="banco-de-horas"[\s\S]*?Banco de horas do estúdio<\/h2>/);
     assert.match(page, /16,5 h/);
     assert.match(page, /<span class="mono muted">de 20 h<\/span>/);
-    assert.match(page, /USADAS 3,5 H · RESERVADAS 0 H/);
+    assert.match(page, /Usadas 3,5 h · reservadas 0 h/);
     assert.match(page, /Registrar compra/);
     assert.match(page, /<svg class="goal-bar bank-bar[^"]*"[^>]*><rect class="bg"[^>]*\/><rect class="fg" width="83"/);
     assert.doesNotMatch(page, /bank-bar[^>]*style=/);

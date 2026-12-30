@@ -3,9 +3,9 @@
   // Ferramenta QR Codes e links: o QR Code leva ao link curto (link.podcastpulso.com/nome), e o link curto leva ao destino.
   // Por isso o destino muda quando quiser e o QR Code, já impresso ou num vídeo, continua o mesmo.
   var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
-  var n = function (c) { return c === 1 ? '1 CLIQUE' : c.toLocaleString('pt-BR') + ' CLIQUES'; };
+  var n = function (c) { return c === 1 ? '1 clique' : c.toLocaleString('pt-BR') + ' cliques'; };
 %>
-<div class="page-head"><div><span class="kicker">Gestão · Ferramentas</span><h1>QR Codes e links</h1></div>
+<div class="page-head"><div><h1>QR Codes e links</h1></div>
   <button class="btn primary" type="button" data-modal-open="link-novo"><%- icon('qr-code') %> Novo QR Code</button></div>
 <%- include('../partials/gestao-nav', { active: 'links' }) %>
 <p class="lead">Crie um QR Code e troque para onde ele leva quando quiser. O QR Code não muda: o que já foi impresso ou está num vídeo continua valendo.</p>
@@ -55,7 +55,7 @@
       <% misses.forEach(function (m) { %>
       <li class="cat-row">
         <span class="cat-name"><strong class="mono"><%= linkHost %>/<%= m.keyword %></strong><% if (m.note) { %><span class="cat-rules small muted"><%= m.note %></span><% } %></span>
-        <span class="mono small muted"><%= m.hits === 1 ? 'ABERTO 1 VEZ' : 'ABERTO ' + m.hits + ' VEZES' %></span>
+        <span class="mono small muted"><%= m.hits === 1 ? 'Aberto 1 vez' : 'Aberto ' + m.hits + ' vezes' %></span>
         <span class="row cat-actions"><button class="btn sm" type="button" data-fill-modal="link-novo" data-fill-action="<%= path %>" data-fill="<%= JSON.stringify({ nome: m.keyword }) %>">Definir destino</button></span>
       </li>
       <% }) %>

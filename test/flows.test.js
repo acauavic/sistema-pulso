@@ -734,7 +734,7 @@ describe('fluxos ponta a ponta', () => {
       const { rows: [ev] } = await h.db.query("SELECT message FROM guest_events WHERE guest_id=$1 AND type='status' ORDER BY id DESC LIMIT 1", [id]);
       assert.match(ev.message, /→ Perdido \(motivo: Sem agenda próxima\)/);
       const page = (await as.prod.get(`/convidados/${id}`)).text;
-      assert.match(page, /MOTIVO: SEM AGENDA PRÓXIMA/);
+      assert.match(page, /Motivo: Sem agenda próxima/);
       assert.match((await as.prod.get('/convidados')).text, /Sem agenda próxima/, 'o quadro mostra o motivo no cartão');
       await edit({ email: 'rita@exemplo.com', status: 'perdido', loss_reason: 'outros', loss_note: 'Mudou de área' });
       g = await guest();

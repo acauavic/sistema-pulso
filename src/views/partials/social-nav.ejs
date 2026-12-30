@@ -8,7 +8,7 @@
   ['comentarios', '/social/comentarios', 'Comentários'],
   ['automacoes', '/social/automacoes', 'Automações'],
 ]; %>
-<div class="page-head"><div><span class="kicker">Social</span><h1><%= { publicacoes: 'Publicações', novo: 'Novo post', ideias: 'Ideias para as redes', insights: 'Insights', comentarios: 'Comentários', automacoes: 'Automações', noticias: 'Notícias da saúde' }[tab] %></h1></div></div>
+<div class="page-head"><div><h1><%= { publicacoes: 'Publicações', novo: 'Novo post', ideias: 'Ideias para as redes', insights: 'Insights', comentarios: 'Comentários', automacoes: 'Automações', noticias: 'Notícias da saúde' }[tab] %></h1></div></div>
 <nav class="subnav" aria-label="Social">
   <% socialTabs.forEach(function (t) { if (t[0] === 'comentarios' && typeof can === 'function' && !can('social.comments')) return; if (t[0] === 'noticias' && !(locals.projectScope && locals.projectScope.projects.some(function (p) { return p.modules && p.modules.noticias; }))) return; %><a href="<%= t[1] %>" class="<%= tab === t[0] ? 'on' : '' %>"<%- tab === t[0] ? ' aria-current="page"' : '' %>><%= t[2] %><% if (t[0] === 'comentarios' && locals.commentsPending) { %> <span class="nav-count" title="<%= commentsPending %> esperando alguém"><%= commentsPending %></span><% } %></a><% }) %>
 </nav>

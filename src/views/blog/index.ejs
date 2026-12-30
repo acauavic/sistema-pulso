@@ -3,7 +3,7 @@
   Blog > Matérias. Jornada: a Produtora ou a gestão procura uma matéria para conferir, corrigir ou tirar do ar. As das notícias
   nascem sozinhas quando o carrossel fica pronto; "Nova matéria" é a escrita à mão.
 %>
-<div class="page-head"><div><span class="kicker">Blog</span><h1>Matérias</h1></div>
+<div class="page-head"><div><h1>Matérias</h1></div>
   <div class="row"><% if (google) { %><button class="btn ghost" type="button" data-modal-open="modal-google">Google</button><% } %><% if (blogUrl) { %><a class="btn" href="<%= blogUrl %>/" target="_blank" rel="noopener"><%- icon('external-link') %> Ver o blog</a><% } %><% if (canWork) { %><button class="btn primary" type="button" data-modal-open="modal-nova"><%- icon('plus') %> Nova matéria</button><% } %></div></div>
 <%- include('../newsletter/_nav', { tab: 'materias' }) %>
 <% if (!blogUrl) { %><p class="notice notice-info small">O endereço público do blog ainda não está ligado. As matérias ficam guardadas aqui, e a prévia mostra como cada uma vai sair.</p><% } %>
@@ -11,7 +11,7 @@
 <% if (posts.length) { %>
 <div class="blog-list">
   <% posts.forEach(function (p) { %><a class="req-row blog-row" href="/blog/<%= p.id %>">
-    <span class="blog-row-main"><strong><%= p.title %></strong><span class="mono small muted"><%= LINES[p.line].toUpperCase() %><%= p.kicker ? ' · ' + p.kicker : '' %><%= p.source ? ' · ' + p.source : '' %></span><%- include('_dates', { dates: p.dates, compact: true }) %></span>
+    <span class="blog-row-main"><strong><%= p.title %></strong><span class="mono small muted"><%= LINES[p.line] %><%= p.kicker ? ' · ' + p.kicker : '' %><%= p.source ? ' · ' + p.source : '' %></span><%- include('_dates', { dates: p.dates, compact: true }) %></span>
     <span class="blog-row-side"><span class="badge <%= p.sit.cls %>"><%= p.sit.label %></span></span>
   </a><% }) %>
 </div>

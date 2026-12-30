@@ -76,7 +76,7 @@ describe('Respostas por IA: convite para seguir e direct com a comunidade (Insta
 
   it('a tela mostra o direct e avisa que falta o link da comunidade; editar e tirar o direct', async () => {
     let page = (await as.prod.get('/social/comentarios?vista=aprovar')).text;
-    assert.match(page, /DIRECT/); assert.match(page, /\[link da comunidade\]/); assert.match(page, /COM CONVITE PARA SEGUIR/);
+    assert.match(page, /> direct<\/span>/); assert.match(page, /\[link da comunidade\]/); assert.match(page, /com convite para seguir/);
     assert.match(page, /está esperando o link/);
     assert.match(page, /name="direct"/);
     const a3 = await byText('Comecei semana passada e já sinto diferença');
@@ -87,7 +87,7 @@ describe('Respostas por IA: convite para seguir e direct com a comunidade (Insta
     await as.prod.act(`/social/comentarios/${a5.id}/sem-direct`, {}, { from: '/social/comentarios' });
     assert.equal((await byText('Isso vale para o trabalho também')).dm_status, 'pulada');
     page = (await as.gestao.get('/social/comentarios')).text;
-    assert.match(page, /name="dm_per_day"/); assert.match(page, /DIRECTS NAS ÚLTIMAS 24 H 0 DE 150/);
+    assert.match(page, /name="dm_per_day"/); assert.match(page, /Directs nas últimas 24 h 0 de 150/);
   });
 
   it('o direct sai depois da resposta pública, no ritmo do dia, com o link e o id de quem comentou', async () => {

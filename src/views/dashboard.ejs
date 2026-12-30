@@ -1,7 +1,6 @@
 <%- include('partials/head') %>
 <header class="hello">
-  <span class="kicker"><%= fmt.todayLabel() %><%= projectNow() ? ' · ' + projectNow() : '' %></span>
-  <h1><%= fmt.greeting() %>, <%= currentUser.name.split(' ')[0] %>.</h1>
+  <h1><%= fmt.greeting() %>, <%= currentUser.name.split(' ')[0] %>.</h1><p class="page-meta"><%= fmt.todayLabel() %><%= projectNow() ? ' · ' + projectNow() : '' %></p>
   <% if (isProducer) { %>
     <p class="voz"><%= producerLine %></p>
   <% } else if (can('guests.read')) { %>
@@ -39,7 +38,7 @@
         <% outToday.items.slice(0, 6).forEach(function (x) { %>
         <li>
           <a href="<%= outBase(x.kind) %>/<%= x.id %>#abordagens"><strong><%= x.name %></strong></a>
-          <span class="mono small muted"><%= x.kind === 'guest' ? 'CONVIDADO' : 'PATROCINADOR' %><%= x.lastChannel ? ' · ' + CHANNELS[x.lastChannel].toUpperCase() : '' %></span>
+          <span class="mono small muted"><%= x.kind === 'guest' ? 'Convidado' : 'Patrocinador' %><%= x.lastChannel ? ' · ' + CHANNELS[x.lastChannel] : '' %></span>
           <span class="outreach-chip <%= x.d.tone %> small"><%= x.d.short %></span>
         </li>
         <% }) %>
@@ -108,9 +107,9 @@
       </div>
     <% } %>
     <ul class="plain feed">
-      <% recent.forEach(function (e) { %>
+      <% recent.slice(0, 6).forEach(function (e) { %>
         <li>
-          <span><a href="/convidados/<%= e.guest_id %>"><strong><%= e.guest_name %></strong></a> <span class="muted">— <%= e.message %></span></span>
+          <span><a href="/convidados/<%= e.guest_id %>"><strong><%= e.guest_name %></strong></a> <span class="muted"><%= e.message %></span></span>
           <span class="mono muted"><%= fmt.formatDateTime(e.created_at) %><%= e.user_name ? ' · ' + e.user_name : '' %></span>
         </li>
       <% }) %>

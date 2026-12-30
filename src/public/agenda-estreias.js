@@ -27,7 +27,7 @@
       const c = $('[data-est-card]', document).content.firstElementChild.cloneNode(true);
       const moved = days[i.key] !== start[i.key]; const late = !i.fixed && days[i.key] && days[i.key] < data.today;
       c.dataset.key = i.key; c.draggable = !i.fixed; c.classList.toggle('is-fixed', Boolean(i.fixed)); c.classList.toggle('is-moved', moved);
-      $('[data-c-meta]', c).textContent = [data.tags[i.project] && `[ ${data.tags[i.project]} ]`, i.label, i.state, late ? 'ATRASADO' : '', i.sponsors.join(', ')].filter(Boolean).join(' · ').toUpperCase();
+      $('[data-c-meta]', c).textContent = [data.tags[i.project] && `[ ${data.tags[i.project]} ]`, i.label, i.state, late ? 'atrasado' : '', i.sponsors.join(', ')].filter(Boolean).join(' · ');
       if (late) $('[data-c-meta]', c).classList.add('bad-text');
       const a = $('[data-c-title]', c); a.textContent = i.title; a.href = i.url; a.draggable = false;
       const was = $('[data-c-was]', c); was.hidden = !moved; was.textContent = start[i.key] ? `era ${P.label(start[i.key])}` : 'estava sem data';
@@ -60,7 +60,7 @@
       }
       const n = changed().length;
       $('[data-est-bar]').hidden = !past.length && !n;
-      $('[data-est-count]').textContent = n === 1 ? '1 MUDANÇA' : `${n} MUDANÇAS`;
+      $('[data-est-count]').textContent = n === 1 ? '1 mudança' : `${n} mudanças`;
       $('[data-est-undo]').disabled = !past.length; $('[data-est-review]').disabled = !n; $('[data-est-reset]').hidden = !n;
       if (focusKey) $(`[data-key="${focusKey}"] [data-c-move]`)?.focus();
     }

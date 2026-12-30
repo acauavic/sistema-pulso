@@ -147,7 +147,7 @@ describe('Ficha do episódio e as peças na Finalização', () => {
     assert.deepEqual([sp.width, sp.height], [3000, 3000]); assert.ok(sp.size_bytes < 512 * 1024, `Spotify com ${sp.size_bytes} bytes`);
     for (const c of rows.slice(0, 3)) assert.equal(c.lint.reads, true);
     page = (await as.gestao.get(`/episodios/${ep.id}?capas=youtube`)).text;
-    for (const t of ['CURIOSIDADE', 'CONTRASTE', 'AUTORIDADE', 'Tarja lime', 'Close + palavra', 'Número', '168 PX · CELULAR', '64 PX · LISTA DO APP', 'Abrir clínica', 'data-ajustar-open', 'Gerar as que faltam']) assert.ok(page.includes(t), t);
+    for (const t of ['Curiosidade', 'Contraste', 'Autoridade', 'Tarja lime', 'Close + palavra', 'Número', '168 px · celular', '64 px · lista do app', 'Abrir clínica', 'data-ajustar-open', 'Gerar as que faltam']) assert.ok(page.includes(t), t);
     assert.doesNotMatch(page, /style="/);
   });
 

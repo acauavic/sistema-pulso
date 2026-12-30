@@ -12,7 +12,7 @@
   var transferLine = function (t) { return t > 0 ? 'A casa paga ' + money(t) + ' a ' + part.partner_name : t < 0 ? part.partner_name + ' repassa ' + money(-t) + ' à casa' : 'Ninguém deve nada a ninguém'; };
 %>
 <div class="page-head">
-  <div><span class="kicker">Financeiro · <%= project ? project.name : '' %></span><h1>Parceria</h1></div>
+  <div><h1>Parceria</h1><p class="page-meta">Financeiro · <%= project ? project.name : '' %></p></div>
   <% if (canWrite && part) { %><button class="btn <%= (preview.profit || tr) ? 'primary' : '' %>" type="button" data-modal-open="modal-acerto"><%- icon('handshake') %> Fazer acerto</button><% } %>
 </div>
 <%- include('_nav', { active: 'parceria', counts: counts }) %>
@@ -29,7 +29,7 @@
 
 <section class="card part-terms">
   <div class="row spread">
-    <p class="m-0"><strong><%= part.partner_name %></strong> · <span class="mono small muted">CASA <%= housePct %>% · PARCEIRO <%= 100 - housePct %>% · DESDE <%= P.monthShort(part.start_on.slice(0, 7)) %></span></p>
+    <p class="m-0"><strong><%= part.partner_name %></strong> · <span class="mono small muted">Casa <%= housePct %>% · parceiro <%= 100 - housePct %>% · desde <%= P.monthShort(part.start_on.slice(0, 7)) %></span></p>
     <% if (canWrite) { %><button class="btn sm ghost" type="button" data-modal-open="modal-acordo"><%- icon('pencil', 14) %> Editar acordo</button><% } %>
   </div>
   <p class="small muted m-0">O custo volta primeiro para quem pagou (a casa ou <%= pp.join(', ') %>, na proporção do que cada um gastou). O que passa disso é lucro, dividido quando a casa decide distribuir.</p>
@@ -39,14 +39,14 @@
   <div class="stat"><span class="stat-label">Custo a recuperar</span><span class="stat-n money"><%= money(L.toRecover.total) %></span><span class="stat-delta mono">de <%= money(L.costs.total) %> gastos</span></div>
   <div class="stat"><span class="stat-label">Já voltou</span><span class="stat-n money"><%= money(L.recovered.total) %></span><span class="stat-delta mono">de <%= money(L.revenue.total) %> recebidos</span></div>
   <div class="stat"><span class="stat-label">Lucro a distribuir</span><span class="stat-n money"><%= money(L.profit.available) %></span><span class="stat-delta mono"><%= money(L.profit.distributed) %> já distribuídos</span></div>
-  <div class="stat"><span class="stat-label">Se acertar agora</span><span class="stat-n part-transfer"><%= tr > 0 ? '−' : tr < 0 ? '+' : '' %><%= money(Math.abs(tr)) %></span><span class="stat-delta mono"><%= tr > 0 ? 'a casa paga ao parceiro' : tr < 0 ? 'o parceiro repassa à casa' : 'contas zeradas' %></span></div>
+  <div class="stat"><span class="stat-label">Se acertar agora</span><span class="stat-n money part-transfer"><%= tr > 0 ? '−' : tr < 0 ? '+' : '' %><%= money(Math.abs(tr)) %></span><span class="stat-delta mono"><%= tr > 0 ? 'a casa paga ao parceiro' : tr < 0 ? 'o parceiro repassa à casa' : 'contas zeradas' %></span></div>
 </section>
 
 <section class="card top-gap" aria-labelledby="part-quem-h">
   <h2 id="part-quem-h">Quem gastou e quem recebeu</h2>
   <ul class="plain plan-list">
-    <li><div class="plan-list-main"><strong>A casa</strong><span class="mono small muted">GASTOU <%= money(L.costs.casa) %> · JÁ VOLTOU <%= money(L.recovered.casa) %> · RECEBEU NA CONTA <%= money(L.revenue.casa) %></span></div><span class="mono"><%= money(L.toRecover.casa) %></span><span class="small muted">a recuperar</span></li>
-    <li><div class="plan-list-main"><strong><%= part.partner_name %></strong><span class="mono small muted">GASTOU DO BOLSO <%= money(L.costs.parceiro) %><% Object.keys(L.costs.byPerson).forEach(function (k) { %> · <%= k.toUpperCase() %> <%= money(L.costs.byPerson[k]) %><% }) %> · RECEBEU NA CONTA <%= money(L.revenue.parceiro) %></span></div><span class="mono"><%= money(L.toRecover.parceiro) %></span><span class="small muted">a recuperar</span></li>
+    <li><div class="plan-list-main"><strong>A casa</strong><span class="mono small muted">Gastou <%= money(L.costs.casa) %> · já voltou <%= money(L.recovered.casa) %> · recebeu na conta <%= money(L.revenue.casa) %></span></div><span class="mono"><%= money(L.toRecover.casa) %></span><span class="small muted">a recuperar</span></li>
+    <li><div class="plan-list-main"><strong><%= part.partner_name %></strong><span class="mono small muted">Gastou do bolso <%= money(L.costs.parceiro) %><% Object.keys(L.costs.byPerson).forEach(function (k) { %> · <%= k %> <%= money(L.costs.byPerson[k]) %><% }) %> · recebeu na conta <%= money(L.revenue.parceiro) %></span></div><span class="mono"><%= money(L.toRecover.parceiro) %></span><span class="small muted">a recuperar</span></li>
   </ul>
   <% if (proj) { %><p class="small muted top-gap m-0"><%- icon('info', 14) %>
     <% if (proj.done) { %>O custo já voltou inteiro: o que entrar daqui em diante é lucro.
@@ -61,7 +61,7 @@
     <% months.forEach(function (m) { %>
     <li>
       <div class="plan-list-main"><strong class="part-month"><%= m.label %></strong>
-        <span class="mono small muted">CUSTOS <%= money(m.costCasa + m.costParceiro) %><%= m.costParceiro ? ' (PARCEIRO ' + money(m.costParceiro) + ')' : '' %> · RECEITAS <%= money(m.revCasa + m.revParceiro) %> · NO FIM: A RECUPERAR <%= money(m.toRecover) %><%= m.profitAvailable ? ' · LUCRO ' + money(m.profitAvailable) : '' %></span>
+        <span class="mono small muted">Custos <%= money(m.costCasa + m.costParceiro) %><%= m.costParceiro ? ' (parceiro ' + money(m.costParceiro) + ')' : '' %> · receitas <%= money(m.revCasa + m.revParceiro) %> · no fim: a recuperar <%= money(m.toRecover) %><%= m.profitAvailable ? ' · lucro ' + money(m.profitAvailable) : '' %></span>
         <% if (m.closing && m.closing.reopened_at) { %><span class="small muted">reaberto: <%= m.closing.reopen_reason %></span><% } %>
       </div>
       <span class="badge <%= m.closed ? 'b-green' : 'b-gray' %>"><%= m.closed ? 'fechado' : 'aberto' %></span>
@@ -93,7 +93,7 @@
   <h2 id="part-acertos-h">Acertos feitos</h2>
   <ul class="plain plan-list">
     <% settled.forEach(function (st) { var t = Number(st.transfer_cents); %>
-    <li><div class="plan-list-main"><strong><%= transferLine(t) %></strong><span class="mono small muted"><%= fmt.formatDayShort(st.settled_on) %> · LUCRO DISTRIBUÍDO <%= money(st.profit_cents) %><%= st.user_name ? ' · ' + st.user_name.toUpperCase() : '' %><%= st.entry_status ? ' · CONTA ' + (st.entry_status === 'pago' ? 'PAGA' : st.entry_status === 'cancelado' ? 'CANCELADA' : 'EM ABERTO') : '' %></span><% if (st.note) { %><span class="small muted"><%= st.note %></span><% } %></div><span></span><span></span></li>
+    <li><div class="plan-list-main"><strong><%= transferLine(t) %></strong><span class="mono small muted"><%= fmt.formatDayShort(st.settled_on) %> · lucro distribuído <%= money(st.profit_cents) %><%= st.user_name ? ' · ' + st.user_name : '' %><%= st.entry_status ? ' · conta ' + (st.entry_status === 'pago' ? 'Paga' : st.entry_status === 'cancelado' ? 'Cancelada' : 'Em aberto') : '' %></span><% if (st.note) { %><span class="small muted"><%= st.note %></span><% } %></div><span></span><span></span></li>
     <% }) %>
   </ul>
 </section>

@@ -4,7 +4,7 @@
   escolhe os vídeos. As próximas aparecem primeiro; as que passaram ficam embaixo, com a duração real.
 %>
 <div class="page-head">
-  <div><span class="kicker">Produção</span><h1>Sessões de gravação</h1></div>
+  <div><h1>Sessões de gravação</h1></div>
   <div class="row">
     <a class="btn ghost" href="/episodios"><%- icon('film') %> <%= videoLabel %></a>
     <% if (can('production.manage')) { %><button class="btn primary" type="button" data-modal-open="modal-sessao"><%- icon('plus') %> Nova sessão</button><% } %>

@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<div class="page-head"><div><span class="kicker">Gestão</span><h1>Planos de patrocínio</h1></div></div>
+<div class="page-head"><div><h1>Planos de patrocínio</h1></div></div>
 <%- include('../partials/gestao-nav', { active: 'planos' }) %>
 <%
   var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
@@ -21,7 +21,7 @@
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div><strong>Episódio exclusivo não recebe inserção</strong><p class="small muted">Quando o episódio é entrega de um patrocinador (exclusivo), a equipe não consegue incluir inserção de outro patrocinador nele.</p></div>
     <input type="hidden" name="block_insertion" value="0">
-    <label class="switch"><input type="checkbox" role="switch" name="block_insertion" value="1" <%= blockInsertion ? 'checked' : '' %> data-autosubmit aria-label="Episódio exclusivo não recebe inserção"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= blockInsertion ? 'LIGADO' : 'DESLIGADO' %></span></label>
+    <label class="switch"><input type="checkbox" role="switch" name="block_insertion" value="1" <%= blockInsertion ? 'checked' : '' %> data-autosubmit aria-label="Episódio exclusivo não recebe inserção"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= blockInsertion ? 'Ligado' : 'Desligado' %></span></label>
     <noscript><button class="btn sm" type="submit">Salvar</button></noscript>
   </form>
 </section>

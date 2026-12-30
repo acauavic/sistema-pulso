@@ -44,7 +44,7 @@
 
     <div class="stack img-use" data-img-use>
       <div class="stack" data-img-picked hidden>
-        <p class="small m-0"><span class="mono muted">CRÉDITO</span> <span data-img-credit></span> <a class="small" data-img-page target="_blank" rel="noopener noreferrer" hidden>ver a original <%- icon('external-link', 12) %></a></p>
+        <p class="small m-0"><span class="mono muted">Crédito</span> <span data-img-credit></span> <a class="small" data-img-page target="_blank" rel="noopener noreferrer" hidden>ver a original <%- icon('external-link', 12) %></a></p>
         <% if (String(alvo).indexOf('capa:') !== 0) { %><label>Descrição<input name="descricao_foto" maxlength="200" data-img-alt placeholder="ex.: Medidor de pressão sobre a mesa"><span class="field-help">Para quem usa leitor de tela, na matéria.</span></label><% } %>
         <% if (locals.tambem) { %><label class="check"><input type="checkbox" data-img-also <%= locals.tambemOn ? 'checked' : '' %>> <%= tambem %></label><% } %>
         <% if (String(alvo).indexOf('noticia:') === 0) { %><p class="small muted m-0">A capa é refeita com esta foto e o título de agora. Outras mudanças feitas nela no editor se perdem.</p><% } %>

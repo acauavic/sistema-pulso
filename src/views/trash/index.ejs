@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<div class="page-head"><div><span class="kicker"><%= all ? 'Gestão' : 'Fica ' + DAYS + ' dias' %></span><h1>Lixeira</h1></div></div>
+<div class="page-head"><div><h1>Lixeira</h1><p class="page-meta"><%= all ? 'Gestão' : 'Fica ' + DAYS + ' dias' %></p></div></div>
 <% if (all) { %><%- include('../partials/gestao-nav', { active: 'lixeira' }) %><% } %>
 <p class="lead">O que se apaga no sistema fica aqui por <%= DAYS %> dias e volta do jeito que estava, com comentários, imagens e arquivos. Depois disso sai de vez.<%= all ? '' : ' Aqui aparece o que você apagou.' %></p>
 

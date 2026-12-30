@@ -3,7 +3,7 @@
   // aceitos ainda sem data. Variáveis: outToday (outreach.todayFor), mineNow (myDay.now), CHANNELS, outBase.
   var items = outToday ? outToday.items : [];
   var hot = mineNow.hot, waiting = mineNow.waiting;
-  var SIGNALS = { kit: 'ABRIU O MEDIA KIT', conversa: 'PEDIU UMA CONVERSA', convite: 'ABRIU O CONVITE' };
+  var SIGNALS = { kit: 'Abriu o media kit', conversa: 'Pediu uma conversa', convite: 'Abriu o convite' };
   var side = hot.length || waiting.n;
 %>
 <section class="card today" aria-labelledby="today-h">
@@ -16,7 +16,7 @@
         <% items.slice(0, 6).forEach(function (x) { %>
         <li>
           <a href="<%= outBase(x.kind) %>/<%= x.id %>#abordagens"><strong><%= x.name %></strong></a>
-          <span class="mono small muted"><%= x.kind === 'guest' ? 'CONVIDADO' : 'PATROCINADOR' %><%= x.lastChannel ? ' · ' + CHANNELS[x.lastChannel].toUpperCase() : '' %></span>
+          <span class="mono small muted"><%= x.kind === 'guest' ? 'Convidado' : 'Patrocinador' %><%= x.lastChannel ? ' · ' + CHANNELS[x.lastChannel] : '' %></span>
           <span class="outreach-chip <%= x.d.tone %> small"><%= x.d.short %></span>
         </li>
         <% }) %>
@@ -30,7 +30,7 @@
         <% hot.forEach(function (x) { %>
         <li>
           <a href="<%= x.kind === 'guest' ? '/convidados/' : '/patrocinadores/' %><%= x.id %>#abordagens"><strong><%= x.name %></strong></a>
-          <span class="mono small muted"><%= SIGNALS[x.signal] %> · <%= x.when.toUpperCase() %></span>
+          <span class="mono small muted"><%= SIGNALS[x.signal] %> · <%= x.when %></span>
         </li>
         <% }) %>
       </ul>

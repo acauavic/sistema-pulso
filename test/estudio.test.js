@@ -60,7 +60,7 @@ describe('link do estúdio: o material da gravação sobe direto para o episódi
   it('a página pública abre sem login, sem indexar e só com o nome do episódio; link inventado mostra só "não está aberto"', async () => {
     const r = await pub('GET', `/estudio/${token}`);
     assert.equal(r.status, 200);
-    assert.match(r.text, /Material da gravação/); assert.match(r.text, /EP\.001 · DRA\. ANA LIMA/); assert.match(r.text, /Escolher pasta/); assert.match(r.text, /Terminei o envio/);
+    assert.match(r.text, /Material da gravação/); assert.match(r.text, /EP\.001 · Dra\. Ana Lima/); assert.match(r.text, /Escolher pasta/); assert.match(r.text, /Terminei o envio/);
     assert.match(r.headers.get('x-robots-tag'), /noindex/); assert.equal(r.headers.get('referrer-policy'), 'same-origin'); assert.match(r.headers.get('content-security-policy'), /connect-src[^;]*backblazeb2/);
     const fake = await pub('GET', `/estudio/${crypto.randomBytes(32).toString('base64url')}`);
     assert.equal(fake.status, 404); assert.match(fake.text, /Este link não está mais aberto/);

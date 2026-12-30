@@ -305,7 +305,7 @@ describe('cortes enviados pelo editor', { skip: !hasFfmpeg && 'precisa de ffmpeg
     assert.match(page, /class="clip-cat-check"/); assert.match(page, /longo sem escolha/);
     assert.match(page, /data-triage /); assert.match(page, /data-triage-rules>\[\{"key":"/); assert.match(page, /<select data-triage-ep required>/);
     const detail = (await as.editor.get(`/cortes/${b.id}`)).text;
-    assert.match(detail, /ESCOLHIDA PELO SISTEMA · HORIZONTAL · 0:05/); assert.match(detail, /decide as capas que nascem/);
+    assert.match(detail, /Escolhida pelo sistema · horizontal · 0:05/); assert.match(detail, /decide as capas que nascem/);
     const conf = await call(as.editor, 'POST', `/cortes/${b.id}/categoria`, { form: { video_type: longo.key } });
     assert.equal(conf.status, 302);
     row = await clipRow(b.id); assert.deepEqual([row.video_type, row.video_type_by, row.video_type_reason], [longo.key, 'pessoa', null], 'confirmar tira o "conferir"');
@@ -337,7 +337,7 @@ describe('cortes enviados pelo editor', { skip: !hasFfmpeg && 'precisa de ffmpeg
     assert.equal(auto.suggest({ filename: 'longo.mp4', width: 1920, height: 1080, durationMs: 90000 }).reason, 'horizontal · 1:30');
     // a regra aparece na lista de categorias e na janela Regras
     const cats = (await as.gestao.get('/gestao/categorias')).text;
-    assert.match(cats, /ENTRA SOZINHO: NOME COM &#34;TESTE&#34;|ENTRA SOZINHO: NOME COM "TESTE"/);
+    assert.match(cats, /Entra sozinho: nome com (&#34;|")teste(&#34;|")/);
     assert.match(cats, /name="auto_palavras" value="teste"/);
     // salvar pela tela
     const save = await call(as.gestao, 'POST', `/gestao/categorias/video/${teste}/regras`, { form: { auto_palavras: 'teste, piloto', auto_minimo: '' } });

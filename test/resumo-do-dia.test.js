@@ -145,8 +145,8 @@ describe('Resumo do dia no Início', () => {
     assert.doesNotMatch(page, /stat-grid funnel/);
 
     page = (await as.gestao.get('/?dia=2999-01-01')).text; // depois de hoje: hoje
-    assert.match(page, new RegExp(`name="dia" value="${today}"`)); assert.match(page, /class="day-live"[^>]*><\/span>HOJE, ATÉ AGORA/);
-    assert.match(page, tile('Agendados para hoje', '\\d+'));
+    assert.match(page, new RegExp(`name="dia" value="${today}"`)); assert.match(page, /class="day-live"[^>]*><\/span>\s*Hoje, até agora/);
+    assert.match(page, /Agendados para hoje|Nada hoje ainda/); assert.doesNotMatch(page, /Agendados para o dia/); // sem nada no dia, o caminho vira uma linha
     assert.match(page, /<span class="btn sm" aria-disabled="true">/, 'hoje: a seta do próximo dia fica apagada');
     assert.doesNotMatch(page, new RegExp(`href="/\\?dia=${cal.addDays(today, 1)}`));
     assert.match((await as.gestao.get('/?dia=abc')).text, new RegExp(`name="dia" value="${today}"`), 'data inválida: hoje');

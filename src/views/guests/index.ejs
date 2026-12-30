@@ -1,6 +1,6 @@
 <%- include('../partials/head') %>
 <div class="page-head">
-  <div><span class="kicker">CRM · Funil de convidados</span><h1>Convidados</h1></div>
+  <div><h1>Convidados</h1></div>
   <div class="row">
     <div class="seg">
       <% var fq = filterUi.query ? '&' + filterUi.query : ''; /* os filtros combináveis seguem entre Quadro e Lista */ %>
@@ -17,6 +17,7 @@
   </div>
 </div>
 
+<div class="list-bar">
 <form method="get" action="/convidados" class="filters">
   <input type="hidden" name="view" value="<%= view %>">
   <% if (filterUi.query) { new URLSearchParams(filterUi.query).forEach(function (v, k) { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }); } %>
@@ -36,6 +37,7 @@
   <% if (q || ownerFilter || status || followupOnly || filterUi.count) { %><a class="link small" href="/convidados?view=<%= view %>">Limpar filtros</a><% } %>
 </form>
 <div class="board-tools"><%- include('../partials/filter-builder') %><% if (view === 'quadro') { %><%- include('../partials/card-fields') %><% } %></div>
+</div>
 
 <% if (view === 'quadro') { %>
 <div class="board" data-board data-can-move="<%= can('guests.write') ? '1' : '0' %>">

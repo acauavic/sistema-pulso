@@ -1,4 +1,4 @@
-# Health Scale Studio — Design System de Interface (v2.0)
+# Health Scale Studio — Design System de Interface (v3.0)
 
 > Este arquivo é a versão de trabalho: **toda tela, componente ou e-mail novo do painel segue o que está aqui.**
 > Implementação: `src/public/app.css`. Estudo da marca do painel: `docs/referencias/Health_Scale_Studio_Logo.dc.html`.
@@ -32,10 +32,32 @@
 - **E-mails da equipe** (acesso, senha, avisos): cabeçalho `#0E0F0D` com a assinatura, botão preto, rodapé mono
   (`mailer.layout({ brand: 'studio' })`). E-mails ao convidado e ao patrocinador continuam na moldura do projeto.
 
+## Linguagem visual (v3.0, desde a 2.49.0; vale antes de qualquer detalhe mais abaixo)
+
+O painel ficou mais leve: menos contorno, menos caixa alta, menos cor. Onde um componente mais abaixo ainda disser "em mono",
+"caixa alta" ou "filete", leia pela regra desta seção.
+
+- **Texto normal em tudo.** Rótulo, chip, data, contagem e metadado saem em Archivo, com a primeira letra maiúscula e números
+  alinhados (`tabular-nums`). A classe `.mono` hoje é isso: dado discreto, não fonte de máquina. **JetBrains Mono só para código**
+  (chave, endereço técnico, `code`, `.pre`) e na assinatura da marca. Nada de `text-transform: uppercase`.
+- **Nada acima do título.** O contexto (EP, convidado, data) vem **embaixo** do nome, numa linha `.page-meta` separada por " · ".
+- **Superfície em vez de moldura.** Cartão, tabela e métrica são só superfície no escuro; no claro ganham um contorno fino
+  (`--card-edge`). Nunca cartão dentro de cartão: lista dentro de cartão é separada por filete. `fieldset` é fundo suave, sem borda.
+- **Aviso é fundo suave**, nunca filete lateral colorido: `.notice` (âmbar), `.notice-bad` (vermelho), `.notice-info` (neutro).
+- **Uma linha de ferramentas por lista** (`.list-bar`): busca, filtros e campos do cartão juntos. No topo da página ficam só a
+  troca de vista, a criação e o menu "…".
+- **Número só quando diz algo.** No Resumo do dia e no Seu dia, uma faixa em que nada aconteceu vira uma linha (`.day-quiet`), sem zeros.
+- **Janela, sempre igual**: X no canto (`.modal-x`, posto por `app.js`), título 20 px, explicação curta, campos e o rodapé preso com a
+  ação principal à esquerda. No celular ela sobe de baixo e o botão principal ocupa a largura. Duas perguntas na mesma janela = dois
+  formulários; só o último prende o rodapé.
+- **Celular**: alvo de 44 px; tabela rola de lado com as colunas inteiras (nunca palavra quebrada letra a letra); linha de lista vira
+  nome em cima e ações embaixo; a aba ativa já aparece à vista. `.table-wrap` tem `position: relative` (sem isso o texto só para
+  leitor de tela alarga a página).
+
 ## Princípios (regras de ouro)
 
 - **Verde é ação.** Um único elemento verde por área: o botão principal, o status "publicado" ou o dado que importa. Nunca decoração.
-- **Dados em mono.** Números, datas, horários, contagens e rótulos em JetBrains Mono (caixa alta, tracking largo). Números alinhados à direita em tabelas.
+- **Dados discretos.** Números, datas, horários e contagens em Archivo com números alinhados (`.mono`), menores e em `muted` quando são apoio. À direita em tabelas.
 - **Plum é externo.** O lilás (`--external`) marca, dentro do painel, o que o patrocinador e o convidado veem. A equipe trabalha em preto e verde.
 - **Serifa só para gente.** Instrument Serif itálico aparece em boas-vindas, frases de convidados e mensagens pessoais. Nunca em controles.
 - Sem emoji na interface (única exceção: as reações dos comentários, a pedido do dono). Ícones são **Lucide**, traço 2px, 16px no desktop e 20px no mobile (`icon('nome')` em `src/utils/icons.js`).
@@ -57,39 +79,39 @@
 ## Temas
 
 - **Escuro (padrão — equipe e patrocinador)**, **claro (opcional — convidado e relatórios)**. O painel tem botão "Tema" (guarda em `localStorage`, `src/public/theme.js`).
-- Tokens do escuro: `bg/base #0E0F0D` (fundo), `bg/surface #16180F` (cards, tabelas), `bg/raised #1E211A` (hover, item ativo, busca), `border/default #262A22`, `border/strong #3A3F34` (campos, botão secundário), `text/primary #F4F4F0`, `text/secondary #A8ABA1`, `text/muted #8A8D83` (rótulos, metadados; 4,8:1 até sobre `raised`), `accent/action #9EDD55` (hover `#C8E86A`).
-- Tokens do claro: `bg/base #F4F4F0`, `bg/surface #FFFFFF`, `bg/raised #E8E8E1`, `border/default #DDDDD5`, `border/strong #C9C9C1`, `text/primary #101210`, `text/secondary #54574F`, `text/muted #5E6159`, `accent/action #101210` (botão principal preto), verde de marcar e contornar `#2E6B22`, `accent/external #2D1B4E`.
+- Tokens do escuro: `bg/base #0E0F0D` (fundo), `bg/surface #171816` (cards, tabelas), `bg/raised #21221F` (hover, item ativo, busca), `border/default #272926`, `border/strong #3C3F39` (campos, botão secundário), `text/primary #F4F4F0`, `text/secondary #A8ABA1`, `text/muted #8A8D83` (rótulos, metadados; 4,8:1 até sobre `raised`), `accent/action #9EDD55` (hover `#C8E86A`).
+- Tokens do claro: `bg/base #F6F6F3`, `bg/surface #FFFFFF`, `bg/raised #EEEEE9`, `border/default #E4E4DE`, `border/strong #C9C9C1`, `text/primary #101210`, `text/secondary #54574F`, `text/muted #5E6159`, `accent/action #101210` (botão principal preto), verde de marcar e contornar `#2E6B22`, `accent/external #2D1B4E`.
 - Fixos da marca (não mudam com o tema): `--accent` (o verde; no claro escurece para aparecer), `--ink #0E0F0D`, `--on-dark #F4F4F0`, `--brand-deep` (verde profundo dos avatares), `--sig-1` a `--sig-4` (as barras do Sinal). O teste `test/identidade.test.js` confere o contraste (4,5:1) de todo par de texto e fundo nos dois temas.
-- **Piso de leitura**: texto de apoio nunca abaixo de 11px (rótulos mono) e 12px (frases); metadado em `text/muted`, nunca mais escuro que o token.
+- **Piso de leitura**: texto de apoio nunca abaixo de 11px (contadores) e 12px (o resto); metadado em `text/muted`, nunca mais escuro que o token.
 - No CSS: variáveis `--bg --surface --raised --line --line-strong --text --text-2 --muted --action --on-action --external`. **Nunca escreva cor hexadecimal solta numa view/CSS novo — use o token.** `--lime`, `--plum`, `--black` e `--white` não existem mais no painel.
 
 ## Status (chips) — escuro / claro
 
-- **PAUTA**: `#1E211A`/`#A8ABA1` · `#E8E8E1`/`#54574F`
+- **PAUTA**: `#262825`/`#A8ABA1` · `#E8E8E1`/`#54574F`
 - **AGENDADO**: `#241A38`/`#B9A6E8` · `#E9E3F5`/`#2D1B4E`
-- **GRAVADO**: `#262A22`/`#F4F4F0` · `#101210`/`#F4F4F0`
+- **GRAVADO**: `#30332E`/`#F4F4F0` · `#101210`/`#F4F4F0`
 - **EM EDIÇÃO**: `#2E2412`/`#FFC266` · `#FBEFD9`/`#7A4E00`
 - **PUBLICADO** (único verde): `#24301A`/`#9EDD55` · `#9EDD55`/`#101210`. "Pronto para postar", "ativo", "aprovado" e "conectada" são **neutros** (`.b-green` usa as cores de GRAVADO): verde em status é só o publicado/no ar.
 - **CANCELADO**: `#2E1614`/`#FF7A6B` · `#FBE3E0`/`#9E2A1E`
-- Chip: raio 2, mono 11px, caixa alta, tracking .12em. Classes `.badge` + `.b-st-*` / `.b-green` (publicado/ativo) / `.b-amber` / `.b-red` / `.b-gray`.
+- Chip: raio 6, Archivo 12px, primeira letra maiúscula. Classes `.badge` + `.b-st-*` / `.b-green` (publicado/ativo) / `.b-amber` / `.b-red` / `.b-gray`.
 - **Etapas do convidado → chip** (CRM, `src/constants.js`): prospect → PAUTA · convite_enviado → AGENDADO (plum: convidado vê) · em_agendamento → EM EDIÇÃO (âmbar, em andamento) · agendado → AGENDADO (plum: data combinada com o convidado) · gravado → GRAVADO · publicado → PUBLICADO · perdido/cancelado → CANCELADO.
 
 ## Tipografia
 
-- **Archivo** (títulos, nomes, números grandes e texto; variável, 400 a 800; títulos com tracking −2%), **JetBrains Mono** (dados), **Instrument Serif itálico** (voz, e o "Health" do logotipo). Space Grotesk e Inter continuam hospedadas só porque o motor das capas desenha as peças do Pulso com elas.
-- Escala: display 40 · h1 28 · h2 20 · body 14 · label 13 · data 12 (mono) · voz 24 (serifa).
+- **Archivo** (títulos, nomes, números grandes e texto; variável, 400 a 800; títulos com tracking −2%), **JetBrains Mono** (só código e a assinatura da marca), **Instrument Serif itálico** (voz, e o "Health" do logotipo). Space Grotesk e Inter continuam hospedadas só porque o motor das capas desenha as peças do Pulso com elas.
+- Escala: display 40 · h1 28 · h2 20 · body 14 · label 13 · dado 12–13 (`.mono`) · voz 24 (serifa).
 - Fontes **hospedadas no repo** (`src/public/fonts/`, woff2 latin) porque a CSP só aceita recursos `'self'`. Não use Google Fonts/CDN.
 
 ## Espaçamento, raios, elevação, movimento
 
 - Base 4: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64.
-- Raios: **2** tag/chip · **6** card/tabela · **10** campo · **full** botão.
-- Escuro: profundidade = superfície mais clara + borda, **sem sombra**. Claro: sombra única `0 8px 24px rgba(10,10,10,.08)` só em menus e modais (cartões, tabelas e métricas não têm sombra em nenhum tema).
+- Raios: **6** tag/chip · **12** card/tabela/janela · **10** campo · **full** botão.
+- Escuro: profundidade = superfície mais clara, **sem borda e sem sombra**. Claro: sombra única `0 8px 24px rgba(10,10,10,.08)` só em menus e modais (cartões, tabelas e métricas não têm sombra em nenhum tema).
 - Transições 160ms `cubic-bezier(.2,.8,.2,1)`; respeitar `prefers-reduced-motion`. Ponto "ao vivo" pulsa a 1,2s.
 
 ## Componentes
 
-- **Botão**: pill (raio full). Primário (verde no escuro / preto no claro), secundário (contorno `border/strong`), fantasma, perigo (vermelho), plum para ação externa. Alturas 32 (`.sm`) · 40 · 48 (`.lg`); no toque, 44. Texto do botão nunca quebra (`nowrap`). Um primário por área.
+- **Botão**: pill (raio full). Primário (verde no escuro / preto no claro), secundário (preenchido suave, `--btn`), fantasma, perigo (vermelho), plum para ação externa. Alturas 32 (`.sm`) · 40 · 48 (`.lg`); no toque, 44. Texto do botão nunca quebra (`nowrap`). Um primário por área.
 - **Altura única de controle** (`--control-h`: 40px; 44px em tela de toque): campo, select, lista com busca e botão normal ficam na mesma linha de base. Em filtros (`.filters`), tudo alinhado ao centro; em formulário lado a lado (`.grid-2`, `.grid-3`, `.form-grid`), o controle desce para a mesma linha mesmo quando um rótulo quebra em duas.
 - **Campo**: raio 10, borda `border/strong`; foco = borda verde + halo 15% (no claro: preto). Rótulo 13px acima, `text/secondary`. Obrigatório leva `*` e a legenda "* obrigatório" no topo do formulário; nada de "(opcional)" espalhado. Exemplo no placeholder começa com "ex.:" (para não parecer valor preenchido). **Obrigatório**: o `*` entra sozinho no rótulo de todo campo `required` e a legenda "* obrigatório" no topo de todo formulário com dois ou mais (`app.js`, `markRequired`); não escreva à mão. **Erro no campo**: borda vermelha (`:user-invalid` ou `aria-invalid="true"`), halo vermelho no foco. **Ajuda do campo**: `.field-help` (12 px, muted) embaixo do controle, no lugar de "(dica)" entre parênteses no rótulo.
 - **Lista com busca** (`src/public/combo.js`, automático): todo `<select>` com 9 opções ou mais (ou com `data-search`) vira um botão com o valor atual que abre uma caixa de busca e a lista filtrada (sem acento, sem maiúscula; setas, Enter, Esc). No celular abre como folha embaixo. O `<select>` de verdade continua no formulário; `data-native` deixa o nativo. "Escolha…" num campo obrigatório fica apagado; "Todos os episódios" num filtro é uma escolha de verdade (texto normal).
@@ -105,8 +127,8 @@
 
 - **Estoque por projeto** (`finance/stock.ejs`): só para quem vê mais de um projeto, o item leva a sigla em mono (`project-tag`) ou `[ compartilhado ]`; "De que projeto é" é um `.seg-radio` com os projetos e **Compartilhado**, obrigatório no item novo só em "Todos os projetos" (com um projeto escolhido, o item nasce nele) e sempre na janela de editar, com a frase do que o compartilhado faz embaixo. Nada de verde: é configuração.
 - **Comprovante** (`partials/receipt-field.ejs`, `public/comprovante.js`; janelas de novo lançamento, editar e pagar): rótulo ("Comprovante", "Comprovante do pagamento"), botão secundário pequeno **Anexar arquivo** (ícone `paperclip`), a lista do que entrou (linha `raised` com o nome e "tirar") e a frase do que vale em muted, que vira o andamento ("Enviando…") e o erro em vermelho. Enquanto envia, o salvar espera. Na linha do lançamento, o clipe (`details.row-menu.receipt-menu`, fantasma, com a contagem em mono) aparece só quando há comprovante ou no lançamento já pago: um arquivo por linha (nome, CONTA/PAGAMENTO em mono muted, lixeira `.row-del` com confirmação) e "Anexar comprovante". Nunca verde.
-- **Métrica**: rótulo mono caixa alta + valor em display 40 + delta mono (▲ verde, ▼ vermelho, neutro muted). `.stat`.
-- **Feedback**: `.flash` com filete lateral (verde ok / vermelho erro). Estado vazio: o Sinal baixo + título + frase útil (`partials/signal.ejs`, classe `.empty`). Ação que leva alguns segundos (publicar, aprovar e publicar, reenviar): `<form data-busy="Enviando…">`, o botão clicado mostra o andamento e o formulário trava até a página seguinte, para o clique não se repetir. Variantes do `.flash`: ok (filete verde), erro (filete vermelho, o texto na cor do texto), `.flash-warn` (âmbar) e `.flash-info` (neutro). **Avisos de página** (`.notice`, a única moldura de filete): 3 px, `8px 12px`, fundo `raised`; âmbar de padrão, `.notice-bad` vermelho, `.notice-info` neutro. Cores só pelos tokens `--warn` e `--bad`.
+- **Métrica**: rótulo em `muted` + valor em display 32 + delta (▲ verde, ▼ vermelho, neutro muted). `.stat`.
+- **Feedback**: `.flash` com fundo suave (verde ok / vermelho erro). Estado vazio: o Sinal baixo + título + frase útil (`partials/signal.ejs`, classe `.empty`). Ação que leva alguns segundos (publicar, aprovar e publicar, reenviar): `<form data-busy="Enviando…">`, o botão clicado mostra o andamento e o formulário trava até a página seguinte, para o clique não se repetir. Variantes do `.flash`: ok, erro (o texto na cor do texto), `.flash-warn` (âmbar) e `.flash-info` (neutro). **Avisos de página** (`.notice`): fundo suave, `10px 14px`, raio 10, sem filete; âmbar de padrão, `.notice-bad` vermelho, `.notice-info` neutro. Cores só pelos tokens `--warn` e `--bad`.
 - **Sino × aviso na tela (a regra dos avisos)**: o sino (Notificações) recebe **só o que pede uma pessoa**: menção, comentário no seu item, tarefa nova para você, vídeo para revisar, ajustes pedidos, aprovação, falha que precisa de gente ("Precisa de ação"). Falha e atraso avisam **uma vez** (um aviso por publicação, que junta as redes com problema; atraso de tarefa uma vez e depois um lembrete por semana que troca o anterior) e **saem do sino sozinhos** quando deixam de valer (post saiu, alguém reenviou, tarefa feita, comentário respondido: `notify.clearTopics`). O que é **resultado do que a própria pessoa fez** (corte pronto, post publicado, estúdio começou a enviar) é **aviso na tela** (`notify.toast`, `.toast`): canto inferior direito (no celular, acima da barra de baixo), título + uma linha, **X para fechar** (`.toast-close`, 28 px; 44 px no toque), some sozinho em **10 s** (mensagem do chat: 15 s), **pausa enquanto o mouse ou o foco está nele**, avisos do mesmo grupo se juntam ("3 cortes prontos") e não vai para o celular. O que o aviso na tela diz tem que continuar visível na tela certa (o cartão do corte mostra "sem episódio"), para perder o aviso não perder nada. **Volume** vira resumo que se atualiza no lugar (`merge: 'quiet'`, ex.: "8 cortes novos de Adriel hoje"). **Nada**: nova tentativa automática, sucesso de rotina, repetição diária.
 - **Carregamento (esqueleto)**: trocar de página nunca deixa a pessoa olhando a tela antiga sem sinal. Se a resposta passar de ~450 ms (medido em produção: metade das páginas chega em ~430 ms; com menos que isso a tela piscava), a área de conteúdo vira o **contorno da tela que vem** (`src/public/skeleton.js`, `.skel-page`): lista (filtros + linhas com avatar, texto e chip), cadastro (abas + duas colunas de cartões), painel (4 métricas + lista e cartão), quadro (colunas com cartões; uma coluna no celular), calendário (grade 7×5; lista no celular). Blocos em `raised` (dentro de cartão, `line`), raio do componente que imitam, brilho discreto que passa (parado com movimento reduzido); **nunca verde** (carregar não é ação). Menu, barra de baixo e bandeja de envios ficam onde estão. Lista que carrega por `fetch` (busca global) usa linhas-esqueleto no lugar do resultado. Link que baixa arquivo não mostra esqueleto; `data-no-skeleton` desliga num link ou formulário específico (ex.: "Baixar marcadores"). Janela, menu da linha e painel de filtros abertos se fecham quando o esqueleto entra. A página do esqueleto leva `skel-shape-<forma>`, nunca o nome de uma peça (`skel-board` é a grade do quadro).
 - **Paginação** (`partials/pager.ejs`, `utils/pager.js`): lista longa (auditoria, notificações, publicações) mostra 50 a 100 itens por página; embaixo, "Mais recentes" e "Mais antigos" (botões `.sm` secundários) e "Página N" em mono. Os filtros continuam na URL. Quadros com muitos cartões usam `content-visibility: auto` (o navegador só desenha o que está à vista).
@@ -125,7 +147,7 @@
 - **Vídeo que carrega no clique** (`partials/video-poster.ejs`, `data-video-load`): na página do corte e no pedido, o vídeo começa como a capa com um botão de play redondo e a duração em mono; só ao tocar o `<video>` nasce e toca. A página abre sem baixar o começo do vídeo.
 - **Vídeos**: para assistir, o player toca a **versão leve** (720p, H.264 até 3 Mbps, `services/videoViews.js`) quando ela existe; baixar e publicar usam o original. Embaixo do player, em mono pequeno, "Versão leve · 720p" e o link **Ver no original** (`data-video-swap`), que troca sem perder o ponto. Sem versão leve ainda, nada aparece.
 - **Imagens**: para ver, o servidor manda WebP (feito uma vez e guardado em disco); "Baixar" entrega o original. `<img>` fora da primeira tela leva `loading="lazy" decoding="async"`; a foto do topo de página pública leva `fetchpriority="high"`.
-- **Tabela**: cabeçalho mono caixa alta muted; linha com hover `raised`; colunas de data/número em mono; ações à direita.
+- **Tabela**: cabeçalho 12px em `muted`; linha com hover `raised`; colunas de data/número alinhadas; ações à direita.
 - **Menu recolhível**: no computador o botão do topo leva a barra lateral a **76px, só ícones** (nome na dica, só o monograma "St" no lugar da marca, contadores viram um ponto no canto do ícone); a escolha persiste (`localStorage`). Só a lista de itens rola; rodapé fixo.
 - **Convite da agenda** (`partials/agenda-invite.ejs`; página do convidado, em agendamento e agendado): uma linha com filete em cima, ícone `map-pin`, rótulo mono "CONVITE DA AGENDA · 120 MIN", o endereço embaixo e **Editar** (secundário pequeno), que abre a janela com endereço, duração e o `.seg-radio` **Vale para** (`partials/recording-scope.ejs`: Só daqui para frente, o padrão, ou Todas), o mesmo da janela Endereço do estúdio em Gestão > Lembretes. Nada de verde: a ação da tela continua sendo o próximo passo.
 - **Pauta e roteiro** (`partials/pauta.ejs`, `services/pautas.js`): um cartão por documento (Pauta e Roteiro) na aba Pauta do vídeo e do convidado. Cada cartão: o tipo, o estado em chip (**A fazer** com as cores de PAUTA · **Em elaboração** neutro · **Enviada para aprovação** em plum, porque está com gente de fora · **Ajustes pedidos** em âmbar, com o recado em `.notice` · **Aprovada** em `.b-green`; nunca verde), quem escreve e o prazo em mono (vermelho quando passou), o texto em `.rich-content` ou o link, e **um passo por vez**: Escrever/Editar (janela) → **Gerar link de aprovação** (o lime do passo, só em elaboração ou com ajustes; "mandar só o texto, sem link" fica como link pequeno) → enquanto espera, o bloco do link; "Registrar aprovação" / "Registrar ajustes" (fantasmas) para a resposta que vier por fora. O histórico fica num `<details>`. A aba só aparece onde faz sentido: antes da gravação, ou quando já existe pauta escrita.

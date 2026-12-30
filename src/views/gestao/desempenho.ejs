@@ -1,6 +1,6 @@
 <%- include('../partials/head') %>
 <div class="page-head">
-  <div><span class="kicker">Gestão</span><h1>Desempenho</h1></div>
+  <div><h1>Desempenho</h1></div>
   <div class="seg" role="group" aria-label="Período">
     <a class="<%= r.days === 7 ? 'on' : '' %>" href="/gestao/desempenho?dias=7"<%- r.days === 7 ? ' aria-current="page"' : '' %>>7 dias</a>
     <a class="<%= r.days === 30 ? 'on' : '' %>" href="/gestao/desempenho?dias=30"<%- r.days === 30 ? ' aria-current="page"' : '' %>>30 dias</a>

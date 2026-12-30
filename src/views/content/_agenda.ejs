@@ -19,9 +19,9 @@
 <div class="pane" id="pane-agenda">
   <div class="agenda-head">
     <div>
-      <h2 class="agenda-title"><%= A.title %><% if (!week && A.isToday) { %> <span class="mono small muted">HOJE</span><% } %></h2>
+      <h2 class="agenda-title"><%= A.title %><% if (!week && A.isToday) { %> <span class="mono small muted">Hoje</span><% } %></h2>
       <p class="mono small muted m-0">
-        <% if (A.summary.total) { %><%= A.summary.total %> <%= A.summary.total === 1 ? 'POST' : 'POSTS' %> · <%= A.summary.trials %> <%= A.summary.trials === 1 ? 'REEL DE TESTE' : 'REELS DE TESTE' %><%= A.summary.first ? (A.summary.first === A.summary.last ? ' · ÀS ' + A.summary.first : ' · DAS ' + A.summary.first + ' ÀS ' + A.summary.last) : '' %><% } else { %>NENHUM POST NO PERÍODO<% } %>
+        <% if (A.summary.total) { %><%= A.summary.total %> <%= A.summary.total === 1 ? 'post' : 'posts' %> · <%= A.summary.trials %> <%= A.summary.trials === 1 ? 'Reel de teste' : 'Reels de teste' %><%= A.summary.first ? (A.summary.first === A.summary.last ? ' · às ' + A.summary.first : ' · das ' + A.summary.first + ' às ' + A.summary.last) : '' %><% } else { %>Nenhum post no período<% } %>
       </p>
     </div>
     <div class="agenda-controls">
@@ -75,14 +75,14 @@
 
   <% withItems.forEach(function (d) { %>
   <section class="agenda-day">
-    <h2><span class="mono"><%= d.label %></span><% if (d.isToday && week) { %> <span class="mono small muted">HOJE</span><% } %> <span class="small muted"><%= d.items.length %> <%= d.items.length === 1 ? 'post' : 'posts' %></span></h2>
+    <h2><span class="mono"><%= d.label %></span><% if (d.isToday && week) { %> <span class="mono small muted">Hoje</span><% } %> <span class="small muted"><%= d.items.length %> <%= d.items.length === 1 ? 'post' : 'posts' %></span></h2>
     <% d.items.forEach(function (it) { var href = hrefOf(it); %>
     <div class="agenda-row is-view">
       <span class="when mono"><%= it.hhmm %></span>
       <% if (it.thumb) { %><img class="is-<%= it.shape %>" src="<%= it.thumb %>" alt="" loading="lazy" decoding="async"><% } else { %><span class="poster-empty is-<%= it.shape %>"><%- icon(it.media === 'video' ? 'film' : 'image', 16) %></span><% } %>
       <div>
         <% if (href) { %><a href="<%= href %>"><strong><%= it.title || it.post_title %></strong></a><% } else { %><strong><%= it.title || it.post_title %></strong><% } %>
-        <p class="mono small muted m-0"><%- include('../partials/project-tag', { id: it.project_id }) %> <%= it.episode_number ? videoNo(it.episode_number, it.project_id) + ' · ' : '' %><%= { video: 'VÍDEO', imagem: 'IMAGEM', carrossel: 'CARROSSEL', story: 'STORY' }[it.media] %> · <%= it.networks.join(', ') %><%= it.scheduled ? '' : ' · SAIU NA HORA' %></p>
+        <p class="mono small muted m-0"><%- include('../partials/project-tag', { id: it.project_id }) %> <%= it.episode_number ? videoNo(it.episode_number, it.project_id) + ' · ' : '' %><%= { video: 'Vídeo', imagem: 'Imagem', carrossel: 'Carrossel', story: 'Story' }[it.media] %> · <%= it.networks.join(', ') %><%= it.scheduled ? '' : ' · saiu na hora' %></p>
       </div>
       <span class="trial-cell row">
         <% if (it.trial) { %><span class="badge b-trial" title="Instagram como Reel de teste: aparece primeiro só para quem não segue">Reel de teste</span><% } %>

@@ -17,9 +17,9 @@
     <div class="grid-2 tight">
       <label>Data e hora<input type="datetime-local" name="inicio" required value="<%= m ? meetingCtx.inputValue(m.starts_at) : '' %>"></label>
       <div class="seg-wrap">
-        <span class="seg-label">Duração</span>
-        <div class="seg-radio" role="radiogroup" aria-label="Duração">
-          <% var durs = meetingCtx.DURATIONS.indexOf(dur) >= 0 ? meetingCtx.DURATIONS : meetingCtx.DURATIONS.concat([dur]); durs.forEach(function (d) { %><label><input type="radio" name="duracao" value="<%= d %>" <%= d === dur ? 'checked' : '' %>> <span class="mono"><%= d %></span> min</label><% }) %>
+        <span class="seg-label">Duração, em minutos</span>
+        <div class="seg-radio" role="radiogroup" aria-label="Duração, em minutos">
+          <% var durs = meetingCtx.DURATIONS.indexOf(dur) >= 0 ? meetingCtx.DURATIONS : meetingCtx.DURATIONS.concat([dur]); durs.forEach(function (d) { %><label><input type="radio" name="duracao" value="<%= d %>" <%= d === dur ? 'checked' : '' %>> <span><%= d %></span></label><% }) %>
         </div>
       </div>
     </div>

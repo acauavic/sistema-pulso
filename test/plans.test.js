@@ -147,6 +147,6 @@ describe('planos de patrocínio (Ouro e Diamond)', () => {
     assert.equal((await roles()).length, 2, 'desligado: aceita');
     await as.gestao.act('/gestao/patrocinios/regras', { block_insertion: '1' }, { from: '/gestao/patrocinios' });
     const page = (await as.gestao.get('/gestao/patrocinios')).text;
-    assert.match(page, /role="switch" name="block_insertion" value="1" checked/); assert.match(page, />LIGADO</);
+    assert.match(page, /role="switch" name="block_insertion" value="1" checked/); assert.match(page, />Ligado</);
   });
 });

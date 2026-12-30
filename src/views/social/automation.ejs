@@ -6,7 +6,6 @@
 %>
 <div class="page-head">
   <div>
-    <span class="kicker">Social · Automação</span>
     <h1><%= rule.name %> <span class="badge <%= rule.active ? 'b-green' : 'b-gray' %>"><%= rule.active ? (live ? 'Ativa' : 'Ativa · teste') : 'Pausada' %></span></h1>
     <p class="muted top-gap"><%= triggers[rule.trigger] %><%= rule.trigger === 'comentario' ? ' no ' + platforms[rule.platform].label : ' no Instagram' %><%= rule.active_since && rule.active ? ' · responde o que chegou desde ' + fmt.formatDateTime(rule.active_since) : '' %></p>
   </div>
@@ -31,7 +30,7 @@
     <% var viaOutstand = rule.provider === 'outstand'; %>
     <h2><%= viaOutstand ? 'Responde na hora' : 'Rodando a cada 5 minutos' %></h2>
     <% if (viaOutstand) { %><p class="small muted">Cada comentário chega pela Outstand assim que é feito<%= rule.publication_id ? ', só no post desta publicação' : '' %>.<% if (rule.publication_id) { %> <a href="/social/publicacoes/<%= rule.publication_id %>">Ver a publicação</a><% } %><%= rule.expires_at ? ' Fica ativa até ' + fmt.formatDateTime(rule.expires_at) + '.' : '' %></p><% } %>
-    <p class="mono-line muted"><span><%= events.filter(function (e) { return e.status === 'enviado' || e.status === 'simulado'; }).length %> RESPOSTAS RECENTES</span><% if (!viaOutstand) { %><span><%= rule.last_run_at ? 'ÚLTIMA LEITURA ' + fmt.formatDateTime(rule.last_run_at) : 'AINDA NÃO RODOU' %></span><% } %></p>
+    <p class="mono-line muted"><span><%= events.filter(function (e) { return e.status === 'enviado' || e.status === 'simulado'; }).length %> respostas recentes</span><% if (!viaOutstand) { %><span><%= rule.last_run_at ? 'Última leitura ' + fmt.formatDateTime(rule.last_run_at) : 'Ainda não rodou' %></span><% } %></p>
     <% if (canAutomate) { %>
     <div class="next-actions">
       <% if (!viaOutstand) { %><form method="post" action="/social/automacoes/<%= rule.id %>/rodar" class="inline"><%- csrfField %><button class="btn" type="submit"><%- icon('refresh-cw') %> Rodar agora</button></form><% } %>

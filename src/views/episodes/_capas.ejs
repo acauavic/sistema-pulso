@@ -30,12 +30,12 @@
   <figure class="piece-card <%= c.approved ? 'approved' : '' %>">
     <a class="piece-img piece-<%= kind %>" href="<%= img(c) %>" target="_blank" rel="noopener"><img src="<%= img(c, true) %>" alt="<%= c.label || '' %>" loading="lazy" decoding="async" width="<%= c.width %>" height="<%= c.height %>"></a>
     <figcaption>
-      <p class="piece-kicker mono"><span><%= c.angle ? M.ANGLES[c.angle].toUpperCase() : (kind === 'sp' ? 'SPOTIFY' : 'THUMBNAIL') %></span><% if (isMain) { %><span class="badge b-gray" title="É a que vai para o YouTube quando o episódio é publicado"><%- icon('star', 12) %> principal</span><% } else if (c.approved) { %><span class="badge b-green"><%= kind === 'yt' ? 'no teste A/B' : 'aprovada' %></span><% } %><% if (c.stale) { %><span class="badge b-amber" title="A ficha mudou depois que esta capa foi aprovada">desatualizada</span><% } %></p>
+      <p class="piece-kicker mono"><span><%= c.angle ? M.ANGLES[c.angle] : (kind === 'sp' ? 'Spotify' : 'Thumbnail') %></span><% if (isMain) { %><span class="badge b-gray" title="É a que vai para o YouTube quando o episódio é publicado"><%- icon('star', 12) %> principal</span><% } else if (c.approved) { %><span class="badge b-green"><%= kind === 'yt' ? 'no teste A/B' : 'aprovada' %></span><% } %><% if (c.stale) { %><span class="badge b-amber" title="A ficha mudou depois que esta capa foi aprovada">desatualizada</span><% } %></p>
       <p class="piece-model"><strong><%= m ? m.name : (c.uploaded ? 'Capa enviada' : 'Capa livre') %></strong><% if (c.model) { %> <span class="mono small muted"><%= c.model %></span><% } %></p>
       <div class="piece-read">
         <img class="piece-mini piece-mini-<%= kind %>" src="<%= img(c, true) %>" alt="" loading="lazy" decoding="async" width="<%= kind === 'sp' ? 64 : 168 %>" height="<%= kind === 'sp' ? 64 : 95 %>">
         <div class="piece-checks">
-          <span class="mono small muted"><%= kind === 'sp' ? '64 PX · LISTA DO APP' : '168 PX · CELULAR' %></span>
+          <span class="mono small muted"><%= kind === 'sp' ? '64 px · lista do app' : '168 px · celular' %></span>
           <% if (issues.length) { %><span class="small bad-text"><%= issues[0] %><%= issues.length > 1 ? ' (+' + (issues.length - 1) + ')' : '' %></span>
           <% } else if (warns.length) { %><span class="small warn-text"><%= warns[0] %><%= warns.length > 1 ? ' (+' + (warns.length - 1) + ')' : '' %></span>
           <% } else { %><span class="small muted"><%= l.reads ? 'lê bem' : 'sem avisos' %></span><% } %>
@@ -116,7 +116,7 @@
         <% yt.forEach(function (c) { card(c, 'yt'); }); %>
         <% coverMissing.forEach(function (x) { %>
         <div class="piece-missing">
-          <p class="piece-kicker mono"><span><%= x.what.toUpperCase() %></span></p>
+          <p class="piece-kicker mono"><span><%= x.what %></span></p>
           <p class="m-0"><strong>Esta capa não saiu.</strong></p>
           <ul class="plain small muted"><% x.reasons.forEach(function (r) { %><li><%= r %></li><% }) %></ul>
           <% if (designers) { %><button class="btn sm" type="button" data-ajustar-open="/episodios/<%= ep.id %>/capas/angulo/<%= x.angle %>/ajustar"><%- icon('sliders-horizontal', 14) %> Ajustar o texto</button><% } %>
@@ -148,10 +148,10 @@
           <div class="video-blank<%= busy ? ' is-busy' : '' %>" aria-hidden="true"><%- icon(busy ? 'clock' : 'play', 22) %></div>
           <% } %>
           <figcaption>
-            <p class="piece-kicker mono"><span><%= v.kind === 'story' ? 'STORY' : 'TEASER' %> · <%= v.seconds %> S</span><% if (ready) { %><span class="badge b-gray">pronto</span><% } else if (busy) { %><span class="badge b-amber">gerando</span><% } %></p>
+            <p class="piece-kicker mono"><span><%= v.kind === 'story' ? 'Story' : 'Teaser' %> · <%= v.seconds %> s</span><% if (ready) { %><span class="badge b-gray">pronto</span><% } else if (busy) { %><span class="badge b-amber">gerando</span><% } %></p>
             <p class="piece-model"><strong><%= v.label %></strong></p>
             <p class="small muted m-0"><%= v.hint %></p>
-            <% if (v.kind === 'teaser' && v.data.quote) { %><p class="small m-0"><span class="mono muted">FRASE</span> “<%= v.data.quote %>”<% if (v.data.quote_at !== null && v.data.quote_at !== undefined) { %> <span class="mono muted">· <%= fmt.formatClock(v.data.quote_at) %></span><% } %></p><% } %>
+            <% if (v.kind === 'teaser' && v.data.quote) { %><p class="small m-0"><span class="mono muted">Frase</span> “<%= v.data.quote %>”<% if (v.data.quote_at !== null && v.data.quote_at !== undefined) { %> <span class="mono muted">· <%= fmt.formatClock(v.data.quote_at) %></span><% } %></p><% } %>
             <% if (busy) { %>
             <p class="small muted m-0" aria-live="polite">Montando o vídeo. Leva de 1 a 2 minutos; pode sair desta tela, ele fica aqui quando terminar.</p>
             <% } else if (v.missing.length) { %>

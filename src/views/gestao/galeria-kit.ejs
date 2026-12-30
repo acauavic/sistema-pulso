@@ -3,7 +3,7 @@
   var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
   var chosen = rows.filter(function (r) { return r.kit_featured && r.guest_id; }).length;
 %>
-<div class="page-head"><div><span class="kicker">Gestão · Convites e parcerias</span><h1>Galeria do media kit</h1></div></div>
+<div class="page-head"><div><h1>Galeria do media kit</h1></div></div>
 <%- include('../partials/gestao-nav', { active: 'galeria' }) %>
 <p class="lead">Escolha quais episódios gravados, publicados ou ainda em produção, aparecem em "Quem já sentou à mesa", no media kit dos patrocinadores e no convite dos convidados. Os dois mostram um convidado em destaque, trocando sozinho, e todos os escolhidos numa grade de fotos quadradas; no convite, quem tem cortes ganha "Ver cortes".</p>
 <% var picked = clipChoices.filter(function (c) { return c.invite_pick_at; }); %>

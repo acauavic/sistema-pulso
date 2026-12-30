@@ -1,6 +1,6 @@
 <%- include('../partials/head') %>
 <div class="page-head">
-  <div><span class="kicker">Produção</span><h1><%= videoLabel %></h1></div>
+  <div><h1><%= videoLabel %></h1></div>
   <div class="row head-compact">
     <div class="seg">
       <% var fq = filterUi.query ? '&' + filterUi.query : ''; /* os filtros combináveis seguem entre Quadro e Lista */ %>
@@ -8,9 +8,7 @@
       <a class="<%= view === 'lista' ? 'on' : '' %>" href="/episodios?view=lista<%= mine ? '&editor=eu' : '' %><%= fq %>"><%- icon('list') %> Lista</a>
       <a class="<%= view === 'pautas' ? 'on' : '' %>" href="/episodios?view=pautas"><%- icon('file-text') %> Pautas</a>
     </div>
-    <% var mineHref = '/episodios?view=' + view + (mine ? '' : '&editor=eu') + fq; /* no celular, os dois vão para o menu "…": o topo fica com as vistas e o botão verde */ %>
-    <a class="btn desk-only <%= mine ? 'on' : '' %>" href="<%= mineHref %>"><%- icon('user') %> <%= mine ? 'Todos' : 'Só os meus' %></a>
-    <a class="btn desk-only" href="/sessoes"><%- icon('calendar') %> Sessões de gravação</a>
+    <% var mineHref = '/episodios?view=' + view + (mine ? '' : '&editor=eu') + fq; /* filtro: no computador, na barra de filtros; no celular, no menu "…" */ %>
     <% if (can('episodes.write') && newActions.length === 1) { var na = newActions[0]; %>
     <% if (na.key === 'video') { %><button class="btn primary" type="button" data-modal-open="modal-novo-video"><%- icon('plus') %> <%= newLabel %></button><% } else { %><a class="btn primary" href="<%= na.href %>"><%- icon('plus') %> <%= na.label %></a><% } %>
     <% } else if (can('episodes.write') && newActions.length > 1) { %>
@@ -23,11 +21,11 @@
       </div>
     </details>
     <% } %>
-    <details class="row-menu<%= can('production.checklists') ? '' : ' mob-only' %>">
+    <details class="row-menu">
       <summary class="btn icon-only" aria-label="Mais ações"><%- icon('ellipsis') %></summary>
       <div class="row-menu-list">
         <a class="link mob-only" href="<%= mineHref %>"><%- icon('user', 14) %> <%= mine ? 'Ver todos' : 'Só os meus' %></a>
-        <a class="link mob-only" href="/sessoes"><%- icon('calendar', 14) %> Sessões de gravação</a>
+        <a class="link" href="/sessoes"><%- icon('calendar', 14) %> Sessões de gravação</a>
         <% if (can('production.checklists')) { %><a class="link" href="/episodios/checklists"><%- icon('check', 14) %> Checklists padrão</a><% } %>
       </div>
     </details>
@@ -49,7 +47,7 @@
 </dialog>
 <% } %>
 
-<div class="board-tools"><%- include('../partials/filter-builder') %><% if (view === 'quadro') { %><%- include('../partials/card-fields') %><% } %></div>
+<div class="board-tools"><a class="btn sm desk-only <%= mine ? 'on' : 'ghost' %>" href="<%= mineHref %>"<%- mine ? ' aria-current="true"' : '' %>><%- icon('user', 14) %> <%= mine ? 'Ver todos' : 'Só os meus' %></a><%- include('../partials/filter-builder') %><% if (view === 'quadro') { %><%- include('../partials/card-fields') %><% } %></div>
 <% if (view === 'pautas') { %>
 <%# Quadro das pautas: onde está cada uma, de uma vez. A aprovação acontece no WhatsApp; aqui fica o rastro. %>
 <div class="board board-wide">
@@ -59,7 +57,7 @@
     <div class="cards">
       <% col.items.forEach(function (p) { var late = p.due_on && col.key !== 'aprovada' && fmt.toInputDate(p.due_on) < today; %>
       <a class="kcard" href="<%= p.episode_id ? '/episodios/' + p.episode_id + '#pauta' : '/convidados/' + p.guest_id + '#pauta' %>">
-        <span class="handle muted"><%- include('../partials/project-tag', { id: p.project_id }) %> <%= pautaSvc.KINDS[p.kind].label.toUpperCase() %><%= p.episode_number ? ' · ' + videoNo(p.episode_number, p.project_id) : '' %></span>
+        <span class="handle muted"><%- include('../partials/project-tag', { id: p.project_id }) %> <%= pautaSvc.KINDS[p.kind].label %><%= p.episode_number ? ' · ' + videoNo(p.episode_number, p.project_id) : '' %></span>
         <strong><%= p.episode_title || p.guest_name %></strong>
         <span class="meta small muted">
           <span><%= p.owner_name || 'sem responsável' %></span>
@@ -108,7 +106,7 @@
 <% } else { %>
 <div class="table-wrap">
 <table>
-  <thead><tr><th class="num">EP.</th><th class="num" title="Ordem de edição: o que vai ao ar antes é editado primeiro">Ordem</th><th>Título</th><th>Convidado</th><th>Veiculação</th><th>Etapa</th><th>Editor</th><th class="num">Patroc.</th><th></th></tr></thead>
+  <thead><tr><th class="num">EP.</th><th class="num" title="Ordem de edição: o que vai ao ar antes é editado primeiro">Ordem</th><th class="col-title">Título</th><th>Convidado</th><th>Veiculação</th><th>Etapa</th><th>Editor</th><th class="num">Patroc.</th><th></th></tr></thead>
   <tbody>
     <% if (!episodes.length) { %><tr><td colspan="9"><div class="empty"><%- include('../partials/signal') %><strong>Nenhum episódio por aqui</strong><span>Quando um convidado ficar Agendado, o episódio aparece sozinho.</span></div></td></tr><% } %>
     <% episodes.forEach(function (e) { var o = order[e.id]; %>

@@ -1,9 +1,8 @@
 <%
   // Resumo do dia no Início. day: { day, today, min, isToday, weekday, prev, next }; ds: daySummary.summary().
-  // Um painel só, com três caminhos desenhados como linha com pontos (do convite ao episódio, da prospecção ao patrocínio, e o do
-  // conteúdo), os motivos de perda dos convidados (30 dias) e as redes e tarefas embaixo. O número grande é o do dia; embaixo, como
-  // estava no fim dele (hoje: até agora). Ponto aceso = algo aconteceu no dia; número zerado fica apagado. Medir não é ação: o único
-  // lime é o ponto "ao vivo" de hoje.
+  // Um painel só, com três caminhos (do convite ao episódio, da prospecção ao patrocínio, e o do conteúdo), os motivos de perda dos convidados (30 dias) e as redes e tarefas embaixo. O número grande é o do dia; embaixo, como
+  // estava no fim dele (hoje: até agora). Caminho sem nada no dia vira uma linha só; número zerado fica apagado. Medir não é ação: o único
+  // verde é o sinal "ao vivo" de hoje.
   var g = ds.guests, sp = ds.sponsors, e = ds.episodes, c = ds.clips, sc = ds.scheduled, t = ds.tasks, s = ds.social;
   var num = function (n) { return Number(n).toLocaleString('pt-BR'); };
   var signed = function (n) { return n === null || n === undefined ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString('pt-BR'); };
@@ -44,11 +43,14 @@
   var readAt = function (v) { return v.readAt ? 'Última leitura ' + (day.isToday ? 'hoje' : 'do dia') + ' às ' + fmt.formatDateTime(v.readAt).slice(-5) : 'Sem leitura neste dia'; };
 %>
 <% var subLine = function (parts) { %><span class="day-sub"><% parts.forEach(function (p, i) { %><%= i ? ' · ' : '' %><%= p.pre ? p.pre + ' ' : '' %><% if (p.n !== undefined && p.n !== null) { %><b class="<%= p.bad ? 'bad' : '' %>"><%= typeof p.n === 'number' ? num(p.n) : p.n %></b> <% } %><%= p.t %><% }) %></span><% }; %>
-<% var flow = function (nodes) { %>
+<% var flow = function (nodes) {
+  if (!nodes.some(function (x) { return x.n; })) { /* nada no dia: em vez de cinco zeros, uma linha com o que está de pé */
+    var standing = []; nodes.forEach(function (x) { x.sub.forEach(function (p) { if (p.n) standing.push({ href: x.href, p: p }); }); }); %>
+      <p class="day-quiet"><span>Nada <%= day.isToday ? 'hoje ainda' : 'neste dia' %></span><% standing.forEach(function (s) { %><a href="<%= s.href %>"><b class="<%= s.p.bad ? 'bad' : '' %>"><%= typeof s.p.n === 'number' ? num(s.p.n) : s.p.n %></b> <%= s.p.t %></a><% }) %></p>
+  <% return; } %>
       <div class="day-flow">
         <% nodes.forEach(function (x) { %>
         <a class="day-node <%= x.n ? '' : 'is-zero' %>" href="<%= x.href %>"<% if (x.title) { %> title="<%= x.title %>"<% } %>>
-          <span class="day-dot" aria-hidden="true"></span>
           <span class="day-l"><%= x.l %></span>
           <span class="day-n"><%= num(x.n) %></span>
           <% subLine(x.sub) %>
@@ -58,7 +60,7 @@
 <% }; %>
 <section class="day-sum" id="resumo" aria-labelledby="resumo-h">
   <div class="day-sum-head">
-    <h2 id="resumo-h">Resumo do dia <span class="day-when"><% if (day.isToday) { %><span class="day-live" aria-hidden="true"></span>HOJE, ATÉ AGORA<% } else { %><%= day.weekday.toUpperCase() %><% } %></span></h2>
+    <h2 id="resumo-h">Resumo do dia <span class="day-when"><% if (day.isToday) { %><span class="day-live" aria-hidden="true"></span>Hoje, até agora<% } else { %><%= day.weekday %><% } %></span></h2>
     <%- include('day-nav') %>
   </div>
 
@@ -71,7 +73,7 @@
       </div>
       <% flow(flowGuests) %>
     </section>
-    <%- include('loss-reasons', { losses: ds.losses, mineOnly: false, bandId: 'day-b-loss' }) %>
+    <% if (ds.losses.total) { %><%- include('loss-reasons', { losses: ds.losses, mineOnly: false, bandId: 'day-b-loss' }) %><% } %>
     <% } %>
 
     <% if (can('sponsors.read')) { %>

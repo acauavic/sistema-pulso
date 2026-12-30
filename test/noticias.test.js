@@ -199,7 +199,7 @@ describe('notícias da saúde', () => {
     assert.equal((await news.get(b.id)).version, 'curta', 'post único: a versão não se aplica');
     const out = await news.generate(b.id);
     assert.equal(out.slides, 1, 'só a capa');
-    assert.match((await as.gestao.get(`/social/noticias/carrossel/${out.requestId}`)).text, /POST ÚNICO/);
+    assert.match((await as.gestao.get(`/social/noticias/carrossel/${out.requestId}`)).text, /Post único/);
     const ag = await as.prod.act(`/social/noticias/carrossel/${out.requestId}/agendar`, {}, { from: `/social/noticias/carrossel/${out.requestId}` });
     assert.match(ag.location || '', /\/social\/novo\?noticia=/, 'post único também vai para o Novo post');
     const ids = (await q('SELECT id FROM episode_covers WHERE request_id = $1 ORDER BY position', [out.requestId])).map((x) => x.id);

@@ -13,7 +13,7 @@
   var guestMods = projectModules(guest.project_id); // o que o projeto deste convidado usa (convite e plateia são do Pulso por enquanto)
   var showInvite = guestMods.convites && (guest.invite_token || idx <= 2);
   var future = guest.proposed_at && new Date(guest.proposed_at).getTime() > Date.now();
-  var whenUpper = function (d) { return fmt.formatLong(d).replace(' de ' + new Date(d).getFullYear(), '').toUpperCase(); };
+  var whenUpper = function (d) { return fmt.formatLong(d).replace(' de ' + new Date(d).getFullYear(), ''); };
   var hidden = function (name, value) { return '<input type="hidden" name="' + name + '" value="' + value + '">'; };
   var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
   var advance = function (to, label, tone, confirm) {
@@ -26,10 +26,9 @@
 %>
 <div class="page-head">
   <div>
-    <span class="kicker">Convidado<% if (guest.instagram) { %> · <span class="nocaps">@<%= String(guest.instagram).replace(/^@/, '') %></span><% } %></span>
     <h1><%= guest.name %> <%- include('../partials/project-tag', { id: guest.project_id }) %><% if (guest.origin === 'site') { %> <span class="file-tag" title="Pediu pelo site">site</span><% } %>
       <% if (canW) { %><button class="badge badge-btn b-st-<%= guest.status %>" type="button" data-modal-open="modal-etapa" aria-label="Mudar a etapa (agora: <%= statusInfo.label %>)" title="Mudar a etapa"><%= statusInfo.label %> <%- icon('chevron-down', 12) %></button>
-      <% } else { %><span class="badge b-st-<%= guest.status %>"><%= statusInfo.label %></span><% } %></h1>
+      <% } else { %><span class="badge b-st-<%= guest.status %>"><%= statusInfo.label %></span><% } %></h1><p class="page-meta">Convidado<% if (guest.instagram) { %> · <span class="nocaps">@<%= String(guest.instagram).replace(/^@/, '') %></span><% } %></p>
     <p class="muted top-gap"><%= [guest.profile ? profileLabels[guest.profile].label : '', guest.job_title, guest.company].filter(Boolean).join(' · ') %></p>
   </div>
   <div class="row">
@@ -80,8 +79,8 @@
   <% } else if (guest.status === 'convite_enviado') { %>
     <h2>Aguardando resposta</h2>
     <p class="muted mono-line">
-      <span>ENVIADO <%= guest.invite_sent_at ? fmt.formatDateTime(guest.invite_sent_at) : '—' %></span>
-      <span><%= guest.invite_viewed_at ? 'ABERTO ' + fmt.formatDateTime(guest.invite_viewed_at) : 'AINDA NÃO ABRIU' %></span>
+      <span>Enviado <%= guest.invite_sent_at ? fmt.formatDateTime(guest.invite_sent_at) : '—' %></span>
+      <span><%= guest.invite_viewed_at ? 'Aberto ' + fmt.formatDateTime(guest.invite_viewed_at) : 'Ainda não abriu' %></span>
     </p>
     <% if (outreachCtx.d) { %><p class="small <%= outreachCtx.d.tone === 'bad' ? 'err' : outreachCtx.d.tone === 'warn' ? 'warn' : 'muted' %>"><%= outreachCtx.d.text %></p><% } %>
     <p class="small muted">Quando <%= fmt.firstName(guest.name) %> responder pelo convite, a etapa muda sozinha. Se a resposta veio por outro canal, registre a abordagem e depois marque que aceitou.</p>
@@ -136,7 +135,7 @@
     <% var aired = episode && episode.status === 'publicado'; %>
     <h2><%= aired ? 'No ar' : 'Conversa gravada' %></h2>
     <p class="muted"><%= aired ? 'Obrigado por sentar à mesa. Os links ficam aqui para compartilhar com ' + (guest.gender === 'f' ? 'a convidada' : 'o convidado') + '.' : 'A parte do convidado terminou. Daqui em diante é o episódio: edição, revisão e publicação.' %></p>
-    <% if (episode && !aired) { %><p class="mono-line muted"><span><%= epNo %> · <%= (episodeStages[episode.status] || '').toUpperCase() %></span></p><% } %>
+    <% if (episode && !aired) { %><p class="mono-line muted"><span><%= epNo %> · <%= (episodeStages[episode.status] || '') %></span></p><% } %>
     <% var studioOpen = studio && studio.state === 'aguardando'; %>
     <% if (studioOpen && !aired) { %><p class="small muted">O estúdio já pode subir o material da gravação por este link (mande pelo WhatsApp):</p><p class="mono small studio-link-url"><%= studio.url %></p><% } %>
     <div class="next-actions">
@@ -149,7 +148,7 @@
   <% } else { %>
     <% if (guest.status === 'perdido') { %>
     <h2>Perdido</h2>
-    <p class="mono-line muted"><span>MOTIVO: <%= (lossReasons[guest.loss_reason] || '—').toUpperCase() %></span></p>
+    <p class="mono-line muted"><span>Motivo: <%= (lossReasons[guest.loss_reason] || '—') %></span></p>
     <% if (guest.loss_note) { %><p class="quote pre"><%= guest.loss_note %></p><% } %>
     <% } else { %>
     <h2>Participação cancelada</h2>
@@ -229,7 +228,7 @@
       <% } %>
       <% if (['em_agendamento', 'agendado'].indexOf(guest.status) >= 0) { %>
       <section class="card" id="plateia">
-        <div class="row spread"><h2>Podcast com plateia</h2><% if (plateia.leads && plateia.canSeeLeads) { %><a class="small" href="/plateia/painel?convidado=<%= guest.id %>"><span class="mono"><%= plateia.leads %></span> inscrição<%= plateia.leads === 1 ? '' : 'ões' %></a><% } %></div>
+        <div class="row spread"><h2>Podcast com plateia</h2><% if (plateia.leads && plateia.canSeeLeads) { %><a class="small" href="/plateia/painel?convidado=<%= guest.id %>"><span class="mono"><%= plateia.leads %></span> <%= plateia.leads === 1 ? 'inscrição' : 'inscrições' %></a><% } %></div>
         <% if (canW) { %>
         <form method="post" action="/convidados/<%= guest.id %>/plateia" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="enabled" value="0">
@@ -503,7 +502,7 @@
           <p class="mono small muted"><%= pc.scheduled.length %> agendado<%= pc.scheduled.length === 1 ? '' : 's' %> no Social · aparece<%= pc.scheduled.length === 1 ? '' : 'm' %> sozinho<%= pc.scheduled.length === 1 ? '' : 's' %> no portal</p>
           <ul class="plain post-plan">
             <% pc.scheduled.forEach(function (it) { %>
-            <li class="<%= it.state === 'feito' ? 'is-off' : '' %>"><span class="mono small"><%= it.day %> · <%= it.time %></span> <span><%= it.title %></span> <span class="mono small muted">AGENDADO<%= it.collab ? ' · COLLAB' : '' %></span></li>
+            <li class="<%= it.state === 'feito' ? 'is-off' : '' %>"><span class="mono small"><%= it.day %> · <%= it.time %></span> <span><%= it.title %></span> <span class="mono small muted">Agendado<%= it.collab ? ' · collab' : '' %></span></li>
             <% }) %>
           </ul>
           <% } %>

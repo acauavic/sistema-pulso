@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <%# Blog > Crescimento. Jornada: de onde vêm os assinantes e o que cada bloco de inscrição rende; quem gerencia liga, desliga e troca o texto dos blocos. Medir e configurar não é ação: sem verde. %>
 <% var n = function (v) { return v == null ? '—' : Number(v).toLocaleString('pt-BR'); }; var totalConf = growth.reduce(function (a, g) { return a + g.confirmed; }, 0); %>
-<div class="page-head"><div><span class="kicker">Blog</span><h1>Crescimento</h1></div>
+<div class="page-head"><div><h1>Crescimento</h1></div>
   <div class="seg" role="group" aria-label="Período"><% [7, 30, 90].forEach(function (d) { %><a href="/blog/newsletter/crescimento?dias=<%= d %>" class="<%= days === d ? 'on' : '' %>"><%= d %> dias</a><% }) %></div>
 </div>
 <%- include('_nav', { tab: 'crescimento' }) %>
@@ -27,7 +27,7 @@
     <li class="cat-row<%= f.on ? '' : ' off' %>"><div class="cat-name nl-cat"><strong><%= f.label %></strong><span class="small muted"><%= f.where %></span><span class="small">"<%= f.title %>"</span></div>
       <% if (nlPerms.manage) { %><button class="btn ghost sm" type="button" data-modal-open="modal-bloco-<%= k %>">Editar</button>
       <form method="post" action="/blog/newsletter/crescimento"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="bloco" value="<%= k %>"><input type="hidden" name="ligado" value="0">
-        <label class="switch"><input type="checkbox" role="switch" name="ligado" value="1" <%= f.on ? 'checked' : '' %> data-autosubmit aria-label="<%= f.label %>"><span class="switch-track"></span><span class="mono small switch-state"><%= f.on ? 'LIGADO' : 'DESLIGADO' %></span></label></form>
+        <label class="switch"><input type="checkbox" role="switch" name="ligado" value="1" <%= f.on ? 'checked' : '' %> data-autosubmit aria-label="<%= f.label %>"><span class="switch-track"></span><span class="mono small switch-state"><%= f.on ? 'Ligado' : 'Desligado' %></span></label></form>
       <% } else { %><span class="badge b-gray"><%= f.on ? 'ligado' : 'desligado' %></span><% } %></li>
   <% }) %></ul>
 </section>

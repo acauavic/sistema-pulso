@@ -29,13 +29,13 @@
     const root = document.documentElement;
     const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     root.setAttribute('data-theme', next);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'light' ? '#F4F4F0' : '#0E0F0D');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'light' ? '#F6F6F3' : '#0E0F0D');
     try { localStorage.setItem('pulso-theme', next); } catch { /* storage bloqueado */ }
   });
 
   // celular: abas e etapas que não cabem rolam de lado; a ativa já aparece (sem mexer na rolagem da página)
   // (nas etapas, a anterior também fica inteira: sem "m agendamento" cortado na borda)
-  document.querySelectorAll('.stepper li.now, .tabbar .on, .seg .on').forEach((el) => {
+  document.querySelectorAll('.stepper li.now, .tabbar .on, .seg .on, .subnav .on, .subnav-inner .on').forEach((el) => {
     const box = el.parentElement;
     const from = el.matches('.stepper li') && el.previousElementSibling ? el.previousElementSibling : el;
     if (box && box.scrollWidth > box.clientWidth) box.scrollLeft += from.getBoundingClientRect().left - box.getBoundingClientRect().left;
@@ -361,6 +361,10 @@
     if (dlg && !dlg.open) dlg.showModal();
   });
   document.querySelectorAll('dialog.modal').forEach((dlg) => {
+    if (!dlg.querySelector('.icon-btn[data-modal-close], .modal-x')) { // toda janela tem o X no canto; no fim do HTML, para o foco inicial ir para o primeiro campo
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'modal-x'; x.dataset.modalClose = ''; x.setAttribute('aria-label', 'Fechar');
+      x.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'; dlg.append(x);
+    }
     dlg.querySelectorAll('[data-modal-close]').forEach((b) => b.addEventListener('click', () => dlg.close()));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // clicar fora fecha
   });

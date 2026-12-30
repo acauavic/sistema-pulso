@@ -15,17 +15,15 @@
 <div class="page-head">
   <div>
     <% var airedPast = ep.aired_on && (ep.status === 'publicado' || fmt.toInputDate(ep.aired_on) <= new Intl.DateTimeFormat('en-CA', { timeZone: fmt.TZ }).format(new Date())); %>
-    <span class="kicker"><%= epNo %> · <% if (ep.status === 'pre_producao') { %><%= ep.recorded_on ? 'gravação prevista ' + fmt.formatDay(ep.recorded_on) : 'sem data de gravação' %><% } else { %>gravado <%= fmt.formatDay(ep.recorded_on) %><% } %><%= ep.aired_on ? (airedPast ? ' · foi ao ar ' : ' · vai ao ar ') + fmt.formatDay(ep.aired_on) : '' %></span>
-    <h1><%= ep.title %> <span class="badge b-st-<%= ep.status %>"><%= C.EPISODE_STATUSES[ep.status] %></span> <%- include('../partials/project-tag', { id: ep.project_id }) %></h1>
+    <h1><%= ep.title %> <span class="badge b-st-<%= ep.status %>"><%= C.EPISODE_STATUSES[ep.status] %></span> <%- include('../partials/project-tag', { id: ep.project_id }) %></h1><p class="page-meta"><%= epNo %> · <% if (ep.status === 'pre_producao') { %><%= ep.recorded_on ? 'gravação prevista ' + fmt.formatDay(ep.recorded_on) : 'sem data de gravação' %><% } else { %>gravado <%= fmt.formatDay(ep.recorded_on) %><% } %><%= ep.aired_on ? (airedPast ? ' · foi ao ar ' : ' · vai ao ar ') + fmt.formatDay(ep.aired_on) : '' %></p>
     <% if (typeof epSession !== 'undefined' && epSession) { %><p class="order-note mono"><%- icon('calendar', 12) %> Sessão de gravação de <%= new Date(epSession.starts_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) %> · <a href="/sessoes/<%= epSession.id %>">abrir a sessão</a></p><% } %>
     <% if (orderPos) { %><p class="order-note mono"><b class="order-n"><%= orderPos.rank %>º</b> na ordem de edição · <span class="air-<%= orderPos.air.tone || 'ok' %>"><%= orderPos.air.line %></span></p><% } %>
-    <p class="muted top-gap"><%= ep.guest_name ? ep.guest_name : (!isPodcast ? (sponsors.length ? sponsors.map(function (s) { return s.company; }).join(', ') : '') : (sponsors.length ? 'Só os hosts · ' + sponsors.map(function (s) { return s.company; }).join(', ') : 'Só os hosts')) %><%= ep.editor_name ? ' · editor: ' + ep.editor_name : '' %></p>
+    <p class="page-meta"><% if (ep.guest_name && ep.guest_id && can('guests.read')) { %><a class="meta-link" href="/convidados/<%= ep.guest_id %>"><%= ep.guest_name %></a><% } else { %><%= ep.guest_name ? ep.guest_name : (!isPodcast ? (sponsors.length ? sponsors.map(function (s) { return s.company; }).join(', ') : '') : (sponsors.length ? 'Só os hosts · ' + sponsors.map(function (s) { return s.company; }).join(', ') : 'Só os hosts')) %><% } %><%= ep.editor_name ? ' · editor: ' + ep.editor_name : '' %></p>
   </div>
   <div class="row head-compact">
     <a class="btn ghost" href="/episodios" aria-label="Voltar"><%- icon('arrow-left') %> <span class="lbl-desk">Voltar</span></a>
     <a class="btn" href="/conteudo?episodio=<%= ep.id %>" title="<%= content.total ? content.total + ' peças, ' + content.published + ' publicadas' + (content.requests ? ', ' + fmt.plural(content.requests, 'pedido', 'pedidos') + ' em aberto' : '') : 'Cortes, posts e pedidos deste episódio' %>"><%- icon('layers') %> Conteúdo<% if (content.total || content.requests) { %> <span class="mono small"><%= content.published %> de <%= content.total %> no ar</span><% } %></a>
     <% var guestLink = ep.guest_id && can('guests.read'); %>
-    <% if (guestLink) { %><a class="btn desk-only" href="/convidados/<%= ep.guest_id %>"><%- icon('mic') %> Convidado</a><% } %>
     <% if (perm.write) { %><a class="btn desk-only" href="/episodios/<%= ep.id %>/editar"><%- icon('pencil') %> Editar</a><% } %>
     <% if (guestLink || perm.write) { /* no celular, Convidado e Editar vão para o "…": o topo fica com Voltar e Conteúdo */ %>
     <details class="row-menu mob-only">
@@ -136,7 +134,7 @@
             <dt>Patrocínio</dt>
             <dd class="sponsor-line">
               <% sponsors.forEach(function (sp) { var miss = [!sp.moldura && 'moldura', !sp.qrcode && 'QR Code'].filter(Boolean); %>
-              <<%= can('sponsors.read') ? 'a href="/patrocinadores/' + sp.id + '"' : 'span' %> class="chip-link" title="<%= (sp.role === 'exclusivo' ? 'Episódio exclusivo' : 'Inserção') + (miss.length ? ' · falta ' + miss.join(' e ') : '') %>"><strong><%= sp.company %></strong> <span class="mono"><%= sp.role === 'exclusivo' ? 'EXCL.' : 'INS.' %></span><% if (miss.length) { %> <span class="warn" aria-label="Faltam arquivos"><%- icon('triangle-alert', 12) %></span><% } %></<%= can('sponsors.read') ? 'a' : 'span' %>>
+              <<%= can('sponsors.read') ? 'a href="/patrocinadores/' + sp.id + '"' : 'span' %> class="chip-link" title="<%= (sp.role === 'exclusivo' ? 'Episódio exclusivo' : 'Inserção') + (miss.length ? ' · falta ' + miss.join(' e ') : '') %>"><strong><%= sp.company %></strong> <span class="mono"><%= sp.role === 'exclusivo' ? 'Excl.' : 'INS.' %></span><% if (miss.length) { %> <span class="warn" aria-label="Faltam arquivos"><%- icon('triangle-alert', 12) %></span><% } %></<%= can('sponsors.read') ? 'a' : 'span' %>>
               <% }) %>
               <% if (perm.manage) { %><button class="link small" type="button" data-modal-open="modal-patrocinio"><%= sponsors.length ? 'trocar' : 'vincular patrocinador' %></button><% } else if (!sponsors.length) { %><span class="muted">—</span><% } %>
             </dd>
@@ -339,7 +337,7 @@
       <% if (gallery.length) { %>
       <dialog class="modal gallery" id="modal-galeria" aria-labelledby="gal-h" data-gallery data-g-zip="<%= ep.number ? 'ep' + String(ep.number).padStart(3, '0') : 'episodio' %>">
         <div class="gal-head">
-          <div><span class="kicker"><%= epNo %> · <%= ep.title %></span><h2 id="gal-h">Galeria</h2></div>
+          <div><h2 id="gal-h">Galeria</h2><p class="small muted m-0"><%= epNo %> · <%= ep.title %></p></div>
           <span class="gal-tools">
             <button class="btn sm ghost" type="button" data-g-select><%- icon('check-square', 14) %> Selecionar</button>
             <button class="btn sm" type="button" data-g-everything title="Baixa os arquivos desta pasta num ZIP só"><%- icon('download', 14) %> Baixar pasta</button>

@@ -31,13 +31,13 @@ describe('identidade: tokens do painel', () => {
   const light = { ...dark, ...tokens('light') };
 
   it('escuro usa a paleta do estudo da Health Scale', () => {
-    assert.equal(dark.bg, '#0E0F0D'); assert.equal(dark.surface, '#16180F'); assert.equal(dark.line, '#262A22');
+    assert.equal(dark.bg, '#0E0F0D'); assert.equal(dark.surface, '#171816'); assert.equal(dark.line, '#272926');
     assert.equal(dark.text, '#F4F4F0'); assert.equal(dark['text-2'], '#A8ABA1'); assert.equal(dark.muted, '#8A8D83');
     assert.equal(dark.action, '#9EDD55'); assert.equal(dark['on-action'], '#0E0F0D');
   });
 
   it('claro: fundo, texto e botão principal preto', () => {
-    assert.equal(light.bg, '#F4F4F0'); assert.equal(light.text, '#101210'); assert.equal(light['text-2'], '#54574F');
+    assert.equal(light.bg, '#F6F6F3'); assert.equal(light.text, '#101210'); assert.equal(light['text-2'], '#54574F');
     assert.equal(light['line-strong'], '#C9C9C1'); assert.equal(light.action, '#101210');
   });
 
@@ -60,7 +60,7 @@ describe('identidade: tokens do painel', () => {
   });
 
   it('a barra do sistema no celular acompanha o tema com as cores novas', () => {
-    assert.match(read('src/public/theme.js'), /'#F4F4F0'/); assert.match(read('src/public/app.js'), /'#F4F4F0' : '#0E0F0D'/);
+    assert.match(read('src/public/theme.js'), /'#F6F6F3'/); assert.match(read('src/public/app.js'), /'#F6F6F3' : '#0E0F0D'/);
     for (const f of ['src/public/theme.js', 'src/public/app.js', 'src/public/offline.html', 'src/views/partials/head.ejs', 'src/views/studio/_top.ejs'])
       assert.doesNotMatch(read(f), /#0A0A0A|#F4F2EC|#C8FF42/i, f);
   });

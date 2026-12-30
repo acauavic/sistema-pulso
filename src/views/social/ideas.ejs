@@ -3,7 +3,7 @@
 <%
   var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
   var epNo = function (n) { return n ? 'EP.' + String(n).padStart(3, '0') : 'EP.—'; };
-  var kindTag = { corte: 'CORTE', story: 'STORY', carrossel: 'CARROSSEL' }; // chip neutro (colchetes são para temas)
+  var kindTag = { corte: 'Corte', story: 'Story', carrossel: 'Carrossel' }; // chip neutro (colchetes são para temas)
   var statusLabel = { sugerida: 'Sugeridas', aprovada: 'Aprovadas', feita: 'Feitas', descartada: 'Descartadas' };
   var groups = []; ideas.forEach(function (i) { var g = groups[groups.length - 1]; if (!g || g.id !== i.episode_id) groups.push(g = { id: i.episode_id, label: epNo(i.episode_number) + ' · ' + i.episode_title, items: [] }); g.items.push(i); });
   var act = function (i, acao, label, tone, confirm) { return '<form method="post" action="/social/ideias/' + i.id + '/' + acao + '" class="inline"' + (confirm ? ' data-confirm="' + confirm + '"' : '') + '>' + csrfField + '<button class="btn sm ' + (tone || '') + '" type="submit">' + label + '</button></form>'; };
@@ -59,7 +59,7 @@
           <h3><%= i.title %></h3>
           <% if (i.hook) { %><p class="small"><span class="muted">Gancho:</span> <%= i.hook %></p><% } %>
           <% if (b.frase) { %><p class="voz">&ldquo;<%= b.frase %>&rdquo;</p><% } %>
-          <% if (b.inicio_seg != null) { %><p class="mono small">TRECHO <%= fmt.formatClock(b.inicio_seg * 1000) %> – <%= b.fim_seg != null ? fmt.formatClock(b.fim_seg * 1000) : '?' %></p><% } %>
+          <% if (b.inicio_seg != null) { %><p class="mono small">Trecho <%= fmt.formatClock(b.inicio_seg * 1000) %> – <%= b.fim_seg != null ? fmt.formatClock(b.fim_seg * 1000) : '?' %></p><% } %>
           <% if ((b.slides || []).length) { %><ol class="small"><% b.slides.forEach(function (s) { %><li><%= s %></li><% }) %></ol><% } %>
           <% if (b.legenda) { %><p class="small muted pre"><%= b.legenda %></p><% } %>
           <% if (canIdeas) { %>

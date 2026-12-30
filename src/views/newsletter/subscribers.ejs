@@ -2,7 +2,7 @@
 <%# Blog > Assinantes. Jornada: quem cuida da lista confere quem entrou, quem está quieto e quem saiu; abre uma pessoa para ver a história dela. %>
 <% var n = function (v) { return Number(v || 0).toLocaleString('pt-BR'); }; var F = [['todos', 'Todos'], ['ativos', 'Ativos'], ['pendentes', 'Faltam confirmar'], ['quietos', 'Quietos'], ['sairam', 'Saíram']];
    var qs = function (o) { var p = []; var all = { f: filter === 'todos' ? '' : filter, q: q }; Object.keys(o).forEach(function (k) { all[k] = o[k]; }); Object.keys(all).forEach(function (k) { if (all[k]) p.push(k + '=' + encodeURIComponent(all[k])); }); return p.length ? '?' + p.join('&') : ''; }; %>
-<div class="page-head"><div><span class="kicker">Blog</span><h1>Assinantes</h1></div>
+<div class="page-head"><div><h1>Assinantes</h1></div>
   <div class="row"><a class="btn ghost" href="/blog/newsletter/assinantes.csv<%= qs({ q: '' }) %>" data-no-skeleton><%- icon('download') %> <span class="lbl-desk">Baixar planilha<%= filter !== 'todos' ? ' (deste filtro)' : '' %></span></a><button class="btn" type="button" data-modal-open="modal-convidar"><%- icon('plus') %> Incluir e-mail</button></div>
 </div>
 <%- include('_nav', { tab: 'assinantes' }) %>

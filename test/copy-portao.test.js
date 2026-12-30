@@ -105,7 +105,7 @@ describe('Copy: dossiê do convidado, conferência fixa e revisor', () => {
     const [clip] = await q("INSERT INTO episode_clips (title, post_title, caption, source, status, episode_id, storage_key, size_bytes, content_type, width, height, duration_ms, transcript, copy_review) VALUES ('Corte 9', 'Título velho', 'Legenda velha.', 'upload', 'pronto', $1, 'pp/c9.mp4', 3000, 'video/mp4', 1080, 1920, 30000, $2, $3) RETURNING *",
       [ep.id, FALA, JSON.stringify({ nota: 4, problemas: [{ campo: 'titulo', motivo: 'serviria para qualquer corte' }], mudou: ['título'], pendencias: ['chamada do Instagram: o motivo serve para qualquer corte'], revisor: true, dossie: true })]);
     const page = (await as.gestao.get(`/cortes/${clip.id}`)).text;
-    assert.match(page, /A copy ainda precisa de você/); assert.match(page, /REVISOR DE COPY<\/span> reescreveu título/); assert.match(page, /CHEGOU COM NOTA 4/); assert.match(page, /Reescrever os textos/);
+    assert.match(page, /A copy ainda precisa de você/); assert.match(page, /Revisor de copy<\/span> reescreveu título/); assert.match(page, /chegou com nota 4/); assert.match(page, /Reescrever os textos/);
     const r = await as.editor.act(`/cortes/${clip.id}/reescrever`, {}, { from: `/cortes/${clip.id}` });
     assert.equal(r.status, 302); await drain();
     const [now] = await q('SELECT * FROM episode_clips WHERE id = $1', [clip.id]);

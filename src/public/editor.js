@@ -178,7 +178,7 @@
       const g = mini.getContext('2d'); g.clearRect(0, 0, 96, 128); g.drawImage(tmp, 0, Math.round((F.crop34 ? F.crop34.y : 240) * (96 / spec.width)), 96, 128, 0, 0, 96, 128);
     } else paintAt(mini, kind === 'sp' ? 64 : 168);
     mini.className = `piece-mini piece-mini-${kind === 'rl' ? 'rl' : kind}`;
-    $('[data-mini-label]').textContent = kind === 'sp' ? '64 PX · LISTA DO APP' : kind === 'rl' ? 'GRID DO PERFIL · 3:4' : '168 PX · CELULAR';
+    $('[data-mini-label]').textContent = kind === 'sp' ? '64 px · lista do app' : kind === 'rl' ? 'Grid do perfil · 3:4' : '168 px · celular';
     const verdict = $('[data-reads-verdict]');
     const reads = isModel ? M.reads(spec) : null;
     verdict.className = `small ${reads === false ? 'bad-text' : 'muted'}`;

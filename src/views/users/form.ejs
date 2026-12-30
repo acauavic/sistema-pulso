@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<div class="page-head"><div><span class="kicker">Gestão · Usuários</span><h1><%= target ? 'Editar usuário' : 'Novo usuário' %></h1></div></div>
+<div class="page-head"><div><h1><%= target ? 'Editar usuário' : 'Novo usuário' %></h1></div></div>
 <%- include('../partials/gestao-nav', { active: 'usuarios' }) %>
 <div class="card form-card">
   <% if (error) { %><div class="flash flash-error"><%= error %></div><% } %>
@@ -40,7 +40,7 @@
       <label class="switch">
         <input type="checkbox" role="switch" name="house" value="1"<%= house ? ' checked' : '' %><%= (self || sudo) ? ' disabled' : '' %> aria-label="Equipe da casa">
         <span class="switch-track" aria-hidden="true"></span>
-        <span class="mono small switch-state"><%= house ? 'EQUIPE DA CASA' : 'SÓ DOS PROJETOS MARCADOS' %></span>
+        <span class="mono small switch-state"><%= house ? 'Equipe da casa' : 'Só dos projetos marcados' %></span>
       </label>
       <% if (self || sudo) { %><input type="hidden" name="house" value="<%= house ? '1' : '0' %>"><% } %>
       <p class="muted small m-0">A equipe da casa alcança o que é geral: usuários, integrações, categorias, rotinas, estoque, auditoria e lixeira completas, e criar projetos.<% if (self) { %> Você não pode mudar a sua.<% } else if (sudo) { %> O superadmin é sempre da casa.<% } %></p>

@@ -35,7 +35,7 @@
     <div>
       <h3><a href="/social/automacoes/<%= r.id %>"><%= r.name %></a></h3>
       <p class="small muted"><%= triggers[r.trigger] %><%= r.trigger === 'comentario' ? ' no ' + platforms[r.platform].label + (r.scope === 'publicacao' ? '' : r.scope === 'post' ? ' (um post)' : ' (posts recentes)') : ' no Instagram' %> · <%= r.keywords.length ? 'palavras: ' + r.keywords.join(', ') : 'qualquer mensagem' %><% if (r.scope === 'publicacao' && r.publication_id) { %> · <a href="/social/publicacoes/<%= r.publication_id %>"><%= r.pub_title || 'publicação' %></a><%= r.pub_status === 'agendado' && r.pub_at ? ' (sai ' + fmt.formatDateTime(r.pub_at) + ')' : '' %><% } %><%= r.expires_at ? ' · até ' + fmt.formatDateTime(r.expires_at).slice(0, 5) : '' %></p>
-      <p class="mono small muted"><%= r.answered %> RESPOSTA<%= r.answered === 1 ? '' : 'S' %><%= r.errors ? ' · ' + r.errors + ' ERRO' + (r.errors === 1 ? '' : 'S') : '' %><%= r.last_run_at ? ' · ÚLTIMA LEITURA ' + fmt.formatDateTime(r.last_run_at) : '' %></p>
+      <p class="mono small muted"><%= r.answered %> resposta<%= r.answered === 1 ? '' : 's' %><%= r.errors ? ' · ' + r.errors + ' erro' + (r.errors === 1 ? '' : 's') : '' %><%= r.last_run_at ? ' · última leitura ' + fmt.formatDateTime(r.last_run_at) : '' %></p>
       <% if (r.last_error) { %><p class="small bad-text"><%= r.last_error %></p><% } %>
     </div>
     <% var expired = r.expires_at && new Date(r.expires_at) < new Date(); var isLive = r.provider === 'outstand' ? outstandLive : live; %>

@@ -188,7 +188,7 @@ describe('Respostas por IA nos comentários (Social > Comentários)', () => {
     assert.equal((await q("SELECT count(*)::int AS n FROM social_comments WHERE status = 'proposta'"))[0].n, 0);
     assert.equal((await q("SELECT count(*)::int AS n FROM social_comments WHERE status = 'aprovada'"))[0].n, 6);
     page = (await as.prod.get('/social/comentarios?vista=fila')).text;
-    assert.match(page, /SAI POR VOLTA DE/); assert.match(page, /até 25 por hora/);
+    assert.match(page, /Sai por volta de/); assert.match(page, /até 25 por hora/);
     // configuração é da gestão
     assert.equal((await as.prod.act('/social/comentarios/config', { mode: 'automatico' }, { from: '/social/comentarios' })).status, 403);
   });
@@ -254,7 +254,7 @@ describe('Respostas por IA nos comentários (Social > Comentários)', () => {
 
   it('na publicação: liga e desliga a IA só daquele post', async () => {
     let page = (await as.gestao.get(`/social/publicacoes/${pub2.id}`)).text;
-    assert.match(page, /Respostas por IA/); assert.match(page, /LIGADA/); assert.match(page, new RegExp(`/social/comentarios\\?pub=${pub2.id}`));
+    assert.match(page, /Respostas por IA/); assert.match(page, />Ligada</); assert.match(page, new RegExp(`/social/comentarios\\?pub=${pub2.id}`));
     await as.gestao.act(`/social/publicacoes/${pub2.id}/respostas-ia`, { on: '0' }, { from: `/social/publicacoes/${pub2.id}` });
     assert.equal((await q('SELECT ai_replies FROM episode_publications WHERE id = $1', [pub2.id]))[0].ai_replies, false);
     assert.deepEqual((await R.watchedPosts()).map((p) => p.publication_id), [pub.id], 'post desligado sai da leitura');

@@ -6,7 +6,7 @@
   var noun = kind === 'guest' ? 'convidado' : 'patrocinador';
 %>
 <div class="page-head">
-  <div><span class="kicker"><%= kind === 'guest' ? 'Convidados' : 'Patrocinadores' %> · <%= cross ? 'A mesma pessoa?' : 'Duplicata' %></span><h1><%= cross ? 'Comparar e unir' : 'Comparar e juntar' %></h1></div>
+  <div><h1><%= cross ? 'Comparar e unir' : 'Comparar e juntar' %></h1><p class="page-meta"><%= kind === 'guest' ? 'Convidados' : 'Patrocinadores' %> · <%= cross ? 'A mesma pessoa?' : 'Duplicata' %></p></div>
   <div class="row"><a class="btn ghost" href="<%= back %>"><%- icon('arrow-left') %> Voltar</a></div>
 </div>
 <p class="lead">

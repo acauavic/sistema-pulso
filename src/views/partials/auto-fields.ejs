@@ -46,5 +46,5 @@
   </p>
   </div>
   <%- include('auto-replies', { name: 'auto_respostas', replies: auto.replies || [], when: 'data-auto-public' }) %>
-  <p class="small muted m-0" data-auto-cta>A chamada do Instagram passa a pedir a palavra: "Comente <span data-auto-echo><%= auto.keyword || 'PALAVRA' %></span> e receba no direct <%= auto.reason || 'o link do episódio completo' %>."<% if (bulkMode) { %> Cada corte diz o que a pessoa recebe com o assunto dele.<% } %></p>
+  <p class="small muted m-0" data-auto-cta>A chamada do Instagram passa a pedir a palavra: "Comente <span data-auto-echo><%= auto.keyword || 'Palavra' %></span> e receba no direct <%= auto.reason || 'o link do episódio completo' %>."<% if (bulkMode) { %> Cada corte diz o que a pessoa recebe com o assunto dele.<% } %></p>
 </details>

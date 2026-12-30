@@ -114,7 +114,7 @@ describe('Portal do convidado: calendário de posts previstos', () => {
 
     it('o painel mostra os agendados; a linha à mão entra na mesma lista; saiu, sai do calendário', async () => {
       let tab = (await as.gestao.get(`/convidados/${g}`)).text;
-      assert.match(tab, /2 agendados no Social · aparecem sozinhos no portal/); assert.match(tab, /AGENDADO · COLLAB/);
+      assert.match(tab, /2 agendados no Social · aparecem sozinhos no portal/); assert.match(tab, /Agendado · collab/);
       assert.match(tab, /Algum post previsto que ainda não foi agendado/);
 
       await act('gestao', { plano_data: [day(3)], plano_hora: ['12:00'], plano_texto: ['Bastidores à mão'] });

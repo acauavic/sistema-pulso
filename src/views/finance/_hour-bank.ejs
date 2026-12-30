@@ -26,7 +26,7 @@
   </div>
   <div class="bank-n"><span class="stat-n<%= neg ? ' hl-bad' : '' %>"><%= H(bank.availableHours) %></span> <span class="mono muted">de <%= H(bank.purchasedHours) %></span></div>
   <svg class="goal-bar bank-bar <%= barClass %>" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="<%= H(bank.availableHours) %> disponíveis de <%= H(bank.purchasedHours) %>"><rect class="bg" width="100" height="6" rx="3"/><rect class="fg" width="<%= bar %>" height="6" rx="3"/></svg>
-  <p class="mono small muted bank-line">USADAS <%= H(bank.usedHours).toUpperCase() %> · RESERVADAS <%= H(bank.reservedHours).toUpperCase() %></p>
+  <p class="mono small muted bank-line">Usadas <%= H(bank.usedHours) %> · reservadas <%= H(bank.reservedHours) %></p>
   <% if (multiProj) { %>
   <ul class="plain bank-projects">
     <% bank.byProject.forEach(function (l) { %>

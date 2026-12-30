@@ -91,7 +91,7 @@ function clean(value, max = 500) {
   return s.slice(0, max);
 }
 
-const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const partsFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: '2-digit', month: 'numeric', year: 'numeric', hour: '2-digit', hourCycle: 'h23' });
 function zoned(v) {
   const d = toDate(v);
@@ -100,14 +100,15 @@ function zoned(v) {
   return { day: p.day, month: MONTHS[Number(p.month) - 1], year: p.year, hour: Number(p.hour) };
 }
 
-// "23 OUT" — datas curtas em caixa alta (camada mono da marca).
+// "23 out": data curta do painel.
 function shortDate(v) {
   const z = zoned(v);
   return z ? `${z.day} ${z.month}` : '—';
 }
 function monthShort(v) { const z = zoned(v); return z ? z.month : ''; }
 function dayNum(v) { const z = zoned(v); return z ? z.day : ''; }
-function todayLabel() { const z = zoned(new Date()); return `${z.day} ${z.month} ${z.year}`; }
+// "quarta-feira, 30 de dezembro"
+function todayLabel() { return new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); }
 
 // Saudação pelo horário de Brasília.
 function greeting() {

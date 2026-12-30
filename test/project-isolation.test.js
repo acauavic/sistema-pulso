@@ -178,7 +178,7 @@ describe('isolamento entre projetos', () => {
     assert.match(page.text, /name="projetos" value="2"[^>]*checked/, 'ela participa do Projeto 100');
     assert.match(page.text, /name="funcao_2"/, 'e a função em cada projeto (o financeiro vem da função)');
     assert.match(page.text, /name="house" value="1"/);
-    assert.match(page.text, /SÓ DOS PROJETOS MARCADOS/, 'o interruptor mostra o estado em mono');
+    assert.match(page.text, />Só dos projetos marcados</, 'o interruptor mostra o estado');
     // a gestão da casa também vê os campos de endereço e marca do projeto
     const proj = await casa.get('/gestao/projetos');
     assert.match(proj.text, /Fora do painel: nome público, endereço e e-mails/);

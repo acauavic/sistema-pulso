@@ -3,15 +3,14 @@
   var epNo = function (e) { return videoNo(e.number, e.project_id) || 'Episódio'; };
 %>
 <header class="hello">
-  <span class="kicker"><%= fmt.todayLabel() %><%= projectNow() ? ' · ' + projectNow() : '' %></span>
-  <h1><%= fmt.greeting() %>, <%= currentUser.name.split(' ')[0] %>.</h1>
+  <h1><%= fmt.greeting() %>, <%= currentUser.name.split(' ')[0] %>.</h1><p class="page-meta"><%= fmt.todayLabel() %><%= projectNow() ? ' · ' + projectNow() : '' %></p>
   <p class="voz"><%= adjustCount ? adjustCount + (adjustCount === 1 ? ' episódio seu tem' : ' episódios seus têm') + ' ajustes pedidos.' : (order.length ? 'Comece pelo ' + epNo(order[0]) + (order[0].aired ? ': ' + order[0].air.line + '.' : '.') : 'Nada na fila de edição agora.') %></p>
 </header>
 <%- include('partials/app-card') %>
 
 <% var r = rhythm, epNoShort = function (e) { return videoNo(e.number, e.project_id) || 'Episódio'; }; var again = r.deliveries.filter(function (d) { return d.again; }).length; %>
 <section class="day-sum rhythm" aria-labelledby="ritmo-h">
-  <div class="day-sum-head"><h2 id="ritmo-h">Seu ritmo <span class="day-when">HOJE E ESTA SEMANA</span></h2></div>
+  <div class="day-sum-head"><h2 id="ritmo-h">Seu ritmo <span class="day-when">Hoje e esta semana</span></h2></div>
   <div class="day-panel">
     <section class="day-band" aria-label="Números de hoje e da semana">
       <div class="day-cells c4">
@@ -78,7 +77,7 @@
     <% } else { %>
     <ul class="plain today-list two-col">
       <% mine.forEach(function (e) { %>
-      <li><span><a href="/episodios/<%= e.id %>"><strong><%= epNo(e) %> · <%= e.title %></strong></a><% if (e.review_round) { %><br><span class="mono small muted"><%= e.review_round %>ª REVISÃO</span><% } %></span>
+      <li><span><a href="/episodios/<%= e.id %>"><strong><%= epNo(e) %> · <%= e.title %></strong></a><% if (e.review_round) { %><br><span class="mono small muted"><%= e.review_round %>ª revisão</span><% } %></span>
         <span class="badge b-st-<%= e.status %>"><%= EPISODE_STATUSES[e.status] %></span></li>
       <% }) %>
     </ul>
@@ -91,7 +90,7 @@
   <div class="today-head"><h2>Em revisão com você <span class="mono small muted"><%= toFix.length %></span></h2><a class="small" href="/conteudo?vista=cortes&situacao=em_revisao">Ver todos</a></div>
   <ul class="plain today-list two-col">
     <% toFix.slice(0, 8).forEach(function (x) { %>
-    <li><span><a href="<%= x.url %>"><strong><%= x.title %></strong></a><br><span class="small"><%= String(x.review_note || '').slice(0, 140) %><%= String(x.review_note || '').length > 140 ? '…' : '' %></span><br><span class="mono small muted"><%= x.kind === 'clip' ? 'CORTE' : 'POST' %><%= x.number ? ' · ' + videoNo(x.number, x.project_id) : '' %><%= x.by_name ? ' · ' + x.by_name.split(' ')[0].toUpperCase() : '' %></span></span><span class="badge b-red">ajustes pedidos</span></li>
+    <li><span><a href="<%= x.url %>"><strong><%= x.title %></strong></a><br><span class="small"><%= String(x.review_note || '').slice(0, 140) %><%= String(x.review_note || '').length > 140 ? '…' : '' %></span><br><span class="mono small muted"><%= x.kind === 'clip' ? 'Corte' : 'Post' %><%= x.number ? ' · ' + videoNo(x.number, x.project_id) : '' %><%= x.by_name ? ' · ' + x.by_name.split(' ')[0] : '' %></span></span><span class="badge b-red">ajustes pedidos</span></li>
     <% }) %>
   </ul>
 </section>
@@ -102,7 +101,7 @@
   <% if (!requests.length) { %><p class="small muted">Nenhum pedido com você. Trailers, vídeos avulsos e posts pedidos pela gestão aparecem aqui.</p><% } else { %>
   <ul class="plain today-list two-col">
     <% requests.forEach(function (r) { var iso = r.due_on ? new Date(r.due_on).toISOString().slice(0, 10) : ''; var late = iso && iso < today; %>
-    <li><span><a href="/conteudo/pedidos/<%= r.id %>"><strong><%= r.title %></strong></a><br><span class="mono small <%= late ? 'err' : 'muted' %>"><%= requestKinds[r.kind].label.toUpperCase() %> · <%= iso ? 'ATÉ ' + iso.slice(8, 10) + '/' + iso.slice(5, 7) : 'SEM PRAZO' %></span></span>
+    <li><span><a href="/conteudo/pedidos/<%= r.id %>"><strong><%= r.title %></strong></a><br><span class="mono small <%= late ? 'err' : 'muted' %>"><%= requestKinds[r.kind].label %> · <%= iso ? 'até ' + iso.slice(8, 10) + '/' + iso.slice(5, 7) : 'Sem prazo' %></span></span>
       <% if (r.status === 'producao' && r.rounds) { %><span class="badge b-red">ajustes pedidos</span><% } else { %><span class="badge <%= { pedido: 'b-st-prospect', producao: 'b-st-em_edicao', revisao: 'b-st-em_revisao' }[r.status] %>"><%= r.status === 'pedido' ? (r.assignee_id ? 'para começar' : 'livre') : r.status === 'producao' ? 'em produção' : 'em revisão' %></span><% } %></li>
     <% }) %>
   </ul>
@@ -114,7 +113,7 @@
   <% if (!tasks.length) { %><p class="small muted">Nenhuma tarefa aberta com você.</p><% } else { %>
   <ul class="plain today-list two-col">
     <% tasks.forEach(function (t) { %>
-    <li><span><a href="/tarefas/<%= t.id %>"><strong><%= t.title %></strong></a><br><span class="mono small <%= t.late ? 'err' : 'muted' %>"><%= t.due_on ? 'ATÉ ' + fmt.shortDate(fmt.toInputDate(t.due_on) + 'T12:00:00').toUpperCase() + (t.due_time ? ' · ' + fmt.formatTime(t.due_time) : '') : 'SEM PRAZO' %></span></span><span class="badge b-gray"><%= t.status === 'fazendo' ? 'fazendo' : (t.status === 'bloqueada' ? 'bloqueada' : 'a fazer') %></span></li>
+    <li><span><a href="/tarefas/<%= t.id %>"><strong><%= t.title %></strong></a><br><span class="mono small <%= t.late ? 'err' : 'muted' %>"><%= t.due_on ? 'até ' + fmt.shortDate(fmt.toInputDate(t.due_on) + 'T12:00:00') + (t.due_time ? ' · ' + fmt.formatTime(t.due_time) : '') : 'Sem prazo' %></span></span><span class="badge b-gray"><%= t.status === 'fazendo' ? 'fazendo' : (t.status === 'bloqueada' ? 'bloqueada' : 'a fazer') %></span></li>
     <% }) %>
   </ul>
   <% } %>

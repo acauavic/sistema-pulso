@@ -63,11 +63,11 @@ describe('Comentários > Números e a faixa do Resumo do dia', () => {
     const page = (await as.prod.get('/social/comentarios/numeros')).text;
     for (const t of ['Do comentário à comunidade', 'Comentários recebidos', 'Com convite para seguir', 'Directs enviados', 'Cliques no link', 'Voltaram a comentar',
       'Posts que mais conversaram', 'A segurança que o homem maduro busca', '61 na rede', 'Saúde da automação', 'Respostas com erro', 'Outstand recusou (400).',
-      'Directs que não saíram', 'Barradas por código', 'Automação por palavra', 'De 30 em 30 minutos', 'HOJE, ATÉ AGORA']) assert.ok(page.includes(t), t);
+      'Directs que não saíram', 'Barradas por código', 'Automação por palavra', 'De 30 em 30 minutos', 'Hoje, até agora']) assert.ok(page.includes(t), t);
     assert.match(page, /<rect class="cmt-bar-in"/); assert.doesNotMatch(page, /style="/);
     assert.match(page, /action="\/social\/comentarios\/numeros"/, 'a navegação do dia fica nesta página');
     const old = (await as.prod.get('/social/comentarios/numeros?dia=2020-01-01')).text;
-    assert.match(old, /HOJE, ATÉ AGORA/, 'antes do primeiro comentário guardado, abre no primeiro dia que existe (hoje)');
+    assert.match(old, /Hoje, até agora/, 'antes do primeiro comentário guardado, abre no primeiro dia que existe (hoje)');
     const queue = (await as.prod.get('/social/comentarios')).text;
     assert.match(queue, /href="\/social\/comentarios\/numeros"/);
     assert.equal((await as.editor.get('/social/comentarios/numeros')).status, 403);

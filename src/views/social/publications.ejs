@@ -22,7 +22,7 @@
   </select>
   <% if (q || media) { %><a class="link small" href="<%= status ? '/social/publicacoes?status=' + status : '/social/publicacoes' %>">Limpar</a><% } %>
 </form>
-<% if (counts.revisao && can('social.publish') && status !== 'revisao') { %><p class="flash flash-ok"><a href="/social/publicacoes?status=revisao"><strong class="mono"><%= counts.revisao %></strong> post<%= counts.revisao > 1 ? 's esperam' : ' espera' %> a sua aprovação.</a></p><% } %>
+<% if (counts.revisao && can('social.publish') && status !== 'revisao') { %><p class="notice notice-info"><a href="/social/publicacoes?status=revisao"><strong class="mono"><%= counts.revisao %></strong> post<%= counts.revisao > 1 ? 's esperam' : ' espera' %> a sua aprovação.</a></p><% } %>
 
 <% if (!pubs.length) { %>
 <% if (q || media || status) { %>

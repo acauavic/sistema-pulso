@@ -18,6 +18,7 @@
     <h3 class="day-band-t" id="<%= bandId %>">Comentários nas redes</h3>
     <a class="day-aside" href="<%= href %>">ver os números</a>
   </div>
+  <% if (!cells.some(function (c) { return c.v; })) { %><p class="day-quiet"><span>Nenhum comentário lido <%= day.isToday ? 'hoje ainda' : 'neste dia' %></span><% if (k.team) { %><a href="/social/comentarios"><b class="bad"><%= n(k.team) %></b> <%= pl(k.team, 'espera a equipe', 'esperam a equipe') %></a><% } %></p><% } else { %>
   <div class="day-cells c5">
     <% cells.forEach(function (c) { %>
     <a class="day-cell <%= c.bad ? 'is-bad' : (c.v ? '' : 'is-zero') %>" href="<%= href %>">
@@ -26,5 +27,5 @@
       <% sub(c.s) %>
     </a>
     <% }) %>
-  </div>
+  </div><% } %>
 </section>

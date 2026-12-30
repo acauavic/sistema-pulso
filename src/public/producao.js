@@ -149,7 +149,7 @@
       const by = new Map(); go.forEach((r) => by.set(r.select.value, (by.get(r.select.value) || 0) + 1));
       const parts = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${labelOf(k)}`);
       const unread = go.filter((r) => !r.meta).length;
-      sum.textContent = [`${go.length} ${go.length === 1 ? 'vídeo' : 'vídeos'}`, ...parts].join(' · ').toUpperCase() + (unread ? ` · ${unread} SEM FORMATO LIDO AQUI (O SISTEMA CONFERE DEPOIS)` : '');
+      sum.textContent = [`${go.length} ${go.length === 1 ? 'vídeo' : 'vídeos'}`, ...parts].join(' · ') + (unread ? ` · ${unread} sem formato lido aqui (o sistema confere depois)` : '');
       sendLabel.textContent = go.length ? `Enviar ${go.length} ${go.length === 1 ? 'vídeo' : 'vídeos'}` : 'Nada para enviar';
       sendBtn.disabled = !go.length;
       rows.forEach((r) => { r.li.classList.toggle('is-skipped', r.skip); r.select.disabled = r.skip; });
@@ -159,12 +159,12 @@
       const file = document.createElement('div'); file.className = 'triage-file';
       const name = document.createElement('strong'); name.className = 'triage-name'; name.textContent = r.file.name.replace(/\.[A-Za-z0-9]{2,4}$/, ''); name.title = r.file.name;
       const meta = document.createElement('span'); meta.className = 'mono small muted';
-      meta.textContent = [r.meta ? formatOf(r.meta.w, r.meta.h) : 'formato lido depois', r.meta && r.meta.ms ? clock(r.meta.ms) : null, fmtBytes(r.file.size)].filter(Boolean).join(' · ').toUpperCase();
+      meta.textContent = [r.meta ? formatOf(r.meta.w, r.meta.h) : 'formato lido depois', r.meta && r.meta.ms ? clock(r.meta.ms) : null, fmtBytes(r.file.size)].filter(Boolean).join(' · ');
       file.append(name, meta);
       const sel = catTpl.cloneNode(true); sel.hidden = false; sel.removeAttribute('aria-hidden'); sel.removeAttribute('tabindex'); sel.removeAttribute('data-triage-cats');
       sel.setAttribute('aria-label', `Categoria de ${r.file.name}`); sel.value = r.initial;
-      sel.addEventListener('change', () => { why.textContent = sel.value === r.suggested?.key ? r.suggested.reason.toUpperCase() : (sel.value === r.initial ? '' : 'ESCOLHIDA POR VOCÊ'); refreshSummary(); });
-      const why = document.createElement('span'); why.className = 'mono small muted triage-why'; why.textContent = r.suggested ? r.suggested.reason.toUpperCase() : '';
+      sel.addEventListener('change', () => { why.textContent = sel.value === r.suggested?.key ? r.suggested.reason : (sel.value === r.initial ? '' : 'Escolhida por você'); refreshSummary(); });
+      const why = document.createElement('span'); why.className = 'mono small muted triage-why'; why.textContent = r.suggested ? r.suggested.reason : '';
       li.append(file, sel, why);
       r.select = sel; r.li = li;
       return li;
@@ -183,8 +183,8 @@
     async function build(files) {
       const my = (token += 1);
       pick.hidden = true; panel.hidden = false; box.classList.add('is-checking'); err.textContent = ''; sendBtn.disabled = true; sendLabel.textContent = 'Lendo os vídeos…';
-      sum.textContent = `LENDO ${files.length} ${files.length === 1 ? 'VÍDEO' : 'VÍDEOS'}…`;
-      const metas = await mapLimit(files, 3, videoMeta, (n) => { if (my === token) sum.textContent = `LENDO ${n} DE ${files.length}…`; });
+      sum.textContent = `Lendo ${files.length} ${files.length === 1 ? 'vídeo' : 'vídeos'}…`;
+      const metas = await mapLimit(files, 3, videoMeta, (n) => { if (my === token) sum.textContent = `Lendo ${n} DE ${files.length}…`; });
       let repeated = [];
       try {
         const res = await fetch('/cortes/conferir', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-csrf-token': box.dataset.csrf }, body: JSON.stringify({ arquivos: files.map((f) => ({ nome: f.name, tamanho: f.size })) }) });

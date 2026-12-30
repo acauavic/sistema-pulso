@@ -18,8 +18,7 @@
 %>
 <div class="page-head">
   <div>
-    <span class="kicker">Sessão de gravação <%- include('../partials/project-tag', { id: s.project_id }) %></span>
-    <h1 class="sess-when"><%= when %></h1>
+    <h1 class="sess-when"><%= when %></h1><p class="page-meta">Sessão de gravação <%- include('../partials/project-tag', { id: s.project_id }) %></p>
     <p class="mono small muted m-0"><%= s.place || 'local a definir' %> · <%= S.fmtMinutes(s.actual_minutes || s.planned_minutes) %><%= s.actual_minutes ? ' de estúdio' : ' previstas' %> · <%= videos.length %> vídeo<%= videos.length === 1 ? '' : 's' %> <span class="badge <%= S.STATUS[s.status].badge %>"><%= S.STATUS[s.status].label %></span></p>
   </div>
   <div class="row">
@@ -38,7 +37,7 @@
   </div>
 </div>
 
-<% if (s.notes) { %><p class="notice"><%- icon('info', 14) %> <%= s.notes %></p><% } %>
+<% if (s.notes) { %><p class="notice notice-info"><%- icon('info', 14) %> <%= s.notes %></p><% } %>
 <% conflicts.forEach(function (c) { %>
 <p class="notice"><%- icon('calendar', 14) %> Estúdio ocupado no mesmo horário: <% if (c.url) { %><a href="<%= c.url %>"><%= c.label %></a><% } else { %><%= c.label %><% } %> · <span class="mono"><%= fmt.formatDateTime(c.at) %></span> <%- include('../partials/project-tag', { id: c.projectId }) %></p>
 <% }) %>

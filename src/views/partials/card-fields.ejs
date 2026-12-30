@@ -3,7 +3,7 @@
 <details class="cal-filter cf" data-popover data-cf-menu="<%= cardUi.list %>">
   <summary class="btn sm ghost" aria-label="Campos do cartão" title="Campos do cartão"><%- icon('eye', 14) %> <span class="cf-label">Campos do cartão</span></summary>
   <div class="cal-filter-panel cf-panel" role="group" aria-label="Campos do cartão">
-    <p class="cf-title mono">O QUE APARECE NO CARTÃO</p>
+    <p class="cf-title mono">O que aparece no cartão</p>
     <div class="cf-list">
       <% cardUi.fields.forEach(function (f) { %>
       <label class="cf-item"><input type="checkbox" value="<%= f.key %>" <%= f.default ? 'checked' : '' %> data-cf-toggle> <span><%= f.label %></span></label>

@@ -7,7 +7,7 @@
   var postCount = postGroups.reduce(function (n, g) { return n + g.covers.length; }, 0);
 %>
 <div class="page-head">
-  <div><span class="kicker">Do pedido ao post publicado</span><h1>Conteúdo<%= onlyEpisode ? ' · ' + epLabel(onlyEpisode) : '' %></h1></div>
+  <div><h1>Conteúdo<%= onlyEpisode ? ' · ' + epLabel(onlyEpisode) : '' %></h1></div>
   <div class="row">
     <% if (only) { %><a class="btn ghost" href="/episodios/<%= only %>" aria-label="Voltar ao episódio"><%- icon('arrow-left') %> <span class="lbl-desk">Voltar ao episódio</span></a><a class="btn" href="/conteudo">Ver tudo</a><% } %>
     <% if (perm.cut && storageReady) { %><button class="btn <%= perm.request ? '' : 'primary' %>" type="button" data-modal-open="modal-cortes"><%- icon('upload') %> Enviar cortes</button><% } %>
@@ -56,7 +56,7 @@
     <section class="attention" aria-labelledby="att-h">
       <header><h2 id="att-h">Precisa de você</h2><span class="mono small muted"><%= attention.length %></span></header>
       <div class="att-list"><% attention.slice(0, 4).forEach(attRow) %></div>
-      <% if (attention.length > 4) { %><details class="att-more"><summary class="link small">Ver mais <span class="mono"><%= attention.length - 4 %></span></summary><div class="att-list"><% attention.slice(4).forEach(attRow) %></div></details><% } %>
+      <% if (attention.length > 4) { %><details class="att-more"><summary class="link small"><span>Ver mais <%= attention.length - 4 %></span></summary><div class="att-list"><% attention.slice(4).forEach(attRow) %></div></details><% } %>
     </section>
     <% } %>
     <div class="board board-wide pboard">

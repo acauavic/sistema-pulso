@@ -9,7 +9,7 @@
 <div class="toolbar news-head">
   <div class="row">
     <a class="btn sm" href="/social/noticias?dia=<%= prev %>" aria-label="Dia anterior"><%- icon('chevron-left', 14) %></a>
-    <span class="mono"><%= day === today ? 'HOJE' : dl(day) %></span>
+    <span class="mono"><%= day === today ? 'Hoje' : dl(day) %></span>
     <% if (next) { %><a class="btn sm" href="/social/noticias?dia=<%= next %>" aria-label="Dia seguinte"><%- icon('chevron-right', 14) %></a><a class="btn ghost sm" href="/social/noticias">Hoje</a><% } %>
   </div>
   <% if (canWork && configured && day === today && items.length && !running) { %>
@@ -47,7 +47,7 @@
   <% items.forEach(function (n) { var off = n.status === 'descartada'; %>
     <article class="news-row<%= off ? ' is-off' : '' %>" id="n<%= n.id %>" data-filter-value="<%= n.line %>">
       <div class="news-main">
-        <p class="mono small muted m-0"><%= n.line === 'profissional' ? 'PROFISSIONAIS · ' : '' %><%= n.kicker ? '[ ' + n.kicker.toUpperCase() + ' ] · ' : '' %><%= n.source %><%= n.image_url ? ' · COM FOTO' : '' %></p>
+        <p class="mono small muted m-0"><%= n.line === 'profissional' ? 'Profissionais · ' : '' %><%= n.kicker ? '[ ' + n.kicker + ' ] · ' : '' %><%= n.source %><%= n.image_url ? ' · com foto' : '' %></p>
         <h3 class="news-title"><%= n.title %></h3>
         <% if (n.summary && !off) { %><p class="news-summary"><%= n.summary %></p><% } %>
         <% if (n.why && !off) { %><% var who = affectsText(n); %><p class="small muted m-0"><% if (who) { %><strong>Afeta <%= who %>.</strong> <% } %><%= n.why %></p><% } %>

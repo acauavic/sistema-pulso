@@ -14,7 +14,7 @@
   var tabs = [{ key: 'estudio', label: 'Estúdio e caixa' }, { key: 'episodio', label: 'Por episódio', n: rules.length }, { key: 'mensais', label: 'Mensais', n: recurring.length }];
   var anchorTxt = function (r) { var d = Number(r.offset_days); var when = r.anchor === 'gatilho' ? 'no dia' : r.anchor === 'gravacao' ? 'da gravação' : 'da veiculação'; return d === 0 ? (r.anchor === 'gatilho' ? 'vence no dia' : 'vence no dia da ' + when.replace('da ', '')) : 'vence ' + Math.abs(d) + (Math.abs(d) === 1 ? ' dia ' : ' dias ') + (d > 0 ? 'depois ' : 'antes ') + (r.anchor === 'gatilho' ? 'do gatilho' : when); };
 %>
-<div class="page-head"><div><span class="kicker">Financeiro</span><h1>Custos automáticos</h1></div></div>
+<div class="page-head"><div><h1>Custos automáticos</h1></div></div>
 <%- include('_nav', { active: 'regras', counts: counts }) %>
 <p class="lead">Aqui você diz o que custa e quando. O sistema lança sozinho cada conta no momento certo, sem ninguém lembrar.</p>
 

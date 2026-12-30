@@ -6,7 +6,7 @@
   var csrfField = '<input type="hidden" name="_csrf" value="' + csrf + '">';
 %>
 <div class="page-head">
-  <div><span class="kicker">Gestão · Abordagens</span><h1>Cadência</h1></div>
+  <div><h1>Cadência</h1></div>
   <div class="row">
     <div class="seg" aria-label="Período">
       <% [7, 30, 90].forEach(function (d) { %><a class="<%= days === d ? 'on' : '' %>" href="/gestao/cadencia?dias=<%= d %>"><%= d %> dias</a><% }) %>
@@ -87,7 +87,7 @@
         <% r.queue.forEach(function (x) { %>
         <li>
           <a href="<%= base(x.kind) %>/<%= x.id %>#abordagens"><strong><%= x.name %></strong></a>
-          <span class="mono small muted"><%= x.kind === 'guest' ? 'CONVIDADO' : 'PATROCINADOR' %> · <%= x.owner_name ? x.owner_name.toUpperCase() : 'SEM RESPONSÁVEL' %></span>
+          <span class="mono small muted"><%= x.kind === 'guest' ? 'Convidado' : 'Patrocinador' %> · <%= x.owner_name ? x.owner_name : 'Sem responsável' %></span>
           <span class="badge <%= STATE[x.state][0] %>"><%= x.state === 'atrasado' ? 'atrasado ' + (-x.daysTo) + 'd' : STATE[x.state][1] %></span>
         </li>
         <% }) %>

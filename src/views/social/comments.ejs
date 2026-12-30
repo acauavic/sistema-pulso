@@ -45,13 +45,13 @@
   <div class="cmt-setup-main">
     <span class="kicker mono">Respostas por IA</span>
     <p class="m-0"><strong><%= cfg.on ? 'Ligada' : 'Desligada' %></strong><span class="muted"> · <%= summary %></span></p>
-    <% if (cfg.on && cfg.dm_on) { %><p class="mono small muted m-0">DIRECTS NAS ÚLTIMAS 24 H <%= dmToday %> DE <%= cfg.dm_per_day %></p><% } %>
-    <% if (lastSweep && lastSweep.at) { %><p class="mono small muted m-0">ÚLTIMA LEITURA <%= when(lastSweep.at) %> · <%= lastSweep.posts %> POST<%= lastSweep.posts === 1 ? '' : 'S' %><%= lastSweep.errors ? ' · ' + lastSweep.errors + ' COM ERRO' : '' %></p><% } %>
+    <% if (cfg.on && cfg.dm_on) { %><p class="mono small muted m-0">Directs nas últimas 24 h <%= dmToday %> de <%= cfg.dm_per_day %></p><% } %>
+    <% if (lastSweep && lastSweep.at) { %><p class="mono small muted m-0">Última leitura <%= when(lastSweep.at) %> · <%= lastSweep.posts %> post<%= lastSweep.posts === 1 ? '' : 's' %><%= lastSweep.errors ? ' · ' + lastSweep.errors + ' com erro' : '' %></p><% } %>
   </div>
   <% if (canSetup) { %>
   <div class="row cmt-setup-actions">
     <form method="post" action="/social/comentarios/ligar" class="inline"><%- csrfField %><%- back %><input type="hidden" name="on" value="<%= cfg.on ? '0' : '1' %>">
-      <label class="switch"><input type="checkbox" role="switch" <%= cfg.on ? 'checked' : '' %> data-autosubmit aria-label="Respostas por IA ligadas"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= cfg.on ? 'LIGADA' : 'DESLIGADA' %></span></label>
+      <label class="switch"><input type="checkbox" role="switch" <%= cfg.on ? 'checked' : '' %> data-autosubmit aria-label="Respostas por IA ligadas"><span class="switch-track" aria-hidden="true"></span><span class="mono small switch-state"><%= cfg.on ? 'Ligada' : 'Desligada' %></span></label>
     </form>
     <button class="btn sm ghost" type="button" data-modal-open="modal-cmt-config"><%- icon('pencil', 14) %> Editar</button>
     <details class="row-menu"><summary class="icon-btn" aria-label="Mais ações"><%- icon('ellipsis', 16) %></summary>
@@ -129,16 +129,16 @@
         <div class="cmt-reply<%= c.status === 'apagada' ? ' cmt-reply-off' : '' %>">
           <p class="m-0"><span class="badge b-gray"><%= actionLabel[c.action] || 'Responder' %></span> <span class="cmt-reply-text<%= c.action === 'reagir' ? ' cmt-emoji' : '' %>"><%= c.reply_text %></span></p>
           <p class="mono small muted m-0">
-            <% if (c.status === 'aprovada') { var t = eta.get(String(c.id)); %>SAI POR VOLTA DE <%= t ? hm(t) + (new Date(t).toDateString() !== new Date().toDateString() ? ' · ' + fmt.formatDateTime(t).slice(0, 5) : '') : '—' %><% if (c.error) { %> · <span class="warn"><%= c.error %></span><% } %>
-            <% } else if (c.status === 'enviada' || c.status === 'simulada') { %><%= c.status === 'simulada' ? 'SIMULADA' : 'ENVIADA' %> <%= when(c.sent_at) %> · <%= c.decided_by_name ? 'APROVADA POR ' + c.decided_by_name.toUpperCase() : 'IA' %>
+            <% if (c.status === 'aprovada') { var t = eta.get(String(c.id)); %>Sai por volta de <%= t ? hm(t) + (new Date(t).toDateString() !== new Date().toDateString() ? ' · ' + fmt.formatDateTime(t).slice(0, 5) : '') : '—' %><% if (c.error) { %> · <span class="warn"><%= c.error %></span><% } %>
+            <% } else if (c.status === 'enviada' || c.status === 'simulada') { %><%= c.status === 'simulada' ? 'Simulada' : 'Enviada' %> <%= when(c.sent_at) %> · <%= c.decided_by_name ? 'Aprovada por ' + c.decided_by_name : 'IA' %>
             <% } else if (c.status === 'apagada') { %>APAGADA DA REDE
-            <% } else { %>IA: <%= (c.reason || '').toUpperCase() %><% } %>
+            <% } else { %>IA: <%= (c.reason || '') %><% } %>
           </p>
-          <% if (c.invited) { %><p class="mono small muted m-0"><%- icon('user-plus', 12) %> COM CONVITE PARA SEGUIR</p><% } %>
+          <% if (c.invited) { %><p class="mono small muted m-0"><%- icon('user-plus', 12) %> com convite para seguir</p><% } %>
         </div>
         <% if (c.dm_text && c.dm_status) { %>
         <div class="cmt-dm<%= c.dm_status === 'pulada' ? ' cmt-reply-off' : '' %>">
-          <p class="m-0"><span class="mono small muted"><%- icon('send', 12) %> DIRECT</span> <span class="badge <%= dmLabel[c.dm_status][0] %>"><%= dmLabel[c.dm_status][1] %></span><% if (c.dm_sent_at) { %> <span class="mono small muted"><%= when(c.dm_sent_at) %></span><% } %></p>
+          <p class="m-0"><span class="mono small muted"><%- icon('send', 12) %> direct</span> <span class="badge <%= dmLabel[c.dm_status][0] %>"><%= dmLabel[c.dm_status][1] %></span><% if (c.dm_sent_at) { %> <span class="mono small muted"><%= when(c.dm_sent_at) %></span><% } %></p>
           <p class="m-0 small cmt-dm-text"><%= c.dm_text.replace(/\{comunidade\}/g, '[link da comunidade]') %></p>
           <% if (c.dm_error) { %><p class="small m-0 <%= c.dm_status === 'erro' ? 'bad-text' : 'muted' %>"><%= c.dm_error %></p><% } %>
           <% if (['proposta', 'aprovada', 'erro'].indexOf(c.dm_status) >= 0) { %><form method="post" action="/social/comentarios/<%= c.id %>/sem-direct" class="inline"><%- csrfField %><%- back %><button class="link small" type="submit">sem direct</button></form><% } %>
@@ -201,7 +201,7 @@
     <%- csrfField %><%- back %>
     <h2 id="m-cmt-config-h">Respostas por IA</h2>
     <fieldset class="m-0"><legend class="small">Como as respostas saem</legend>
-      <div class="seg seg-radio" role="radiogroup">
+      <div class="seg-radio" role="radiogroup">
         <% Object.keys(MODES).forEach(function (m) { %><label><input type="radio" name="mode" value="<%= m %>" <%= cfg.mode === m ? 'checked' : '' %>><span><%= MODES[m] %></span></label><% }) %>
       </div>
     </fieldset>

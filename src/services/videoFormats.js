@@ -84,7 +84,7 @@ function autoSummary(auto) {
   if (auto.words?.length) parts.push(`nome com ${auto.words.map((w) => `"${w}"`).join(' ou ')}`);
   if (auto.formats?.length) parts.push(auto.formats.map((f) => LABELS[f].split(' ')[0].toLowerCase()).join(' ou '));
   if (auto.minSeconds) parts.push(`mais de ${auto.minSeconds} s`);
-  return `entra sozinho: ${parts.join(', ')}`;
+  return `Entra sozinho: ${parts.join(', ')}`;
 }
 
 module.exports = { FORMATS, LABELS, SIZES, SIZE_LABELS, SIZE_HINT, SIZE_KIND, KIND_SIZE, SIZE_PX, formatOf, clipFormat, rulesOf, ready, naturalSize, sizesFor, primaryKind, slotFor, accepts, mismatch, networksFor, allowedOf, summary, igTrial };

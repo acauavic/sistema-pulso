@@ -8,7 +8,7 @@
   var nextMonth = fin.shiftMonth(month, 1), prevMonth = fin.shiftMonth(month, -1);
 %>
 <div class="page-head">
-  <div><span class="kicker">Financeiro</span><h1>Contas</h1></div>
+  <div><h1>Contas</h1></div>
   <% if (can('finance.write')) { %><button class="btn primary" type="button" data-modal-open="modal-novo"><%- icon('plus') %> Novo lançamento</button><% } %>
 </div>
 <%- include('_nav', { active: 'lancamentos', counts: counts }) %>
