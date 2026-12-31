@@ -1,0 +1,30 @@
+<%- include('_topo') %>
+<%# Jornada: quem revisa abre a lista, vê o que espera por ele e entra no roteiro; no dia, a equipe marca gravado e abre o teleprompter. %>
+<% var feitos = videos.filter(function (v) { return v.status === 'gravado'; }).length; var total = videos.filter(function (v) { return v.status !== 'descartado'; }).length; %>
+<header class="nav" data-nav>
+  <span class="proj"><img class="av" src="<%= logo %>" alt=""><%= projeto.name %></span><span class="meio">Roteiros</span>
+  <details class="menu"><summary class="bt redondo" aria-label="Mais opções" title="Mais opções"><%- icon('ellipsis', 22) %></summary>
+    <div class="folha"><div class="topo"><strong>Opções</strong></div><ul class="itens">
+      <li><button class="item" type="button" data-tema><%- icon('moon', 22) %>Trocar tema claro e escuro</button></li>
+      <% if (sessions && sessions.length > 1) { sessions.forEach(function (x) { %><li><a class="item" href="<%= rt.base %>?sessao=<%= x.id %>" <%= session && x.id === session.id ? 'aria-current=page' : '' %>><%- icon(session && x.id === session.id ? 'check' : 'clock', 22) %>Gravação de <%= new Date(x.starts_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }) %></a></li><% }); } %>
+      <% if (!rt.link) { %><li><a class="item" href="<%= rt.base %>/voltar"><%- icon('chevron-left', 22) %>Voltar ao Studio</a></li><% } %>
+      <% if (!rt.link && pode('state')) { %><li><a class="item" href="<%= rt.base %>/novo?projeto=<%= projeto.id %><%= session ? '&sessao=' + session.id : '' %>"><%- icon('pencil', 22) %>Novo roteiro</a></li><% } %>
+      <% if (!rt.link && pode('gravado')) { %><li><a class="item" href="<%= session ? '/sessoes/' + session.id : '/sessoes' %>"><%- icon('clock', 22) %>Montar gravação</a></li><% } %>
+      <% if (pode('links')) { %><li><a class="item" href="<%= rt.base %>/links"><%- icon('smartphone', 22) %>Links pessoais de revisão</a></li><% } %>
+    </ul></div></details>
+</header>
+<main>
+  <h1 class="grande">Roteiros</h1>
+  <p class="sub"><%= session ? 'Gravação de ' + new Date(session.starts_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }) : 'Sem gravação marcada' %></p>
+  <nav class="abas" aria-label="Vídeos e Shorts">
+    <a href="<%= rt.base %><%= session ? '?sessao=' + session.id : '' %>" <%= aba === 'videos' ? 'aria-current=page' : '' %>>Vídeos</a>
+    <a href="<%= rt.base %>?aba=shorts<%= session ? '&sessao=' + session.id : '' %>" <%= aba === 'shorts' ? 'aria-current=page' : '' %>>Shorts</a>
+  </nav>
+  <% if (aba === 'videos' && total) { %>
+  <section class="prog" aria-label="Andamento da gravação"><div class="linha"><b><%= feitos %></b><span>de <%= total %> gravados</span></div>
+    <progress max="<%= total %>" value="<%= feitos %>" aria-label="Vídeos gravados"></progress></section>
+  <% if (next) { %><a class="prim" href="<%= rt.base %>/<%= next.pauta_id %>/teleprompter"><%- icon('play', 20) %>Abrir teleprompter<span class="fino">· <%= String(next.number).padStart(2, '0') %></span></a><% } %>
+  <% } %>
+  <%- include('_lista') %>
+</main>
+<%- include('_fim') %>

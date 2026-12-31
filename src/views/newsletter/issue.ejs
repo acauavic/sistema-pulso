@@ -1,0 +1,16 @@
+<%- include('../partials/head') %>
+<%#
+  A edição da newsletter. Jornada: quem monta passa pelas quatro abas na ordem do trabalho (montar, revisar, enviar, resultado);
+  cada aba tem um botão principal. Edição que já saiu abre no resultado.
+%>
+<% var br = function (d) { return d ? d.split('-').reverse().slice(0, 2).join('/') : ''; }; var TABS = [['montar', 'Montar'], ['revisar', 'Revisar'], ['enviar', 'Enviar'], ['resultado', 'Resultado']]; %>
+<div class="page-head">
+  <div><h1><%= titleOf(issue) %></h1>
+    <p class="row"><span class="badge <%= ISSUE_STATUS[issue.status][1] %>" data-nl-status><%= ISSUE_STATUS[issue.status][0] %></span><span class="small muted"><%= issue.ep_number ? 'Episódio ' + issue.ep_number + (issue.ep_guest ? ', com ' + issue.ep_guest : '') + (issue.ep_day ? ' · estreia ' + br(issue.ep_day) : '') : 'Sem episódio: só notícias' %></span></p></div>
+  <div class="row"><a class="btn ghost" href="/blog/newsletter"><%- icon('arrow-left') %> <span class="lbl-desk">Newsletter</span></a></div>
+</div>
+<%- include('_nav', { tab: 'newsletter' }) %>
+<nav class="seg seg-tabs nl-tabs" aria-label="Etapas da edição"><% TABS.forEach(function (t, i) { %><a href="/blog/newsletter/<%= issue.id %>?aba=<%= t[0] %>" class="<%= itab === t[0] ? 'on' : '' %>"<%- itab === t[0] ? ' aria-current="page"' : '' %>><span class="mono"><%= i + 1 %></span> <%= t[1] %></a><% }) %></nav>
+<%- include('_' + itab) %>
+<script src="/static/newsletter.js?v=<%= assetV %>" defer></script>
+<%- include('../partials/foot') %>

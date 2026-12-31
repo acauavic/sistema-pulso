@@ -1,0 +1,3 @@
+<%# Situação da matéria (services/blog.js, situation) nas cores da interface nova. Variável: sit. %>
+<% var _cls = { no_ar: 'publicado', agendada: 'agendado', conferir: 'agendamento', gerando: 'agendamento', revisao: 'agendamento', erro: 'perdido' }[sit.key] || 'prospeccao'; %>
+<span class="status status-<%= _cls %>"><%= sit.label %></span>

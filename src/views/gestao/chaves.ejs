@@ -1,0 +1,78 @@
+<%- include('../partials/head') %>
+<%# Jornada: dar a um assistente acesso ao painel. Cria a chave (o que pode, onde, até quando), copia uma vez, acompanha o uso e revoga. %>
+<div class="page-head">
+  <div><h1>Chaves de API</h1><p class="page-meta"><%= base === '/gestao/api' ? 'Gestão · Sistema' : 'Conta' %></p></div>
+  <span class="row"><a class="btn" href="/api/docs">Documentação</a>
+  <button class="btn primary" type="button" data-modal-open="key-new"><%- icon('plus') %> Nova chave</button></span>
+</div>
+<% if (base === '/gestao/api') { %>
+<%- include('../partials/gestao-nav', { active: 'api' }) %>
+<nav class="seg seg-tabs" aria-label="Chaves de API"><a class="on" href="/gestao/api" aria-current="page">Chaves</a><a href="/gestao/api/auditoria">Auditoria</a></nav>
+<% } %>
+
+<% if (created) { %>
+<section class="card">
+  <h2>Copie agora a chave “<%= created.name %>”</h2>
+  <p class="small muted">Ela não aparece de novo. Guarde em <span class="mono">.env.api.local</span> como <span class="mono">HSS_API_KEY</span>. Depois, <a href="/api/docs">ensine a sua IA</a>.</p>
+  <div class="row"><input class="mono raw grow" type="text" readonly value="<%= created.key %>" aria-label="Chave de API"><button class="btn" type="button" data-copy="<%= created.key %>">Copiar</button></div>
+</section>
+<% } %>
+
+<% if (!list.length) { %>
+  <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma chave ainda</h3><p>Uma chave deixa um assistente ou outro sistema ler e fazer no painel o que você faria, só no que você marcar.</p></div>
+<% } else { %>
+<section class="card">
+  <ul class="plain cat-list">
+    <% list.forEach(function (k) { %>
+    <li class="cat-row">
+      <div class="plan-list-main">
+        <strong><a href="<%= base %>/<%= k.id %>"><%= k.name %></a></strong>
+        <span class="mono small muted"><%= k.prefix %>… · <%= k.owner %> · <%= k.read_only ? 'Só leitura' : k.denied ? 'Com restrições' : 'Tudo do dono' %> · <%= k.calls %> chamadas em 30 dias · <%= k.last_used_at ? 'Usada ' + fmt.formatDateTime(k.last_used_at) : 'Nunca usada' %></span>
+      </div>
+      <span class="row">
+        <span class="badge <%= k.state === 'ativa' ? 'b-gray' : 'b-red' %>"><%= k.state %></span>
+        <% if (!k.revoked_at) { %><form method="post" action="<%= base %>/<%= k.id %>/revogar" data-confirm="Revogar a chave <%= k.name %>? Quem usa ela para de funcionar na hora e não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small danger-link" type="submit">revogar</button></form><% } %>
+      </span>
+    </li>
+    <% }) %>
+  </ul>
+</section>
+<% } %>
+
+<dialog class="modal modal-wide" id="key-new" aria-labelledby="key-new-h">
+  <form method="post" action="<%= base %>" class="stack" data-when-form>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="key-new-h">Nova chave</h2>
+    <div class="grid-2">
+      <label>Nome *<input type="text" name="name" maxlength="60" required placeholder="ex.: assistente no meu Mac"></label>
+      <label>Validade *<select name="days" data-native><% EXPIRY_DAYS.forEach(function (d) { %><option value="<%= d %>" <%= d === 90 ? 'selected' : '' %>><%= d %> dias</option><% }) %><option value="sem">Sem validade (até revogar)</option></select></label>
+    </div>
+    <label>O que pode fazer *
+      <select name="mode" data-native>
+        <option value="leitura">Só ler o que eu vejo</option>
+        <option value="escolher">Só o que eu marcar</option>
+        <option value="tudo">Tudo o que eu faço</option>
+      </select>
+    </label>
+    <% if (projects.length) { %>
+    <fieldset class="role-area"><legend>Projetos *</legend>
+      <% projects.forEach(function (p) { %><label class="check-row"><input type="checkbox" name="project_id" value="<%= p.id %>" checked> <%= p.name %></label><% }) %>
+    </fieldset>
+    <% } %>
+    <p class="field-help" data-when="mode=escolher">O que ficar sem marcar fica de fora. Funcionalidade nova do sistema entra sozinha, até onde o dono alcança.</p>
+    <div class="role-areas" data-when="mode=escolher">
+      <% AREAS.forEach(function (a) { var list = [].concat(a.read, a.edit, a.manage).filter(function (p) { return p !== 'api.manage' && can(p); }); if (!list.length) return; %>
+      <fieldset class="role-area" data-role-area data-read="<%= a.read.join(' ') %>" data-edit="<%= a.edit.join(' ') %>" data-manage="<%= a.manage.join(' ') %>">
+        <legend><%= a.label %> <span class="mono small muted" data-role-level-label>Não vê</span></legend>
+        <div class="seg role-presets" role="group" aria-label="Nível em <%= a.label %>">
+          <button type="button" data-role-level="nenhum">Não vê</button><button type="button" data-role-level="ve">Vê</button><% if (a.edit.length) { %><button type="button" data-role-level="edita">Edita</button><% } %><% if (a.manage.length) { %><button type="button" data-role-level="gerencia">Gerencia</button><% } %>
+        </div>
+        <% list.forEach(function (p) { %><label class="check-row"><input type="checkbox" name="perm" value="<%= p %>"> <%= PERM_LABELS[p] %></label><% }) %>
+      </fieldset>
+      <% }) %>
+    </div>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Criar a chave</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<script src="/static/funcoes.js?v=<%= assetV %>" defer></script>
+<%- include('../partials/foot') %>

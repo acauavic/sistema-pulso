@@ -1,0 +1,35 @@
+<%# Um bloco da edição, na lista da aba Montar. Variáveis: b (o bloco), data (o que os blocos ligados mostram), TYPES. Os campos levam data-k; quem junta é o newsletter.js. %>
+<% var T = TYPES[b.tipo]; var LABEL = { texto: b.tipo === 'botao' ? 'Texto do botão' : b.tipo === 'titulo' ? 'Título' : 'Texto', porque: 'Por que assistir', titulo: 'Título', frase: 'A fala, como foi dita', quem: 'Quem disse',
+     url: b.tipo === 'imagem' ? 'Endereço da imagem' : 'Endereço', alt: 'Descrição da imagem', link: 'Link ao tocar na imagem', pergunta: 'Pergunta' };
+   var posts = Object.keys(data.posts).map(function (k) { return data.posts[k]; }); var eps = Object.keys(data.episodes).map(function (k) { return data.episodes[k]; }); var sps = Object.keys(data.sponsors).map(function (k) { return data.sponsors[k]; });
+   var postLabel = function (p) { return p.title + (p.live ? '' : ' (rascunho no blog)'); }; %>
+<li class="nl-block<%= b.off ? ' off' : '' %>" data-nl-block data-id="<%= b.id %>" data-tipo="<%= b.tipo %>" draggable="true">
+  <div class="nl-block-top">
+    <span class="nl-grip" title="Arraste para mudar a ordem" aria-hidden="true"><%- icon('grip-vertical') %></span>
+    <button type="button" class="nl-block-name" data-nl-toggle aria-expanded="false"><span class="nl-ico"><%- icon(T.icon) %></span><span><strong><%= T.name %></strong><span class="small muted" data-nl-sum></span></span></button>
+    <% if (T.linked) { %><span class="mono small muted nl-linked" title="Este bloco puxa o conteúdo do sistema"><%= T.linked %></span><% } %>
+    <button class="icon-btn" type="button" data-nl-eye aria-label="Esconder do e-mail" aria-pressed="<%= b.off ? 'true' : 'false' %>"><%- icon('eye') %></button>
+    <button class="icon-btn" type="button" data-nl-up aria-label="Subir"><%- icon('chevron-up') %></button><button class="icon-btn" type="button" data-nl-down aria-label="Descer"><%- icon('chevron-down') %></button>
+  </div>
+  <div class="nl-block-body stack" hidden>
+    <% if (b.tipo === 'episodio') { %><label>Episódio<select data-k="episode_id" data-int data-native><option value="">Escolha…</option><% eps.forEach(function (e) { %><option value="<%= e.id %>" <%= e.id === b.episode_id ? 'selected' : '' %>><%= e.label %><%= e.guest ? ' · ' + e.guest : '' %><%= e.day ? ' · ' + e.day.split('-').reverse().slice(0, 2).join('/') : '' %></option><% }) %></select><span class="field-help">Capa, título e links vêm do episódio. O link do YouTube é o que a equipe coloca ao finalizar.</span></label><% } %>
+    <% if (b.tipo === 'destaque') { %><label>Matéria<select data-k="post_id" data-int data-native><option value="">Escolha…</option><% posts.forEach(function (p) { %><option value="<%= p.id %>" <%= p.id === b.post_id ? 'selected' : '' %>><%= postLabel(p) %></option><% }) %></select><span class="field-help">Título, resumo e "O que muda" vêm da matéria. Para mudar o texto, edite a matéria no Blog.</span></label><% } %>
+    <% if (b.tipo === 'apoio') { %><label>Patrocinador<select data-k="sponsor_id" data-int data-native><option value="">Escolha…</option><% sps.forEach(function (s) { %><option value="<%= s.id %>" <%= s.id === b.sponsor_id ? 'selected' : '' %>><%= s.name %></option><% }) %></select><span class="field-help">Só aparece quem tem contrato ganho ou ativo. O bloco sai marcado como Apoio, e os cliques dele são contados à parte.</span></label><% } %>
+    <% if (b.tipo === 'resumao' || b.tipo === 'colunas') { %>
+    <% if (b.tipo === 'resumao') { %><label>Título da seção<input data-k="titulo" value="<%= b.titulo %>" maxlength="60"></label><% } %>
+    <div class="nl-list" data-k="post_ids" data-list data-max="<%= b.tipo === 'colunas' ? 2 : 8 %>"><span class="nl-list-label"><%= b.tipo === 'colunas' ? 'As duas matérias' : 'Matérias, na ordem em que aparecem' %></span>
+      <ul class="plain nl-picked"><% (b.post_ids || []).forEach(function (id) { var p = data.posts[id]; if (!p) return; %><li data-id="<%= p.id %>"><span><%= postLabel(p) %></span><span class="nl-acts"><button class="icon-btn" type="button" data-list-up aria-label="Subir"><%- icon('chevron-up') %></button><button class="icon-btn" type="button" data-list-down aria-label="Descer"><%- icon('chevron-down') %></button><button class="icon-btn" type="button" data-list-remove aria-label="Tirar"><%- icon('x') %></button></span></li><% }) %></ul>
+      <select data-list-add data-native aria-label="Acrescentar matéria"><option value="">Acrescentar matéria…</option><% posts.forEach(function (p) { %><option value="<%= p.id %>"><%= postLabel(p) %></option><% }) %></select>
+    </div><% } %>
+    <% Object.keys(T.fields).forEach(function (f) { if (b.tipo === 'resumao' && f === 'titulo') return; var max = T.fields[f]; var isUrl = f === 'url' || f === 'link'; %>
+    <label><%= LABEL[f] || f %><% if (max > 200 && !isUrl) { %><textarea data-k="<%= f %>" rows="<%= max > 600 ? 5 : 3 %>" maxlength="<%= max %>"><%= b[f] %></textarea><% } else { %><input data-k="<%= f %>" value="<%= b[f] %>" maxlength="<%= max %>"<%- isUrl ? ' type="url" inputmode="url" placeholder="https://"' : '' %>><% } %></label>
+    <% }) %>
+    <% if (b.tipo === 'abertura' || b.tipo === 'episodio') { %><div class="nl-ia" data-nl-ia-box><button class="btn sm" type="button" data-nl-ia="<%= b.tipo === 'abertura' ? 'abertura' : 'porque' %>" data-target="<%= b.tipo === 'abertura' ? 'texto' : 'porque' %>"><%- icon('sparkles', 14) %> Sugerir com IA</button><span class="small muted" role="status" data-nl-ia-status></span><div class="nl-ia-options" data-nl-ia-options></div></div><% } %>
+    <% if (b.tipo === 'citacao') { %><p class="small muted m-0">Copie a fala como ela foi dita no episódio. Frase de convidado nunca é inventada nem resumida.</p><% } %>
+    <% if (b.tipo === 'imagem') { %><p class="small muted m-0">A imagem precisa estar num endereço público com https. A descrição é lida por quem não vê a imagem.</p><% } %>
+    <% if (b.tipo === 'agenda') { %><p class="small muted m-0"><%= data.agenda.length ? 'Vem da agenda de estreias: ' + data.agenda.map(function (a) { return a.day + ', ' + a.name; }).join(' · ') + '.' : 'Não há estreia marcada depois desta edição. O bloco não aparece enquanto a agenda estiver vazia.' %></p><% } %>
+    <% if (b.tipo === 'comunidade' && !data.community) { %><p class="notice small m-0">Falta o link da comunidade (Social &gt; Automações). Sem ele, o bloco não aparece.</p><% } %>
+    <% if (b.tipo !== 'divisor') { %><label class="nl-bg">Fundo do bloco<select data-k="bg" data-native><option value="branco" <%= b.bg === 'branco' ? 'selected' : '' %>>Branco</option><option value="cinza" <%= b.bg === 'cinza' ? 'selected' : '' %>>Cinza claro</option><option value="preto" <%= b.bg === 'preto' ? 'selected' : '' %>>Preto</option></select></label><% } %>
+    <p class="row small m-0"><button class="link small err" type="button" data-nl-remove>tirar este bloco</button></p>
+  </div>
+</li>

@@ -1,0 +1,27 @@
+<%# Aba Revisar: a conferência automática, o teste, os comentários e a aprovação. Item travado impede aprovar. %>
+<% var ICON = { ok: 'circle-check', atencao: 'triangle-alert', trava: 'x', info: 'info' }; var stop = checks.filter(function (c) { return c.level === 'trava'; }).length; var okN = checks.filter(function (c) { return c.level === 'ok'; }).length; %>
+<div class="nl-edit">
+  <div class="stack nl-edit-main">
+    <section class="card nl-card"><div class="row spread"><h2>Conferência automática</h2><span class="mono small muted"><%= okN %> de <%= checks.length %> em ordem</span></div>
+      <ul class="plain nl-checks"><% checks.forEach(function (c) { %><li class="<%= c.level %>"><span class="nl-check-i"><%- icon(ICON[c.level]) %></span><div><strong><%= c.title %></strong><p class="small muted m-0"><%= c.text %></p></div>
+        <% if (c.action === 'tirar-fora' && nlPerms.write && !locked) { %><form method="post" action="/blog/newsletter/<%= issue.id %>/tirar-fora"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm" type="submit"><%= c.actionLabel %></button></form><% } %></li><% }) %></ul>
+      <% if (stop) { %><p class="notice notice-bad small">Com um item travado, a edição não pode ser aprovada.</p><% } %>
+    </section>
+    <% if (nlPerms.write && !locked) { %>
+    <section class="card nl-card"><h2>Teste</h2><p class="small muted">O teste sai com [TESTE] no assunto e não entra nos números.</p>
+      <form method="post" action="/blog/newsletter/<%= issue.id %>/teste" class="row" data-busy="Enviando…"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="email" name="email" value="<%= currentUser.email %>" aria-label="E-mail do teste" required class="grow"><button class="btn" type="submit"><%- icon('send') %> Enviar teste</button></form>
+    </section>
+    <% } %>
+    <section class="card nl-card"><h2>Aprovação</h2>
+      <% if (issue.approved_at) { %><p class="m-0"><span class="badge b-green">aprovada</span> <span class="small muted">por <%= issue.approver || 'alguém da equipe' %>, em <span class="mono"><%= fmt.formatDateTime(issue.approved_at) %></span>. Mudar o conteúdo pede nova aprovação.</span></p>
+        <% if (nlPerms.approve && ['aprovada', 'pronta'].includes(issue.status)) { %><form method="post" action="/blog/newsletter/<%= issue.id %>/desaprovar" class="top-gap" data-confirm="Tirar a aprovação desta edição? Ela volta para a montagem e precisa ser aprovada de novo."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small" type="submit">tirar a aprovação</button></form><% } %>
+      <% } else if (nlPerms.approve && issue.status === 'montagem') { %><p class="small muted">Aprovar diz que o conteúdo está certo. Quando ela sai é a aba seguinte.</p>
+        <form method="post" action="/blog/newsletter/<%= issue.id %>/aprovar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="marca" value="<%= mark %>"><button class="btn primary" type="submit" <%= stop ? 'disabled' : '' %>>Aprovar edição</button></form>
+      <% } else { %><p class="small muted m-0">Esta edição ainda não foi aprovada. Quem tem a permissão "Aprovar e enviar a newsletter" aprova aqui.</p><% } %>
+    </section>
+    <div id="comentarios"><%- include('../partials/comments', { type: 'newsletter', id: issue.id, items: thread, back: '/blog/newsletter/' + issue.id + '?aba=revisar' }) %></div>
+  </div>
+  <aside class="nl-prev">
+    <div class="nl-box cel"><div class="nl-inbox"><b>pulso.news</b><span><%= issue.subject || 'Assunto da edição' %></span><small><%= issue.preheader %></small></div><iframe title="Prévia do e-mail" src="/blog/newsletter/<%= issue.id %>/previa"></iframe></div>
+  </aside>
+</div>

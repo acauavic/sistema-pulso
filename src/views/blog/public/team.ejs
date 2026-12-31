@@ -1,0 +1,8 @@
+<%- include('_top') %>
+<article class="art">
+  <h1>Equipe do pulso.news</h1>
+  <p class="deck">As pessoas que fazem o pulso.news.</p>
+  <ul class="time"><% TEAM.forEach(function (p) { %><li><h2><a href="<%= base %>/equipe/<%= p.slug %>"><%= p.name %></a></h2><p class="muted"><%= p.role %></p><p><%= p.bio %></p></li><% }) %></ul>
+  <div class="body"><h2>Quem assina</h2><p>A matéria escrita e conferida pela equipe em conjunto sai como Redação pulso.news. Quando uma pessoa escreve ou revisa, o nome dela aparece no alto do texto. Veja a <a href="<%= base %>/politica-editorial">política editorial</a>.</p></div>
+</article>
+<%- include('_foot') %>

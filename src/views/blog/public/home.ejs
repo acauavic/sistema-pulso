@@ -1,0 +1,24 @@
+<%- include('_top') %>
+<% if (home) { %><section class="hero"><h1>As notícias da saúde que importam</h1><p>O que foi decidido, medido e anunciado, explicado com contexto e com o link da fonte.</p><% if (locals.nl && nl.forms.topo.on) { %><div class="nl-topo" data-nl-seen="topo"><p class="nl-topo-t"><b><%= nl.forms.topo.title %>.</b> <%= nl.forms.topo.text %></p><%- include('_nl-form', { f: 'topo' }) %></div><% } %></section><% } %>
+<div class="w">
+<% if (lead) { %><article class="lead<%= lead.image_key ? '' : ' txt' %>">
+  <% if (lead.image_key) { %><a href="<%= base + pathOf(lead) %>" tabindex="-1" aria-hidden="true"><img class="foto" src="/foto/<%= lead.id %>" alt="" width="1200" height="800" fetchpriority="high"></a><% } %>
+  <div><p class="meta num"><% if (lead.kicker) { %><b><%= lead.kicker %></b><% } %><time datetime="<%= new Date(lead.published_at).toISOString() %>"><%= shortDay(lead.published_at) %></time><span><%= minutes(lead) %> min de leitura</span></p>
+  <h2><a href="<%= base + pathOf(lead) %>"><%= lead.title %></a></h2><p><%= lead.deck %></p></div>
+</article><% } %>
+<div class="cols<%= ep || topics.length ? '' : ' one' %>">
+<section aria-labelledby="h-ult">
+  <<%= home ? 'h2' : 'h1' %> class="sec" id="h-ult"><%= q ? 'Resultados para "' + q + '"' : intro.title || 'Últimas notícias' %></<%= home ? 'h2' : 'h1' %>>
+  <% if (!home && !q && intro.title) { %><p class="intro"><%= intro.desc %></p><% } %>
+  <div class="tools">
+    <nav class="seg" aria-label="Filtrar notícias"><% Object.keys(VIEWS).forEach(function (k) { %><a href="<%= VIEWS[k].path + (q ? '?q=' + encodeURIComponent(q) : '') %>"<%- !topic && line === k ? ' aria-current="page"' : '' %>><%= VIEWS[k].label %></a><% }) %></nav>
+    <form class="find-b" role="search" action="<%= path %>"><%- icon('search', 18) %><label class="sr" for="busca">Buscar notícias</label><input id="busca" type="search" name="q" value="<%= q %>" maxlength="80" placeholder="Buscar notícias" enterkeyhint="search"></form>
+  </div>
+  <% posts.forEach(function (n) { %><%- include('_row', { n: n }) %><% }) %>
+  <% if (!posts.length) { %><div class="vazio"><% if (q || line) { %><h2>Nenhuma notícia encontrada</h2><p><%= q ? 'Tente outra palavra ou veja todas as notícias.' : 'Ainda não há notícias nesta lista.' %></p><a class="b line" href="/">Ver todas</a><% } else { %><p><%= lead ? 'As próximas notícias aparecem aqui.' : 'As primeiras notícias aparecem aqui em breve.' %></p><% } %></div><% } %>
+  <% if (prev || next) { %><nav class="pag" aria-label="Páginas"><% if (prev) { %><a class="b line" href="<%= prev %>" rel="prev">Mais recentes</a><% } %><% if (next) { %><a class="b line" href="<%= next %>" rel="next">Mais antigas</a><% } %></nav><% } %>
+</section>
+<% if (ep || topics.length) { %><aside><% if (topics.length) { %><nav class="temas" aria-labelledby="h-temas"><h2 id="h-temas">Temas</h2><ul><% topics.forEach(function (t) { %><li><a href="<%= base %>/temas/<%= t.slug %>"<%- topic === t.slug ? ' aria-current="page"' : '' %>><%= t.label %></a></li><% }) %></ul></nav><% } %><% if (ep) { %><section class="epi"><h2>No podcast</h2><a href="<%= ep.youtube_url %>"><% if (ep.storage_key) { %><img src="/capa-do-episodio" alt="" width="1280" height="720" loading="lazy"><% } %><b><%= ep.title %></b><span class="muted">Episódio <%= ep.number %>, no YouTube</span></a></section><% } %></aside><% } %>
+</div></div>
+<%- include('_fav') %>
+<%- include('_foot') %>

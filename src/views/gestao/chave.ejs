@@ -1,0 +1,33 @@
+<%- include('../partials/head') %>
+<div class="page-head">
+  <div><h1><%= key.name %></h1><p class="page-meta"><%= base === '/gestao/api' ? 'Gestão · Chaves de API' : 'Meu perfil · Chaves de API' %></p></div>
+  <% if (!key.revoked_at) { %><form method="post" action="<%= base %>/<%= key.id %>/revogar" data-confirm="Revogar a chave <%= key.name %>? Quem usa ela para de funcionar na hora e não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn danger" type="submit">Revogar</button></form><% } %>
+</div>
+<% if (base === '/gestao/api') { %><%- include('../partials/gestao-nav', { active: 'api' }) %><% } %>
+<p class="mono small muted"><%= key.prefix %>… · <%= key.state %> · de <%= key.owner %> · criada <%= fmt.formatDateTime(key.created_at) %> · vale até <%= key.expires_at ? fmt.formatDateTime(key.expires_at) : 'sem fim' %><% if (key.last_used_at) { %> · último uso <%= fmt.formatDateTime(key.last_used_at) %> de <%= key.last_ip %><% } %></p>
+<p class="small"><%= key.read_only ? 'Só leitura.' : key.denied ? 'Pode, até onde o dono alcança: ' + Object.keys(PERM_LABELS).filter(function (p) { return p !== 'api.manage' && !key.denied.includes(p); }).map(function (p) { return PERM_LABELS[p]; }).join(', ') + '. Funcionalidade nova entra sozinha.' : 'Faz tudo o que o dono faz.' %>
+  <%= key.project_ids ? 'Projetos: ' + projects.filter(function (p) { return key.project_ids.includes(p.id); }).map(function (p) { return p.name; }).join(', ') + '.' : 'Todos os projetos do dono.' %></p>
+
+<section class="stat-grid" aria-label="Uso em 30 dias">
+  <div class="stat"><span class="stat-label">Chamadas em 30 dias</span><span class="stat-n"><%= key.calls %></span></div>
+  <div class="stat"><span class="stat-label">Ações feitas</span><span class="stat-n"><%= key.writes %></span></div>
+  <div class="stat"><span class="stat-label">Recusadas ou com erro</span><span class="stat-n"><%= key.errors %></span></div>
+</section>
+
+<% if (!recent.length) { %>
+  <div class="empty"><%- include('../partials/signal') %><h3>Nenhuma chamada ainda</h3><p>Cada uso da chave aparece aqui.</p></div>
+<% } else { %>
+<section class="card top-gap"><h2>Por dia</h2><div class="table-wrap"><table>
+  <thead><tr><th>Dia</th><th class="num">Chamadas</th><th class="num">Com erro</th></tr></thead>
+  <tbody><% byDay.forEach(function (d) { %><tr><td class="mono"><%= d.day %></td><td class="num mono"><%= d.calls %></td><td class="num mono"><%= d.errors %></td></tr><% }) %></tbody>
+</table></div></section>
+<section class="card top-gap"><h2>Mais usadas</h2><div class="table-wrap"><table>
+  <thead><tr><th>Ação</th><th class="num">Chamadas</th></tr></thead>
+  <tbody><% top.forEach(function (t) { %><tr><td><code><%= t.method %> <%= t.route %></code></td><td class="num mono"><%= t.calls %></td></tr><% }) %></tbody>
+</table></div></section>
+<section class="card top-gap"><h2>Últimas chamadas</h2><div class="table-wrap"><table>
+  <thead><tr><th>Quando</th><th>Ação</th><th class="num">Resposta</th><th class="num">ms</th><th>IP</th></tr></thead>
+  <tbody><% recent.forEach(function (h) { %><tr><td class="mono"><%= fmt.formatDateTime(h.at) %></td><td><code><%= h.method %> <%= h.path %></code></td><td class="num mono <%= h.status >= 400 ? 'bad-text' : '' %>"><%= h.status %></td><td class="num mono"><%= h.ms %></td><td class="mono"><%= h.ip %></td></tr><% }) %></tbody>
+</table></div></section>
+<% } %>
+<%- include('../partials/foot') %>

@@ -1,0 +1,18 @@
+<%- include('_top') %>
+<%# /newsletter: a página de assinatura. Jornada: a pessoa chega de um link (Instagram, YouTube, blog), entende o que recebe, vê a última edição e deixa o e-mail. %>
+<section class="hero nl-hero" data-nl-seen="pagina">
+  <h1>A semana da saúde no seu e-mail</h1>
+  <p>Toda sexta, o episódio novo do Pulso e as notícias que mudam o trabalho de quem cuida. Cinco minutos de leitura.</p>
+  <% if (error) { %><p class="nl-erro" role="alert"><%= error %></p><% } %>
+  <% if (locals.nl && nl.open === false) { %><p class="nl-erro" role="status">As inscrições abrem em breve. Volte em alguns dias.</p><% } else { %>
+  <%- include('_nl-form', { f: origin, ref: ref, email: email }) %>
+  <p class="nl-fine">Um e-mail por semana, grátis. Sair é um clique. <a href="<%= base %>/privacidade">Privacidade</a></p><% } %>
+  <% if (locals.nl && nl.readers >= 100) { %><p class="nl-prova"><span><b class="num"><%= nl.readers.toLocaleString('pt-BR') %></b> pessoas recebem</span></p><% } %>
+</section>
+<% if (past.length) { %>
+<section class="nl-faixa" aria-labelledby="h-ultima"><h2 id="h-ultima">Veja a última edição</h2><p>É isto que chega na sua caixa de entrada.</p>
+  <div class="nl-folha"><iframe title="Última edição da newsletter" src="<%= base %>/newsletter/edicao/<%= past[0].slug %>" loading="lazy"></iframe></div>
+</section>
+<% if (past.length > 1) { %><section class="nl-arq" aria-labelledby="h-arq"><h2 id="h-arq">Edições anteriores</h2><ul><% past.slice(1).forEach(function (i) { %><li><a href="<%= base %>/newsletter/edicao/<%= i.slug %>"><b><%= i.subject %></b><span class="num"><%= i.day.split('-').reverse().join('/') %></span></a></li><% }) %></ul></section><% } %>
+<% } %>
+<%- include('_foot') %>

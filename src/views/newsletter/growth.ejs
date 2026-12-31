@@ -1,0 +1,77 @@
+<%- include('../partials/head') %>
+<%# Blog > Crescimento. Jornada: de onde vêm os assinantes e o que cada bloco de inscrição rende; quem gerencia liga, desliga e troca o texto dos blocos. Medir e configurar não é ação: sem verde. %>
+<% var n = function (v) { return v == null ? '—' : Number(v).toLocaleString('pt-BR'); }; var totalConf = growth.reduce(function (a, g) { return a + g.confirmed; }, 0); %>
+<div class="page-head"><div><h1>Crescimento</h1></div>
+  <div class="seg" role="group" aria-label="Período"><% [7, 30, 90].forEach(function (d) { %><a href="/blog/newsletter/crescimento?dias=<%= d %>" class="<%= days === d ? 'on' : '' %>"><%= d %> dias</a><% }) %></div>
+</div>
+<%- include('_nav', { tab: 'crescimento' }) %>
+<section class="card nl-card"><div class="row spread"><h2>De onde vieram</h2><span class="mono small muted"><%= n(totalConf) %> confirmados em <%= days %> dias</span></div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Origem</th><th class="num">Viram</th><th class="num">Pediram</th><th class="num">Confirmaram</th><th class="num">Seguem lendo</th></tr></thead><tbody>
+    <% growth.forEach(function (g) { %><tr><td><%= g.label %></td><td class="num mono"><%= n(g.views) %></td><td class="num mono"><%= n(g.asked) %><% if (g.ask_rate != null) { %> <span class="muted">· <%= pct(g.ask_rate, 1) %></span><% } %></td>
+      <td class="num mono"><%= n(g.confirmed) %><% if (g.confirm_rate != null) { %> <span class="muted">· <%= g.confirm_rate %>%</span><% } %></td><td class="num mono"><%= n(g.reading) %><% if (g.read_rate != null) { %> <span class="muted">· <%= g.read_rate %>%</span><% } %></td></tr><% }) %>
+  </tbody></table></div>
+  <p class="small muted">"Viram" só existe para os blocos do blog. "Seguem lendo" é quem abriu ou clicou nos últimos 60 dias: mostra de qual origem vem o assinante que fica.</p>
+</section>
+<div class="nl-cols">
+  <section class="card nl-card"><h2>Matérias que mais trouxeram assinantes</h2>
+    <% if (posts.length) { %><ul class="plain nl-rows"><% posts.forEach(function (p, i) { %><li><a href="/blog/<%= p.id %>"><%= p.title %></a><%- include('_bar', { value: p.n / posts[0].n * 100, strong: i === 0 }) %><span class="mono small"><%= n(p.n) %></span></li><% }) %></ul>
+    <% } else { %><p class="small muted m-0">Ninguém assinou a partir de uma matéria ainda.</p><% } %>
+  </section>
+  <section class="card nl-card"><h2>Links de divulgação</h2><p class="small muted">Para saber de onde veio cada pessoa, acrescente <span class="mono">?r=nome</span> ao endereço: <span class="mono nl-url"><%= subscribeUrl.replace(/^https?:\/\//, '') %>?r=bio</span></p>
+    <% if (refs.length) { %><ul class="plain nl-rows"><% refs.forEach(function (r, i) { %><li><span class="mono"><%= r.ref %></span><%- include('_bar', { value: r.n / refs[0].n * 100, strong: i === 0 }) %><span class="mono small"><%= n(r.n) %></span></li><% }) %></ul>
+    <% } else { %><p class="small muted m-0">Nenhum link marcado trouxe assinante ainda.</p><% } %>
+  </section>
+</div>
+<section class="card nl-card"><h2>Blocos de inscrição no blog</h2>
+  <ul class="plain"><% Object.keys(cfg.forms).forEach(function (k) { var f = cfg.forms[k]; %>
+    <li class="cat-row<%= f.on ? '' : ' off' %>"><div class="cat-name nl-cat"><strong><%= f.label %></strong><span class="small muted"><%= f.where %></span><span class="small">"<%= f.title %>"</span></div>
+      <% if (nlPerms.manage) { %><button class="btn ghost sm" type="button" data-modal-open="modal-bloco-<%= k %>">Editar</button>
+      <form method="post" action="/blog/newsletter/crescimento"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="bloco" value="<%= k %>"><input type="hidden" name="ligado" value="0">
+        <label class="switch"><input type="checkbox" role="switch" name="ligado" value="1" <%= f.on ? 'checked' : '' %> data-autosubmit aria-label="<%= f.label %>"><span class="switch-track"></span><span class="mono small switch-state"><%= f.on ? 'Ligado' : 'Desligado' %></span></label></form>
+      <% } else { %><span class="badge b-gray"><%= f.on ? 'ligado' : 'desligado' %></span><% } %></li>
+  <% }) %></ul>
+</section>
+<div class="nl-cols">
+  <section class="card nl-card"><div class="row spread"><h2>Depois de confirmar</h2><% if (nlPerms.manage) { %><button class="btn ghost sm" type="button" data-modal-open="modal-depois">Editar</button><% } %></div>
+    <p class="small m-0">A pessoa vê a página de confirmação e, em <span class="mono"><%= cfg.after_seconds %> s</span>, segue para: <strong><%= cfg.after === 'url' ? (cfg.after_url || 'o blog') : AFTER[cfg.after].toLowerCase() %></strong>.</p>
+  </section>
+  <section class="card nl-card"><div class="row spread"><h2>E-mail de boas-vindas</h2><% if (nlPerms.manage) { %><button class="btn ghost sm" type="button" data-modal-open="modal-boas-vindas">Editar</button><% } %></div>
+    <p class="small m-0"><%= cfg.welcome ? 'Sai logo depois da confirmação: "' + cfg.welcome_text.slice(0, 120) + (cfg.welcome_text.length > 120 ? '…' : '') + '"' : 'Desligado: quem confirma só recebe a próxima edição.' %></p>
+  </section>
+</div>
+<section class="card nl-card"><h2>Quem entrou em cada mês continua lendo?</h2>
+  <% if (cohorts.length) { %><div class="table-wrap"><table class="table"><thead><tr><th>Entrou em</th><th class="num">Pessoas</th><th class="num">Depois de 4 edições</th><th class="num">Depois de 8</th><th class="num">Depois de 12</th></tr></thead><tbody>
+    <% cohorts.forEach(function (c) { %><tr><td class="mono"><%= c.month.split('-').reverse().join('/') %></td><td class="num mono"><%= n(c.people) %></td><td class="num mono"><%= c.after4 == null ? '—' : c.after4 + '%' %></td><td class="num mono"><%= c.after8 == null ? '—' : c.after8 + '%' %></td><td class="num mono"><%= c.after12 == null ? '—' : c.after12 + '%' %></td></tr><% }) %>
+  </tbody></table></div><p class="small muted">A porcentagem é de quem ainda abriu ou clicou em alguma edição daquela em diante.</p>
+  <% } else { %><p class="small muted m-0">Aparece depois das primeiras edições enviadas.</p><% } %>
+</section>
+<% if (nlPerms.manage) { %>
+<% Object.keys(cfg.forms).forEach(function (k) { var f = cfg.forms[k]; %>
+<dialog class="modal" id="modal-bloco-<%= k %>" aria-labelledby="m-b-<%= k %>">
+  <form method="post" action="/blog/newsletter/crescimento" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="bloco" value="<%= k %>">
+    <h2 id="m-b-<%= k %>"><%= f.label %></h2>
+    <label>Título<input name="titulo" value="<%= f.title %>" maxlength="80" required></label>
+    <% if (k !== 'faixa') { %><label>Frase<textarea name="texto" rows="3" maxlength="220"><%= f.text %></textarea></label><% } %>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<% }) %>
+<dialog class="modal" id="modal-depois" aria-labelledby="m-dep-h">
+  <form method="post" action="/blog/newsletter/crescimento" class="stack" data-when-form><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="parte" value="depois">
+    <h2 id="m-dep-h">Depois de confirmar</h2>
+    <label>Para onde a pessoa vai<select name="depois" data-native><% Object.keys(AFTER).forEach(function (k) { %><option value="<%= k %>" <%= cfg.after === k ? 'selected' : '' %>><%= AFTER[k] %></option><% }) %></select></label>
+    <label data-when="depois=url">Endereço<input type="url" name="endereco" value="<%= cfg.after_url %>" placeholder="https://"></label>
+    <label>Espera, em segundos<input type="number" name="segundos" min="0" max="30" value="<%= cfg.after_seconds %>"><span class="field-help">Com 0, a pessoa fica na página de confirmação e escolhe para onde ir. Quando o destino não existe (sem edição, sem episódio), ela vai para o blog.</span></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="modal-boas-vindas" aria-labelledby="m-bv-h">
+  <form method="post" action="/blog/newsletter/crescimento" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="parte" value="boas-vindas"><input type="hidden" name="ligado" value="0">
+    <h2 id="m-bv-h">E-mail de boas-vindas</h2>
+    <label class="check"><input type="checkbox" name="ligado" value="1" <%= cfg.welcome ? 'checked' : '' %>> Mandar as boas-vindas logo depois da confirmação</label>
+    <label>Texto<textarea name="texto" rows="5" maxlength="800"><%= cfg.welcome_text %></textarea><span class="field-help">O e-mail termina sozinho com o link da última edição e o de sair da lista.</span></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Fechar</button></div>
+  </form>
+</dialog>
+<% } %>
+<%- include('../partials/foot') %>

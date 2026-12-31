@@ -1,0 +1,32 @@
+<%- include('../partials/head') %>
+<%# Um assinante: de onde veio, o que aceitou e o que fez com cada edição. Também é aqui que se atende um pedido de dados ou de exclusão (LGPD). %>
+<% var st = STATUS[sub.status]; var erased = sub.email.indexOf('apagado-') === 0; %>
+<div class="page-head"><div><h1 class="nl-email"><%= erased ? 'Dados apagados' : sub.email %></h1><p class="row"><span class="badge <%= st[1] %>"><%= st[0] %></span></p></div>
+  <div class="row"><a class="btn ghost" href="/blog/newsletter/assinantes"><%- icon('arrow-left') %> <span class="lbl-desk">Assinantes</span></a></div>
+</div>
+<%- include('_nav', { tab: 'assinantes' }) %>
+<div class="nl-cols">
+  <section class="card nl-card"><h2>Inscrição</h2>
+    <dl class="kv"><dt>Veio de</dt><dd><%= SOURCES[sub.source] || sub.source %><% if (post) { %> · <a href="/blog/<%= post.id %>"><%= post.title %></a><% } %><% if (sub.source_ref) { %> <span class="mono small muted"><%= sub.source_ref %></span><% } %></dd>
+      <dt>Pediu em</dt><dd class="mono"><%= fmt.formatDateTime(sub.created_at) %></dd>
+      <dt>Confirmou em</dt><dd class="mono"><%= sub.confirmed_at ? fmt.formatDateTime(sub.confirmed_at) : 'ainda não' %></dd>
+      <dt>Perfil</dt><dd><%= PROFILES[sub.profile] || 'não respondeu' %></dd>
+      <% if (sub.paused_until) { %><dt>Pausa até</dt><dd class="mono"><%= fmt.shortDate(sub.paused_until) %></dd><% } %>
+      <% if (sub.unsubscribed_at) { %><dt>Saiu em</dt><dd><span class="mono"><%= fmt.formatDateTime(sub.unsubscribed_at) %></span><%= sub.unsub_reason ? ' · ' + (REASONS[sub.unsub_reason] || sub.unsub_reason) : '' %></dd><% } %>
+      <% if (sub.bounce_note) { %><dt>Devolução</dt><dd><%= sub.bounce_note %></dd><% } %></dl>
+  </section>
+  <section class="card nl-card"><h2>O que a pessoa aceitou</h2>
+    <p class="small"><%= sub.consent_text || 'Sem registro do texto.' %></p>
+    <dl class="kv"><dt>Quando</dt><dd class="mono"><%= sub.consent_at ? fmt.formatDateTime(sub.consent_at) : '—' %></dd></dl>
+    <div class="row top-gap"><a class="btn sm" href="/blog/newsletter/assinantes/<%= sub.id %>/dados.json" data-no-skeleton><%- icon('download') %> Baixar os dados</a>
+      <% if (!erased) { %><details class="row-menu"><summary class="icon-btn" aria-label="Mais ações"><%- icon('ellipsis') %></summary><div class="row-menu-list"><form method="post" action="/blog/newsletter/assinantes/<%= sub.id %>/apagar" data-confirm="Apagar os dados desta pessoa de vez? O e-mail, a origem e o perfil somem; fica só uma linha sem nome, para os números das edições continuarem certos. Não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link err" type="submit">Apagar os dados (pedido da pessoa)</button></form></div></details><% } %></div>
+  </section>
+</div>
+<section class="card nl-card"><h2>Edições recebidas</h2>
+  <% if (timeline.length) { %><div class="table-wrap"><table class="table"><thead><tr><th>Edição</th><th>Enviada</th><th>Abriu</th><th>Clicou em</th></tr></thead><tbody>
+    <% timeline.forEach(function (t) { %><tr><td><a href="/blog/newsletter/<%= t.issue_id %>?aba=resultado"><%= t.subject || 'Sem assunto' %></a></td><td class="mono"><%= t.sent_at ? fmt.formatDateTime(t.sent_at) : t.status %></td>
+      <td class="small"><%= t.opened_at ? (t.open_auto && !t.clicked_at ? 'abertura automática' : 'sim') : (t.status === 'devolvido' ? 'voltou' : 'não') %></td><td class="small"><%= t.clicked || (t.clicked_at ? 'sim' : '—') %></td></tr><% }) %>
+  </tbody></table></div>
+  <% } else { %><p class="small muted m-0">Ainda não recebeu nenhuma edição.</p><% } %>
+</section>
+<%- include('../partials/foot') %>

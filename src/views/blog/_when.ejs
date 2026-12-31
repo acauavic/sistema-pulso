@@ -1,0 +1,11 @@
+<%# Quando a matéria entra no ar: junto com o post, numa data própria ou nunca. Variáveis: post, canWork, canPublish (só quem publica marca data). %>
+<% var mode = post.publish_at ? 'data' : !post.news_id || !post.on_blog ? 'nao' : 'post'; var lock = !canWork || (post.publish_at && !canPublish);
+   var opts = (post.news_id ? [['post', 'Junto com o post', post.pub && post.pub.status === 'agendado' ? 'O post sai em ' + fmt.formatDateTime(post.pub.at) + '.' : 'Entra no ar quando o post sair no Instagram.']] : [])
+     .concat([['data', 'Em outra data', canPublish ? 'Sai nessa hora, antes ou depois do post.' : 'A gestão escolhe.']], [['nao', post.news_id ? 'Não publicar no blog' : 'Sem data', post.news_id ? 'Só o post sai. A matéria fica guardada.' : 'Fica como rascunho.']]); %>
+<form method="post" action="/blog/<%= post.id %>/quando" class="stack blog-when" data-when-form>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <fieldset class="plain stack" <%= lock ? 'disabled' : '' %>><legend>Quando entra no ar</legend>
+  <% opts.forEach(function (o) { %><label class="blog-when-opt"><input type="radio" name="quando" value="<%= o[0] %>" <%= mode === o[0] ? 'checked' : '' %> <%= o[0] === 'data' && !canPublish ? 'disabled' : '' %>><span><b><%= o[1] %></b><span class="small muted"><%= o[2] %></span></span></label><% if (o[0] === 'data') { %><input type="datetime-local" name="data" value="<%= post.publish_at ? fmt.toInputValue(post.publish_at) : '' %>" aria-label="Dia e hora da matéria no blog" data-when="quando=data"><% } %><% }) %>
+  <% if (!lock) { %><div><button class="btn sm" type="submit">Salvar data</button></div><% } %>
+  </fieldset>
+</form>

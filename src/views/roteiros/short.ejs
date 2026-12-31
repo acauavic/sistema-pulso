@@ -1,0 +1,54 @@
+<%- include('_topo') %>
+<%# Short: vídeo curto, com roteiro (o trecho) e produção (título e descrição). O de corte grava junto com o vídeo; o gravado à parte tem check próprio. %>
+<%
+  var st = s.status; var base = rt.base + '/shorts/' + s.id; var num = String(s.number).padStart(2, '0') + '.' + (s.position + 1);
+  var f = function (acao, extra) { return '<form method="post" action="' + base + '"><input type="hidden" name="_csrf" value="' + csrf + '"><input type="hidden" name="acao" value="' + acao + '">' + (extra || ''); };
+  var acao = (pode('answer') && (st === 'revisar' || st === 'ajustar')) ? f('aprovar') + '<button class="pilula" type="submit">' + icon('check', 18) + 'Aprovar</button></form>' : '';
+  var m = '';
+  if (pode('comment')) m += '<li><a class="item" href="#comentar">' + icon('message-circle', 22) + 'Comentar</a></li>';
+  if (pode('answer') && ['revisar', 'ajustar', 'aprovado'].indexOf(st) >= 0) m += '<li><a class="item" href="#ajuste">' + icon('triangle-alert', 22) + 'Pedir ajuste</a></li>';
+  if (pode('gravado') && s.origem === 'a_parte' && st !== 'descartado') m += '<li>' + f('gravado', '<input type="hidden" name="feito" value="' + (st === 'gravado' ? '0' : '1') + '">') + '<button class="item" type="submit">' + icon('check', 22) + (st === 'gravado' ? 'Desmarcar gravado' : 'Marcar como gravado') + '</button></form></li>';
+  if (pode('production')) m += '<li>' + f('origem', '<input type="hidden" name="origem" value="' + (s.origem === 'corte' ? 'a_parte' : 'corte') + '">') + '<button class="item" type="submit">' + icon('smartphone', 22) + (s.origem === 'corte' ? 'Gravar à parte' : 'Passar a corte do vídeo') + '</button></form></li>';
+  if (pode('state') && st !== 'descartado') m += '<li class="sep" role="separator"></li><li>' + f('descartar') + '<button class="item perigo" type="submit">' + icon('trash-2', 22) + 'Descartar Short</button></form></li>';
+  if (st === 'descartado' && pode('state')) m += '<li>' + f('revisar') + '<button class="item" type="submit">' + icon('rotate-ccw', 22) + 'Recuperar</button></form></li>';
+%>
+<%- include('_nav-item', { voltarUrl: rt.base + '?aba=shorts', voltarTx: 'Shorts', meio: 'Short ' + num, acaoHtml: acao, tpUrl: s.origem === 'a_parte' ? base + '/teleprompter' : '', menuHtml: m, editar: false }) %>
+<main>
+  <% if (!rt.link) { %><nav class="abas" aria-label="Partes do Short">
+    <a href="<%= base %>" <%= aba === 'roteiro' ? 'aria-current=page' : '' %>>Roteiro</a>
+    <a href="<%= base %>?aba=producao" <%= aba === 'producao' ? 'aria-current=page' : '' %>>Produção</a>
+  </nav><% } %>
+  <p class="meta">Short <%= num %> · <%= s.origem === 'corte' ? 'corte do vídeo' : 'gravado à parte' %> · 40 a 60 s</p>
+  <h1 class="grande"><%= s.titulo || s.trecho %></h1>
+  <div class="linhaest"><%- include('_status', { s: st, por: s.answered_by }) %></div>
+  <% if (aba === 'producao') { %>
+    <% if (pode('production') && editar) { %>
+      <form class="cartao form" method="post" action="<%= base %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="acao" value="producao">
+        <label for="t1">Título do Short</label><input id="t1" name="titulo" value="<%= s.titulo || '' %>">
+        <label for="t2">Descrição</label><textarea id="t2" name="descricao" rows="5"><%= s.descricao || '' %></textarea>
+        <label for="t3">Trecho (o que entra no Short)</label><textarea id="t3" name="trecho" rows="3"><%= s.trecho %></textarea>
+        <div class="acoes"><a class="bt" href="<%= base %>?aba=producao">Cancelar</a><button class="pilula" type="submit">Salvar</button></div></form>
+    <% } else { %>
+      <section class="cartao"><div class="rot">Título do Short</div><div class="val"><%= s.titulo || 'Ainda sem título.' %></div></section>
+      <section class="cartao"><div class="rot">Descrição</div><div class="val leve"><%= s.descricao || 'Ainda sem descrição.' %></div></section>
+      <% if (pode('production')) { %><a class="bt" href="<%= base %>?aba=producao&editar=1"><%- icon('pencil', 18) %>Editar</a><% } %>
+    <% } %>
+  <% } else { %>
+    <% if (s.titulo) { %><section class="cartao"><div class="rot">Trecho do vídeo <%= String(s.number).padStart(2, '0') %></div><div class="val"><%= s.trecho %></div></section><% } %>
+    <% if (s.request_id && !rt.link) { %><ul class="lista"><li><a href="/conteudo/pedidos/<%= s.request_id %>"><span class="ic"><%- icon('smartphone', 20) %></span><span class="tx">Pedido de corte ao editor<br><span class="fino">Conteúdo &gt; Pedidos</span></span><%- icon('chevron-right', 20) %></a></li></ul><% } %>
+    <ul class="lista"><li><a href="<%= rt.base %>/<%= s.pauta_id %>"><span class="ic"><%- icon('monitor-play', 20) %></span><span class="tx">Vídeo completo<br><span class="fino"><%= String(s.number).padStart(2, '0') %> · <%= s.episode_title %></span></span><%- icon('chevron-right', 20) %></a></li></ul>
+    <p class="dica2">40 a 60 segundos. Gancho nos 3 primeiros segundos. Termina chamando o vídeo completo.</p>
+    <% if (pode('answer') && ['revisar', 'ajustar', 'aprovado'].indexOf(st) >= 0) { %>
+    <details class="mais" id="ajuste"><summary>Pedir ajuste<%- icon('chevron-right', 20) %></summary><form class="dentro form" method="post" action="<%= base %>">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="acao" value="ajuste">
+      <label for="recado">O que precisa mudar?</label><textarea id="recado" name="recado" rows="4" required></textarea><button class="pilula" type="submit">Pedir ajuste</button></form></details>
+    <% } %>
+    <section class="mais aberta" id="comentarios"><h2 class="sec-t">Comentários</h2><div class="dentro">
+      <% if (!s.comments.length) { %><p class="vazio">Nenhum comentário ainda.</p><% } %>
+      <% s.comments.forEach(function (c) { %><div class="coment"><div class="q"><%= c.who || 'Alguém' %></div><%- c.body_html %></div><% }); %>
+      <% if (pode('comment')) { %><form class="form" method="post" action="<%= base %>" id="comentar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="acao" value="comentario">
+        <label for="texto-c">Seu comentário</label><textarea id="texto-c" name="texto" rows="3" required></textarea><button class="bt sec" type="submit">Enviar comentário</button></form><% } %>
+    </div></section>
+  <% } %>
+</main>
+<%- include('_fim') %>

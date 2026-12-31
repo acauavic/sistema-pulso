@@ -1,0 +1,9 @@
+<%# Baixar a transcrição, em um dos três formatos (services/transcript.js). Variáveis: ep, trFormats; trMain = é a ação da página %>
+<details class="row-menu new-menu tr-menu">
+  <summary class="btn<%= typeof trMain !== 'undefined' && trMain ? ' primary' : ' sm ghost' %>"><%- icon('download', 14) %> Baixar <%- icon('chevron-down', 14) %></summary>
+  <div class="row-menu-list">
+    <% Object.keys(trFormats).forEach(function (k) { %>
+    <a class="link" href="/episodios/<%= ep.id %>/transcricao/baixar?formato=<%= k %>" data-no-skeleton><b><%= trFormats[k].label %></b><span class="small muted"><%= trFormats[k].hint %></span></a>
+    <% }) %>
+  </div>
+</details>

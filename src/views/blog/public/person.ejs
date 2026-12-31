@@ -1,0 +1,9 @@
+<%- include('_top') %>
+<article class="art">
+  <nav class="crumbs" aria-label="Onde você está"><ol><li><a href="<%= base %>/">Início</a></li><li><a href="<%= base %>/equipe">Equipe</a></li></ol></nav>
+  <h1><%= person.name %></h1>
+  <p class="deck"><%= person.role %></p>
+  <div class="body"><p><%= person.bio %></p></div>
+</article>
+<% if (posts.length) { %><section class="mais" aria-labelledby="h-mais"><h2 id="h-mais">Matérias que assina ou revisa</h2><% posts.forEach(function (n) { %><%- include('_row', { n: n }) %><% }) %></section><% } %>
+<%- include('_foot') %>

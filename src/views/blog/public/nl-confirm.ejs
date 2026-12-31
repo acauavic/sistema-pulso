@@ -1,0 +1,10 @@
+<%- include('_top') %>
+<%# Confirmar a inscrição. Abrir o endereço só mostra o botão (leitor de link e antivírus abrem tudo); confirmar é o envio do formulário. %>
+<section class="nl-passo">
+  <ol class="nl-etapas"><li class="ok">E-mail informado</li><li class="on">Confirmar no e-mail</li><li>Pronto</li></ol>
+  <h1>Confirmar a inscrição?</h1>
+  <p>A newsletter do pulso.news vai chegar em <%= sub.email %>, uma vez por semana.</p>
+  <form class="acts" method="post" action="<%= base %>/newsletter/confirmar/<%= token %>"><button class="b" type="submit">Confirmar meu e-mail</button></form>
+  <p class="nl-fine">Não foi você que pediu? É só fechar esta página: sem a confirmação, nada chega.</p>
+</section>
+<%- include('_foot') %>

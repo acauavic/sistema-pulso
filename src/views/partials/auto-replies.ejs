@@ -1,0 +1,6 @@
+<%# Respostas públicas da automação, uma por linha: o sistema alterna. "Sugerir variações com IA" acrescenta linhas (autocta.js), nunca apaga.
+    locals: name (do campo), replies (lista), when (atributo que mostra ou esconde o bloco). %>
+<div class="stack top-gap" <%- when %> data-auto-replies>
+  <label>Respostas no comentário<textarea name="<%= name %>" rows="4" maxlength="3200" placeholder="ex.: Te mandei no direct."><%= replies.join('\n') %></textarea><span class="field-help">Uma por linha, até 10. O sistema alterna, para não repetir a mesma.</span></label>
+  <% if (aiOn) { %><p class="row small m-0"><button class="btn sm" type="button" data-ai-replies><%- icon('sparkles', 14) %> Sugerir variações com IA</button><span class="muted" role="status" data-ai-replies-status></span></p><% } %>
+</div>

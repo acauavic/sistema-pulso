@@ -1,0 +1,20 @@
+<%- include('_top') %>
+<%# Confirmou. A página leva de volta para onde a pessoa estava (com tempo para ler e um jeito de ficar). %>
+<section class="nl-passo">
+  <ol class="nl-etapas"><li class="ok">E-mail informado</li><li class="ok">Confirmado</li><li class="on">Pronto</li></ol>
+  <h1>Assinatura confirmada</h1>
+  <p>A próxima edição chega na sexta, logo depois do episódio.</p>
+  <div class="nl-volta" data-nl-go="<%= go.url %>" data-nl-seconds="<%= go.seconds %>">
+    <p data-nl-go-text>Continue por aqui: <%= go.label %>.</p>
+    <div class="acts"><a class="b" href="<%= go.url %>">Ir agora</a><button class="b line" type="button" data-nl-stay hidden>Ficar aqui</button></div>
+  </div>
+  <% if (!sub.profile) { %>
+  <form class="nl-caixa" method="post" action="<%= base %>/newsletter/perfil/<%= token %>"><input type="hidden" name="de" value="confirmado"><h2>Você é…</h2><p>Um toque. Ajuda a gente a escolher as notícias que entram.</p>
+    <div class="nl-chips" data-nl-pause><% Object.keys(PROFILES).forEach(function (k) { %><button type="submit" name="perfil" value="<%= k %>"><%= PROFILES[k] %></button><% }) %></div></form>
+  <% } else if (saved) { %><p class="nl-ok" role="status">Anotado. Obrigado.</p><% } %>
+  <div class="nl-links-pub">
+    <% if (past) { %><a href="<%= base %>/newsletter/edicao/<%= past.slug %>"><b>Ler a última edição</b><span class="num"><%= past.day.split('-').reverse().slice(0, 2).join('/') %></span></a><% } %>
+    <a href="<%= base %>/"><b>Ver as notícias de hoje</b><span>no blog</span></a>
+  </div>
+</section>
+<%- include('_foot') %>

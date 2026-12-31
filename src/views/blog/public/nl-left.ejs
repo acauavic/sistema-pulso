@@ -1,0 +1,20 @@
+<%- include('_top') %>
+<%# Sair da lista. Abrir o endereço só mostra o botão; sair é o envio do formulário. Depois, o motivo (sem obrigar) e o caminho de volta. %>
+<section class="nl-passo">
+  <% if (sub.status === 'saiu') { %>
+  <h1>Você saiu da lista</h1>
+  <p>Não vamos mais mandar a newsletter para <%= sub.email %>.</p>
+  <% if (thanks) { %><p class="nl-ok" role="status">Anotado. Obrigado por dizer.</p><% } else if (!sub.unsub_reason) { %>
+  <form class="nl-caixa" method="post" action="<%= base %>/newsletter/sair/<%= token %>"><h2>Quer dizer por quê?</h2><p>Não é obrigatório. Ajuda a melhorar.</p>
+    <div class="nl-chips"><% Object.keys(REASONS).forEach(function (k) { %><button type="submit" name="motivo" value="<%= k %>"><%= REASONS[k] %></button><% }) %></div></form>
+  <% } %>
+  <p class="nl-fine"><a href="<%= base %>/newsletter/preferencias/<%= token %>">Foi engano? Voltar a receber</a></p>
+  <% } else if (sub.status === 'devolvido' || sub.status === 'reclamou') { %>
+  <h1>Este endereço já não recebe</h1><p>Não há nada para cancelar: a newsletter não é mais enviada para <%= sub.email %>.</p>
+  <% } else { %>
+  <h1>Sair da lista?</h1>
+  <p>Você para de receber a newsletter em <%= sub.email %>. Dá para voltar quando quiser.</p>
+  <form class="acts" method="post" action="<%= base %>/newsletter/sair/<%= token %>"><input type="hidden" name="e" value="<%= issue %>"><button class="b" type="submit">Sair da lista</button><a class="b line" href="<%= base %>/newsletter/preferencias/<%= token %>">Só dar um tempo</a></form>
+  <% } %>
+</section>
+<%- include('_foot') %>

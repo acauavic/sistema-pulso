@@ -1,0 +1,59 @@
+<%#
+  Dossiê do convidado (services/guestDossier.js): o que a IA sabe da pessoa e usa em todo texto do episódio e dos cortes.
+  Jornada: quem revisa os textos chega aqui quando o título ou a legenda saiu sem a história da pessoa; confere o que a IA entendeu,
+  corrige em Editar e pede os textos de novo. Variáveis: ep, meta, perm, csrf, aiReady.
+%>
+<%
+  var bf = meta && meta.guest_brief; var canBrief = perm.review || perm.manage;
+  var has = bf && (bf.quem || (bf.historia || []).length || (bf.teses || []).length);
+  var lines = function (v) { return (v || []).join('\n'); };
+  var listOf = function (label, v) { if (!v || !v.length) return; %><dt><%= label %></dt><dd><ul><% v.forEach(function (x) { %><li><%= x %></li><% }) %></ul></dd><% };
+%>
+<% if (has) { %>
+<details class="dossier top-gap">
+  <summary><strong>Dossiê do convidado</strong>
+    <% if (bf.by === 'equipe') { %><span class="badge b-gray">editado pela equipe</span><% } else if (bf.source === 'cortes') { %><span class="badge b-amber" title="Feito só com as falas dos cortes. Fica completo com a transcrição do episódio.">parcial</span><% } %>
+    <span class="small muted"><%= bf.quem %></span></summary>
+  <p class="small muted">É o que a IA sabe da pessoa. Entra em todo título, capa, legenda, chamada e descrição deste episódio e dos cortes dele. Se algo estiver errado ou faltando, corrija aqui: os próximos textos já saem com a correção.</p>
+  <dl class="kv">
+    <% listOf('Credenciais', bf.credenciais); listOf('História', bf.historia); listOf('O que defende', bf.teses); %>
+    <% if ((bf.numeros || []).length) { %><dt>Números que disse</dt><dd><ul><% bf.numeros.forEach(function (n) { %><li><span class="mono"><%= n.valor %></span> <%= n.contexto %></li><% }) %></ul></dd><% } %>
+    <% if (bf.publico) { %><dt>Para quem serve</dt><dd><%= bf.publico %></dd><% } %>
+    <% if (bf.promessa) { %><dt>O que o episódio entrega</dt><dd><%= bf.promessa %></dd><% } %>
+    <% if ((bf.buscas || []).length) { %><dt>O que as pessoas buscam</dt><dd class="small"><%= bf.buscas.join(' · ') %></dd><% } %>
+    <% if (bf.cuidado) { %><dt>Cuidado</dt><dd><%= bf.cuidado %></dd><% } %>
+  </dl>
+  <% if (canBrief) { %>
+  <div class="row top-gap">
+    <button class="btn sm" type="button" data-modal-open="modal-dossie"><%- icon('pencil', 14) %> Editar</button>
+    <% if (aiReady) { %><details class="row-menu"><summary class="icon-btn" aria-label="Mais ações do dossiê"><%- icon('ellipsis') %></summary>
+      <div class="row-menu-list"><form method="post" action="/episodios/<%= ep.id %>/dossie/refazer" data-confirm="Refazer o dossiê com a IA? Ela lê a conversa de novo e o que a equipe escreveu aqui é trocado."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small" type="submit">refazer com a IA</button></form></div>
+    </details><% } %>
+  </div>
+  <% } %>
+</details>
+<% } else if (canBrief) { %>
+<p class="small muted top-gap"><strong>Dossiê do convidado:</strong> ainda não existe. A IA monta sozinha com a transcrição do episódio ou com os primeiros cortes, e passa a usar a história da pessoa em todos os textos.
+  <button class="link small" type="button" data-modal-open="modal-dossie">escrever à mão</button></p>
+<% } %>
+<% if (canBrief) { %>
+<dialog class="modal modal-lg" id="modal-dossie" aria-labelledby="mds-h">
+  <form method="post" action="/episodios/<%= ep.id %>/dossie" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2 id="mds-h">Dossiê do convidado</h2>
+    <p class="small muted m-0">Escreva só o que foi dito na conversa ou é fato. O que estiver aqui vale como verdade para a IA.</p>
+    <label>Quem é, em uma linha<input type="text" name="quem" maxlength="160" value="<%= has ? bf.quem : '' %>" placeholder="ex.: ginecologista há 40 anos, o primeiro médico a falar de saúde da mulher na TV aberta"></label>
+    <div class="grid-2">
+      <label>História<textarea name="historia" rows="6" placeholder="ex.: abriu a primeira clínica em 2009 e fechou em dois anos"><%= has ? lines(bf.historia) : '' %></textarea><span class="field-help">Um marco por linha, com o detalhe concreto.</span></label>
+      <label>O que defende<textarea name="teses" rows="6" placeholder="ex.: currículo não traz paciente"><%= has ? lines(bf.teses) : '' %></textarea><span class="field-help">Uma ideia por linha, perto das palavras da pessoa.</span></label>
+    </div>
+    <div class="grid-2">
+      <label>Credenciais<textarea name="credenciais" rows="3" placeholder="ex.: 740 mil seguidores"><%= has ? lines(bf.credenciais) : '' %></textarea><span class="field-help">Uma por linha.</span></label>
+      <label>O que as pessoas buscam<textarea name="buscas" rows="3" placeholder="ex.: reposição hormonal engorda"><%= has ? lines(bf.buscas) : '' %></textarea><span class="field-help">Um termo por linha, como se digita na busca.</span></label>
+    </div>
+    <label>Para quem serve<input type="text" name="publico" maxlength="220" value="<%= has ? bf.publico : '' %>"></label>
+    <label>O que o episódio inteiro entrega<input type="text" name="promessa" maxlength="200" value="<%= has ? bf.promessa : '' %>" placeholder="ex.: ele conta por que fechou três clínicas antes de entender o que o paciente compra"><span class="field-help">Vai na chamada do YouTube e na mensagem do direct.</span></label>
+    <label>Cuidado<input type="text" name="cuidado" maxlength="240" value="<%= has ? bf.cuidado : '' %>" placeholder="ex.: não prometer resultado de tratamento"></label>
+    <div class="row modal-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-modal-close>Cancelar</button></div>
+  </form>
+</dialog>
+<% } %>

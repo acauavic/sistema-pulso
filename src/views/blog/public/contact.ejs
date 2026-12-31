@@ -1,0 +1,14 @@
+<%- include('_top') %>
+<article class="art">
+  <h1>Contato</h1>
+  <p class="deck">Correções, sugestões de pauta e parcerias.</p>
+  <div class="body">
+    <% if (contact) { %><h2>Correções e pautas</h2>
+    <p>Escreva para <a href="mailto:<%= contact %>?subject=pulso.news"><%= contact %></a>. Para corrigir uma matéria, mande o link e o trecho.</p><% } %>
+    <h2>Podcast e parcerias</h2>
+    <p>Para participar do podcast ou falar de patrocínio, use os formulários de <a href="https://podcastpulso.com">podcastpulso.com</a>.</p>
+    <h2>Empresa responsável</h2>
+    <p><%= OWNER.name %><br>CNPJ <%= OWNER.cnpj %></p>
+  </div>
+</article>
+<%- include('_foot') %>

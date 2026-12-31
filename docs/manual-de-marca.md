@@ -1,7 +1,9 @@
 # Pulso — Manual de Identidade Visual (v2.0 · 2026)
 
-> Fonte: `docs/referencias/Manual_de_Marca_Pulso.dc.html`. Resumo de trabalho para qualquer peça, tela, e-mail ou
-> texto do projeto. Interface: `docs/design-system.md`.
+> Fonte: `docs/referencias/Manual_de_Marca_Pulso.dc.html`. Manual do **projeto Pulso**: vale para tudo o que o Pulso
+> mostra para fora (convite, portal do convidado, pós-gravação, media kit, portal do patrocinador, plateia, capas,
+> posts e e-mails ao convidado e ao patrocinador). **O painel da equipe não é mais Pulso**: é Health Scale Studio e
+> segue `docs/design-system.md` (verde, Archivo, monograma "St"). Outro projeto (Projeto 100) terá o manual dele.
 
 ## Essência
 
@@ -54,3 +56,8 @@
 ## Aplicações físicas (referência)
 
 - Backdrop de estúdio (letreiro neon, painel ripado preto, mesa com filete lime, tapete plum), caneca, camiseta "eu sentei à mesa", tote plum, boné com monograma, kit do convidado (caixa preta fosca, relevo seco, filete lime, interior plum, cartão de agradecimento). Poucos elementos, muito acabamento, **um único ponto lime**.
+
+## Exceção: pulso.news
+
+- O blog de notícias (`blog.podcastpulso.com`) e a newsletter usam **só Inter** e fundo branco, sem serifa nem mono, para serem reconhecidos como newsletter (aprovado pelo dono em
+  2026-12-22; protótipo em `docs/prototipos/blog/`). Do Pulso ficam a assinatura `pulso.news` e o lime, que marca só a ação de assinar e, no escuro, o ponto.

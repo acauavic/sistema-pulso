@@ -1,0 +1,27 @@
+<%- include('../partials/head') %>
+<div class="page-head"><div><h1>Notificações</h1></div></div>
+<%- include('../partials/gestao-nav', { active: 'notificacoes' }) %>
+<p class="lead">Vale para toda a equipe. O responsável e quem participa do item já recebem; marque as funções que também precisam saber. Cada pessoa ainda pode silenciar tipos para si, e ninguém é avisado da própria ação.</p>
+<form method="post" action="/gestao/notificacoes">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="table-wrap">
+  <table class="notif-table">
+    <thead>
+      <tr class="notif-groups"><td></td><th scope="colgroup" colspan="2">Por onde</th><th scope="colgroup" colspan="<%= Object.keys(roles).length %>">Quem também recebe</th></tr>
+      <tr><th scope="col">Aviso</th><th scope="col">Sino</th><th scope="col">E-mail</th><% Object.keys(roles).forEach(function (r) { %><th scope="col"><%= roles[r].label %></th><% }) %></tr>
+    </thead>
+    <tbody>
+    <% Object.keys(types).forEach(function (k) { var s = settings[k] || { in_app: true, email: false, roles: [] }; var name = types[k].label; %>
+    <tr>
+      <th scope="row"><strong><%= name %></strong><span class="small muted"><%= types[k].hint %></span><% if (week[k]) { %><span class="small muted"><%= week[k] %> nos últimos 7 dias</span><% } %></th>
+      <td data-label="Sino"><label class="cell-check"><input type="checkbox" name="<%= k %>_in_app" value="1" <%= s.in_app ? 'checked' : '' %> aria-label="<%= name %>: no painel (sino)"></label></td>
+      <td data-label="E-mail"><label class="cell-check"><input type="checkbox" name="<%= k %>_email" value="1" <%= s.email ? 'checked' : '' %> aria-label="<%= name %>: também por e-mail"></label></td>
+      <% Object.keys(roles).forEach(function (r) { %><td data-label="<%= roles[r].label %>"><label class="cell-check"><input type="checkbox" name="<%= k %>_roles" value="<%= r %>" <%= (s.roles || []).indexOf(r) >= 0 ? 'checked' : '' %> aria-label="<%= name %>: <%= roles[r].label %> também recebe"></label></td><% }) %>
+    </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <div class="sticky-actions"><button class="btn primary" type="submit">Salvar configuração</button></div>
+</form>
+<%- include('../partials/foot') %>

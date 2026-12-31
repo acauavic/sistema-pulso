@@ -1,0 +1,51 @@
+<%- include('../partials/head') %>
+<%#
+  Transcrição do episódio. Jornada: quem escreve o texto, a legenda ou o corte lembra que "a pessoa falou disso" e vem achar a frase e o
+  ponto do vídeo; ou quer o texto inteiro para levar embora. Busca, leitura e Baixar. Sem transcrição, a página diz o que falta.
+  Variáveis: ep, transcript, paras, latest (última versão do vídeo editado), state (pronta | antiga | andamento | falta | sem_video), canMake, trFormats.
+%>
+<div class="page-head">
+  <div>
+    <h1>Transcrição</h1>
+    <p class="page-meta"><%= [videoNo(ep.number, ep.project_id), ep.title].filter(Boolean).join(' · ') %><% if (transcript) { %> · <%= fmt.formatClock(transcript.duration_ms) %><%= transcript.version ? ' · versão ' + transcript.version + ' do vídeo' : '' %><% } %></p>
+  </div>
+  <div class="row head-compact">
+    <a class="btn ghost" href="/episodios/<%= ep.id %>" aria-label="Voltar ao episódio"><%- icon('arrow-left') %> <span class="lbl-desk">Voltar</span></a>
+    <% if (transcript) { %>
+    <button class="btn desk-only" type="button" data-copy-from="#transcricao .tr-text">Copiar texto</button>
+    <%- include('_transcricao_baixar', { trMain: true }) %>
+    <% } %>
+  </div>
+</div>
+
+<% var makeBtn = function (label, cls) { if (!canMake) return; %>
+<form method="post" action="/episodios/<%= ep.id %>/transcricao/gerar" class="inline" data-busy="Colocando na fila…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn <%= cls %>" type="submit"><%= label %></button></form>
+<% }; %>
+
+<% if (transcript) { %>
+<% if (state === 'antiga') { %><div class="notice row spread"><span>Este texto é <%= transcript.version ? 'da versão ' + transcript.version : 'de uma versão anterior' %>. A versão <%= latest.version %> do vídeo ainda não foi transcrita, e a minutagem pode ter mudado.</span><% makeBtn('Transcrever a versão ' + latest.version, 'sm'); %></div>
+<% } else if (state === 'andamento') { %><p class="notice notice-info">A versão <%= latest.version %> do vídeo está sendo transcrita. Enquanto isso, este é o texto <%= transcript.version ? 'da versão ' + transcript.version : 'anterior' %>.</p><% } %>
+<div class="row list-filter">
+  <input type="search" placeholder="Buscar no que foi dito" aria-label="Buscar na transcrição" data-list-filter="#transcricao" data-list-item="li" data-list-noun="trecho|trechos" autocomplete="off">
+  <span class="small muted list-filter-count" data-list-filter-count aria-live="polite"></span>
+</div>
+<section class="card">
+  <p class="small muted">Texto automático, sem separar quem fala. Confira nomes, números e termos técnicos antes de citar.</p>
+  <ol class="plain transcript" id="transcricao">
+    <% paras.forEach(function (p) { %><li><span class="tr-time"><%= fmt.formatClock(p.start_ms) %></span><p class="tr-text"><%= p.text %></p></li>
+    <% }) %>
+  </ol>
+</section>
+<% } else { %>
+<div class="empty card">
+  <%- include('../partials/signal') %>
+  <% if (state === 'andamento') { %>
+  <strong>Transcrevendo</strong><p class="muted small">O texto está sendo feito em segundo plano. Num episódio longo, leva perto de uma hora. Pode sair desta página e voltar depois.</p>
+  <% } else if (state === 'falta') { %>
+  <strong>Ainda sem transcrição</strong><p class="muted small"><%= canMake ? 'O vídeo está no sistema, mas não foi transcrito. O texto sai em segundo plano e pode levar perto de uma hora num episódio longo.' : 'O vídeo está no sistema, mas não foi transcrito. Peça para quem cuida da produção.' %></p><% makeBtn('Transcrever o vídeo', 'primary'); %>
+  <% } else { %>
+  <strong>Falta o vídeo</strong><p class="muted small">A transcrição sai sozinha quando o vídeo editado é enviado em Material.</p><a class="btn" href="/episodios/<%= ep.id %>#material">Abrir Material</a>
+  <% } %>
+</div>
+<% } %>
+<%- include('../partials/foot') %>

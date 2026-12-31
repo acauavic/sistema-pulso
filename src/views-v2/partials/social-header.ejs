@@ -1,0 +1,6 @@
+<%# Cabeçalho das telas do Social na interface nova: trilha, título, ações e as abas da área. Variáveis: tab, sub, itemTitle (página de um item), actions. %>
+<% var _p = locals.projectScope && locals.projectScope.projects || []; var _news = _p.some(function (p) { return p.modules && p.modules.noticias; });
+   var _tabs = [['publicacoes', 'Publicações'], ['noticias', 'Notícias', _news], ['novo', 'Novo post'], ['ideias', 'Ideias'], ['insights', 'Insights'], ['comentarios', 'Comentários', can('social.comments')], ['automacoes', 'Automações']]
+     .filter(function (t) { return t[2] !== false; }).map(function (t) { return { label: t[1], href: '/social/' + t[0], on: t[0] === tab, count: t[0] === 'comentarios' && locals.commentsPending ? commentsPending : null }; }); %>
+<%- include('page-header', { menu: 'Social', group: 'Operação', href: locals.back || '/social', title: locals.itemTitle || '', sub: locals.sub || '', actions: locals.actions || '', tabs: locals.itemTitle ? [] : _tabs, tabsLabel: 'Seções do Social' }) %>
+<%- include('conn-alerts') %>

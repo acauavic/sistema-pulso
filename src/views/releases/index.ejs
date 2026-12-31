@@ -1,0 +1,22 @@
+<%- include('../partials/head') %>
+<div class="page-head"><div><h1>Novidades</h1><p class="page-meta">Você está na versão <%= appVersion %></p></div></div>
+<div class="releases">
+<% releases.forEach(function (r) { %>
+<section class="release <%= r.version === appVersion ? 'release-now' : '' %>">
+  <header class="release-head">
+    <span class="release-v">v<%= r.version %></span>
+    <span class="small muted"><%= r.date.split('-').reverse().join('/') %></span>
+  </header>
+  <div class="release-body">
+    <h2><%= r.title %></h2>
+    <ul class="plain release-items">
+      <% r.items.forEach(function (it) { %>
+      <li><span class="release-kind"><%= kinds[it.kind] %></span><span><%= it.text %></span></li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
+<% }) %>
+</div>
+<%- include('../partials/pager') %>
+<%- include('../partials/foot') %>

@@ -1,0 +1,17 @@
+<%# Follow-up marcado à mão (Em negociação, Em agendamento). Variáveis: followCtx (kind, sm, d, base, subjectId, name), canWrite. %>
+<% var fc = followCtx; var due = fc.sm && fc.sm.due; %>
+<div class="followup" id="follow-up">
+  <div class="row spread">
+    <h3>Follow-up</h3>
+    <% if (fc.d) { %><span class="badge <%= { ok: 'b-green', warn: 'b-amber', bad: 'b-red', muted: 'b-gray' }[fc.d.tone] %>"><%= fc.d.short %></span><% } %>
+  </div>
+  <% if (fc.d) { %><p class="small <%= fc.d.tone === 'bad' ? 'err' : fc.d.tone === 'warn' ? 'warn' : 'muted' %>"><%= fc.d.text %></p><% } %>
+  <% if (canWrite) { %>
+  <div class="next-actions">
+    <% if (due) { %><button class="btn" type="button" data-modal-open="modal-followup-feito"><%- icon('check', 14) %> Contato feito</button><% } %>
+    <button class="btn" type="button" data-modal-open="modal-followup"><%- icon('clock', 14) %> <%= due ? 'Reagendar' : 'Marcar follow-up' %></button>
+    <% if (fc.sm && fc.sm.state === 'possivel_perdido') { %><button class="btn ghost" type="button" data-modal-open="modal-perda">Marcar como perdido</button><% } %>
+    <% if (due) { %><form method="post" action="<%= fc.base %>/<%= fc.subjectId %>/follow-up" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="remover" value="1"><button class="btn sm ghost" type="submit">Remover</button></form><% } %>
+  </div>
+  <% } %>
+</div>

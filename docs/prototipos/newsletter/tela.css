@@ -1,0 +1,52 @@
+/* Só o que as telas da newsletter acrescentam ao app.css do painel (protótipo). No sistema, isto entra no app.css com os mesmos tokens. */
+body.nl-proto { display: block; }
+.nl-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 24px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 30; }
+.nl-barra .subnav-inner { margin: 0 auto 0 8px; }
+.nl-wrap { max-width: 1280px; margin: 0 auto; padding: 24px; }
+.nl-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
+.nl-grid .card, .nl-wrap > .card { margin: 0; } .nl-wrap > .card + .card, .nl-wrap > .card + .nl-grid, .nl-wrap > .nl-grid + .card, .nl-wrap > .stat-grid + .card { margin-top: 16px; } .nl-grid > .stack { gap: 16px; }
+.card > h2, .card .row.spread > h2 { margin: 0 0 12px; } .card .row.spread { margin-bottom: 4px; }
+.tabbar .mono { margin-right: 2px; }
+/* visão geral */
+.nl-proxima { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 32px; align-items: center; margin-bottom: 16px; } .nl-proxima h2 { margin: 6px 0; }
+.nl-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; font-size: 13px; color: var(--muted); }
+.nl-steps li { display: flex; gap: 8px; align-items: center; } .nl-steps li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; }
+.nl-steps .feito { color: var(--text-2); } .nl-steps .feito::before { background: currentColor; } .nl-steps .agora { color: var(--text); font-weight: 600; }
+.nl-edicoes .req-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: baseline; } .nl-edicoes .req-row > span:last-child { display: grid; gap: 2px; }
+.nl-fontes li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 1fr) auto; gap: 12px; align-items: center; font-size: 13px; } .nl-fontes .mono { min-width: 64px; text-align: right; }
+.nl-bar { width: 100%; height: 6px; display: block; } .nl-bar rect { fill: var(--text-2); } .nl-bar .t { fill: var(--raised); } .nl-bar.grande { height: 8px; margin: 4px 0 8px; } .nl-bar.grande rect:not(.t) { fill: var(--text); }
+.nl-links li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; } .nl-links { gap: 0; } .nl-links li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nl-lista { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--text-2); } .nl-lista strong { color: var(--text); }
+/* editor em blocos */
+.nl-sug { display: grid; gap: 8px; margin-top: 8px; } .nl-sug button { white-space: normal; text-align: left; justify-content: flex-start; height: auto; min-height: 36px; padding-block: 8px; }
+.nl-blocos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nl-bloco { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--raised); } .nl-bloco.open { border-color: var(--text-2); } .nl-bloco.alvo { outline: 2px dashed var(--text-2); outline-offset: 2px; } .nl-bloco.off .nl-bloco-nome { opacity: .5; }
+.nl-bloco-top { display: flex; align-items: center; gap: 4px; padding: 6px 8px; } .nl-grip { color: var(--muted); cursor: grab; display: flex; padding: 6px 2px; }
+.nl-bloco-nome { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; padding: 6px 4px; cursor: pointer; }
+.nl-bloco-nome > span:last-child { display: grid; min-width: 0; } .nl-bloco-nome .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .nl-ico { display: flex; color: var(--text-2); }
+.nl-liga { border: 1px solid var(--line-strong); border-radius: var(--r-tag); padding: 2px 6px; white-space: nowrap; } .nl-bloco .icon-btn { padding: 6px; } .nl-bloco .icon-btn:disabled { opacity: .3; }
+.nl-bloco-corpo { padding: 4px 16px 16px; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 14px; }
+.nl-ep { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; } .nl-ep img { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-card); }
+.nl-news { list-style: none; margin: 0; padding: 0; } .nl-news li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .nl-news .acts { display: flex; } .nl-news strong { font-size: 13px; }
+/* prévia */
+.nl-prev { position: sticky; top: 72px; } .nl-box { margin: 12px auto 8px; border: 1px solid var(--line-strong); border-radius: 16px; overflow: hidden; max-width: 380px; } .nl-box.pc, .nl-box.txt { max-width: none; border-radius: var(--r-card); }
+.nl-inbox { display: grid; gap: 2px; padding: 12px 16px; background: var(--raised); font-size: 13px; } .nl-inbox span { font-weight: 600; } .nl-inbox small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+#mail { display: block; width: 100%; height: 70vh; min-height: 520px; border: 0; background: #fff; } .nl-txt { margin: 0; padding: 16px; max-height: 70vh; overflow: auto; white-space: pre-wrap; font: 13px/1.6 var(--f-mono); color: var(--text-2); background: var(--surface); }
+/* revisar */
+.nl-conf { gap: 0; } .nl-conf li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); } .nl-conf-i { display: flex; padding-top: 2px; color: var(--muted); }
+.nl-conf .atencao .nl-conf-i { color: var(--warn); } .nl-conf .trava .nl-conf-i { color: var(--bad); } .nl-conf .trava strong { color: var(--bad); }
+.nl-coment li { padding: 10px 12px; border-left: 2px solid var(--line-strong); display: grid; gap: 4px; }
+/* enviar */
+.nl-opcoes { display: grid; gap: 8px; } .nl-opcao { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); cursor: pointer; font-weight: 400; color: var(--text); }
+.nl-opcao input { width: auto; margin-top: 3px; accent-color: var(--accent); } .nl-opcao > span { display: grid; gap: 2px; } .nl-opcao.on { border-color: var(--text-2); background: var(--raised); }
+.nl-log { gap: 6px; font-size: 13px; color: var(--text-2); } .nl-log .mono { margin-right: 8px; } .nl-fila { border-color: var(--line-strong); }
+.nl-motor { grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; padding: 14px 0; } .nl-motor > div { display: grid; gap: 4px; }
+/* resultado */
+.nl-horas { width: 100%; height: 96px; display: block; } .nl-horas rect { fill: var(--text-2); } .nl-eixo { display: flex; justify-content: space-between; margin: 6px 0 8px; }
+table { width: 100%; border-collapse: collapse; } th.num, td.num { text-align: right; }
+@media (max-width: 960px) { .nl-wrap { padding: 16px; } .nl-grid, .nl-proxima { grid-template-columns: minmax(0, 1fr); } .nl-prev { position: static; } #mail { height: 600px; } .nl-barra { position: static; padding: 10px 16px; } .nl-barra .subnav-inner { margin: 0; flex-wrap: nowrap; overflow-x: auto; width: 100%; } .nl-barra .subnav-inner a { flex: none; }
+  .nl-bloco .icon-btn, .nl-news .icon-btn { min-width: 44px; min-height: 44px; justify-content: center; } .nl-liga { display: none; } .nl-fontes li { grid-template-columns: minmax(0, 1fr) auto; } .nl-fontes .nl-bar { grid-column: 1 / -1; order: 3; } .nl-motor, .cat-row { grid-template-columns: minmax(0, 1fr); } .nl-conf li { grid-template-columns: 24px minmax(0, 1fr); } .nl-conf li > .btn { grid-column: 2; justify-self: start; } }
+.nl-wrap > .card + .stat-grid, .nl-wrap > .page-head + .stat-grid { margin-top: 16px; } .nl-wrap > .stat-grid { margin-bottom: 0; } .nl-wrap > .stat-grid + .nl-grid { margin-top: 16px; }
+.nl-fontes + p, .nl-links + p, .table-wrap + p, .nl-conf + p, .nl-horas + p { margin-top: 12px; } .card > p.small.muted:last-child { margin-top: 12px; }
+.card details > summary { cursor: pointer; margin-top: 12px; color: var(--text-2); }
+@media (max-width: 960px) { .nl-bloco:not(.open) [data-mv] { display: none; } }

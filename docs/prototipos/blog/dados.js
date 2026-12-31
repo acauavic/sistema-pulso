@@ -1,0 +1,13 @@
+/* Matérias escritas para o protótipo só com fatos das notícias que o Studio achou em 21 e 22/12/2026. */
+const N = [
+  { id: 'medicos', line: 'pro', ed: 'Carreira médica', day: '22/12', t: 'Pouco mais da metade dos médicos do Brasil é especialista', d: 'Levantamento do CFM mostra 53% com registro de especialidade, a maioria no Sudeste, e um país que forma muito mais médicos do que abre vagas de residência.', r: 'São 53% dos 607.386 médicos ativos. O país forma 45 mil por ano e tem 18 mil vagas de residência.', src: 'Portal Afya', url: 'https://portal.afya.com.br/carreira/medicos-especialistas-somam-53-da-forca-medica-no-brasil' },
+  { id: 'anvisa', line: 'geral', ed: 'Regulação', day: '21/12', t: 'Crianças com lúpus e hemofilia ganham dois tratamentos aprovados pela Anvisa', d: 'O belimumabe passa a valer a partir dos 5 anos para nefrite lúpica ativa. O concizumabe, a partir dos 6, para hemofilia A ou B com inibidores.', src: 'Anvisa' },
+  { id: 'orgaos', line: 'geral', ed: 'Gestão em saúde', day: '22/12', t: 'Avião que leva órgão para transplante vai levar também sangue raro', d: 'Acordo entre dois ministérios vale por dez anos e inclui, pela primeira vez, o envio aéreo gratuito de hemocomponentes raros.', src: 'Ministério da Saúde' },
+  { id: 'galleri', line: 'pro', ed: 'Oncologia', day: '22/12', t: 'FDA aprova exame de sangue que procura vários tipos de câncer de uma vez', d: 'O Galleri foi liberado nos Estados Unidos para adultos a partir de 50 anos sem suspeita da doença.', src: 'The ASCO Post' },
+  { id: 'academia', line: 'geral', ed: 'Legislação', day: '21/12', t: 'Câmara quer professor de educação física na academia o tempo todo', d: 'O projeto pede ainda avaliação física anual. O texto segue para o Senado.', src: 'Agência Brasil' },
+  { id: 'anemia', line: 'pro', ed: 'Prática clínica', day: '22/12', t: 'SUS muda o protocolo da anemia na doença renal crônica', d: 'A nova edição reúne regras que estavam separadas e amplia as opções de reposição de ferro na rede pública.', src: 'IPM Saúde' },
+  { id: 'mpox', line: 'geral', ed: 'Saúde pública', day: '21/12', t: 'Duzentas pessoas fazem fila por vacina de mpox em hospital sem doses', d: 'O Emílio Ribas, em São Paulo, esgotou o estoque. O Ministério da Saúde anunciou 3 mil doses para o estado.', src: 'G1' },
+  { id: 'robo', line: 'pro', ed: 'Cirurgia robótica', day: '22/12', t: 'Oeste paulista terá o primeiro programa de cirurgia robótica', d: 'O serviço fica no Hospital Unimed Presidente Prudente e atende urologia, ginecologia, cirurgia geral e bariátrica.', src: 'MundoCoop' },
+];
+const by = (id) => N.find((n) => n.id === id);
+const LINE = { geral: 'Saúde', pro: 'Profissionais' };

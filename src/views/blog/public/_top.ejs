@@ -1,0 +1,44 @@
+<%# Cabeçalho das páginas do blog pulso.news. %>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><%= seoTitle || (title === 'pulso.news' ? 'pulso.news: notícias da saúde no Brasil' : /pulso\.news/.test(title) ? title : title + ' · pulso.news') %></title>
+<meta name="description" content="<%= desc %>">
+<% if (noindex || preview) { %><meta name="robots" content="noindex"><% } else { %><meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<link rel="canonical" href="<%= url %>"><% } %>
+<% if (verification) { %><meta name="google-site-verification" content="<%= verification %>"><% } %>
+<meta property="og:site_name" content="pulso.news">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:type" content="<%= locals.post ? 'article' : 'website' %>">
+<meta property="og:title" content="<%= title %>">
+<meta property="og:description" content="<%= desc %>">
+<meta property="og:url" content="<%= url %>">
+<meta property="og:image" content="<%= image %>">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="<%= title %>">
+<% if (locals.post) { %><% if (post.published_at) { %><meta property="article:published_time" content="<%= new Date(post.published_at).toISOString() %>">
+<meta property="article:modified_time" content="<%= new Date(post.corrected_at || post.published_at).toISOString() %>"><% } %>
+<meta property="article:section" content="<%= TOPICS[post.topic] ? TOPICS[post.topic].label : LINES[post.line] %>"><% } %>
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F0D" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/static/brand/pulso/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/brand/pulso/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="pulso.news" href="<%= base %>/feed.xml">
+<link rel="preload" href="/static/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/blog.css?v=<%= assetV %>">
+<% if (ld) { %><script type="application/ld+json"><%- ld %></script><% } %>
+<script src="/static/blog.js?v=<%= assetV %>" defer></script>
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<% if (preview) { %><p class="previa" role="note">Prévia. Só a equipe vê esta página.</p><% } %>
+<header class="top"><div class="w">
+  <a class="home" href="<%= base %>/" aria-label="pulso.news, início"><%- include('_wm') %></a>
+  <nav aria-label="Principal"><a href="<%= base %>/"<%- current === 'noticias' ? ' aria-current="page"' : '' %>>Notícias</a><% if (!(locals.nl && nl.open === false)) { %><a href="<%= base %>/newsletter"<%- current === 'newsletter' ? ' aria-current="page"' : '' %>>Newsletter</a><% } %><a href="<%= base %>/equipe"<%- current === 'equipe' ? ' aria-current="page"' : '' %>>Equipe</a><a href="https://podcastpulso.com">Podcast</a></nav>
+</div></header>
+<main id="conteudo">

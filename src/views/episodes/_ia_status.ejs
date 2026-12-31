@@ -1,0 +1,27 @@
+<%# Análise por IA, numa linha. Variáveis: ep, meta, job, transcript, aiReady, textsOff (por que os textos não saem, ou vazio), perm, csrf, fmt %>
+<% var canWriteMeta = perm.review || perm.manage; var running = job && (job.status === 'queued' || job.status === 'running');
+   var noTexts = Boolean(meta && meta.ai_generated_at && !((meta.suggestions || {}).youtube_titles || []).length && !meta.yt_title) && !(job && job.status === 'error') && !running; /* leu o vídeo, mas os textos estavam desligados */ %>
+<div class="ia-status" data-ia data-url="/episodios/<%= ep.id %>/ia/status" data-running="<%= running ? '1' : '0' %>">
+  <div class="row spread">
+    <div class="row">
+      <strong>Análise por IA</strong>
+      <% if (!aiReady) { %><span class="badge b-gray">não configurada</span>
+      <% } else if (running) { %><span class="badge b-amber" data-ia-badge><%= job.status === 'queued' ? 'na fila' : 'rodando' %></span>
+      <% } else if (job && job.status === 'error') { %><span class="badge b-red">falhou</span>
+      <% } else if (noTexts) { %><span class="badge b-amber">sem os textos</span>
+      <% } else if (meta && meta.ai_generated_at) { %><span class="badge b-green">pronta</span>
+      <% } else { %><span class="badge b-gray">ainda não rodou</span><% } %>
+      <span class="small muted" data-ia-msg><%= running ? (job.message || '') : (job && job.status === 'error' ? job.error : (meta && meta.ai_generated_at ? 'Gerada em ' + fmt.formatDateTime(meta.ai_generated_at) : '')) %></span>
+    </div>
+    <% if (canWriteMeta && aiReady && !running) { %>
+    <form method="post" action="/episodios/<%= ep.id %>/ia/gerar" class="inline" data-busy="Colocando na fila…"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm <%= meta && meta.ai_generated_at && !(noTexts && !textsOff) ? 'ghost' : '' %>" type="submit"><%= noTexts && !textsOff ? 'Gerar os textos' : meta && meta.ai_generated_at ? 'Analisar de novo' : 'Gerar sugestões' %></button></form>
+    <% } %>
+  </div>
+  <% if (aiReady && !running && ep.status !== 'publicado' && textsOff && !(meta && meta.yt_title)) { %>
+  <p class="notice small">Títulos e descrições não saem na análise: a função "Textos do episódio" está desligada em <% if (can('integrations.manage')) { %><a href="/gestao/ia">Gestão &gt; Sistema &gt; IA</a><% } else { %>Gestão &gt; Sistema &gt; IA<% } %>. Ligue e use Analisar de novo, ou escreva os textos à mão.</p>
+  <% } else if (noTexts && ep.status !== 'publicado') { %>
+  <p class="notice small">O vídeo foi lido, mas os textos estavam desligados na hora. Agora estão ligados: use Gerar os textos.</p>
+  <% } %>
+  <% if (transcript) { %><p class="handle muted">Transcrição: <%= transcript.segments %> trechos · <%= Math.round(transcript.chars / 100) / 10 %> mil caracteres · <%= fmt.formatClock(transcript.duration_ms) %> · <a href="/episodios/<%= ep.id %>/transcricao">ver e baixar</a></p><% } %>
+  <% if (running) { %><div class="bar"><i data-ia-bar data-w="<%= job.progress %>"></i></div><% } %>
+</div>

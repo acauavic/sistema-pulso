@@ -1,0 +1,56 @@
+<%# Aba Enviar: quando sai e para quem. Um passo por vez, conforme a situação da edição. %>
+<% var st = issue.status; var n = function (v) { return Number(v || 0).toLocaleString('pt-BR'); }; %>
+<% if (!ready && ['montagem', 'aprovada', 'pronta'].includes(st)) { %><p class="notice small">O envio está em modo de teste: nada sai para as pessoas.<% if (nlPerms.manage) { %> <a href="/blog/newsletter/envio">Ligar o envio de verdade</a><% } else { %> Peça à gestão para ligar em Blog &gt; Envio.<% } %></p><% } %>
+<% if (st === 'montagem') { %>
+<section class="card nl-card"><h2>Falta aprovar</h2><p class="small muted">A edição só pode ser marcada para sair depois de aprovada.<%= blocking ? ' Hoje a conferência tem ' + blocking + (blocking === 1 ? ' item travado.' : ' itens travados.') : '' %></p>
+  <a class="btn primary" href="/blog/newsletter/<%= issue.id %>?aba=revisar">Ir para a revisão</a></section>
+<% } else if (st === 'aprovada') { %>
+<section class="card nl-card">
+  <h2>Quando ela sai</h2>
+  <% if (nlPerms.approve) { %>
+  <form method="post" action="/blog/newsletter/<%= issue.id %>/armar" class="stack" data-when-form data-busy="Salvando…" data-confirm-when="quando=agora" data-confirm="Enviar agora para os assinantes? Depois que começa, quem já recebeu não tem como deixar de receber.">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="nl-options"><% Object.keys(TRIGGERS).forEach(function (k) { var off = k === 'episodio' && !issue.episode_id; var on = issue.episode_id ? k === 'episodio' : k === 'hora'; %>
+      <label class="nl-option"><input type="radio" name="quando" value="<%= k %>" <%= on ? 'checked' : '' %> <%= off ? 'disabled' : '' %>><span><strong><%= TRIGGERS[k] %></strong><span class="small muted"><%= k === 'episodio' ? (off ? 'Esta edição não está ligada a um episódio.' : 'Sai sozinha assim que alguém finalizar o episódio com o link do YouTube. O sistema não adivinha a estreia: quem libera é a equipe.') : k === 'hora' ? 'Você escolhe o dia e a hora.' : 'Começa a sair assim que você confirmar.' %></span></span></label>
+    <% }) %></div>
+    <label data-when="quando=hora">Dia e hora<input type="datetime-local" name="em"></label>
+    <label>Para quem<select name="publico" data-native><% Object.keys(AUDIENCES).forEach(function (k) { %><option value="<%= k %>"><%= AUDIENCES[k] %> (<%= n(counts[k]) %>)</option><% }) %></select></label>
+    <div class="row"><button class="btn primary" type="submit" <%= ready ? '' : 'disabled' %>>Deixar pronta para sair</button></div>
+  </form>
+  <% } else { %><p class="small muted m-0">Quem tem a permissão "Aprovar e enviar a newsletter" escolhe aqui quando ela sai.</p><% } %>
+</section>
+<% } else if (st === 'pronta') { %>
+<section class="card nl-card">
+  <h2>Pronta para sair</h2>
+  <dl class="kv"><dt>Quando</dt><dd><%= issue.trigger === 'episodio' ? 'Quando o episódio ' + (issue.ep_number || '') + ' for finalizado, com o link do YouTube' : 'Em ' + fmt.formatDateTime(issue.scheduled_at) %></dd>
+    <dt>Para quem</dt><dd><%= AUDIENCES[issue.audience] || AUDIENCES.todos %> <span class="mono small muted">(<%= n(counts[issue.audience] != null ? counts[issue.audience] : counts.todos) %> hoje)</span></dd>
+    <% if (issue.trigger === 'episodio') { %><dt>Episódio</dt><dd><%= issue.ep_status === 'publicado' ? 'Finalizado' : 'Ainda não finalizado' %><%= issue.ep_day ? ' · estreia ' + issue.ep_day.split('-').reverse().slice(0, 2).join('/') : '' %></dd><% } %></dl>
+  <% if (issue.trigger === 'episodio') { %><p class="small muted">No dia da estreia, às 9h30, a gestão e a produtora recebem o aviso para colocar os links e finalizar. A edição sai em seguida, sozinha.</p><% } %>
+  <% if (nlPerms.approve) { %><form method="post" action="/blog/newsletter/<%= issue.id %>/desarmar" data-confirm="Cancelar o envio marcado? A edição continua aprovada e você escolhe de novo quando ela sai."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn" type="submit">Cancelar o envio marcado</button></form><% } %>
+</section>
+<% } else if (st === 'enviando' || st === 'pausada') { %>
+<section class="card nl-card" data-nl-live="<%= st === 'enviando' ? '1' : '' %>">
+  <div class="row spread"><h2><%= st === 'enviando' ? 'Saindo agora' : 'Envio pausado' %></h2><span class="mono small muted"><%= stats.done %>%</span></div>
+  <%- include('_bar', { value: stats.done, strong: true }) %>
+  <% if (st === 'pausada' && issue.pause_reason) { %><p class="notice notice-bad small"><%= issue.pause_reason %></p><% } %>
+  <dl class="kv"><dt>Enviados</dt><dd class="mono"><%= n(stats.sent) %> de <%= n(stats.total) %></dd><dt>Na fila</dt><dd class="mono"><%= n(stats.queued + stats.sending) %></dd><dt>Voltaram</dt><dd class="mono"><%= n(stats.bounced) %></dd><dt>Com erro</dt><dd class="mono"><%= n(stats.failed) %></dd></dl>
+  <% if (nlPerms.approve) { %><div class="row">
+    <% if (st === 'enviando') { %><form method="post" action="/blog/newsletter/<%= issue.id %>/pausar"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn" type="submit"><%- icon('pause') %> Pausar</button></form>
+    <% } else { %><form method="post" action="/blog/newsletter/<%= issue.id %>/retomar" data-confirm="Retomar o envio? Quem já recebeu não recebe de novo."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn primary" type="submit">Retomar o envio</button></form>
+      <form method="post" action="/blog/newsletter/<%= issue.id %>/cancelar" data-confirm="Cancelar o resto do envio? Quem está na fila não recebe esta edição. Não dá para desfazer."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small err" type="submit">cancelar o resto</button></form><% } %>
+  </div><% } %>
+</section>
+<% } else if (st === 'enviada') { %>
+<section class="card nl-card"><h2>Enviada</h2><p class="small muted">Saiu em <span class="mono"><%= fmt.formatDateTime(issue.sent_at) %></span>, para <span class="mono"><%= n(issue.recipients) %></span> <%= issue.recipients === 1 ? 'pessoa' : 'pessoas' %>.</p><a class="btn primary" href="/blog/newsletter/<%= issue.id %>?aba=resultado">Ver o resultado</a></section>
+<% } else { %>
+<section class="card nl-card"><h2>Edição cancelada</h2><p class="small muted m-0">Esta edição não sai. Para mandar o mesmo conteúdo, crie uma edição nova.</p></section>
+<% } %>
+<% if (stats && (stats.errors || stats.unsure) && nlPerms.approve && ['enviando', 'pausada', 'enviada'].includes(st)) { %>
+<section class="card nl-card"><h2>Quem ficou sem receber</h2>
+  <% if (stats.errors) { %><div class="row spread"><p class="small m-0"><span class="mono"><%= n(stats.errors) %></span> <%= stats.errors === 1 ? 'envio foi recusado' : 'envios foram recusados' %> pelo servidor de envio.</p>
+    <form method="post" action="/blog/newsletter/<%= issue.id %>/reenviar" data-confirm="Tentar de novo para quem teve o envio recusado? Quem já recebeu não recebe outra vez."><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="quais" value="erro"><button class="btn sm" type="submit">Tentar de novo</button></form></div><% } %>
+  <% if (stats.unsure) { %><div class="row spread<%= stats.errors ? ' top-gap' : '' %>"><p class="small m-0"><span class="mono"><%= n(stats.unsure) %></span> <%= stats.unsure === 1 ? 'envio ficou incerto' : 'envios ficaram incertos' %>: a conexão caiu no meio e não dá para saber se chegaram.</p>
+    <form method="post" action="/blog/newsletter/<%= issue.id %>/reenviar" data-confirm="Mandar de novo para quem ficou incerto? Quem já tinha recebido vai receber a edição duas vezes."><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="quais" value="incerto"><button class="link small" type="submit">mandar de novo mesmo assim</button></form></div><% } %>
+</section>
+<% } %>
+<% if (['aprovada', 'montagem'].includes(st) && nlPerms.approve) { %><form class="top-gap" method="post" action="/blog/newsletter/<%= issue.id %>/cancelar" data-confirm="Cancelar esta edição? Ela deixa de aparecer como edição em andamento."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link small" type="submit">cancelar esta edição</button></form><% } %>

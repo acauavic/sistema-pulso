@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F0F10">
+<meta name="robots" content="noindex, nofollow">
+<meta name="csrf" content="<%= csrf %>">
+<title><%= title %></title>
+<link rel="icon" href="<%= logo %>" type="image/svg+xml">
+<link rel="stylesheet" href="/static/roteiros.css?v=<%= assetV %>">
+<script src="/static/roteiros-tema.js?v=<%= assetV %>"></script>
+<script src="/static/roteiros.js?v=<%= assetV %>" defer></script>
+</head>
+<body class="rt<%= typeof corpo !== 'undefined' ? ' ' + corpo : '' %>" data-base="<%= rt.base %>" data-papel="<%= rt.papel %>" data-csrf="<%= csrf %>">
+<div class="toast" id="toast" role="status" aria-live="polite"><span data-toast-tx></span><button type="button" data-toast-bt hidden>Desfazer</button><button type="button" data-toast-fecha hidden aria-label="Fechar o aviso">Fechar</button></div>
+<% if (flash) { %><div class="toast-flash" data-flash="<%= flash.type === 'ok' ? 'ok' : 'error' %>" role="status"><%= flash.message %></div><noscript><div class="toast"><span><%= flash.message %></span></div></noscript><% } %>

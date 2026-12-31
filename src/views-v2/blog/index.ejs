@@ -1,0 +1,33 @@
+<%# Blog > Matérias. Jornada: achar uma matéria para conferir, corrigir ou tirar do ar. As das notícias nascem sozinhas; "Nova matéria" é a escrita à mão. %>
+<%- include('../partials/head', { view: 'blog', width: 'read', css: ['view-noticias'] }) %>
+<% var _acts = (blogUrl ? '<a class="btn btn-secondary" href="' + fmt.escHtml(blogUrl) + '/" target="_blank" rel="noopener">' + ic('externo') + 'Ver o blog</a>' : '') + (canWork ? '<button class="btn btn-primary" type="button" data-modal-trigger="modal-nova">' + ic('mais') + 'Nova matéria…</button>' : ''); %>
+<%- include('../partials/page-header', { menu: 'Blog', group: 'Operação', sub: 'As matérias completas do pulso.news', actions: _acts }) %>
+<% if (!blogUrl) { %><div class="banner banner-info nb-gap"><%- ic('info', 16, 'banner-icon') %><div class="banner-body"><p class="banner-title">O endereço público ainda não está ligado</p><p>As matérias ficam guardadas aqui, e a prévia mostra como cada uma vai sair.</p></div></div><% } %>
+<form class="toolbar nb-gap" method="get" action="/blog" role="search">
+  <div class="search-field nb-search"><%- ic('busca', 16, 'search-icon') %><input class="input" type="search" name="q" value="<%= q %>" maxlength="80" placeholder="Buscar pelo título" aria-label="Buscar matéria" enterkeyhint="search"></div>
+  <% if (q) { %><a class="btn btn-ghost" href="/blog">Limpar busca</a><% } %>
+</form>
+<% if (posts.length) { %>
+<div class="card card-flush"><ul class="nb-list">
+  <% posts.forEach(function (p) { %><li><a class="nb-row" href="/blog/<%= p.id %>">
+    <% if (p.image_key) { %><img class="nb-thumb" src="/blog/<%= p.id %>/foto?v=<%= new Date(p.updated_at).getTime() %>" alt="" width="96" height="64" loading="lazy" decoding="async"><% } else { %><span class="nb-thumb nb-thumb-none" aria-hidden="true"><%- ic('imagem', 20) %></span><% } %>
+    <span class="nb-row-main"><strong><%= p.title %></strong><span class="text-sm text-2"><%= LINES[p.line] %><%= p.kicker ? ' · ' + p.kicker : '' %><%= p.source ? ' · ' + p.source : '' %></span><%- include('_dates', { dates: p.dates, compact: true }) %></span>
+    <span class="nb-row-side"><%- include('_status', { sit: p.sit }) %></span>
+  </a></li><% }) %>
+</ul></div>
+<% if (pager.page > 1 || pager.hasNext) { %><nav class="pagination nb-gap" aria-label="Páginas"><% if (pager.page > 1) { %><a class="btn btn-secondary" href="<%= pager.url(pager.page - 1) %>" rel="prev">Mais recentes</a><% } %><span class="text-sm text-2 num">Página <%= pager.page %></span><% if (pager.hasNext) { %><a class="btn btn-secondary" href="<%= pager.url(pager.page + 1) %>" rel="next">Mais antigas</a><% } %></nav><% } %>
+<% } else { %>
+<div class="card"><div class="empty"><%- ic(q ? 'busca' : 'lapis', 24, 'empty-icon') %><p class="empty-title"><%= q ? 'Nenhuma matéria com esse título' : 'Nenhuma matéria ainda' %></p><p class="empty-desc"><%= q ? 'Tente outra palavra.' : 'Ao aprovar uma notícia, a matéria dela aparece aqui.' %></p><a class="btn btn-secondary empty-action" href="<%= q ? '/blog' : '/social/noticias' %>"><%= q ? 'Limpar busca' : 'Abrir as notícias' %></a></div></div>
+<% } %>
+<% if (canWork) { %>
+<dialog data-modal id="modal-nova" data-draft-guard aria-labelledby="m-nova-h">
+  <div class="modal-header"><h2 class="modal-title" id="m-nova-h">Nova matéria</h2><button class="btn btn-icon btn-ghost" type="button" data-dismiss aria-label="Fechar"><%- ic('x') %></button></div>
+  <form method="post" action="/blog" class="modal-body form" id="f-nova" data-busy="Criando…">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field"><label class="field-label" for="nova-t">Título<span class="required" aria-hidden="true">*</span></label><input class="input" id="nova-t" name="titulo" required maxlength="140" placeholder="ex.: SUS amplia o teste de HPV" autocomplete="off"></div>
+    <fieldset class="nb-fs"><legend class="field-label">Lista</legend><% Object.keys(LINES).forEach(function (k, i) { %><label class="radio-wrap"><input class="radio" type="radio" name="lista" value="<%= k %>" <%= i ? '' : 'checked' %>><span class="radio-label"><%= LINES[k] %></span></label><% }) %></fieldset>
+  </form>
+  <div class="modal-footer"><button class="btn btn-secondary" type="button" data-dismiss>Cancelar</button><button class="btn btn-primary" type="submit" form="f-nova">Criar rascunho</button></div>
+</dialog>
+<% } %>
+<%- include('../partials/foot') %>
