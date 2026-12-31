@@ -424,7 +424,7 @@ router.get('/episodios/:id', requirePerm('episodes.read'), wrap(async (req, res)
     reviewNote: reviewSvc.NOTE, reviewFps: reviewSvc.FPS, // revisão: minutagem é orientação; marcadores para o programa de edição
     epComments,
     content: { ...contentRows.rows[0], total: contentRows.rows[0].clips + contentRows.rows[0].posts }, tabs, defaultTab, publications: pubRows.rows, social, uploadPost, uploadLive: ls.live, testAt: ls.testAt, provider,
-    covers: coverRows.rows, meta: meta.rows[0] || null, frames: frames.rows, job, transcript: transcript.rows[0] || null, trJob,
+    covers: coverRows.rows, meta: meta.rows[0] || null, frames: frames.rows, job, transcript: transcript.rows[0] || null, trJob, trFormats: require('../services/transcript').FORMATS,
     // capas pelo guia: os modelos (nome de cada um) e o que falta para cada ângulo que ainda não saiu
     coverModels: require('../public/design/models'), coverMissing: require('../services/coverPieces').missing(meta.rows[0]?.cover_sheet, ep, coverRows.rows),
     capasTab: ['spotify', 'videos'].includes(req.query.capas) ? req.query.capas : 'youtube', guestVideos: await require('../services/guestVideos').overview(ep.id), capasOpen: req.query.capas !== undefined, openModal: typeof req.query.abrir === 'string' ? req.query.abrir : '',
@@ -894,6 +894,50 @@ router.post('/episodios/:id/ia/gerar', requirePerm('episodes.read'), wrap(async 
   await jobs.enqueue('finalizacao', { episodeId: ep.id });
   await prod.addEvent(ep.id, req.user.id, 'ia', 'Nova análise por IA pedida');
   res.redirect(back(ep.id, '#finalizacao'));
+}));
+
+// ---- transcrição: ler, procurar e baixar ----
+const transcripts = require('../services/transcript');
+const canTranscribe = (req) => ['production.review', 'production.manage', 'production.edit'].some((p) => can(req.user, p));
+// A transcrição do vídeo editado em parágrafos, com a minutagem de cada um, e se ela é da versão mais nova.
+router.get('/episodios/:id/transcricao', requirePerm('episodes.read'), wrap(async (req, res) => {
+  const ep = await findEpisode(req, req.params.id);
+  if (!ep) return notFound(res);
+  const trJob = require('../services/transcriptionJob');
+  const [transcript, latest] = await Promise.all([transcripts.get(ep.id), trJob.latestEdited(ep.id)]);
+  const current = Boolean(transcript) && (!latest || transcript.source_file_id === latest.id);
+  const running = !current && latest ? (await db.query("SELECT 1 FROM jobs WHERE kind = 'transcricao' AND episode_id = $1 AND ref_id = $2 AND status IN ('queued','running')", [ep.id, latest.id])).rowCount > 0 : false;
+  res.render('episodes/transcricao', {
+    title: `Transcrição · ${ep.title}`, ep, latest, transcript, paras: transcript ? transcripts.paragraphs(transcript.segments) : [],
+    state: current ? 'pronta' : running ? 'andamento' : transcript ? 'antiga' : latest ? 'falta' : 'sem_video',
+    canMake: canTranscribe(req) && config.storageConfigured && await require('../services/transcriber').ready(), trFormats: transcripts.FORMATS,
+  });
+}));
+// Baixar a transcrição: ?formato=texto (padrão), minutagem ou srt (legenda).
+router.get('/episodios/:id/transcricao/baixar', requirePerm('episodes.read'), wrap(async (req, res) => {
+  const ep = await findEpisode(req, req.params.id);
+  if (!ep) return notFound(res);
+  const transcript = await transcripts.get(ep.id);
+  if (!transcript) return res.status(404).render('error', { title: 'Sem transcrição', message: 'Este episódio ainda não tem transcrição. Ela sai sozinha quando o vídeo editado é enviado em Material.' });
+  const format = Object.hasOwn(transcripts.FORMATS, String(req.query.formato)) ? req.query.formato : 'texto';
+  const out = transcripts.file({ ep, no: res.locals.videoNo(ep.number, ep.project_id), transcript, format });
+  res.set({ 'Content-Type': out.contentType, 'Content-Disposition': `attachment; filename="${out.filename}"`, 'Cache-Control': 'no-store' }).send(out.body);
+}));
+// Transcrever a última versão do vídeo editado, quando ela ficou sem transcrição.
+router.post('/episodios/:id/transcricao/gerar', requirePerm('episodes.read'), wrap(async (req, res) => {
+  if (!canTranscribe(req)) return res.status(403).render('error', { title: 'Sem permissão', message: 'Sua função não pede a transcrição.' });
+  const ep = await findEpisode(req, req.params.id);
+  if (!ep) return notFound(res);
+  const trJob = require('../services/transcriptionJob');
+  const latest = await trJob.latestEdited(ep.id); const here = back(ep.id, '/transcricao');
+  if (!latest) await req.flash('error', 'Envie o vídeo editado em Material antes de pedir a transcrição.');
+  else if (await trJob.readyFor(ep.id, latest.id)) await req.flash('ok', 'A transcrição desta versão já está pronta.');
+  else if (await trJob.enqueueFor(latest, req.user.id)) {
+    await audit(req, 'episodio.transcricao_pedida', 'episode', ep.id, { versao: latest.version });
+    await req.flash('ok', 'Transcrição na fila. Num episódio longo, o texto leva perto de uma hora para aparecer aqui.');
+  } else if (await trJob.readyFor(ep.id, latest.id)) await req.flash('ok', 'Transcrição pronta.'); // o texto feito durante o envio só faltava ser guardado
+  else await req.flash('error', 'A transcrição não está configurada. A gestão confere em Gestão > Sistema > IA.');
+  res.redirect(here);
 }));
 
 // Dossiê do convidado: a equipe corrige o que a IA entendeu da pessoa, ou pede para a IA ler a conversa de novo.

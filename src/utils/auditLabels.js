@@ -10,7 +10,7 @@ const AREAS = {
 };
 const WHOLE = {
   'api.chave_criada': 'Chave de API criada', 'api.chave_revogada': 'Chave de API revogada',
-  'login.ok': 'Entrou no sistema', 'corte.textos_reescritos': 'Corte · textos reescritos pela IA', 'episodio.dossie': 'Dossiê do convidado editado', 'episodio.dossie_refeito': 'Dossiê do convidado refeito pela IA',
+  'login.ok': 'Entrou no sistema', 'corte.textos_reescritos': 'Corte · textos reescritos pela IA', 'episodio.transcricao_pedida': 'Transcrição do episódio pedida', 'episodio.dossie': 'Dossiê do convidado editado', 'episodio.dossie_refeito': 'Dossiê do convidado refeito pela IA',
   'imagem.gerada': 'Imagem gerada por IA', 'imagem.usada': 'Foto de banco ou de IA usada na peça',
   'ia.provedor': 'Conta de IA ativada ou desativada', 'ia.chave': 'Chave de IA cadastrada ou trocada', 'ia.chave_removida': 'Chave de IA removida', 'ia.chave_servidor': 'IA voltou à chave do servidor', 'ia.todas': 'Modelo de IA trocado em todas as funções', 'ia.recomendado': 'IA voltou aos modelos recomendados',
   'ia.ligada': 'Função da IA ligada', 'ia.desligada': 'Função da IA desligada', 'ia.modelo': 'Modelo da função de IA alterado', 'blog.quando': 'Data da matéria no blog alterada', 'login.falhou': 'Tentativa de entrar que falhou', 'senha.alterada': 'Trocou a senha',

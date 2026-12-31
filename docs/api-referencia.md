@@ -1485,6 +1485,22 @@ Gerada de `src/routes` por `npm run docs:api`. Não edite à mão. Como autentic
 
 - Permissão: `production.manage` (Tocar a produção (gravado, liberar, tarefas))
 
+### GET /episodios/:id/transcricao
+
+- Permissão: `episodes.read` (Ver vídeos e episódios), e a rota confere mais por dentro
+- A transcrição do vídeo editado em parágrafos, com a minutagem de cada um, e se ela é da versão mais nova.
+
+### GET /episodios/:id/transcricao/baixar
+
+- Permissão: `episodes.read` (Ver vídeos e episódios)
+- Baixar a transcrição: ?formato=texto (padrão), minutagem ou srt (legenda).
+- Parâmetros na URL: `formato`
+
+### POST /episodios/:id/transcricao/gerar
+
+- Permissão: `episodes.read` (Ver vídeos e episódios), e a rota confere mais por dentro
+- Transcrever a última versão do vídeo editado, quando ela ficou sem transcrição.
+
 ### GET /episodios/:id/videos/:kind/:what(arquivo|capa)
 
 - Permissão: `episodes.read` (Ver vídeos e episódios)

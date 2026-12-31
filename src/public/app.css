@@ -2983,3 +2983,8 @@ input[type="file"]::file-selector-button { margin-right: 12px; padding: 6px 14px
 
 /* newsletter: respiro entre os campos do cartão */
 .nl-card > label + label, .nl-card > p + label { margin-top: 12px; } .nl-card > .nl-ia { margin-top: 12px; }
+
+/* transcrição do episódio: o ponto do vídeo à esquerda, a fala na medida de leitura */
+.transcript { display: grid; gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; } .card > p:first-child:has(+ .transcript) { margin-top: 0; } .transcript li { display: grid; grid-template-columns: 64px minmax(0, 70ch); gap: 12px; content-visibility: auto; contain-intrinsic-size: auto 96px; }
+.tr-time { color: var(--muted); font-size: 13px; line-height: 26px; font-variant-numeric: tabular-nums; } .tr-text { margin: 0; font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; }
+@media (max-width: 700px) { .page-head:has(.tr-menu) { position: relative; } .page-head .tr-menu { position: static; } .transcript li { grid-template-columns: minmax(0, 1fr); gap: 0; } }

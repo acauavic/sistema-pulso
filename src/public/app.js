@@ -67,11 +67,11 @@
     });
   });
 
-  // copiar: <button data-copy="texto">
+  // copiar: <button data-copy="texto"> ou <button data-copy-from="seletor"> (o texto dos elementos, um parágrafo por elemento)
   document.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-copy]');
+    const btn = e.target.closest('[data-copy], [data-copy-from]');
     if (!btn) return;
-    const text = btn.getAttribute('data-copy');
+    const text = btn.dataset.copyFrom ? [...document.querySelectorAll(btn.dataset.copyFrom)].map((el) => el.textContent).join('\n\n') : btn.getAttribute('data-copy');
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -387,12 +387,12 @@
     if (!box) return;
     const sel = input.dataset.listItem || 'li';
     const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const count = input.parentElement.querySelector('[data-list-filter-count]');
+    const count = input.parentElement.querySelector('[data-list-filter-count]'); const [one, many] = (input.dataset.listNoun || 'item|itens').split('|');
     const kept = (it) => it.querySelector('input[type="checkbox"]:checked, input[type="radio"]:checked') || [...it.querySelectorAll('select')].some((s) => s.value);
     const run = () => {
       const q = fold(input.value.trim()); let n = 0;
       box.querySelectorAll(sel).forEach((it) => { const hit = !q || fold(it.textContent).includes(q) || kept(it); it.hidden = !hit; if (hit) n += 1; });
-      if (count) count.textContent = q ? `${n} ${n === 1 ? 'item' : 'itens'}` : '';
+      if (count) count.textContent = q ? `${n} ${n === 1 ? one : many}` : '';
     };
     input.addEventListener('input', run);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); // Enter não envia a janela

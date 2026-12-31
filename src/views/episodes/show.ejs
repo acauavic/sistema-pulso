@@ -389,6 +389,7 @@
           <% var lastEdited = editedDone.slice().sort(function (a, b) { return b.version - a.version; })[0]; %>
           <% if (lastEdited) { var trOk = transcript && transcript.source_file_id === lastEdited.id; var trRun = !trOk && trJob && trJob.ref_id === lastEdited.id && ['queued', 'running'].indexOf(trJob.status) >= 0; var trErr = !trOk && !trRun && trJob && trJob.ref_id === lastEdited.id && trJob.status === 'error'; %>
           <p class="small"><span class="muted">Transcrição da versão <%= lastEdited.version %>:</span> <span class="mono"><%= trOk ? 'pronta' + (transcript.duration_ms ? ' · ' + fmt.formatClock(transcript.duration_ms) : '') : trRun ? 'em andamento' : trErr ? 'falhou' : 'sai na finalização' %></span><% if (trRun) { %> <span class="small muted">em segundo plano; pode seguir trabalhando.</span><% } else if (trErr) { %> <span class="small muted">a análise por IA transcreve de novo na finalização.</span><% } %></p>
+          <% if (transcript) { %><div class="row"><a class="btn sm" href="/episodios/<%= ep.id %>/transcricao"><%- icon('file-text', 14) %> Ver transcrição</a><%- include('_transcricao_baixar') %></div><% } else if (!trRun) { %><p class="small"><a href="/episodios/<%= ep.id %>/transcricao">Transcrever agora</a></p><% } %>
           <% } %>
           <% var editedUploader = function (label) { %>
           <div class="uploader" data-uploader data-base="<%= fileBase %>" data-csrf="<%= csrf %>" data-edited="1" data-where="<%= epNo + ' · ' + ep.title %>" data-hash="edicao">

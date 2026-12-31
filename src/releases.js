@@ -4,6 +4,14 @@
 // kind: novo | ajuste | correcao
 module.exports = [
   {
+    version: '2.50.0', date: '2026-12-31', title: 'Transcrição do episódio para ler e baixar',
+    items: [
+      { kind: 'novo', text: 'A transcrição do episódio agora tem página própria, com busca no que foi dito e o ponto do vídeo em cada parágrafo. Abra por "Ver transcrição", em Material > Vídeo editado, ou pela Finalização.' },
+      { kind: 'novo', text: 'Baixar em três formatos: texto corrido, texto com a minutagem e legenda (.srt), pronta para o YouTube ou para o programa de edição.' },
+      { kind: 'novo', text: 'Episódio com o vídeo no sistema e sem transcrição ganhou o botão "Transcrever o vídeo".' },
+    ],
+  },
+  {
     version: '2.49.0', date: '2026-12-30', title: 'Painel mais leve',
     items: [
       { kind: 'ajuste', text: 'Visual novo em todas as telas e janelas: menos contornos, textos sem caixa alta, avisos com fundo suave e o dado de apoio sempre embaixo do nome. Nada mudou de lugar no menu, e nenhuma função saiu.' },

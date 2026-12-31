@@ -6,6 +6,7 @@
 
 ## Estado Atual
 
+- **Transcrição para ler e baixar (2.50.0)**: `services/transcript.js` só lê `episode_transcripts` (`paragraphs`, `srt`, `file`, `FORMATS`); rotas `GET /episodios/:id/transcricao`, `/baixar?formato=texto|minutagem|srt` e `POST /gerar` (chama `transcriptionJob.enqueueFor` na última versão). Sem separar quem fala: o motor não informa. `app.js`: `data-copy-from` e `data-list-noun`.
 - **Painel mais leve (2.49.0)**: redesenho de todas as telas e janelas com a skill impeccable, só em `app.css` + views (rotas e campos iguais). Regras em `docs/design-system.md`, "Linguagem visual (v3.0)". O que mudou de estrutura: `.list-bar` (busca + filtros numa linha), `.page-meta` (contexto embaixo do título), `.day-quiet` (faixa do dia sem nada), `.modal-x` + rodapé preso (`app.js` põe o X), Notificações em `.notif-table`, Integrações em `data-tabs` (âncoras `#redes`, `#comentarios`, `#armazenamento`, `#mensagens` abrem a aba), Novidades paginada, calendário de tarefas em lista no celular (`.cal-tasks`). `.mono` agora é Archivo com números alinhados: a fonte de máquina ficou só para código.
 - **Galeria na janela Ajustar capa (2.48.3)**: `public/capas.js` `renderFrames` monta **uma página** por vez (`items()`; em pé 4×3, deitada 4×4, celular 12) e já carrega a seguinte; `.adjust-frames` tem `grid-auto-rows` fixo e `contain`. Antes, `max-height` com itens `overflow: hidden` espremia as linhas (91 fotos = 4 px cada).
 - **Collab no Publicar em massa (2.48.2)**: `bulkPublish.eligible` devolve `collab` (o @ do convidado do episódio, limpo) e `schedule` manda em `options.instagram.collaborators` de todo corte que sai no Instagram, menos no Reel de teste. A agenda mostra o @ (`.agenda-collab`, some com o Reel de teste marcado) ou avisa que falta.
@@ -271,6 +272,7 @@
 
 ## Últimas Decisões
 
+- **2026-12-31 · Transcrição do episódio (2.50.0)**: pedido do Acauã (ver ou baixar). Virou página, não janela: são até 110 minutos de fala. Leitura para quem vê episódios (`episodes.read`); pedir a transcrição, para quem edita, revisa ou gere a produção. EP.001 a 010 e 012 a 016 não têm o vídeo editado no sistema, então não têm transcrição.
 - **2026-12-30 · Visual do painel (2.49.0)**: pedido do Acauã ("mais leve, moderno e intuitivo"). Diverge do design system v2 em cinco pontos, avisados antes a ele: sem caixa alta e sem mono fora de código; nada acima do título; superfícies neutras e cartão sem borda; aviso com fundo suave no lugar do filete; janelas num padrão só. Marca, verde de ação, plum e serifa não mudaram. Páginas públicas ficaram de fora.
 - **2026-12-28 · Collab no Publicar em massa (2.48.2)**: regra do Acauã: em massa sempre com collab, exceto Reel de teste. O lote desde a v1.73.0 só preenchia o Instagram para Reel de teste. Os 18 posts do lote de 28/12 às 17:14 ainda na fila (763 a 780) receberam o collab direto no banco; 757 a 762 já tinham saído sem.
 - **2026-12-28 · API = as rotas do painel com chave** (2.47.0): sem REST paralela; usuários, funções, senha e chaves só pela tela.
